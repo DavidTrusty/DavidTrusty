@@ -47,6 +47,7 @@ css = css.replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2
 css += `
 /* preview-only */
 .preview-ribbon { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--tb-h) + env(safe-area-inset-top, 0px) + 8px); z-index: 80; background: #b3261e; color: #fff; font-size: 11px; line-height: 18px; padding: 0 10px; border-radius: 9px; pointer-events: none; opacity: .9; }
+body:has(#nav:not([hidden])) .preview-ribbon { display: none; }
 .preview-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(10,20,40,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .preview-card { background: #fff; color: #1a2333; border-radius: 18px; padding: 22px; max-width: 460px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
 .preview-card h2 { margin: 0 0 8px; color: #14284b; font-size: 20px; }
@@ -64,11 +65,11 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="data:image/png;base64,${touchIcon}">`)
   // If JavaScript is not running (e.g. iPhone Files / Quick Look), the static sign-in screen explains why.
   .replace(/<p class="lock-sub" id="lock-sub"[^>]*>[^<]*<\/p>/, '<p class="lock-sub" id="lock-sub">កំណែសាកល្បង៖ មិនត្រូវការពាក្យសម្ងាត់ទេ។ បើអ្នកឃើញអេក្រង់នេះ ហើយវាមិនបន្ត មានន័យថាកម្មវិធីមិនដំណើរការទេ — សូមបើកតំណក្នុង Safari។<br><small>Preview: no password needed. If this screen does not continue, the app is not running here (e.g. iPhone Files viewer). Open the link in Safari instead. If the app locks later, any text unlocks it.</small></p>')
-  .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង</title>')
+  .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង ១.២</title>')
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
   .replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
 
 fs.mkdirSync(path.join(here, 'dist'), { recursive: true });
-const out = path.join(here, 'dist', 'meeting-assistant-preview.html');
+const out = path.join(here, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.2.html');
 fs.writeFileSync(out, html);
 console.log(`${out}  ${(fs.statSync(out).size / 1048576).toFixed(2)} MB`);

@@ -18,9 +18,13 @@ f.flavor = None
 f.save(ttf)
 pdfmetrics.registerFont(RLFont('Khmer', ttf))
 
-shots = sorted(glob.glob(os.path.join(fx, 'scan-*.png')), key=lambda s: int(os.path.basename(s)[5:-4]))
-lines = json.load(open(os.path.join(fx, 'scan-lines.json')))
+import io
+def shots_of(prefix):
+    return sorted(glob.glob(os.path.join(fx, prefix + '-*.png')), key=lambda s: int(os.path.basename(s).rsplit('-', 1)[1][:-4]))
+
 random.seed(3)
+shots = shots_of('scan')
+lines = json.load(open(os.path.join(fx, 'scan-lines.json')))
 
 # 1) scanned
 pages = []
@@ -36,25 +40,38 @@ pages[0].save(os.path.join(fx, 'khmer-scanned.pdf'), save_all=True, append_image
 
 # 2) image + invisible correct text layer
 PW, PH, K = 595.28, 841.89, 595.28 / 794
-c = canvas.Canvas(os.path.join(fx, 'khmer-textlayer.pdf'), pagesize=(PW, PH))
-for i, s in enumerate(shots):
-    c.drawImage(s, 0, 0, PW, PH)
-    for l in lines:
-        if not (i * 1123 <= l['y0'] < (i + 1) * 1123):
-            continue
-        y0, y1 = l['y0'] - i * 1123, l['y1'] - i * 1123
-        size = (y1 - y0) * K * 0.55
-        text = l['text'].strip()
-        w = pdfmetrics.stringWidth(text, 'Khmer', size) or 1
-        t = c.beginText()
-        t.setTextRenderMode(3)
-        t.setFont('Khmer', size)
-        t.setHorizScale(100 * (l['x1'] - l['x0']) * K / w)
-        t.setTextOrigin(l['x0'] * K, PH - y1 * K + size * 0.55)
-        t.textOut(text)
-        c.drawText(t)
-    c.showPage()
-c.save()
-for s in shots + [ttf, os.path.join(fx, 'scan-lines.json')]:
+def textlayer(shots, lines, outname, jpeg=None):
+    c = canvas.Canvas(os.path.join(fx, outname), pagesize=(PW, PH))
+    for i, s in enumerate(shots):
+        src = s
+        if jpeg:
+            from reportlab.lib.utils import ImageReader
+            buf = io.BytesIO(); Image.open(s).convert('L').save(buf, 'JPEG', quality=jpeg); buf.seek(0); src = ImageReader(buf)
+        c.drawImage(src, 0, 0, PW, PH)
+        for l in lines:
+            # a line belongs to the page where its baseline (bottom) is, so its text is inside the page
+            if not (i * 1123 <= l['y1'] - 2 < (i + 1) * 1123):
+                continue
+            y0, y1 = l['y0'] - i * 1123, l['y1'] - i * 1123
+            size = (y1 - y0) * K * 0.55
+            text = l['text'].strip()
+            w = pdfmetrics.stringWidth(text, 'Khmer', size) or 1
+            t = c.beginText()
+            t.setTextRenderMode(3)
+            t.setFont('Khmer', size)
+            t.setHorizScale(100 * (l['x1'] - l['x0']) * K / w)
+            t.setTextOrigin(l['x0'] * K, PH - y1 * K + size * 0.55)
+            t.textOut(text)
+            c.drawText(t)
+        c.showPage()
+    c.save()
+
+textlayer(shots, lines, 'khmer-textlayer.pdf')
+cleanup = shots + [os.path.join(fx, 'scan-lines.json')]
+long_shots = shots_of('long')
+if long_shots:
+    textlayer(long_shots, json.load(open(os.path.join(fx, 'long-lines.json'))), 'khmer-textlayer-long.pdf', jpeg=45)
+    cleanup += long_shots + [os.path.join(fx, 'long-lines.json')]
+for s in cleanup + [ttf]:
     os.remove(s)
 print('ok')

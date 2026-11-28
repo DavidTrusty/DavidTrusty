@@ -4,7 +4,25 @@
 // the unmodified v1.1.0 application code.
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
+import { overrideStrings } from '../public/assets/js/i18n.js';
+
 globalThis.pdfjsWorker = pdfjsWorker;
+
+// Label every AI feature as simulated in this preview.
+overrideStrings('km', {
+  modeAi: 'ស្វែងរកដោយ AI · សាកល្បង',
+  modeAiShort: 'AI · សាកល្បង',
+  modeAiNote: 'កំណែសាកល្បង៖ AI ត្រូវបានក្លែង (simulated) — ពាក្យពាក់ព័ន្ធមកពីវចនានុក្រមតូចមួយក្នុងឧបករណ៍ មិនមែនពី Claude ទេ។',
+  resultsAi: 'លទ្ធផល {n} · ស្វែងរក AI សាកល្បង (simulated)',
+  aiAnswerTag: '⚠️ ចម្លើយសាកល្បង (SIMULATED) — មិនមែនពី Claude',
+  aiSearchConsentTitle: 'ការស្វែងរក AI (សាកល្បង)',
+  aiSearchConsentBody: '<p><b>កំណែសាកល្បង៖</b> គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញទេ។ ការស្វែងរក AI ត្រូវបានក្លែង។</p><p>ក្នុងកម្មវិធីពិត ប្រអប់នេះនឹងសុំការអនុញ្ញាតមុនពេលផ្ញើសំណួរ និងកថាខណ្ឌប្រហែល ១២ ទៅ Claude (ប្រមាណ US$0.02–0.06)។</p>',
+  overviewConsent: 'កំណែសាកល្បង៖ សេចក្តីសង្ខេបនឹងត្រូវក្លែង (simulated) ពីមាតិកា — គ្មានអ្វីផ្ញើចេញទេ។ ក្នុងកម្មវិធីពិត មាតិកា និងផ្នែកដើមនៃមាត្រា (ពី {a}/{p} ទំព័រ) នឹងត្រូវផ្ញើទៅ Claude។',
+  costEstimate: 'ក្នុងកម្មវិធីពិត ការចំណាយប្រមាណ US${usd}',
+  sendToClaude: 'បង្ហាញការសាកល្បង',
+  err_preview_unavailable: 'ការអានទំព័រស្កេនដោយ AI មិនមានក្នុងកំណែសាកល្បងទេ (ត្រូវការ Claude)។',
+});
+overrideStrings('en', { modeAi: 'AI search · simulated', aiAnswerTag: '⚠️ SIMULATED answer — not from Claude', resultsAi: '{n} results · simulated AI search', sendToClaude: 'Show simulation', err_preview_unavailable: 'AI reading of scanned pages is not available in the preview (needs Claude).' });
 
 try {
   if (navigator.serviceWorker) {
@@ -25,9 +43,9 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.1.0។ អ្នកអាចបញ្ចូល PDF គូសរង្វង់ គូសបន្ទាត់ និងពង្រីក/អូសទំព័រ ដូចកម្មវិធីពិត។</p>
-    <p><b>ចម្លើយ AI គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យ ឬឯកសារណាមួយត្រូវបានផ្ញើចេញពីទូរស័ព្ទនេះទេ។</p>
-    <p class="en">Test version of v1.1.0. Upload, drawing, selection, zoom and the answer panel are real. AI answers are <b>simulated</b> locally — nothing leaves this device.</p>
+    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.2.0។ ការបញ្ចូល PDF ការគូស ការស្វែងរកពាក្យគន្លឹះ មាតិកា ការរុករក និងប៊ូតុងត្រឡប់ ដំណើរការពិតប្រាកដ។</p>
+    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីទូរស័ព្ទនេះទេ។</p>
+    <p class="en">Test version of v1.2.0. Upload, drawing, keyword search, table of contents, navigation and Back are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);

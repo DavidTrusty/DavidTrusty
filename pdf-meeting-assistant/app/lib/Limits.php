@@ -11,7 +11,7 @@ final class Limits
     public const RESERVE_USD = 0.12;
 
     /** @return array{ok:bool, error?:string, retry_after?:int} */
-    public static function checkAndCount(): array
+    public static function checkAndCount(float $reserve = self::RESERVE_USD): array
     {
         $cfg = app_config();
         $now = time();
@@ -19,7 +19,7 @@ final class Limits
         $month = gmdate('Y-m');
         $result = ['ok' => true];
 
-        Store::update('usage.json', static function (array $u) use ($cfg, $now, $day, $month, &$result) {
+        Store::update('usage.json', static function (array $u) use ($cfg, $now, $day, $month, $reserve, &$result) {
             $u['minute'] = array_values(array_filter($u['minute'] ?? [], static fn ($t) => $t > $now - 60));
             if (($u['day'] ?? '') !== $day) {
                 $u['day'] = $day;
@@ -39,11 +39,11 @@ final class Limits
                 $result = ['ok' => false, 'error' => 'rate_day'];
                 return $u;
             }
-            if ($u['day_cost'] + self::RESERVE_USD > (float) $cfg['daily_budget_usd']) {
+            if ($u['day_cost'] + $reserve > (float) $cfg['daily_budget_usd']) {
                 $result = ['ok' => false, 'error' => 'budget_day'];
                 return $u;
             }
-            if ($u['month_cost'] + self::RESERVE_USD > (float) $cfg['monthly_budget_usd']) {
+            if ($u['month_cost'] + $reserve > (float) $cfg['monthly_budget_usd']) {
                 $result = ['ok' => false, 'error' => 'budget_month'];
                 return $u;
             }

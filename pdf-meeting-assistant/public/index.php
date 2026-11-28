@@ -47,6 +47,8 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 7l-5 5 5 5M5 12h10a4 4 0 0 1 4 4v1"/></symbol>
   <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.8M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></symbol>
 </svg>
 
@@ -66,6 +68,7 @@ $v = rawurlencode(APP_VERSION);
 <div id="app" class="app" hidden>
   <header class="toolbar" role="toolbar" aria-label="Main toolbar">
     <button class="tb" id="btn-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+    <button class="tb tb-search" id="btn-search" type="button" aria-expanded="false" aria-controls="nav"><svg><use href="#i-search"/></svg><span data-i18n="searchShort">ស្វែងរក…</span></button>
     <div class="tb-sep"></div>
     <button class="tb tb-mode" id="btn-pen" type="button" aria-pressed="true"><svg><use href="#i-pen"/></svg><span data-i18n="aiPen">ប៊ិច AI</span></button>
     <button class="tb tb-mode" id="btn-scroll" type="button" aria-pressed="false"><svg><use href="#i-hand"/></svg><span data-i18n="scroll">អូសទំព័រ</span></button>
@@ -85,6 +88,7 @@ $v = rawurlencode(APP_VERSION);
     <button class="tb" id="btn-new" type="button"><svg><use href="#i-new"/></svg><span data-i18n="newDoc">ឯកសារថ្មី</span></button>
     <div class="tb-spacer"></div>
     <button class="tb-page" id="btn-page" type="button" aria-label="Go to page"><span id="page-ind">– / –</span></button>
+    <div class="index-bar" id="index-bar" hidden><span></span></div>
     <button class="tb tb-icon" id="btn-settings" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   </header>
 
@@ -102,8 +106,36 @@ $v = rawurlencode(APP_VERSION);
           <p class="empty-note ios-note" id="ios-install" hidden data-i18n="installIos">ដំឡើងលើ iPhone៖ ចុចប៊ូតុង ចែករំលែក (Share) រួចជ្រើស «Add to Home Screen»។</p>
         </div>
       </div>
+      <button class="back-pill" id="back-pill" type="button" hidden><svg><use href="#i-back"/></svg><span></span></button>
       <div class="loading-doc" id="loading-doc" hidden><span class="spinner"></span><span data-i18n="openingDoc">កំពុងបើកឯកសារ…</span></div>
     </section>
+
+    <aside class="nav-drawer" id="nav" hidden aria-label="Search and navigation">
+      <div class="nav-head">
+        <div class="nav-tabs" id="nav-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="results" aria-selected="true" data-i18n="tabSearch">ស្វែងរក</button>
+          <button type="button" role="tab" data-tab="toc" aria-selected="false" data-i18n="tabToc">មាតិកា</button>
+          <button type="button" role="tab" data-tab="history" aria-selected="false" data-i18n="tabHistory">ប្រវត្តិ</button>
+        </div>
+        <button class="icon-btn" id="nav-close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <form class="search-box" id="search-form" role="search" autocomplete="off">
+        <svg><use href="#i-search"/></svg>
+        <input id="search-input" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" aria-label="Search">
+        <button type="submit" class="btn-primary" data-i18n="searchGo">ស្វែងរក</button>
+      </form>
+      <div id="search-mode-wrap">
+        <div class="seg seg-full" id="search-mode"><button type="button" data-v="local" data-i18n="modeLocal">ពាក្យគន្លឹះ · ក្នុងឧបករណ៍</button><button type="button" data-v="ai" data-i18n="modeAi">ស្វែងរកដោយ AI · Claude</button></div>
+        <p class="nav-mode-note" id="search-mode-note"></p>
+      </div>
+      <div class="index-status" id="index-status" aria-live="polite"></div>
+      <div class="nav-body">
+        <div id="nav-results"></div>
+        <div id="nav-toc" hidden></div>
+        <div id="nav-history" hidden></div>
+      </div>
+      <div class="nav-foot"><button class="more-btn" id="btn-overview" type="button" disabled data-i18n="docOverview">សេចក្តីសង្ខេបឯកសារ</button></div>
+    </aside>
 
     <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" tabindex="0"><span></span></div>
 
@@ -143,6 +175,8 @@ $v = rawurlencode(APP_VERSION);
       <div class="seg" id="set-size"><button type="button" data-v="m">A</button><button type="button" data-v="l">A+</button><button type="button" data-v="xl">A++</button></div></div>
     <div class="set-row"><span><span data-i18n="fingerDraw">គូសដោយម្រាមដៃ</span><small data-i18n="fingerDrawHelp">ប្រើពេលគ្មានប៊ិច (អូសទំព័រដោយម្រាមដៃពីរ)</small></span>
       <div class="seg" id="set-finger"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="on" data-i18n="on">បើក</button><button type="button" data-v="off" data-i18n="off">បិទ</button></div></div>
+    <div class="set-row set-zoom"><span data-i18n="zoom">ពង្រីក</span>
+      <div class="seg" id="set-zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fitw" data-i18n="fitWidth">ពេញទទឹង</button><button type="button" data-z="in" aria-label="Zoom in">+</button></div></div>
     <div class="set-note" id="usage-note"></div>
     <div class="set-privacy">
       <h3 data-i18n="privacyTitle">ឯកជនភាព</h3>

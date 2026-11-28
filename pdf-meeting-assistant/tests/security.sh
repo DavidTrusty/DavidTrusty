@@ -82,6 +82,32 @@ for mode in 401 529 refusal; do
   echo "$R" | grep -q "$exp" && ok "API $mode mapped to '$exp'" || ko "map $mode" "$R"
 done
 
+# --- v1.2 AI endpoints: auth, CSRF, validation, budget
+start 8170 ok ""
+B=http://127.0.0.1:8170; J=$S/j8170
+APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8170\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+C0=$(curl -s -c $J -b $J $B/api/session.php | j csrf)
+for ep in search-expand search-rank overview transcribe; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H "X-CSRF-Token: $C0" -H 'Content-Type: application/json' -d '{"query":"x"}' $B/api/$ep.php)
+  [ "$code" = "401" ] && ok "$ep requires sign-in" || ko "$ep auth" "$code"
+done
+C=$(login $B $J Strong-Pass-2026)
+code=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H 'Content-Type: application/json' -d '{"query":"x"}' $B/api/search-expand.php)
+[ "$code" = "403" ] && ok "search-expand requires CSRF token" || ko "csrf" "$code"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d "{\"query\":\"$(python3 -c 'print("ក"*400)')\"}" $B/api/search-expand.php)
+echo "$R" | grep -q bad_field && ok "over-long search query rejected" || ko "query length" "$R"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d "{\"page\":1,\"image\":\"$(base64 -w0 public/assets/icons/icon-192.png)\"}" $B/api/transcribe.php)
+echo "$R" | grep -q bad_image_type && ok "transcribe accepts only JPEG page images" || ko "transcribe type" "$R"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"query":"x","candidates":[{"id":1,"label":"a","text":"b"},{"id":1,"label":"a","text":"b"}]}' $B/api/search-rank.php)
+echo "$R" | grep -q bad_field && ok "search-rank rejects duplicate ids" || ko "rank ids" "$R"
+start 8180 ok ",\"daily_budget_usd\":0.05"
+B=http://127.0.0.1:8180; J=$S/j8180
+APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8180\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+C=$(login $B $J Strong-Pass-2026)
+python3 -c 'import json;print(json.dumps({"title":"t","pageCount":5,"outline":"ក"*50000}))' > $S/ov.json
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' --data-binary @$S/ov.json $B/api/overview.php)
+echo "$R" | grep -q budget_day && ok "overview reserve exceeds small daily budget → refused before calling Claude" || ko "overview budget" "$(echo $R | head -c 100)"
+
 # --- logs contain no document text
 if grep -rq "មាត្រា" $S/*/logs 2>/dev/null; then ko "logs" "document text found in logs"; else ok "usage logs contain no document text"; fi
 grep -rh '"status"' $S/*/logs/*.log | head -1

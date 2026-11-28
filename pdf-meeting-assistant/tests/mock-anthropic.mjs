@@ -16,6 +16,20 @@ http.createServer((req, res) => {
     const mode = req.headers['x-mock-mode'] || process.env.MOCK_MODE || 'ok';
     if (mode === '401') { res.writeHead(401, {'content-type':'application/json'}); return res.end(JSON.stringify({type:'error',error:{type:'authentication_error',message:'invalid x-api-key'}})); }
     if (mode === '529') { res.writeHead(529, {'content-type':'application/json'}); return res.end(JSON.stringify({type:'error',error:{type:'overloaded_error',message:'Overloaded'}})); }
+    const b = JSON.parse(body || '{}');
+    if (!b.stream) {
+      // Structured (JSON-schema) non-streaming requests used by v1.2 search features.
+      const props = (((b.output_config || {}).format || {}).schema || {}).properties || {};
+      const userText = JSON.stringify(b.messages || []);
+      let out = {};
+      if (props.terms) out = { terms: ['របាយការណ៍', 'រាយការណ៍', 'ទីស្តីការគណៈរដ្ឋមន្ត្រី', 'កាលកំណត់'], intent_km: 'ស្វែងរកកាតព្វកិច្ចដាក់របាយការណ៍' };
+      else if (props.results) {
+        const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);
+        out = { results: ids.map((id, i) => ({ id, relevance: i === 0 ? 'high' : (i < 3 ? 'medium' : 'low'), why_km: 'និយាយអំពីរបាយការណ៍ប្រចាំឆ្នាំ' })), answer_km: ids.length ? `ក្រសួងត្រូវដាក់របាយការណ៍ប្រចាំឆ្នាំ [${ids[0]}] [999]` : '' };
+      } else if (props.paragraphs) out = { readable: true, paragraphs: [{ text: 'មាត្រា ២.- អនុក្រឹត្យនេះមានវិសាលភាពអនុវត្តចំពោះគ្រប់ក្រសួង ស្ថាប័នសាធារណៈ', y0: 420, y1: 470 }, { text: 'ជំពូកទី ២ ការគ្រប់គ្រងឯកសារអេឡិចត្រូនិក', y0: 500, y1: 540 }] };
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ id: 'msg_mock_json', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 120 } }));
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
     send('message_start', { type: 'message_start', message: { id: 'msg_mock', type: 'message', role: 'assistant', model: JSON.parse(body).model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } });

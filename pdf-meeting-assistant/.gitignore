@@ -5,3 +5,4 @@ storage/*
 dist/build/
 tests/e2e-results.json
 node_modules/
+tests/fixtures/khmer-textlayer-long.pdf

@@ -16,4 +16,5 @@ json_out([
     'maxPdfMb' => (int) $cfg['max_pdf_mb'],
     'version' => APP_VERSION,
     'usage' => $authed ? Limits::summary() : null,
+    'aiPricing' => $authed ? ($cfg['pricing'][(string) $cfg['model']] ?? null) : null,
 ]);

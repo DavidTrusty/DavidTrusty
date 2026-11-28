@@ -300,6 +300,35 @@ export class Viewer extends EventTarget {
     if (dx || dy) this.viewerEl.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
   }
 
+  /** Current reading position (for the Back button). */
+  getPosition() {
+    const a = this._anchorAtViewerTop();
+    return a ? { index: a.index, nx: a.nx, ny: a.ny, scale: this.scale, fitMode: this.fitMode } : null;
+  }
+
+  setPosition(pos) {
+    if (!pos || !this.pages[pos.index]) return;
+    if (Math.abs(pos.scale - this.scale) > 1e-6) { this.scale = pos.scale; this._layout(); this._emit('scalechange'); }
+    this.fitMode = pos.fitMode;
+    const r = this.viewerEl.getBoundingClientRect();
+    this._restoreAnchor({ index: pos.index, nx: pos.nx, ny: pos.ny, clientX: r.left + r.width / 2, clientY: r.top + 20 });
+    this._onScroll();
+  }
+
+  /** Jump so a normalised rect on a page sits ~30% from the top of the view. */
+  scrollToRect(index, nrect, frac = 0.3) {
+    const p = this.pages[index];
+    if (!p) return;
+    const vr = this.viewerEl.getBoundingClientRect();
+    const pr = p.el.getBoundingClientRect();
+    const top = pr.top + nrect.y0 * pr.height;
+    this.viewerEl.scrollTop += top - vr.top - vr.height * frac;
+    const left = pr.left + nrect.x0 * pr.width, right = pr.left + nrect.x1 * pr.width;
+    if (left < vr.left || right > vr.right) this.viewerEl.scrollLeft += left - vr.left - 16;
+    this._onScroll();
+    this._scheduleRender();
+  }
+
   goToPage(index) {
     const p = this.pages[clamp(index, 0, this.pages.length - 1)];
     if (!p) return;

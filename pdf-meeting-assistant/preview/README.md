@@ -1,11 +1,12 @@
 # Standalone UX preview (testing only)
 
-`dist/meeting-assistant-preview.html` is ONE self-contained file (about 1.9 MB) with the real v1.1.0
+`dist/meeting-assistant-preview-v1.2.html` (v1.2) is ONE self-contained file (about 1.9 MB) with the real v1.1.0
 app code, PDF.js (running on the main thread, no worker file), CSS, Khmer fonts and icons inlined.
 
 - Real: Khmer UI, PDF upload and rendering, finger/pen drawing, circle / underline / vertical line,
   paragraph selection, zoom, scroll, answer panel, ពន្យល់បន្ថែម, undo, erase, settings.
-- Simulated: AI answers are generated locally from the selected text (`mock-ai.js`) and are labelled
+- Real in v1.2: background indexing, local keyword/phrase/question search, table of contents, result highlight, Back button, history.
+- Simulated: AI answers, AI search ranking (small built-in synonym list), document overview; AI reading of scanned pages is not available. Simulated AI answers are generated locally from the selected text (`mock-ai.js`) and are labelled
   "ចម្លើយសាកល្បង (SIMULATED)". There is no server, no password, and no Claude API. Nothing leaves the device.
 - Not included: sign-in, lock and spend limits (server features), offline install (no service worker).
 

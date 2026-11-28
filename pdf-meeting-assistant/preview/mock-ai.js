@@ -29,7 +29,36 @@ export async function getJson(url) {
   return {};
 }
 
-export async function postJson(url) {
+// ---- v1.2 simulated AI search / overview (labelled; never claims to be Claude)
+const SYN = [
+  ['ទោស', 'ទណ្ឌកម្ម', 'ពិន័យ', 'ល្មើស'],
+  ['របាយការណ៍', 'រាយការណ៍'],
+  ['កាលកំណត់', 'រយៈពេល', 'យឺតបំផុត', 'ថ្ងៃទី'],
+  ['សុវត្ថិភាព', 'ការការពារ', 'ពាក្យសម្ងាត់', 'លេចធ្លាយ', 'ទិន្នន័យ'],
+  ['រក្សាទុក', 'បំផ្លាញ', 'ឆ្នាំ'],
+  ['ហត្ថលេខា', 'ហត្ថលេខាឌីជីថល', 'ត្រា', 'តម្លៃគតិយុត្ត'],
+  ['អនុវត្ត', 'ទទួលបន្ទុក', 'ភារកិច្ច'],
+  ['វិសាលភាព', 'អនុវត្តចំពោះ'],
+];
+const strip = (s) => s.replace(/[\s?។៖.,]/g, '').replace(/^តើ/, '');
+function expand(query) {
+  const q = strip(query);
+  const terms = [];
+  for (const g of SYN) if (g.some((w) => q.includes(w))) terms.push(...g);
+  return { terms: [...new Set(terms)].slice(0, 10), intent: '(សាកល្បង) ស្វែងរកពាក្យពាក់ព័ន្ធ៖ ' + (terms.slice(0, 4).join(', ') || query) };
+}
+
+export async function postJson(url, body) {
+  await new Promise((r) => setTimeout(r, 450));
+  if (url.includes('search-expand')) return expand(body.query || '');
+  if (url.includes('search-rank')) {
+    const c = body.candidates || [];
+    return {
+      results: c.map((x, i) => ({ id: x.id, relevance: i < 2 ? 'high' : (i < 6 ? 'medium' : 'low'), why: '(សាកល្បង) ពាក្យដែលស្វែងរកមាននៅក្នុងកថាខណ្ឌនេះ' })),
+      answer: c.length ? `(ចម្លើយសាកល្បង — មិនមែនពី Claude) កថាខណ្ឌដែលទំនងជាពាក់ព័ន្ធបំផុតគឺ [${c[0].id}]${c[1] ? ` និង [${c[1].id}]` : ''}។` : '',
+    };
+  }
+  if (url.includes('transcribe')) throw new ApiError('preview_unavailable', 0);
   if (url.includes('login')) return { ok: true, csrf: 'preview' };
   if (url.includes('logout')) { SESSION.authenticated = true; return { ok: true }; }
   return { ok: true };
@@ -94,11 +123,24 @@ function simulate(p) {
   return out.join('\n');
 }
 
+function simulateOverview(p) {
+  const lines = (p.outline || '').split('\n');
+  const chapters = lines.filter((l) => /ជំពូក/.test(l)).slice(0, 4).map((l) => l.replace(/^\[ទំព័រ\s*([^\]]+)\]\s*/, '$&').slice(0, 90));
+  const arts = lines.filter((l) => /មាត្រា/.test(l)).length;
+  const out = ['**⚠️ សេចក្តីសង្ខេបសាកល្បង (SIMULATED)** — មិនមែនជាការវិភាគរបស់ Claude ទេ។', '', '### ទិដ្ឋភាពទូទៅ',
+    `ឯកសារ «${(p.title || '').slice(0, 80)}» មាន ${kh(p.pageCount)} ទំព័រ។ កម្មវិធីបានរកឃើញ ${kh(arts)} មាត្រា ក្នុងមាតិកា។`, '', '### ប្រធានបទសំខាន់ៗ'];
+  for (const c of chapters) out.push('- ' + c);
+  if (!chapters.length) out.push('- (រកមិនឃើញជំពូក)');
+  out.push('', '### បទប្បញ្ញត្តិសំខាន់ៗ', '- ក្នុងកម្មវិធីពិត Claude នឹងសង្ខេបកាតព្វកិច្ច កាលកំណត់ និងទោសប្បញ្ញត្តិ ដោយយោងលេខមាត្រា និងទំព័រ។', '', '### ដែនកំណត់',
+    `បានវិភាគ ${kh(p.analysedPages)}/${kh(p.pageCount)} ទំព័រ${p.skippedNote ? '។ មិនបានវិភាគ៖ ' + p.skippedNote : ''}${p.truncated ? '។ មាតិកាត្រូវបានកាត់ខ្លី។' : '។'}`);
+  return out.join('\n');
+}
+
 /** Same interface as the production askStream(): streams the simulated answer. */
-export function askStream(payload, h) {
+export function askStream(payload, h, url = 'api/ask.php') {
   let aborted = false;
   const timers = [];
-  const answer = simulate(payload);
+  const answer = url.includes('overview') ? simulateOverview(payload) : simulate(payload);
   const chunks = answer.match(/[\s\S]{1,14}/g) || [];
   const t0 = performance.now();
   let i = 0;

@@ -32,7 +32,7 @@ I could not log in to your GoDaddy account, so the checks above have **not** bee
 ## 2. Upload the package
 
 1. cPanel → **File Manager** → open your home folder `/home/<cpanel-user>/` (the folder that *contains* `public_html`, not `public_html` itself).
-2. Upload `pdf-meeting-assistant-v1.1.0.zip` and **Extract** it.
+2. Upload `pdf-meeting-assistant-v1.2.0.zip` and **Extract** it.
 3. Rename the extracted folder `pdf-meeting-assistant` to `meeting-assistant`, so you get:
    ```
    /home/<cpanel-user>/meeting-assistant/public    ← subdomain document root
@@ -64,6 +64,7 @@ I could not log in to your GoDaddy account, so the checks above have **not** bee
 | `claude-haiku-5-5` | $0.10 / $0.50 | Cheapest; expect weaker Khmer nuance |
 
 Estimated cost with Opus 5.5 (to be confirmed by the benchmark in step 6): roughly **US$0.03–0.05 per short answer**, **US$0.05–0.09 per ពន្យល់បន្ថែម**, and a little more for scanned pages because a page image is sent.
+v1.2 features (estimates, each shown in the app before anything is sent): **AI search** ≈ US$0.02–0.06 per search · **សេចក្តីសង្ខេបឯកសារ** ≈ US$0.10–0.20 · **AI reading of scanned pages** ≈ US$0.06 per page (a 60-page scanned document ≈ US$3.60). Local keyword search, the table of contents and navigation cost nothing. If you plan to use AI reading of long scanned documents, raise `daily_budget_usd` accordingly (the default is US$3).
 
 ## 4. Create the access password
 

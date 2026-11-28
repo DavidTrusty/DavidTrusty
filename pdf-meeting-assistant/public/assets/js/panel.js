@@ -65,13 +65,15 @@ export class Panel {
     const el = document.createElement('article');
     el.className = 'card current';
     el.dataset.id = sel.id;
-    const label = [`<b>${esc(t('page'))} ${num(sel.page + 1)}</b>`];
+    const label = sel.kind === 'overview'
+      ? [`<b>${esc(t('docOverview'))}</b>`]
+      : [`<b>${esc(t('page'))} ${num(sel.page + 1)}</b>`];
     if (sel.heading) label.push(esc(sel.heading.slice(0, 50)));
-    label.push(esc(t('gesture_' + sel.gesture)));
+    if (sel.kind !== 'overview') label.push(esc(t('gesture_' + sel.gesture)));
     el.innerHTML = `
       <div class="card-head">
         <div class="card-title">${label.join(' · ')}</div>
-        <button class="card-btn" data-a="show" type="button" aria-label="${esc(t('showOnPage'))}">${svg('i-target')}</button>
+        ${sel.kind === 'overview' ? '' : `<button class="card-btn" data-a="show" type="button" aria-label="${esc(t('showOnPage'))}">${svg('i-target')}</button>`}
         <button class="card-btn" data-a="remove" type="button" aria-label="${esc(t('remove'))}">${svg('i-close')}</button>
       </div>
       <p class="card-quote"></p>

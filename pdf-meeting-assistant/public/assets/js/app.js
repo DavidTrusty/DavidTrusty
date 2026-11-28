@@ -7,6 +7,8 @@ import { classifyGroup, selectFromGesture } from './gestures.js';
 import { buildTextModel, headingBefore } from './textmodel.js';
 import { askStream, postJson, getJson, setCsrf, ApiError } from './ai.js';
 import { Panel } from './panel.js';
+import { Indexer } from './indexer.js';
+import { Nav } from './nav.js';
 import { t, setLang, getLang, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,11 +47,14 @@ input.selectionsProvider = () => state.selections;
 
 const panel = new Panel($('cards'), $('panel-hint'), {
   onMore: (card) => requestAnswer(card, 'detail'),
-  onRetry: (card) => requestAnswer(card, card.retryPart || 'brief'),
+  onRetry: (card) => (card.sel.kind === 'overview' ? (removeSelection(card.id), nav.overview()) : requestAnswer(card, card.retryPart || 'brief')),
   onCancel: (card) => cancelCard(card),
   onShow: (card) => showSelection(card.id),
   onRemove: (card) => removeSelection(card.id),
 });
+
+// v1.2: background indexing + search / navigation drawer (created further below).
+let indexer = null, nav = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -192,6 +197,7 @@ function unlockUI() {
 }
 
 async function lockNow() {
+  if (nav && nav.busy) nav.busy.cancel();
   // Abort answers in progress: nothing more is sent while locked.
   for (const [id, r] of state.requests) { r.abort(); const c = panel.cards.get(id); if (c) panel.fail(c, c.part || 'brief', 'cancelled'); }
   state.requests.clear();
@@ -271,7 +277,7 @@ async function openFile(file) {
       $('loading-doc').hidden = true;
       updatePageIndicator();
       updateModeUI(true);
-      getModel(0); // warm up page 1 (title/context)
+      nav.onDocument(); // starts local indexing in the background
       return;
     } catch (err) {
       if (err && err.name === 'PasswordException') {
@@ -295,6 +301,7 @@ function clearDocument() {
   state.requests.clear();
   state.queued = null;
   input.cancelPending();
+  if (nav) nav.reset();
   viewer.close();
   state.models.clear();
   state.selections = [];
@@ -366,6 +373,7 @@ async function handleGesture({ page, strokes }) {
   };
   state.selections.forEach((s) => { s.current = false; });
   state.selections.push(selection);
+  nav.addPenPassage(selection);
   const pagesToRedraw = new Set(state.selections.map((s) => s.page));
   pagesToRedraw.forEach((i) => input.redrawPage(i));
 
@@ -550,6 +558,20 @@ function expandPanelIfCollapsed() {
   if (settings.collapsed) { settings.collapsed = false; store.set('collapsed', false); applySettingsUI(); }
 }
 
+// ------------------------------------------------------------------ search & navigation (v1.2)
+indexer = new Indexer(viewer, getModel);
+indexer.paused = () => !!input.stroke || viewer.pinching;
+nav = new Nav({
+  viewer, input, indexer, panel, dialog, postJson, askStream,
+  session: () => state.session,
+  locked: () => state.locked,
+  showSelection: (id) => showSelection(id),
+  registerRequest: (id, r) => { state.requests.set(id, r); updateBusy(); },
+  unregisterRequest: (id) => { state.requests.delete(id); updateBusy(); },
+  docTitle: () => (state.doc ? state.doc.title : ''),
+  expandPanel: () => expandPanelIfCollapsed(),
+});
+
 // ------------------------------------------------------------------ toolbar
 $('btn-upload').addEventListener('click', () => $('file-input').click());
 $('empty-upload').addEventListener('click', () => $('file-input').click());
@@ -586,6 +608,7 @@ $('btn-erase').addEventListener('click', () => {
   const pages = new Set(state.selections.map((s) => s.page));
   state.selections = [];
   pages.forEach((p) => input.redrawPage(p));
+  nav.clearHighlight();
   updateBusy();
 });
 $('btn-new').addEventListener('click', async () => {
@@ -630,7 +653,7 @@ $('btn-page').addEventListener('click', async () => {
   const r = await dialog({ title: t('goToPage'), html: `<p>1 – ${viewer.pageCount}</p>`, ok: t('go'), input: { type: 'number', inputMode: 'numeric', value: String(viewer.currentPage + 1) } });
   if (r.ok) {
     const v = parseInt(String(r.value).replace(/[០-៩]/g, (d) => '០១២៣៤៥៦៧៨៩'.indexOf(d)), 10);
-    if (v >= 1) viewer.goToPage(v - 1);
+    if (v >= 1) { nav.pushBack(); viewer.goToPage(v - 1); }
   }
 });
 
@@ -681,6 +704,11 @@ function updateUsage(u) {
   $('usage-note').textContent = t('usage', { d: f(u.day_cost), db: f(u.daily_budget), m: f(u.month_cost), mb: f(u.monthly_budget) });
 }
 $('btn-lock-now').addEventListener('click', () => lockNow());
+$('set-zoom').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-z]');
+  if (!b) return;
+  if (b.dataset.z === 'in') viewer.zoomBy(1.2); else if (b.dataset.z === 'out') viewer.zoomBy(1 / 1.2); else viewer.fit('width');
+});
 $('btn-logout').addEventListener('click', async () => {
   $('settings').hidden = true;
   clearDocument();
@@ -702,10 +730,11 @@ updateOnline();
 window.addEventListener('keydown', (e) => {
   if (state.locked || e.target.tagName === 'INPUT') return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('btn-undo').click(); }
-  if (e.key === 'Escape') input.cancelPending();
+  if (e.key === 'Escape') { input.cancelPending(); if (nav.isOpen) nav.close(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'f') { e.preventDefault(); nav.open('results'); }
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer };
 
 boot();

@@ -1,3 +1,42 @@
+# Testing report — v1.2.0 (adds search & navigation)
+
+## v1.2.0 summary (28 Nov 2026)
+
+v1.1.0 was backed up first (git tag `v1.1.0`, `dist/archive/pdf-meeting-assistant-v1.1.0.zip`, `dist/archive/meeting-assistant-preview-v1.1.0.html`).
+
+| Suite | Result |
+|---|---|
+| Unit tests (gestures + new document index, using the real PDF.js on the Khmer test PDFs) | **25/25** |
+| **New** search & navigation end-to-end, Android tablet (Chromium, Galaxy Tab S4) | **15/15** |
+| **New** search & navigation end-to-end, iPhone 15 (WebKit / Safari engine) | **15/15** |
+| Regression: Android tablet end-to-end (S Pen, palm rejection, gestures, lock, offline…) | **24/24** |
+| Regression: iPhone end-to-end (iPhone 15, iPhone SE 3rd gen) | **13/13** each |
+| Security (now incl. the 4 new AI endpoints: sign-in, CSRF, validation, budget) | **27/27** |
+| API smoke test | all pass |
+| v1.2 preview, opened as a local file on iPhone WebKit: original checks + new search checks | **14/14 + 8/8** |
+
+### What the new tests verify
+- **Indexing** starts automatically and does not block reading: the 101-page Khmer document was scrollable while indexing ran; indexing finished in **≈3.7 s** (tablet Chromium, including page rendering) and **≈1.4 s** (iPhone WebKit); **0.37 s** for the index itself in Node. Progress bar shown during indexing.
+- **Outline**: on the 2-page draft, all 5 chapters (with their titles) and all 10 articles, with correct pages; the national motto is excluded. On the 101-page document, **894 of 900** articles: every article heading present in the extracted text is in the outline (the 6 others sit exactly on the generated fixture's page breaks and are missing from the extracted text itself).
+- **Accuracy against an independent reader**: page numbers are compared with **pypdf**, not with the app's own index: "មាត្រា ៧៨០" → page 88 in both; chapter 20 → page 5 in both; tapping jumps there, the highlight is on screen, Back returns to the previous position.
+- **Search quality**: Khmer exact phrases regardless of spacing; Khmer/Arabic digits ("ថ្ងៃទី 31" finds "ថ្ងៃទី៣១"); article numbers do not match longer numbers (៧៨ ≠ ៧៨០); a natural-language Khmer question finds the 72-hour reporting rule locally, without any API call; with AI-expanded terms, "ពិន័យ" (fine) finds the article that says "ទណ្ឌកម្មវិន័យ".
+- **Privacy & cost guarantees** (checked on the requests actually sent): local search sends nothing; AI search asks for consent once per document; the expansion step sends only the query (< 600 characters); ranking sends ≤ 12 passages (≈ 3.8 k characters); an invented citation `[999]` from the model is removed; the overview sends a 21.7 k-character outline instead of the 10.7 MB PDF, after a consent dialog with a cost estimate; reopening a search from history makes no new API call; offline, AI search refuses politely while local search works.
+- **Scanned PDF**: pages reported as not searchable; AI reading asks for consent with a per-page cost; afterwards the page is searchable and results are labelled "អានដោយ AI". **Garbled-text PDF**: pages flagged as unreadable, never falsely searchable.
+- **AI Pen on a search result** produces the normal answer card; it appears in the history.
+- **Clearing**: a new document clears the index, results, history, highlight and Back stack.
+- **Real tap** on the empty-screen upload button opens the file picker. This found and fixed a bug: taps on buttons inside the document area were captured by the pen/scroll handler.
+
+### Honest limitations of v1.2
+1. **No real Claude calls were made** (still no API key in this environment). AI search, the overview and AI reading of scanned pages were verified only against the test mock: request contents, limits, consent and the citation filter. The quality of Claude's Khmer synonym expansion, ranking, overviews and scanned-page transcription, and the real costs, still need the live test on your server.
+2. **Local search is text matching, not true semantic understanding.** Natural-language questions work through word overlap; finding passages that use *different* terminology needs AI search.
+3. **Scanned or garbled pages are not searchable locally** until AI reading is used, which costs about US$0.06 per page with Opus 5.5 (estimate). Highlights on AI-read pages are approximate bands, because Claude estimates paragraph positions.
+4. **Outline detection** relies on Khmer heading words (ជំពូក, ផ្នែក, មាត្រា…) and layout. Documents numbered only "១. ២. ៣." without heading words, or with headings inside tables, may give a sparse outline. Centred subtitle lines can appear as headings.
+5. **Match highlights** are positioned proportionally within a line and padded by about one character. On Khmer text they can be off by a few characters; the line and passage are always correct.
+6. Test documents are generated drafts, **not real ministry PDFs**. Please try your father's real documents in the preview.
+7. In the **preview**, AI search uses a small built-in synonym list (clearly labelled simulated), and AI reading of scanned pages is unavailable.
+
+---
+
 # Testing report — v1.1.0 (adds iPhone / iOS Safari support)
 
 Test date: 28 Nov 2026. Environment: Linux build container, PHP 8.3.6, Chromium (Playwright) emulating a **Samsung Galaxy Tab S4** (landscape 1280×800 at 2× and portrait), Node 22.

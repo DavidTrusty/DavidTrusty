@@ -45,7 +45,7 @@ export async function getJson(url) {
  * @param {{onDelta:(t:string)=>void, onDone:(meta)=>void, onError:(err:ApiError)=>void, onNotice?:(n)=>void}} h
  * @returns {{abort: () => void}}
  */
-export function askStream(payload, h) {
+export function askStream(payload, h, url = 'api/ask.php') {
   const ctrl = new AbortController();
   let aborted = false;
   let gotText = false;
@@ -58,7 +58,7 @@ export function askStream(payload, h) {
     const bumpStall = () => { clearTimeout(stallTimer); stallTimer = setTimeout(() => ctrl.abort('stall'), STALL_TIMEOUT_MS); };
     let finished = false;
     try {
-      const res = await fetch('api/ask.php', {
+      const res = await fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',

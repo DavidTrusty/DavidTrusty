@@ -36,6 +36,7 @@ export class InputController extends EventTarget {
     this.inertia = 0;
     this.pinch = null;
     this.selectionsProvider = () => [];
+    this.searchHighlight = null;   // {page, rectsN} from a tapped search result
 
     const el = this.el;
     el.addEventListener('pointerdown', (e) => this._down(e));
@@ -89,6 +90,8 @@ export class InputController extends EventTarget {
   }
 
   _down(e) {
+    // Buttons inside the document area (Back, the empty-screen upload button) get their tap.
+    if (e.target && e.target.closest && e.target.closest('button, a, input, label, .empty-card')) return;
     this._stopInertia();
     if (e.pointerType === 'pen') { this.penSeen = true; this.lastPenTime = performance.now(); }
     if (this.stroke) {
@@ -304,6 +307,18 @@ export class InputController extends EventTarget {
       }
       this._strokeStyle(ctx, W, true);
       for (const st of s.strokes) this._path(ctx, st.pts, W, H);
+    }
+    // Search result highlight (blue), separate from AI-pen selections (yellow).
+    const sh = this.searchHighlight;
+    if (sh && sh.page === index) {
+      ctx.fillStyle = 'rgba(45, 81, 150, 0.16)';
+      ctx.strokeStyle = 'rgba(45, 81, 150, 0.75)';
+      ctx.lineWidth = Math.max(1.5, W / 450);
+      for (const r of sh.rectsN) {
+        const x = r.x0 * W, y = r.y0 * H, w = (r.x1 - r.x0) * W, h = (r.y1 - r.y0) * H;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+      }
     }
     // Strokes still waiting for the completion interval.
     this._strokeStyle(ctx, W, false);

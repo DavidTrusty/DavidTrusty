@@ -30,10 +30,12 @@ function body(repeat = 1) {
   let html = `<div class="head">ព្រះរាជាណាចក្រកម្ពុជា<br>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
   <h1>សេចក្តីព្រាងអនុក្រឹត្យ<br>ស្តីពី ការគ្រប់គ្រងឯកសាររដ្ឋបាលអេឡិចត្រូនិក</h1>
   <p class="note">(ឯកសារសាកល្បងសម្រាប់តេស្តកម្មវិធី — មិនមែនជាឯកសារផ្លូវការ)</p>`;
+  const kh = (n) => String(n).replace(/[0-9]/g, (d) => '០១២៣៤៥៦៧៨៩'[+d]);
+  let art = 0, chap = 0;
   for (let r = 0; r < repeat; r++) {
     for (const [h, t] of articles) {
-      if (h.startsWith('ជំពូក')) html += `<h2>${h}<br>${t}</h2>`;
-      else html += `<p><b>${r ? h.replace('.-', `(${r + 1}).-`) : h}</b> ${t}</p>`;
+      if (h.startsWith('ជំពូក')) html += `<h2>ជំពូកទី ${kh(++chap)}<br>${t}</h2>`;
+      else html += `<p><b>មាត្រា ${kh(++art)}.-</b> ${t}</p>`;
     }
   }
   return html;
@@ -55,38 +57,42 @@ const make = async (file, repeat) => {
 };
 await make('khmer-draft-subdecree.pdf', 1);
 await make('khmer-long.pdf', 90);
-// Scanned version: screenshot each A4 page of the text layout, slightly rotated & noisy, then image-only PDF via Python.
-await page.setViewportSize({ width: 794, height: 1123 });
-await page.setContent(`<html><head><meta charset="utf-8"><style>${css} body{padding:80px 76px 80px 90px}</style></head><body>${body(1)}</body></html>`);
-await page.evaluate(() => document.fonts.ready);
-const total = await page.evaluate(() => document.documentElement.scrollHeight);
-// Line geometry of the rendered text (used to build a correct invisible text layer).
-const lines = await page.evaluate(() => {
-  const out = [];
-  for (const el of document.querySelectorAll('.head, h1, h2, p')) {
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let cur = null;
-    while (w.nextNode()) {
-      const node = w.currentNode;
-      for (let i = 0; i < node.length; i++) {
-        const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 1);
-        const rc = r.getClientRects()[0];
-        if (!rc) continue;
-        const y0 = rc.top + scrollY, y1 = rc.bottom + scrollY;
-        if (!cur || y0 > cur.y1 - 4) { cur = { x0: rc.left, x1: rc.right, y0, y1, text: '' }; out.push(cur); }
-        cur.text += node.data[i];
-        cur.x0 = Math.min(cur.x0, rc.left); cur.x1 = Math.max(cur.x1, rc.right);
-        cur.y0 = Math.min(cur.y0, y0); cur.y1 = Math.max(cur.y1, y1);
+// Scanned / text-layer versions: screenshot each A4 page of the text layout and record line geometry.
+async function shots(prefix, repeat) {
+  await page.setViewportSize({ width: 794, height: 1123 });
+  await page.setContent(`<html><head><meta charset="utf-8"><style>${css} body{padding:80px 76px 80px 90px}</style></head><body>${body(repeat)}</body></html>`);
+  await page.evaluate(() => document.fonts.ready);
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  const lines = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('.head, h1, h2, p')) {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let cur = null;
+      while (w.nextNode()) {
+        const node = w.currentNode;
+        for (let i = 0; i < node.length; i++) {
+          const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 1);
+          const rc = r.getClientRects()[0];
+          if (!rc) continue;
+          const y0 = rc.top + scrollY, y1 = rc.bottom + scrollY;
+          const combining = /[\u17B4-\u17D3\u17DD]/.test(node.data[i]);
+        if (!cur || (y0 > cur.y1 - 4 && !combining)) { cur = { x0: rc.left, x1: rc.right, y0, y1, text: '' }; out.push(cur); }
+          cur.text += node.data[i];
+          cur.x0 = Math.min(cur.x0, rc.left); cur.x1 = Math.max(cur.x1, rc.right);
+          cur.y0 = Math.min(cur.y0, y0); cur.y1 = Math.max(cur.y1, y1);
+        }
       }
     }
+    return out.filter((l) => l.text.trim());
+  });
+  fs.writeFileSync(path.join(out, `${prefix}-lines.json`), JSON.stringify(lines));
+  let i = 0;
+  for (let y = 0; y < total; y += 1123) {
+    await page.evaluate((yy) => window.scrollTo(0, yy), y);
+    await page.screenshot({ path: path.join(out, `${prefix}-${i++}.png`), clip: { x: 0, y: 0, width: 794, height: 1123 } });
   }
-  return out.filter((l) => l.text.trim());
-});
-fs.writeFileSync(path.join(out, 'scan-lines.json'), JSON.stringify(lines));
-let i = 0;
-for (let y = 0; y < total; y += 1123) {
-  await page.evaluate((yy) => window.scrollTo(0, yy), y);
-  await page.screenshot({ path: path.join(out, `scan-${i++}.png`), clip: { x: 0, y: 0, width: 794, height: 1123 }, scale: 'device' });
+  console.log(prefix, 'pages:', i);
 }
+await shots('scan', 1);
+if (process.argv.includes('--long')) await shots('long', 90);
 await browser.close();
-console.log('pages scanned:', i);

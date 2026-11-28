@@ -12,6 +12,7 @@ No typing, no Send button, no microphone, and the Claude app doesn't need to be 
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | GoDaddy/cPanel installation, API key configuration, hosting checks, alternatives |
 | [docs/TESTING-REPORT.md](docs/TESTING-REPORT.md) | What was tested, results, measured numbers, and what still needs your tablet and API key |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [docs/IPHONE-TEST-GUIDE.md](docs/IPHONE-TEST-GUIDE.md) | Deploy a separate preview subdomain and test on iPhone (Safari, Add to Home Screen, finger drawing) |
 | [docs/screenshots/](docs/screenshots/) | Screenshots from the automated tablet and iPhone tests |
 
@@ -42,6 +43,12 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **iOS Safari:** page pinch-zoom blocked (the PDF zooms, not the UI), notch and home-indicator safe areas, compact phone toolbar, tighter canvas-memory limits on iOS, Apple home-screen icon, splash screens and an "Add to Home Screen" hint.
 - Khmer text that extracts badly (common with Khmer PDFs: legacy Limon fonts, missing ToUnicode maps, scans) is detected automatically. The app then sends the image of the marked region plus the whole page image, and Claude reads the Khmer directly from the image. It does not rely on OCR.
 
+### Search & navigation (v1.2)
+- **Automatic local index** while you read: outline (ជំពូក / ផ្នែក / មាត្រា …), searchable paragraphs, progress bar.
+- **Search drawer** (magnifier in the toolbar): **ពាក្យគន្លឹះ · ក្នុងឧបករណ៍** (on-device keyword/phrase/question search, never uses the network) or **ស្វែងរកដោយ AI · Claude** (consent first; only the query plus ≤ 12 short passages are sent; Claude cannot invent page/article numbers).
+- **មាតិកា** (auto table of contents), **ប្រវត្តិ** (session history), **Back** button, blue result highlight, AI Pen on any result.
+- **សេចក្តីសង្ខេបឯកសារ** (consent + cost estimate; capped outline only; states its limitations) and optional **AI reading of scanned pages** to make them searchable.
+
 ### Claude integration
 - Official Anthropic PHP SDK (`anthropic-ai/sdk`), streaming, model **`claude-opus-5-5`** with adaptive thinking at `low` effort for quick answers (`medium` for ពន្យល់បន្ថែម). The model is set in `app/config.php`; Sonnet 5.5 and Haiku 5.5 are cheaper options.
 - Server-side refusal fallback (`fallbacks: "default"`, beta) is enabled. If the main model declines, Anthropic retries on a recommended fallback model. You can switch it off with `use_fallbacks => false`.
@@ -56,7 +63,7 @@ app/               → private PHP code, config, Composer vendor (keep OUTSIDE t
 storage/           → runtime data: password hash, counters, metadata logs (outside web root)
 tests/             → unit, end-to-end (Playwright), API and security tests + fixtures
 docs/              → installation guide, testing report, screenshots
-build-package.sh   → builds dist/pdf-meeting-assistant-v1.1.0.zip
+build-package.sh   → builds dist/pdf-meeting-assistant-v1.2.0.zip
 ```
 
 ## Developer commands
@@ -66,6 +73,8 @@ node --test tests/unit/*.test.mjs     # gesture/selection unit tests
 tests/run-local.sh                    # local server + MOCK Claude API (test only)
 node tests/e2e.cjs                    # Android tablet end-to-end tests (Playwright/Chromium)
 PLAYWRIGHT_BROWSERS_PATH=<dir> node tests/e2e-iphone.cjs   # iPhone tests on WebKit (Safari engine)
+node tests/make-fixtures.mjs --long && python3 tests/make-fixtures.py   # long Khmer test PDF (needs fonttools)
+node tests/e2e-search.cjs              # v1.2 search & navigation (add ENGINE=webkit DEVICE="iPhone 15" for iPhone)
 PW=meeting-pass-2026 tests/api-smoke.sh
 tests/security.sh
 php app/bin/benchmark.php             # LIVE Claude API benchmark (needs a real key)
