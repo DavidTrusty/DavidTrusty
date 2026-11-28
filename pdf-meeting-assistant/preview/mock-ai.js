@@ -1,0 +1,116 @@
+// PREVIEW ONLY — replaces public/assets/js/ai.js in the standalone preview.
+// No network: there is no server and no Claude API. Answers are SIMULATED
+// locally from the selected text, so the selection accuracy and the full user
+// experience can be tried. Never used by the production application.
+
+export class ApiError extends Error {
+  constructor(code, status, extra) { super(code); this.code = code; this.status = status; this.extra = extra || {}; }
+}
+
+let csrf = 'preview';
+export function setCsrf(token) { csrf = token || csrf; }
+export function getCsrf() { return csrf; }
+
+const SESSION = {
+  authenticated: true,
+  csrf: 'preview',
+  setupRequired: false,
+  apiConfigured: true,
+  lockAfterMinutes: 10,
+  wipeLockedAfterMinutes: 60,
+  sessionIdleMinutes: 30,
+  maxPdfMb: 150,
+  version: '1.1.0-preview',
+  usage: { day_cost: 0, month_cost: 0, day_requests: 0, daily_budget: 0, monthly_budget: 0 },
+};
+
+export async function getJson(url) {
+  if (url.includes('session')) return { ...SESSION };
+  return {};
+}
+
+export async function postJson(url) {
+  if (url.includes('login')) return { ok: true, csrf: 'preview' };
+  if (url.includes('logout')) { SESSION.authenticated = true; return { ok: true }; }
+  return { ok: true };
+}
+
+const GESTURE_KM = { circle: 'គូសរង្វង់', underline: 'គូសបន្ទាត់ពីក្រោម', vertical: 'គូសបន្ទាត់បញ្ឈរ', area: 'គូសតំបន់' };
+const KH = '០១២៣៤៥៦៧៨៩';
+const kh = (n) => String(n).replace(/[0-9]/g, (d) => KH[+d]);
+
+function clip(s, n) {
+  s = s.replace(/\s+/g, ' ').trim();
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > n * 0.6 ? cut.slice(0, sp) : cut) + '…';
+}
+
+/** Build a clearly-labelled simulated answer from the real selected text. */
+function simulate(p) {
+  const text = (p.selectedText || '').trim();
+  const g = GESTURE_KM[p.gesture] || 'គូសចំណាំ';
+  const heading = (p.context && p.context.heading) || '';
+  const out = [];
+  out.push('**⚠️ ចម្លើយសាកល្បង (SIMULATED)** — មិនមែនជាការវិភាគរបស់ Claude ទេ។');
+  out.push('');
+  if (!text) {
+    out.push('### សេចក្តីសង្ខេប');
+    out.push(`អ្នកបាន${g}លើទំព័រ ${kh(p.page)}។ ទំព័រនេះជាឯកសារស្កេន ឬអត្ថបទទាញយកមិនបាន ដូច្នេះកម្មវិធីបានផ្ញើរូបភាពនៃតំបន់នោះ (${kh((p.images || []).length)} រូបភាព)។`);
+    out.push('');
+    out.push('### អត្ថន័យ');
+    out.push('នៅក្នុងកម្មវិធីពិត Claude នឹងអានអក្សរខ្មែរដោយផ្ទាល់ពីរូបភាព ហើយសង្ខេប និងពន្យល់ខ្លឹមសារ។');
+  } else {
+    const article = (text.match(/^(មាត្រា|ជំពូក|ផ្នែក)\s*[០-៩0-9]+/) || [])[0] || (heading.match(/(មាត្រា|ជំពូក)\s*[០-៩0-9]+/) || [])[0] || '';
+    out.push('### សេចក្តីសង្ខេប');
+    out.push(`អ្នកបាន${g}អត្ថបទប្រមាណ ${kh(text.length)} តួអក្សរ${article ? ` ក្នុង${article}` : ''}។ ផ្នែកនេះចាប់ផ្តើមដោយ៖ «${clip(text, 90)}»`);
+    out.push('');
+    out.push('### អត្ថន័យ');
+    const pts = [];
+    if (/ត្រូវ/.test(text)) pts.push('មានកាតព្វកិច្ច (ពាក្យ «ត្រូវ») ដែលស្ថាប័ន ឬមន្ត្រីពាក់ព័ន្ធត្រូវអនុវត្ត។');
+    if (/អាច/.test(text)) pts.push('មានលទ្ធភាព ឬសិទ្ធិ (ពាក្យ «អាច»)។');
+    const date = text.match(/ថ្ងៃទី\s*[០-៩0-9]+[^។,]{0,25}/);
+    if (date) pts.push(`មានកាលកំណត់៖ ${clip(date[0], 40)}។`);
+    const dur = text.match(/[០-៩0-9]+\s*\([^)]{1,20}\)\s*(ឆ្នាំ|ខែ|ថ្ងៃ|ម៉ោង)/);
+    if (dur) pts.push(`មានរយៈពេលកំណត់៖ ${dur[0]}។`);
+    if (/ទណ្ឌកម្ម|ពិន័យ|ទោស/.test(text)) pts.push('មានការដាក់ទណ្ឌកម្ម ឬទោសចំពោះការល្មើស។');
+    if (!pts.length) pts.push('កម្មវិធីពិតនឹងពន្យល់ថា ផ្នែកនេះមានន័យយ៉ាងណាក្នុងការអនុវត្តជាក់ស្តែង។');
+    for (const x of pts.slice(0, 3)) out.push('- ' + x);
+  }
+  if (p.mode === 'detail') {
+    out.push('');
+    out.push('### ចំណុចសំខាន់ៗ');
+    out.push(`- ប្រភេទការគូស៖ ${g}`);
+    out.push(`- ចំនួនរូបភាពដែលនឹងផ្ញើទៅ Claude៖ ${kh((p.images || []).length)}`);
+    out.push(`- អត្ថបទមុន/ក្រោយ (បរិបទ)៖ ${kh(((p.context && p.context.before) || '').length)} / ${kh(((p.context && p.context.after) || '').length)} តួអក្សរ`);
+    out.push('');
+    out.push('### ផលប៉ះពាល់ និងការអនុវត្ត');
+    out.push('ក្នុងកម្មវិធីពិត ផ្នែកនេះនឹងពន្យល់លម្អិតអំពីការអនុវត្ត និងស្ថាប័នទទួលបន្ទុក ដោយផ្អែកលើឯកសារ។');
+  }
+  out.push('');
+  out.push(`**ប្រភព៖** ទំព័រ ${kh(p.page)}${heading ? ' · ' + clip(heading, 40) : ''}`);
+  out.push('**ចំណាំ៖** នេះជាការបង្ហាញសាកល្បងប៉ុណ្ណោះ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។');
+  return out.join('\n');
+}
+
+/** Same interface as the production askStream(): streams the simulated answer. */
+export function askStream(payload, h) {
+  let aborted = false;
+  const timers = [];
+  const answer = simulate(payload);
+  const chunks = answer.match(/[\s\S]{1,14}/g) || [];
+  const t0 = performance.now();
+  let i = 0;
+  const tick = () => {
+    if (aborted) return;
+    if (i < chunks.length) {
+      h.onDelta(chunks[i++]);
+      timers.push(setTimeout(tick, 28));
+    } else {
+      h.onDone({ stopReason: 'end_turn', ms: Math.round(performance.now() - t0), model: 'simulated' });
+    }
+  };
+  timers.push(setTimeout(tick, payload.mode === 'detail' ? 900 : 700));
+  return { abort() { aborted = true; timers.forEach(clearTimeout); } };
+}

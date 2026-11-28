@@ -1,0 +1,72 @@
+// Builds preview/dist/meeting-assistant-preview.html — one self-contained file
+// (app code, PDF.js incl. worker, CSS, Khmer fonts, icons) for UX testing with
+// SIMULATED answers. Does not modify the production app in public/.
+//
+// Usage:  node preview/build-preview.mjs   (needs php and the esbuild npm package)
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const root = path.resolve(here, '..');
+const pub = path.join(root, 'public');
+const require = createRequire(process.env.ESBUILD_FROM || import.meta.url);
+const esbuild = require('esbuild');
+
+// 1) Bundle the real app with the simulated API layer swapped in.
+const mockAi = path.join(here, 'mock-ai.js');
+const result = await esbuild.build({
+  entryPoints: [path.join(here, 'preview-entry.js')],
+  bundle: true,
+  format: 'esm',
+  target: ['safari15', 'chrome100'],
+  minify: true,
+  write: false,
+  legalComments: 'none',
+  charset: 'ascii',      // keep non-ASCII escaped (e.g. \uFFFD stays an escape)
+  logLevel: 'warning',
+  plugins: [{
+    name: 'preview-mock-ai',
+    setup(b) {
+      b.onResolve({ filter: /^\.\/ai\.js$/ }, (a) => (a.importer.includes(path.join('public', 'assets', 'js')) ? { path: mockAi } : undefined));
+    },
+  }],
+});
+let js = result.outputFiles[0].text.replace(/\uFFFD/g, '\\ufffd').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+
+// 2) Render the real HTML shell from index.php.
+let html = execFileSync('php', [path.join(pub, 'index.php')], {
+  env: { ...process.env, APP_ENV: 'test', APP_TEST_CONFIG: JSON.stringify({ force_https: false, storage_dir: '/tmp/mas-preview-build' }) },
+  cwd: pub,
+}).toString();
+
+// 3) Inline CSS with fonts as data URIs.
+let css = fs.readFileSync(path.join(pub, 'assets/css/app.css'), 'utf8');
+css = css.replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'assets/fonts', f)).toString('base64')})`);
+css += `
+/* preview-only */
+.preview-ribbon { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--tb-h) + env(safe-area-inset-top, 0px) + 8px); z-index: 80; background: #b3261e; color: #fff; font-size: 11px; line-height: 18px; padding: 0 10px; border-radius: 9px; pointer-events: none; opacity: .9; }
+.preview-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(10,20,40,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.preview-card { background: #fff; color: #1a2333; border-radius: 18px; padding: 22px; max-width: 460px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.preview-card h2 { margin: 0 0 8px; color: #14284b; font-size: 20px; }
+.preview-card p { margin: 0 0 10px; font-size: 15px; }
+.preview-card .en { color: #5f6b7e; font-size: 13px; }
+.preview-card button { width: 100%; margin-top: 6px; }`;
+
+const iconSvg = fs.readFileSync(path.join(pub, 'assets/icons/icon.svg'));
+const touchIcon = fs.readFileSync(path.join(pub, 'assets/icons/apple-touch-icon.png')).toString('base64');
+
+html = html
+  .replace(/<link rel="manifest"[^>]*>\n?/, '')
+  .replace(/<link rel="apple-touch-startup-image"[^>]*>\n?/g, '')
+  .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="data:image/svg+xml;base64,${iconSvg.toString('base64')}">`)
+  .replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="data:image/png;base64,${touchIcon}">`)
+  .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង</title>')
+  .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
+  .replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
+
+fs.mkdirSync(path.join(here, 'dist'), { recursive: true });
+const out = path.join(here, 'dist', 'meeting-assistant-preview.html');
+fs.writeFileSync(out, html);
+console.log(`${out}  ${(fs.statSync(out).size / 1048576).toFixed(2)} MB`);
