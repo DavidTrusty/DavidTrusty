@@ -62,6 +62,8 @@ html = html
   .replace(/<link rel="apple-touch-startup-image"[^>]*>\n?/g, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="data:image/svg+xml;base64,${iconSvg.toString('base64')}">`)
   .replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="data:image/png;base64,${touchIcon}">`)
+  // If JavaScript is not running (e.g. iPhone Files / Quick Look), the static sign-in screen explains why.
+  .replace(/<p class="lock-sub" id="lock-sub"[^>]*>[^<]*<\/p>/, '<p class="lock-sub" id="lock-sub">កំណែសាកល្បង៖ មិនត្រូវការពាក្យសម្ងាត់ទេ។ បើអ្នកឃើញអេក្រង់នេះ ហើយវាមិនបន្ត មានន័យថាកម្មវិធីមិនដំណើរការទេ — សូមបើកតំណក្នុង Safari។<br><small>Preview: no password needed. If this screen does not continue, the app is not running here (e.g. iPhone Files viewer). Open the link in Safari instead. If the app locks later, any text unlocks it.</small></p>')
   .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង</title>')
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
   .replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
