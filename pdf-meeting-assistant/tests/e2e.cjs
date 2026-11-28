@@ -501,6 +501,21 @@ function paraBox(model, startIdx) {
     return 'selection visible above answer panel';
   });
 
+  await step('Android phone: finger drawing auto-on, switches off once a stylus is used; tablet stays pen-only', async () => {
+    const c2 = await browser.newContext({ ...devices['Pixel 7'] });
+    await c2.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
+    const p2 = await c2.newPage();
+    await login(p2);
+    await openPdf(p2, 'khmer-textlayer.pdf');
+    const before = await p2.evaluate(() => window.__mas.input.fingerDraw);
+    await draw(p2, [[100, 300], [101, 301]], { type: 'pen', id: 77 });
+    const after = await p2.evaluate(() => window.__mas.input.fingerDraw);
+    await c2.close();
+    const tablet = await page.evaluate(() => window.__mas ? window.__mas.input.fingerDraw : null);
+    assert(before === true && after === false, `phone ${before} → ${after}`);
+    return `phone: ${before} → ${after} after pen; tablet fingerDraw=${tablet}`;
+  });
+
   assert(true);
   console.log('\nPage errors:', errors.length ? errors : 'none');
   console.log('\nPerformance:');

@@ -5,13 +5,25 @@ const COMPLETE_DELAY_MS = 650;    // wait after pen-up for more strokes
 const PALM_GRACE_MS = 600;        // ignore touches this long after pen activity
 const PALM_MAX_CONTACT = 38;      // CSS px; bigger touch contacts are palms
 
+export function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+/** Phone-sized touch device (iPhone / Android phone), not a tablet. */
+export function detectPhone() {
+  if (/iPhone|iPod/.test(navigator.userAgent)) return true;
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  return !!coarse && Math.min(screen.width, screen.height) < 600;
+}
+
 export class InputController extends EventTarget {
   constructor(viewer) {
     super();
     this.viewer = viewer;
     this.el = viewer.viewerEl;
     this.mode = 'pen';            // 'pen' | 'scroll'
-    this.fingerDraw = false;
+    this.fingerSetting = 'auto';  // 'auto' | 'on' | 'off'
+    this.isPhone = detectPhone();
     this.enabled = true;
     this.touches = new Map();     // pointerId -> {x,y,t}
     this.stroke = null;           // active stroke {page, pts:[{nx,ny}], pointerId}
@@ -35,11 +47,24 @@ export class InputController extends EventTarget {
     // Belt and braces: stop the browser from scrolling/zooming natively while drawing.
     el.addEventListener('touchstart', (e) => { if (this.stroke || e.touches.length > 1) e.preventDefault(); }, { passive: false });
     el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    // iOS Safari ignores user-scalable=no; stop its native page pinch-zoom.
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
     el.addEventListener('wheel', (e) => {
       if (e.ctrlKey) { e.preventDefault(); this.viewer.zoomBy(Math.exp(-e.deltaY / 300), e.clientX, e.clientY); }
     }, { passive: false });
     viewer.addEventListener('layout', () => this.redrawAll());
     viewer.addEventListener('rendered', (e) => this.redrawPage(e.detail.index));
+  }
+
+  /**
+   * Finger drawing in AI Pen mode. 'auto' enables it on phones (iPhone,
+   * Android phones) until a stylus is used; tablets keep the original
+   * behaviour (pen draws, fingers navigate).
+   */
+  get fingerDraw() {
+    if (this.fingerSetting === 'on') return true;
+    if (this.fingerSetting === 'off') return false;
+    return this.isPhone && !this.penSeen;
   }
 
   setMode(mode) { this.mode = mode; this.el.classList.toggle('mode-pen', mode === 'pen'); }
@@ -49,7 +74,11 @@ export class InputController extends EventTarget {
     if (this.mode !== 'pen' || !this.enabled || !this.viewer.pages.length) return false;
     if (e.pointerType === 'pen') return true;
     if (e.pointerType === 'mouse') return e.button === 0;
-    if (e.pointerType === 'touch') return this.fingerDraw && this.touches.size === 0 && !this._looksLikePalm(e);
+    if (e.pointerType === 'touch') {
+      if (!this.fingerDraw || this.touches.size !== 0) return false;
+      // Phones have no palm on the screen; fingers report large contact sizes on iOS.
+      return this.isPhone ? performance.now() - this.lastPenTime > PALM_GRACE_MS : !this._looksLikePalm(e);
+    }
     return false;
   }
 
@@ -65,7 +94,10 @@ export class InputController extends EventTarget {
     if (this.stroke) {
       // A second finger while finger-drawing → it was a pan/pinch, not a stroke.
       if (e.pointerType === 'touch' && this.stroke.pointerType === 'touch') {
+        // Keep the first finger as a navigation pointer so the pair becomes a pinch/pan.
+        const first = this.stroke;
         this._discardStroke();
+        this.touches.set(first.pointerId, { x: first.lastX, y: first.lastY });
       } else {
         return;
       }
@@ -79,12 +111,12 @@ export class InputController extends EventTarget {
       if (this.pending.length && hit.index !== this.pendingPage) this._flush();
       clearTimeout(this.timer);
       try { this.el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-      this.stroke = { page: hit.index, pts: [{ nx: hit.nx, ny: hit.ny }], pointerId: e.pointerId, pointerType: e.pointerType };
+      this.stroke = { page: hit.index, pts: [{ nx: hit.nx, ny: hit.ny }], pointerId: e.pointerId, pointerType: e.pointerType, lastX: e.clientX, lastY: e.clientY, t0: performance.now() };
       this.dispatchEvent(new CustomEvent('strokestart'));
       return;
     }
     // Navigation pointers.
-    if (e.pointerType === 'touch' && (this._looksLikePalm(e) && this.penSeen)) return; // palm rejection
+    if (e.pointerType === 'touch' && this.penSeen && this._looksLikePalm(e)) return; // palm rejection (stylus devices)
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { this.el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
@@ -105,6 +137,7 @@ export class InputController extends EventTarget {
       const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
       const page = this.viewer.pages[this.stroke.page];
       const r = page.el.getBoundingClientRect();
+      this.stroke.lastX = e.clientX; this.stroke.lastY = e.clientY;
       for (const ce of (evs.length ? evs : [e])) {
         this.stroke.pts.push({ nx: (ce.clientX - r.left) / r.width, ny: (ce.clientY - r.top) / r.height });
       }
@@ -208,7 +241,7 @@ export class InputController extends EventTarget {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(page.el.clientWidth * dpr), h = Math.round(page.el.clientHeight * dpr);
     // Cap ink canvas memory at high zoom.
-    const cap = 6_000_000;
+    const cap = isIOS() ? 3_000_000 : 6_000_000;
     let k = 1;
     if (w * h > cap) k = Math.sqrt(cap / (w * h));
     const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));

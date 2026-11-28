@@ -2,7 +2,7 @@
 // gesture → selection → Claude answer pipeline, settings, offline handling.
 
 import { Viewer, pdfjsLib } from './viewer.js';
-import { InputController } from './input.js';
+import { InputController, isIOS } from './input.js';
 import { classifyGroup, selectFromGesture } from './gestures.js';
 import { buildTextModel, headingBefore } from './textmodel.js';
 import { askStream, postJson, getJson, setCsrf, ApiError } from './ai.js';
@@ -20,8 +20,8 @@ const settings = {
   lang: store.get('lang', 'km'),
   theme: store.get('theme', 'light'),
   size: store.get('size', 'm'),
-  finger: store.get('finger', 'off'),
-  panelW: store.get('panelW', 30),
+  finger: store.get('finger2', 'auto'),
+  panelW: store.get('panelW', null),   // default depends on device (see applySettingsUI)
   panelH: store.get('panelH', 38),
   collapsed: store.get('collapsed', false),
 };
@@ -87,10 +87,12 @@ function applySettingsUI() {
   applyTheme();
   const sizes = { m: '18px', l: '20px', xl: '23px' };
   document.documentElement.style.setProperty('--answer-size', sizes[settings.size] || '18px');
+  if (settings.panelW == null) settings.panelW = input.isPhone ? 38 : 30;
   document.documentElement.style.setProperty('--panel-w', settings.panelW + '%');
   document.documentElement.style.setProperty('--panel-h', settings.panelH + '%');
   $('workspace').classList.toggle('panel-collapsed', !!settings.collapsed);
-  input.fingerDraw = settings.finger === 'on';
+  input.fingerSetting = settings.finger;
+  document.documentElement.classList.toggle('is-phone', input.isPhone);
   for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger']]) {
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
   }
@@ -124,8 +126,14 @@ function dialog({ title, html = '', ok = t('ok'), cancel = t('cancel'), input: i
 }
 
 // ------------------------------------------------------------------ auth & lock
+function setupInstallHint() {
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  $('ios-install').hidden = !(isIOS() && !standalone);
+}
+
 async function boot() {
   applySettingsUI();
+  setupInstallHint();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => settings.theme === 'auto' && applyTheme());
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* optional */ });
@@ -555,7 +563,8 @@ function updateModeUI(flash) {
   $('btn-scroll').setAttribute('aria-pressed', String(!pen));
   input.setMode(input.mode);
   const pill = $('mode-pill');
-  pill.textContent = pen ? t('modePen') : t('modeScroll');
+  pill.textContent = pen ? (input.fingerDraw ? t('modePenFinger') : t('modePen')) : t('modeScroll');
+  $('empty-finger-hint').hidden = !input.fingerDraw;
   if (flash && state.doc) {
     pill.classList.add('show');
     clearTimeout(pill._t);
@@ -639,7 +648,8 @@ $('panel-toggle').addEventListener('click', () => { settings.collapsed = !settin
       document.documentElement.style.setProperty('--panel-h', settings.panelH + '%');
     } else {
       settings.panelW = Math.round(Math.max(20, Math.min(55, ((ws.right - e.clientX) / ws.width) * 100)));
-      document.documentElement.style.setProperty('--panel-w', settings.panelW + '%');
+      if (settings.panelW == null) settings.panelW = input.isPhone ? 38 : 30;
+  document.documentElement.style.setProperty('--panel-w', settings.panelW + '%');
     }
   });
   const end = () => { if (!drag) return; drag = null; store.set('panelW', settings.panelW); store.set('panelH', settings.panelH); };
@@ -662,7 +672,7 @@ for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-siz
     const b = e.target.closest('button[data-v]');
     if (!b) return;
     settings[key] = b.dataset.v;
-    store.set(key, settings[key]);
+    store.set(key === 'finger' ? 'finger2' : key, settings[key]);
     applySettingsUI();
   });
 }

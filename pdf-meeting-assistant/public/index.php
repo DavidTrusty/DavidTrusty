@@ -15,11 +15,17 @@ $v = rawurlencode(APP_VERSION);
 <meta name="theme-color" content="#14284b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ឯកសារ AI">
+<meta name="format-detection" content="telephone=no">
 <meta name="color-scheme" content="light dark">
 <title>ជំនួយការឯកសារ AI</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<?php foreach ([[1320, 2868, 3], [1290, 2796, 3], [1206, 2622, 3], [1179, 2556, 3], [1284, 2778, 3], [1170, 2532, 3], [1125, 2436, 3], [1242, 2688, 3], [828, 1792, 2], [750, 1334, 2]] as [$sw, $sh, $dpr]): ?>
+<link rel="apple-touch-startup-image" href="assets/icons/splash-<?= $sw ?>x<?= $sh ?>.png" media="(device-width: <?= $sw / $dpr ?>px) and (device-height: <?= $sh / $dpr ?>px) and (-webkit-device-pixel-ratio: <?= $dpr ?>) and (orientation: portrait)">
+<?php endforeach; ?>
 <link rel="stylesheet" href="assets/css/app.css?v=<?= $v ?>">
 <script type="module" src="assets/js/app.js?v=<?= $v ?>"></script>
 </head>
@@ -92,6 +98,8 @@ $v = rawurlencode(APP_VERSION);
           <h2 data-i18n="emptyTitle">បញ្ចូលឯកសារ PDF ដើម្បីចាប់ផ្តើម</h2>
           <p data-i18n="emptyHelp">បន្ទាប់មក ប្រើប៊ិចគូសរង្វង់ ឬគូសបន្ទាត់លើអត្ថបទ ដើម្បីទទួលបានសេចក្តីសង្ខេប និងអត្ថន័យ។</p>
           <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+          <p class="empty-note" id="empty-finger-hint" hidden data-i18n="fingerHint">គូសដោយម្រាមដៃមួយ · អូស ឬពង្រីកដោយម្រាមដៃពីរ</p>
+          <p class="empty-note ios-note" id="ios-install" hidden data-i18n="installIos">ដំឡើងលើ iPhone៖ ចុចប៊ូតុង ចែករំលែក (Share) រួចជ្រើស «Add to Home Screen»។</p>
         </div>
       </div>
       <div class="loading-doc" id="loading-doc" hidden><span class="spinner"></span><span data-i18n="openingDoc">កំពុងបើកឯកសារ…</span></div>
@@ -134,7 +142,7 @@ $v = rawurlencode(APP_VERSION);
     <div class="set-row"><span data-i18n="answerSize">ទំហំអក្សរចម្លើយ</span>
       <div class="seg" id="set-size"><button type="button" data-v="m">A</button><button type="button" data-v="l">A+</button><button type="button" data-v="xl">A++</button></div></div>
     <div class="set-row"><span><span data-i18n="fingerDraw">គូសដោយម្រាមដៃ</span><small data-i18n="fingerDrawHelp">ប្រើពេលគ្មានប៊ិច (អូសទំព័រដោយម្រាមដៃពីរ)</small></span>
-      <div class="seg" id="set-finger"><button type="button" data-v="off" data-i18n="off">បិទ</button><button type="button" data-v="on" data-i18n="on">បើក</button></div></div>
+      <div class="seg" id="set-finger"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="on" data-i18n="on">បើក</button><button type="button" data-v="off" data-i18n="off">បិទ</button></div></div>
     <div class="set-note" id="usage-note"></div>
     <div class="set-privacy">
       <h3 data-i18n="privacyTitle">ឯកជនភាព</h3>

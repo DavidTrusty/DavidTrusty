@@ -12,7 +12,8 @@ No typing, no Send button, no microphone, and the Claude app doesn't need to be 
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | GoDaddy/cPanel installation, API key configuration, hosting checks, alternatives |
 | [docs/TESTING-REPORT.md](docs/TESTING-REPORT.md) | What was tested, results, measured numbers, and what still needs your tablet and API key |
-| [docs/screenshots/](docs/screenshots/) | Screenshots from the automated tablet tests |
+| [docs/IPHONE-TEST-GUIDE.md](docs/IPHONE-TEST-GUIDE.md) | Deploy a separate preview subdomain and test on iPhone (Safari, Add to Home Screen, finger drawing) |
+| [docs/screenshots/](docs/screenshots/) | Screenshots from the automated tablet and iPhone tests |
 
 ## How it works
 
@@ -36,7 +37,9 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **Vertical line / bracket** beside text → every line in that vertical range, expanded to whole paragraphs.
 - Strokes drawn within **0.65 s** of each other count as one gesture. A tap is ignored.
 - Coordinates are stored in PDF page units, so zoom, scrolling, rotation and screen density don't affect accuracy.
-- **Pen draws, fingers navigate**: one finger scrolls (with inertia) and two fingers pinch-zoom. Palm contacts and touches right after pen activity are ignored. In **អូសទំព័រ** (Scroll) mode the pen scrolls too.
+- **Tablet with stylus: pen draws, fingers navigate.** One finger scrolls (with inertia) and two fingers pinch-zoom. Palm contacts and touches right after pen activity are ignored. In **អូសទំព័រ** (Scroll) mode the pen scrolls too.
+- **iPhone / phones: finger drawing.** In ប៊ិច AI mode one finger draws and two fingers scroll or zoom. In Scroll mode fingers navigate normally. This is automatic (Settings → គូសដោយម្រាមដៃ: Auto / On / Off) and turns itself off if a stylus is used, so the Android S Pen experience is unchanged.
+- **iOS Safari:** page pinch-zoom blocked (the PDF zooms, not the UI), notch and home-indicator safe areas, compact phone toolbar, tighter canvas-memory limits on iOS, Apple home-screen icon, splash screens and an "Add to Home Screen" hint.
 - Khmer text that extracts badly (common with Khmer PDFs: legacy Limon fonts, missing ToUnicode maps, scans) is detected automatically. The app then sends the image of the marked region plus the whole page image, and Claude reads the Khmer directly from the image. It does not rely on OCR.
 
 ### Claude integration
@@ -53,7 +56,7 @@ app/               → private PHP code, config, Composer vendor (keep OUTSIDE t
 storage/           → runtime data: password hash, counters, metadata logs (outside web root)
 tests/             → unit, end-to-end (Playwright), API and security tests + fixtures
 docs/              → installation guide, testing report, screenshots
-build-package.sh   → builds dist/pdf-meeting-assistant-v1.0.0.zip
+build-package.sh   → builds dist/pdf-meeting-assistant-v1.1.0.zip
 ```
 
 ## Developer commands
@@ -61,7 +64,8 @@ build-package.sh   → builds dist/pdf-meeting-assistant-v1.0.0.zip
 cd app && composer install            # PHP dependencies
 node --test tests/unit/*.test.mjs     # gesture/selection unit tests
 tests/run-local.sh                    # local server + MOCK Claude API (test only)
-node tests/e2e.cjs                    # tablet end-to-end tests (Playwright/Chromium)
+node tests/e2e.cjs                    # Android tablet end-to-end tests (Playwright/Chromium)
+PLAYWRIGHT_BROWSERS_PATH=<dir> node tests/e2e-iphone.cjs   # iPhone tests on WebKit (Safari engine)
 PW=meeting-pass-2026 tests/api-smoke.sh
 tests/security.sh
 php app/bin/benchmark.php             # LIVE Claude API benchmark (needs a real key)

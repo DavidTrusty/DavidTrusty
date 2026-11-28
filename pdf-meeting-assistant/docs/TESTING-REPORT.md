@@ -1,4 +1,4 @@
-# Testing report — v1.0.0
+# Testing report — v1.1.0 (adds iPhone / iOS Safari support)
 
 Test date: 28 Nov 2026. Environment: Linux build container, PHP 8.3.6, Chromium (Playwright) emulating a **Samsung Galaxy Tab S4** (landscape 1280×800 at 2× and portrait), Node 22.
 
@@ -9,6 +9,8 @@ This report separates what **was actually tested** from what **still needs your 
 | Area | Status |
 |---|---|
 | PDF reader, tablet layout, gestures, selection mapping | ✅ Tested (automated, emulated tablet) |
+| **iPhone / iOS Safari**: portrait, landscape, upload, finger gestures, PWA metadata | ✅ Tested on **WebKit (Safari engine)** with iPhone 15, iPhone SE (3rd gen) and iPhone 14 Pro Max profiles (§5) |
+| Real iPhone hardware + Add to Home Screen install | ⏳ Needs your iPhone and a deployed HTTPS subdomain (IPHONE-TEST-GUIDE.md) |
 | Backend security, limits, error handling, streaming relay | ✅ Tested (automated, against a **test-only mock** of the Claude API) |
 | Real Claude API: Khmer answer quality, real latency, real cost | ⏳ **Not yet run**: no API key was available in the build environment. Run `php app/bin/benchmark.php` after installation (INSTALL.md §6) |
 | Real Android tablet + S Pen (pressure, palm rejection on hardware, PWA install prompt) | ⏳ **Needs your device** (checklist below) |
@@ -33,7 +35,7 @@ This report separates what **was actually tested** from what **still needs your 
 | Scanned page (no text) → region of interest computed | PASS |
 | Khmer cluster integrity when slicing (no orphan vowels/coeng) | PASS |
 
-## 2. End-to-end tablet tests (`node tests/e2e.cjs`): 23/23 pass, 0 page errors
+## 2. End-to-end Android tablet tests (`node tests/e2e.cjs`): 24/24 pass, 0 page errors (re-run after the iPhone changes: S Pen, palm rejection and finger scrolling unchanged)
 
 Stylus input is simulated with real `PointerEvent`s of type `pen`, fingers with type `touch`. Requests reach the real PHP backend, which streams from a **mock** Claude endpoint (test only).
 
@@ -62,6 +64,7 @@ Stylus input is simulated with real `PointerEvent`s of type `pen`, fingers with 
 | Service worker caches only static files: no `/api/`, no PDFs | PASS | 22 static entries |
 | Sign out clears the document and ends the server session | PASS | |
 | **Portrait** layout: answer in the bottom panel, selection stays visible above it | PASS | |
+| Android **phone** (Pixel 7): finger drawing auto-on, switches off after a stylus is used; the tablet stays pen-only | PASS | v1.1 |
 
 Screenshots: `docs/screenshots/01…09` (sign-in, privacy notice, landscape answer, zoomed, scanned, offline, settings, dark, portrait).
 
@@ -85,12 +88,34 @@ Setup rejects a wrong setup key · enforces password length · creates the passw
 
 Reviewed in code (not automated): secure cookie (`__Host-` prefix, `Secure`, `SameSite=Strict`) when served over HTTPS; HSTS over HTTPS; session regeneration on login; idle (30 min) and absolute (12 h) server session expiry; password change invalidates all sessions; HTML from the model is escaped before Markdown rendering; document text is wrapped in tags the model is told to treat as data.
 
-## 5. Findings during testing (fixed or handled)
+## 5. iPhone tests on WebKit (`tests/e2e-iphone.cjs`): 13/13 pass on each device, 0 page errors
+
+Engine: Playwright WebKit build 2359 (Safari engine, Safari 26 user agent), device profiles **iPhone 15**, **iPhone SE (3rd gen)** (smallest current screen, 375 px) and **iPhone 14 Pro Max**, each in portrait and landscape. Fingers are simulated with `touch` PointerEvents. This is Safari's rendering and JavaScript engine running on Linux, **not a physical iPhone**, so touch hardware, iOS memory pressure and the real Add to Home Screen flow still need your phone.
+
+| Test | Result |
+|---|---|
+| Portrait sign-in fits; password field ≥16 px (prevents iOS auto-zoom) | PASS |
+| PWA: Apple meta tags, 180 px home-screen icon, 10 iPhone splash screens, manifest, service worker ready, "Add to Home Screen" hint shown in Safari | PASS |
+| Upload PDF through the file picker and render; toolbar fits without overflow (also at 375 px); finger drawing auto-enabled | PASS |
+| **Finger circle** in AI Pen mode → only Article 5 sent; Khmer answer streamed (both sections) | PASS |
+| **Finger underline** → only the underlined line | PASS |
+| **Finger vertical line** → whole paragraph | PASS |
+| Two-finger drag scrolls in AI Pen mode, no AI request | PASS |
+| Two-finger pinch zooms the document (the UI does not zoom) | PASS |
+| **Scroll mode**: one finger scrolls normally, no AI request | PASS |
+| Settings → finger drawing Off → fingers navigate again | PASS |
+| Scanned PDF → image fallback (region + page image rendered by WebKit canvas) | PASS |
+| 121-page PDF: opens in 0.46–0.63 s; only 3 canvases alive (2.0–4.2 MP in total) under the tighter iOS memory limits | PASS |
+| **Landscape**: document left, answer panel right (253–309 px), finger circle → answer | PASS |
+
+Screenshots: `docs/screenshots/iphone-01…06`. Fixed during these tests: the toolbar overflowed on 375–393 px wide iPhones (now compact), and the answer panel was too narrow in phone landscape (phones now default to a 38% panel).
+
+## 6. Findings during testing (fixed or handled)
 - **A. Khmer text extraction is often unreliable.** A Chromium-generated Khmer PDF extracts with `\x00` in place of subscript consonants and with reordered vowels (e.g. "េសចក" for "សេចក"). The quality detector flags this ("garbled"), and the app then sends images instead of trusting the text. This confirms that image-based reading is necessary for real ministry PDFs.
 - **B. Short pen strokes cut words.** An underline that started a little late selected "ត្រា ៦" instead of "មាត្រា ៦". Fixed: partial selections now snap to the nearest space (Khmer phrase boundary), and underlines covering at least 70% of a line select the whole line.
 - **C. Re-circling the same passage slightly differently** created a second request. Fixed with a fuzzy (character-bigram) duplicate check.
 
-## 6. Still to test with your device, key and hosting
+## 7. Still to test with your device, key and hosting
 
 **With the API key (≈5 minutes, about US$0.10–0.20):** `php app/bin/benchmark.php --out=storage/benchmark.md`
 - [ ] Khmer quality of សេចក្តីសង្ខេប / អត្ថន័យ (natural, correct terminology, no invented provisions)
@@ -107,6 +132,8 @@ Reviewed in code (not automated): secure cookie (`__Host-` prefix, `Secure`, `Sa
 - [ ] Wi-Fi off → offline banner → Wi-Fi on → answer arrives
 - [ ] Open a long document (100+ pages): scrolling smoothness, no browser reload from memory pressure
 - [ ] Answers stream word by word (if they appear all at once, see INSTALL.md §9; GoDaddy buffering)
+
+**On your iPhone:** the checklist in [IPHONE-TEST-GUIDE.md](IPHONE-TEST-GUIDE.md) §4.
 
 **On GoDaddy:** `php app/bin/check-env.php --api` (PHP version, extensions, storage, live API call).
 

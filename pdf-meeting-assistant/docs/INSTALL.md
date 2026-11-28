@@ -32,7 +32,7 @@ I could not log in to your GoDaddy account, so the checks above have **not** bee
 ## 2. Upload the package
 
 1. cPanel → **File Manager** → open your home folder `/home/<cpanel-user>/` (the folder that *contains* `public_html`, not `public_html` itself).
-2. Upload `pdf-meeting-assistant-v1.0.0.zip` and **Extract** it.
+2. Upload `pdf-meeting-assistant-v1.1.0.zip` and **Extract** it.
 3. Rename the extracted folder `pdf-meeting-assistant` to `meeting-assistant`, so you get:
    ```
    /home/<cpanel-user>/meeting-assistant/public    ← subdomain document root
@@ -93,6 +93,8 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 3. Chrome menu (⋮) → **Add to Home screen / Install app**.
 4. Launch it from the home-screen icon. It opens full screen like a native app, with a navy splash screen.
 5. Recommended Android settings: keep Chrome updated. For the S Pen, nothing special is needed: the pen draws in **ប៊ិច AI** mode and fingers scroll and zoom.
+
+**iPhone / iPad:** open the address in **Safari** → Share (□↑) → **Add to Home Screen**. On phones, one finger draws in ប៊ិច AI mode and two fingers scroll or zoom (Settings → គូសដោយម្រាមដៃ). See [IPHONE-TEST-GUIDE.md](IPHONE-TEST-GUIDE.md).
 
 **Daily use:** **បញ្ចូលឯកសារ** → pick the PDF (Files, Downloads, Drive, Telegram downloads…) → circle, underline or draw a vertical line with the pen → the answer appears on the right (bottom in portrait). Tap **ពន្យល់បន្ថែម** for more detail. Use **ត្រឡប់ក្រោយ** to undo a wrong selection, **លុប** to erase marks, and **ឯកសារថ្មី** to clear everything before the next meeting.
 

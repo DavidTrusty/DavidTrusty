@@ -10,8 +10,10 @@ export { pdfjsLib };
 
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 6;
-const MAX_CANVAS_PIXELS = 8_000_000;     // per page canvas
-const KEEP_RENDERED_MARGIN = 2;          // pages kept rendered beyond the observed area
+// iOS Safari has a hard total canvas-memory budget; use tighter limits there.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const MAX_CANVAS_PIXELS = IOS ? 4_000_000 : 8_000_000;   // per page canvas
+const KEEP_RENDERED_MARGIN = IOS ? 1 : 2;                 // pages kept rendered beyond the observed area
 
 export class Viewer extends EventTarget {
   constructor(viewerEl, pagesEl) {
@@ -34,7 +36,7 @@ export class Viewer extends EventTarget {
     this._lastSize = { w: viewerEl.clientWidth, h: viewerEl.clientHeight };
   }
 
-  get dpr() { return Math.min(window.devicePixelRatio || 1, 3); }
+  get dpr() { return Math.min(window.devicePixelRatio || 1, IOS ? 2.5 : 3); }
   get pageCount() { return this.pdf ? this.pdf.numPages : 0; }
 
   async open(data, password) {
@@ -322,7 +324,7 @@ export class Viewer extends EventTarget {
         if (p) p.near = e.isIntersecting;
       }
       this._scheduleRender();
-    }, { root: this.viewerEl, rootMargin: '120% 60% 120% 60%' });
+    }, { root: this.viewerEl, rootMargin: IOS ? '80% 40% 80% 40%' : '120% 60% 120% 60%' });
     for (const p of this.pages) this._io.observe(p.el);
   }
 

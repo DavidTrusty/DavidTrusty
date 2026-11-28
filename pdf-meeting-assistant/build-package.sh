@@ -16,7 +16,7 @@ cp app/.htaccess "$OUT/storage/.htaccess"
 find "$OUT/app/vendor" -type d \( -name .git -o -name tests -o -name test -o -name examples -o -name docs -o -name .github -o -name scripts \) -prune -exec rm -rf {} +
 find "$OUT/app/vendor" -type f \( -name '*.md' ! -iname 'LICENSE*' -o -name 'phpunit*' -o -name '.gitattributes' -o -name '.editorconfig' \) -delete
 cp README.md "$OUT/"
-mkdir -p "$OUT/docs" && cp docs/INSTALL.md docs/TESTING-REPORT.md "$OUT/docs/"
+mkdir -p "$OUT/docs" && cp docs/INSTALL.md docs/TESTING-REPORT.md docs/IPHONE-TEST-GUIDE.md "$OUT/docs/"
 rm -f "dist/pdf-meeting-assistant-v$VERSION.zip"
 (cd dist/build && zip -qr -X "../pdf-meeting-assistant-v$VERSION.zip" pdf-meeting-assistant)
 rm -rf dist/build
