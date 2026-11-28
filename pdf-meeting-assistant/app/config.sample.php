@@ -1,0 +1,90 @@
+<?php
+/**
+ * PDF Meeting Assistant — configuration
+ *
+ * 1. Copy this file to  app/config.php
+ * 2. Fill in ANTHROPIC API key and a SETUP KEY (any long random phrase).
+ * 3. Make sure app/config.php is NOT inside the public web folder, and
+ *    set its permissions to 600 (cPanel → File Manager → Permissions).
+ *
+ * This file is never sent to the browser.
+ */
+return [
+    // ---------------------------------------------------------------
+    // Anthropic Claude API
+    // ---------------------------------------------------------------
+    // Your secret key from https://platform.claude.com (Settings → API keys).
+    // Alternatively leave '' and set the ANTHROPIC_API_KEY environment variable.
+    'anthropic_api_key' => '',
+
+    // Model used for answers. Default: Claude Opus 5.5 (best Khmer quality).
+    // Cheaper/faster alternatives you may switch to:
+    //   'claude-sonnet-5-5'  (about half the cost of Opus 5.5)
+    //   'claude-haiku-5-5'   (lowest cost, lower Khmer quality)
+    'model' => 'claude-opus-5-5',
+
+    // Effort controls thinking depth / speed. 'low' = fastest answers.
+    'effort_brief'  => 'low',
+    'effort_detail' => 'medium',
+
+    // Server-side refusal fallback (beta). If the main model declines a
+    // request, Anthropic retries on a recommended fallback model.
+    'use_fallbacks' => true,
+
+    // Per-request timeout for the Anthropic call (seconds) and SDK retries
+    // (retries only happen before any answer text is streamed).
+    'api_timeout_seconds' => 60,
+    'api_max_retries'     => 2,
+
+    // Price table (USD per 1M tokens) used for the spending guard.
+    // Check current prices at https://platform.claude.com/docs/en/about-claude/pricing
+    'pricing' => [
+        'claude-opus-5-5'   => ['input' => 4.00, 'output' => 20.00, 'cache_write' => 5.00, 'cache_read' => 0.20],
+        'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_write' => 2.50, 'cache_read' => 0.10],
+        'claude-haiku-5-5'  => ['input' => 0.10, 'output' => 0.50,  'cache_write' => 0.125, 'cache_read' => 0.01],
+        'claude-opus-4-8'   => ['input' => 5.00, 'output' => 25.00, 'cache_write' => 6.25, 'cache_read' => 0.50],
+        'claude-opus-5'     => ['input' => 5.00, 'output' => 25.00, 'cache_write' => 6.25, 'cache_read' => 0.50],
+    ],
+
+    // ---------------------------------------------------------------
+    // Spending protection & rate limiting
+    // ---------------------------------------------------------------
+    'daily_budget_usd'      => 3.00,   // stop AI answers for the day after this
+    'monthly_budget_usd'    => 40.00,  // stop AI answers for the month after this
+    'max_requests_per_minute' => 12,
+    'max_requests_per_day'    => 400,
+
+    // ---------------------------------------------------------------
+    // Security
+    // ---------------------------------------------------------------
+    // One-time key needed by setup.php to create the access password.
+    // After the password is created, setup.php disables itself.
+    'setup_key' => '',
+
+    // Require HTTPS (strongly recommended; keep true in production).
+    'force_https' => true,
+
+    // Trust X-Forwarded-Proto / X-Forwarded-For headers (only if your host
+    // puts a reverse proxy / CDN in front of PHP, e.g. Cloudflare).
+    'trust_proxy_headers' => false,
+
+    // Screen locks after this many minutes without interaction (tablet side).
+    'lock_after_minutes' => 10,
+    // Server session ends after this many idle minutes (requires password).
+    'session_idle_minutes' => 30,
+    // Session ends after this many hours regardless of activity.
+    'session_max_hours' => 12,
+    // A locked document is wiped from the tablet after this many minutes.
+    'wipe_locked_document_after_minutes' => 60,
+
+    // Login brute-force protection.
+    'login_max_attempts' => 5,
+    'login_lockout_minutes' => 15,
+
+    // Maximum PDF size accepted by the reader (MB). PDFs never leave the tablet.
+    'max_pdf_mb' => 150,
+
+    // Where runtime data (password hash, counters) is stored. Must be
+    // writable by PHP and NOT inside the public web folder.
+    'storage_dir' => dirname(__DIR__) . '/storage',
+];

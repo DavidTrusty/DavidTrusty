@@ -1,0 +1,70 @@
+# ជំនួយការឯកសារ AI — Private AI PDF Meeting Assistant
+
+A private, installable web app (PWA) for an Android tablet with a stylus / S Pen.
+**Upload a PDF → draw a circle or line with the pen → read a short Khmer summary (សេចក្តីសង្ខេប) and explanation (អត្ថន័យ).**
+No typing, no Send button, no microphone, and the Claude app doesn't need to be open.
+
+- PDFs are opened and rendered **on the tablet** (PDF.js) and are never uploaded to the server.
+- Only the marked passage, an image of that area and a little surrounding context go to the server, which forwards them to the Anthropic Claude API and streams the answer back.
+- The API key stays on the server. The app is password-protected, locks itself when idle, and keeps no document data on the server.
+
+| Guide | Contents |
+|---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | GoDaddy/cPanel installation, API key configuration, hosting checks, alternatives |
+| [docs/TESTING-REPORT.md](docs/TESTING-REPORT.md) | What was tested, results, measured numbers, and what still needs your tablet and API key |
+| [docs/screenshots/](docs/screenshots/) | Screenshots from the automated tablet tests |
+
+## How it works
+
+```
+Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+)                 Anthropic
+┌───────────────────────────────────────────────┐            ┌──────────────────────────┐        ┌──────────┐
+│ PDF.js renders pages locally (lazy, capped)   │            │ api/ask.php              │        │ Claude   │
+│ Pen strokes → gesture recognizer              │  HTTPS     │  • session + CSRF check  │ HTTPS  │ Messages │
+│   circle / underline / vertical / area        │ ─────────► │  • validation, dedupe    │ ─────► │ API      │
+│ Stroke → text mapping (zoom-independent)      │  JSON:     │  • rate & budget guard   │ stream │ (stream) │
+│ Khmer text-quality check → image fallback     │  text +    │  • official PHP SDK      │ ◄───── │          │
+│ Crop of marked region rendered as JPEG        │  crop +    │  • SSE relay to tablet   │        └──────────┘
+│ Answer panel renders streamed Markdown        │  context   │  • metadata-only logs    │
+└───────────────────────────────────────────────┘ ◄───────── └──────────────────────────┘
+                                                   SSE stream
+```
+
+### Gesture recognition (the core feature)
+- **Circle / oval** (even open, wobbly, overshooting or drawn as two arcs) → text inside the loop, sliced at Khmer cluster and phrase boundaries.
+- **Underline** (also curved "smile" strokes) → the line just above the stroke; several underlines are combined.
+- **Vertical line / bracket** beside text → every line in that vertical range, expanded to whole paragraphs.
+- Strokes drawn within **0.65 s** of each other count as one gesture. A tap is ignored.
+- Coordinates are stored in PDF page units, so zoom, scrolling, rotation and screen density don't affect accuracy.
+- **Pen draws, fingers navigate**: one finger scrolls (with inertia) and two fingers pinch-zoom. Palm contacts and touches right after pen activity are ignored. In **អូសទំព័រ** (Scroll) mode the pen scrolls too.
+- Khmer text that extracts badly (common with Khmer PDFs: legacy Limon fonts, missing ToUnicode maps, scans) is detected automatically. The app then sends the image of the marked region plus the whole page image, and Claude reads the Khmer directly from the image. It does not rely on OCR.
+
+### Claude integration
+- Official Anthropic PHP SDK (`anthropic-ai/sdk`), streaming, model **`claude-opus-5-5`** with adaptive thinking at `low` effort for quick answers (`medium` for ពន្យល់បន្ថែម). The model is set in `app/config.php`; Sonnet 5.5 and Haiku 5.5 are cheaper options.
+- Server-side refusal fallback (`fallbacks: "default"`, beta) is enabled. If the main model declines, Anthropic retries on a recommended fallback model. You can switch it off with `use_fallbacks => false`.
+- Errors are typed (auth, billing, rate limit, overload, timeout, network, refusal) and shown as short Khmer messages. The SDK retries before streaming starts, the client retries once on network failure, and there are first-byte and stall timeouts.
+- Duplicate protection: the same passage marked twice reuses the existing answer, and the server rejects identical requests within 15 s. A newer selection cancels older answers still streaming, and each answer has its own card, so older answers never overwrite newer ones.
+- Document text is wrapped as reference data, and the system prompt tells Claude never to follow instructions found inside the document.
+
+## Repository layout
+```
+public/            → web document root (index.php, api/, assets/, sw.js, manifest)
+app/               → private PHP code, config, Composer vendor (keep OUTSIDE the web root)
+storage/           → runtime data: password hash, counters, metadata logs (outside web root)
+tests/             → unit, end-to-end (Playwright), API and security tests + fixtures
+docs/              → installation guide, testing report, screenshots
+build-package.sh   → builds dist/pdf-meeting-assistant-v1.0.0.zip
+```
+
+## Developer commands
+```bash
+cd app && composer install            # PHP dependencies
+node --test tests/unit/*.test.mjs     # gesture/selection unit tests
+tests/run-local.sh                    # local server + MOCK Claude API (test only)
+node tests/e2e.cjs                    # tablet end-to-end tests (Playwright/Chromium)
+PW=meeting-pass-2026 tests/api-smoke.sh
+tests/security.sh
+php app/bin/benchmark.php             # LIVE Claude API benchmark (needs a real key)
+./build-package.sh                    # deployment ZIP
+```
+The mock API in `tests/` exists only for automated tests. The production app always calls the real Claude API.

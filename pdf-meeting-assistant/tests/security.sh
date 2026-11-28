@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# TEST-ONLY security checks against a local php -S instance + mock API.
+set -u
+cd "$(dirname "$0")/.."
+S=/tmp/mas-sec-store; rm -rf $S; mkdir -p $S
+pass=0; fail=0
+ok() { echo "PASS  $1"; pass=$((pass+1)); }
+ko() { echo "FAIL  $1  — $2"; fail=$((fail+1)); }
+start() { # $1 port, $2 mock mode, $3 extra config json
+  MOCK_MODE=$2 node tests/mock-anthropic.mjs $(( $1 + 1000 )) $S/mock-$1.json > /dev/null 2>&1 &
+  APP_ENV=test APP_TEST_ANTHROPIC_BASE_URL=http://127.0.0.1:$(( $1 + 1000 )) \
+  APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S/$1\",\"anthropic_api_key\":\"sk-mock\",\"setup_key\":\"setupkey-123456\",\"login_max_attempts\":3$3}" \
+    php -S 127.0.0.1:$1 -t public tests/router.php > /dev/null 2>&1 &
+  sleep 0.7
+}
+j() { python3 -c "import json,sys;print(json.load(sys.stdin).get('$1',''))"; }
+login() { # $1 base $2 jar $3 pw -> prints csrf after login
+  local c; c=$(curl -s -c $2 -b $2 $1/api/session.php | j csrf)
+  curl -s -c $2 -b $2 -H "X-CSRF-Token: $c" -H 'Content-Type: application/json' -d "{\"password\":\"$3\"}" $1/api/login.php | j csrf
+}
+ask() { # $1 base $2 jar $3 csrf $4 id
+  curl -sN -c $2 -b $2 -H "X-CSRF-Token: $3" -H 'Content-Type: application/json' \
+    -d "{\"requestId\":\"req-$4-000\",\"mode\":\"brief\",\"gesture\":\"circle\",\"page\":1,\"pageCount\":1,\"selectedText\":\"មាត្រា $4\",\"textReliable\":true,\"context\":{}}" $1/api/ask.php
+}
+
+# --- setup page
+start 8110 ok ""
+B=http://127.0.0.1:8110; J=$S/j1
+H=$(curl -s -c $J -b $J $B/setup.php)
+CS=$(echo "$H" | grep -o 'name="csrf" value="[^"]*"' | sed 's/.*value="//;s/"//')
+R=$(curl -s -c $J -b $J --data-urlencode "csrf=$CS" --data-urlencode "setup_key=wrong-key-xxxxx" --data-urlencode "password=abcdefghijk" --data-urlencode "password2=abcdefghijk" $B/setup.php)
+echo "$R" | grep -q "Wrong setup key" && ok "setup rejects wrong setup key" || ko "setup wrong key" "no error"
+R=$(curl -s -c $J -b $J --data-urlencode "csrf=$CS" --data-urlencode "setup_key=setupkey-123456" --data-urlencode "password=short" --data-urlencode "password2=short" $B/setup.php)
+echo "$R" | grep -q "10" && ok "setup enforces minimum password length" || ko "setup length" "accepted"
+R=$(curl -s -c $J -b $J --data-urlencode "csrf=$CS" --data-urlencode "setup_key=setupkey-123456" --data-urlencode "password=Strong-Pass-2026" --data-urlencode "password2=Strong-Pass-2026" $B/setup.php)
+echo "$R" | grep -q "Password created" && ok "setup creates password" || ko "setup create" "failed"
+R=$(curl -s -c $J -b $J --data-urlencode "csrf=$CS" --data-urlencode "setup_key=setupkey-123456" --data-urlencode "password=Other-Pass-2026" --data-urlencode "password2=Other-Pass-2026" $B/setup.php)
+echo "$R" | grep -q "already complete" && ok "setup disabled after first use" || ko "setup disable" "still active"
+grep -q '"hash":"\$argon2id\|"hash":"\$2y' $S/8110/auth.json && ok "password stored as argon2id/bcrypt hash only" || ko "hash" "$(head -c 80 $S/8110/auth.json)"
+
+# --- brute force
+J2=$S/j2
+for i in 1 2 3; do C=$(curl -s -c $J2 -b $J2 $B/api/session.php | j csrf); curl -s -o /dev/null -c $J2 -b $J2 -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"password":"bad"}' $B/api/login.php; done
+C=$(curl -s -c $J2 -b $J2 $B/api/session.php | j csrf)
+R=$(curl -s -w ' %{http_code}' -c $J2 -b $J2 -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"password":"Strong-Pass-2026"}' $B/api/login.php)
+echo "$R" | grep -q '"locked".* 429' && ok "login locked after 3 failures (even correct password refused)" || ko "lockout" "$R"
+
+# --- static protections
+for u in /app/config.sample.php /storage/auth.json /_boot.php; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' $B$u); [ "$code" = "403" -o "$code" = "404" ] && ok "blocked $u ($code)" || ko "blocked $u" "$code"
+done
+curl -sI $B/ | grep -qi "content-security-policy: default-src 'self'" && ok "CSP header on app page" || ko "CSP" "missing"
+curl -sI $B/api/session.php | grep -qi "cache-control: no-store" && ok "API responses not cacheable" || ko "cache" "missing"
+curl -s -c $S/j3 $B/api/session.php >/dev/null; grep -q "#HttpOnly_" $S/j3 && ok "session cookie HttpOnly" || ko "httponly" "$(tail -1 $S/j3)"
+
+# --- budget guard
+start 8120 ok ",\"daily_budget_usd\":0.13"
+B=http://127.0.0.1:8120; J=$S/j4
+APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8120\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+C=$(login $B $J Strong-Pass-2026)
+R1=$(ask $B $J $C 1 | grep -c "event: done")
+R2=$(ask $B $J $C 2)
+[ "$R1" = "1" ] && echo "$R2" | grep -q budget_day && ok "daily budget guard stops requests" || ko "budget" "$R2"
+
+# --- per-minute rate limit
+start 8130 ok ",\"max_requests_per_minute\":2"
+B=http://127.0.0.1:8130; J=$S/j5
+APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8130\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+C=$(login $B $J Strong-Pass-2026)
+ask $B $J $C 1 >/dev/null; ask $B $J $C 2 >/dev/null
+R=$(ask $B $J $C 3); echo "$R" | grep -q rate_minute && ok "per-minute rate limit" || ko "rate" "$R"
+
+# --- error mapping
+for mode in 401 529 refusal; do
+  case $mode in 401) port=8140;; 529) port=8160;; refusal) port=8150;; esac
+  start $port $mode ""
+  B=http://127.0.0.1:$port; J=$S/j$port
+  APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/$port\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+  C=$(login $B $J Strong-Pass-2026)
+  R=$(ask $B $J $C 1 | grep -A1 "event: error" | tail -1)
+  case $mode in 401) exp=api_auth;; 529) exp=api_overloaded;; refusal) exp=refusal;; esac
+  echo "$R" | grep -q "$exp" && ok "API $mode mapped to '$exp'" || ko "map $mode" "$R"
+done
+
+# --- logs contain no document text
+if grep -rq "មាត្រា" $S/*/logs 2>/dev/null; then ko "logs" "document text found in logs"; else ok "usage logs contain no document text"; fi
+grep -rh '"status"' $S/*/logs/*.log | head -1
+
+pkill -f "mock-anthropic.mjs 9" 2>/dev/null; pkill -f "127.0.0.1:81[0-9]0" 2>/dev/null; pkill -f "127.0.0.1:814" 2>/dev/null
+echo "$pass passed, $fail failed"
+[ $fail = 0 ]

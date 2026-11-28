@@ -1,0 +1,22 @@
+{
+  "name": "ជំនួយការឯកសារ AI",
+  "short_name": "ឯកសារ AI",
+  "description": "Private AI PDF reader for meetings — circle text with the pen to get a Khmer summary and explanation.",
+  "lang": "km",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#14284b",
+  "theme_color": "#14284b",
+  "categories": ["productivity", "business"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,275 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * POST /api/ask.php — streams a Khmer summary/explanation of a marked passage.
+ * Request: JSON (selected text, small context, cropped image(s)). The PDF itself
+ * never reaches this server. Response: text/event-stream (SSE).
+ */
+
+require __DIR__ . '/../_boot.php';
+require_once APP_DIR . '/lib/Claude.php';
+require_once APP_DIR . '/vendor/autoload.php';
+
+use Anthropic\Core\Exceptions\APIConnectionException;
+use Anthropic\Core\Exceptions\APIStatusException;
+use Anthropic\Core\Exceptions\APITimeoutException;
+use Anthropic\Core\Exceptions\AuthenticationException;
+use Anthropic\Core\Exceptions\BadRequestException;
+use Anthropic\Core\Exceptions\InternalServerException;
+use Anthropic\Core\Exceptions\NotFoundException;
+use Anthropic\Core\Exceptions\OverloadedException;
+use Anthropic\Core\Exceptions\PaymentRequiredException;
+use Anthropic\Core\Exceptions\PermissionDeniedException;
+use Anthropic\Core\Exceptions\RateLimitException;
+
+api_boot();
+$req = require_post_json_csrf();
+Auth::requireAuth();
+
+$cfg = app_config();
+$apiKey = app_api_key();
+if ($apiKey === '') {
+    json_out(['error' => 'api_not_configured'], 503);
+}
+
+// ------------------------------------------------------------------ validate
+function str_field(array $a, string $k, int $max): string
+{
+    $v = $a[$k] ?? '';
+    if (!is_string($v)) {
+        json_out(['error' => 'bad_field', 'field' => $k], 400);
+    }
+    if (mb_strlen($v) > $max) {
+        json_out(['error' => 'field_too_long', 'field' => $k], 413);
+    }
+    return $v;
+}
+
+$clean = [];
+$clean['requestId'] = str_field($req, 'requestId', 64);
+if (!preg_match('/^[A-Za-z0-9\-]{6,64}$/', $clean['requestId'])) {
+    json_out(['error' => 'bad_field', 'field' => 'requestId'], 400);
+}
+$clean['mode'] = in_array($req['mode'] ?? '', ['brief', 'detail'], true) ? $req['mode'] : 'brief';
+$clean['gesture'] = in_array($req['gesture'] ?? '', ['circle', 'underline', 'vertical', 'area'], true) ? $req['gesture'] : 'area';
+$clean['page'] = max(1, min(100000, (int) ($req['page'] ?? 1)));
+$clean['pageCount'] = max($clean['page'], min(100000, (int) ($req['pageCount'] ?? 1)));
+$clean['docTitle'] = str_field($req, 'docTitle', 300);
+$clean['selectedText'] = str_field($req, 'selectedText', 8000);
+$clean['textReliable'] = (bool) ($req['textReliable'] ?? false);
+$clean['previousAnswer'] = str_field($req, 'previousAnswer', 4000);
+$ctxIn = is_array($req['context'] ?? null) ? $req['context'] : [];
+$clean['context'] = [
+    'heading' => str_field($ctxIn, 'heading', 600),
+    'before' => str_field($ctxIn, 'before', 3500),
+    'after' => str_field($ctxIn, 'after', 3000),
+    'docStart' => str_field($ctxIn, 'docStart', 1200),
+];
+
+$images = [];
+$imgIn = is_array($req['images'] ?? null) ? array_slice($req['images'], 0, 2) : [];
+foreach ($imgIn as $img) {
+    if (!is_array($img) || !is_string($img['data'] ?? null)) {
+        json_out(['error' => 'bad_image'], 400);
+    }
+    $b64 = $img['data'];
+    if (strlen($b64) > 2_800_000 || !preg_match('/^[A-Za-z0-9+\/]+={0,2}$/', $b64)) {
+        json_out(['error' => 'bad_image'], 413);
+    }
+    $bin = base64_decode($b64, true);
+    if ($bin === false) {
+        json_out(['error' => 'bad_image'], 400);
+    }
+    if (str_starts_with($bin, "\xFF\xD8\xFF")) {
+        $mt = 'image/jpeg';
+    } elseif (str_starts_with($bin, "\x89PNG\r\n\x1A\n")) {
+        $mt = 'image/png';
+    } else {
+        json_out(['error' => 'bad_image_type'], 415);
+    }
+    $info = @getimagesizefromstring($bin);
+    if (!$info || $info[0] < 8 || $info[1] < 8 || $info[0] > 2600 || $info[1] > 2600) {
+        json_out(['error' => 'bad_image_size'], 400);
+    }
+    $images[] = ['data' => $b64, 'mediaType' => $mt, 'role' => (string) ($img['role'] ?? 'selection')];
+}
+if (trim($clean['selectedText']) === '' && count($images) === 0) {
+    json_out(['error' => 'empty_selection'], 400);
+}
+
+// ------------------------------------------------------- duplicate protection
+$fp = hash('sha256', $clean['mode'] . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
+$recent = array_filter($_SESSION['recent'] ?? [], static fn ($t) => $t > time() - 15);
+if (isset($recent[$fp])) {
+    json_out(['error' => 'duplicate'], 409);
+}
+$recent[$fp] = time();
+$_SESSION['recent'] = $recent;
+
+// ------------------------------------------------- rate limit + budget guard
+$lim = Limits::checkAndCount();
+if (!$lim['ok']) {
+    json_out($lim, 429);
+}
+
+// Release the session lock so the reader stays responsive during streaming.
+session_write_close();
+
+// ----------------------------------------------------------------- stream
+@set_time_limit(180);
+ignore_user_abort(false);
+@ini_set('zlib.output_compression', '0');
+@ini_set('output_buffering', '0');
+if (function_exists('apache_setenv')) {
+    @apache_setenv('no-gzip', '1');
+}
+while (ob_get_level() > 0) {
+    @ob_end_flush();
+}
+ob_implicit_flush(true);
+
+header('Content-Type: text/event-stream; charset=utf-8');
+header('Cache-Control: no-store, no-transform');
+header('X-Accel-Buffering: no');
+
+function sse(string $event, array $data): void
+{
+    echo 'event: ' . $event . "\n" . 'data: ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n\n";
+    @flush();
+}
+
+// Padding defeats proxy buffers that wait for a few KB before forwarding.
+echo ':' . str_repeat(' ', 2048) . "\n\n";
+sse('meta', ['requestId' => $clean['requestId']]);
+
+$t0 = microtime(true);
+$state = [
+    'model' => (string) $cfg['model'], 'in' => 0, 'out' => 0, 'cache_r' => 0, 'cache_w' => 0,
+    'ttft' => null, 'stop' => null, 'status' => 'started', 'err' => null, 'chars' => 0, 'recorded' => false,
+];
+
+// Always account for spend, even if the tablet disconnects mid-answer.
+register_shutdown_function(static function () use (&$state, $t0, $clean, $images) {
+    if ($state['recorded']) {
+        return;
+    }
+    $state['recorded'] = true;
+    if ($state['out'] === 0 && $state['chars'] > 0) {
+        $state['out'] = (int) ceil($state['chars'] / 2); // rough estimate for aborted streams
+    }
+    $usd = Limits::costUsd($state['model'], $state['in'], $state['out'], $state['cache_w'], $state['cache_r']);
+    Limits::recordCost($usd);
+    Limits::logMeta([
+        'mode' => $clean['mode'], 'status' => connection_aborted() ? 'client_aborted' : $state['status'],
+        'model' => $state['model'], 'ms' => (int) ((microtime(true) - $t0) * 1000),
+        'ttft_ms' => $state['ttft'], 'in' => $state['in'], 'out' => $state['out'],
+        'cache_r' => $state['cache_r'], 'cache_w' => $state['cache_w'], 'usd' => round($usd, 5),
+        'err' => $state['err'], 'img' => count($images), 'chars' => $state['chars'], 'stop' => $state['stop'],
+    ]);
+});
+
+try {
+    $client = Claude::client();
+    $params = Claude::params($clean, $images);
+    $stream = $client->beta->messages->createStream(...$params);
+
+    foreach ($stream as $event) {
+        switch ($event->type) {
+            case 'message_start':
+                $state['model'] = (string) $event->message->model;
+                $u = $event->message->usage;
+                $state['in'] = (int) ($u->inputTokens ?? 0);
+                $state['cache_r'] = (int) ($u->cacheReadInputTokens ?? 0);
+                $state['cache_w'] = (int) ($u->cacheCreationInputTokens ?? 0);
+                break;
+            case 'content_block_start':
+                if (($event->contentBlock->type ?? '') === 'fallback') {
+                    sse('notice', ['kind' => 'fallback']);
+                }
+                break;
+            case 'content_block_delta':
+                if (($event->delta->type ?? '') === 'text_delta') {
+                    $text = (string) $event->delta->text;
+                    if ($state['ttft'] === null) {
+                        $state['ttft'] = (int) ((microtime(true) - $t0) * 1000);
+                    }
+                    $state['chars'] += mb_strlen($text);
+                    sse('delta', ['text' => $text]);
+                    if (connection_aborted()) {
+                        $state['status'] = 'client_aborted';
+                        exit;
+                    }
+                }
+                break;
+            case 'message_delta':
+                $state['stop'] = $event->delta->stopReason ?? null;
+                $state['out'] = (int) ($event->usage->outputTokens ?? $state['out']);
+                if (isset($event->usage->inputTokens) && $event->usage->inputTokens) {
+                    $state['in'] = (int) $event->usage->inputTokens;
+                }
+                break;
+        }
+    }
+
+    $ms = (int) ((microtime(true) - $t0) * 1000);
+    if ($state['stop'] === 'refusal') {
+        $state['status'] = 'refusal';
+        sse('error', ['code' => 'refusal']);
+    } else {
+        $state['status'] = 'ok';
+        $usd = Limits::costUsd($state['model'], $state['in'], $state['out'], $state['cache_w'], $state['cache_r']);
+        sse('done', [
+            'stopReason' => $state['stop'],
+            'ms' => $ms,
+            'ttftMs' => $state['ttft'],
+            'model' => $state['model'],
+            'usage' => ['in' => $state['in'], 'out' => $state['out'], 'cacheRead' => $state['cache_r'], 'cacheWrite' => $state['cache_w']],
+            'costUsd' => round($usd, 5),
+        ]);
+    }
+} catch (AuthenticationException|PermissionDeniedException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_auth';
+    sse('error', ['code' => 'api_auth']);
+} catch (PaymentRequiredException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_billing';
+    sse('error', ['code' => 'api_billing']);
+} catch (NotFoundException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_model';
+    sse('error', ['code' => 'api_model']);
+} catch (RateLimitException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_rate';
+    sse('error', ['code' => 'api_rate']);
+} catch (OverloadedException|InternalServerException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_overloaded';
+    sse('error', ['code' => 'api_overloaded']);
+} catch (BadRequestException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_bad_request';
+    // Log only the API's error type, never the request content.
+    error_log('meeting-assistant: bad_request ' . ($e->type?->value ?? ''));
+    sse('error', ['code' => 'api_bad_request']);
+} catch (APIStatusException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_status';
+    error_log('meeting-assistant: api_status ' . ($e->type?->value ?? ''));
+    sse('error', ['code' => 'api_error']);
+} catch (APITimeoutException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_timeout';
+    sse('error', ['code' => 'api_timeout']);
+} catch (APIConnectionException $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'api_network';
+    sse('error', ['code' => 'api_network']);
+} catch (\Throwable $e) {
+    $state['status'] = 'error';
+    $state['err'] = 'internal';
+    error_log('meeting-assistant: internal ' . get_class($e));
+    sse('error', ['code' => 'internal']);
+}

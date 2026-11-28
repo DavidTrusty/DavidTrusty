@@ -1,0 +1,7 @@
+app/vendor/
+app/config.php
+storage/*
+!storage/.htaccess
+dist/build/
+tests/e2e-results.json
+node_modules/

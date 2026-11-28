@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Builds the deployment ZIP: dist/pdf-meeting-assistant-v<version>.zip
+# Requires: php 8.2+, composer, zip.
+set -euo pipefail
+cd "$(dirname "$0")"
+VERSION=$(php -r 'require "app/bootstrap.php"; echo APP_VERSION;')
+OUT=dist/build/pdf-meeting-assistant
+rm -rf dist/build && mkdir -p "$OUT" dist
+(cd app && composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction -q)
+cp -r public "$OUT/public"
+mkdir -p "$OUT/app" "$OUT/storage"
+cp -r app/lib app/bin app/bootstrap.php app/config.sample.php app/composer.json app/composer.lock app/.htaccess "$OUT/app/"
+cp -r app/vendor "$OUT/app/vendor"
+cp app/.htaccess "$OUT/storage/.htaccess"
+# Slim vendor: drop VCS data, tests, examples, docs.
+find "$OUT/app/vendor" -type d \( -name .git -o -name tests -o -name test -o -name examples -o -name docs -o -name .github -o -name scripts \) -prune -exec rm -rf {} +
+find "$OUT/app/vendor" -type f \( -name '*.md' ! -iname 'LICENSE*' -o -name 'phpunit*' -o -name '.gitattributes' -o -name '.editorconfig' \) -delete
+cp README.md "$OUT/"
+mkdir -p "$OUT/docs" && cp docs/INSTALL.md docs/TESTING-REPORT.md "$OUT/docs/"
+rm -f "dist/pdf-meeting-assistant-v$VERSION.zip"
+(cd dist/build && zip -qr -X "../pdf-meeting-assistant-v$VERSION.zip" pdf-meeting-assistant)
+rm -rf dist/build
+ls -lh "dist/pdf-meeting-assistant-v$VERSION.zip"

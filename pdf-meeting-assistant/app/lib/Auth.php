@@ -1,0 +1,161 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Single-user password authentication with brute-force protection
+ * and idle/absolute session expiry.
+ */
+final class Auth
+{
+    private const AUTH_FILE = 'auth.json';
+
+    public static function passwordConfigured(): bool
+    {
+        $a = Store::read(self::AUTH_FILE);
+        return !empty($a['hash']);
+    }
+
+    public static function setPassword(string $password): void
+    {
+        if (mb_strlen($password) < 8) {
+            throw new InvalidArgumentException('password_too_short');
+        }
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $hash = password_hash($password, $algo);
+        Store::write(self::AUTH_FILE, [
+            'hash' => $hash,
+            'created' => gmdate('c'),
+            // Changing the password invalidates every existing session.
+            'generation' => bin2hex(random_bytes(8)),
+        ]);
+    }
+
+    private static function generation(): string
+    {
+        return (string) (Store::read(self::AUTH_FILE)['generation'] ?? '');
+    }
+
+    /** @return array{ok:bool, error?:string, retry_after?:int} */
+    public static function login(string $password): array
+    {
+        $cfg = app_config();
+        $now = time();
+        $ipKey = 'throttle/' . substr(hash('sha256', client_ip() . '|mas'), 0, 32) . '.json';
+        $globalKey = 'throttle/global.json';
+
+        foreach ([$ipKey, $globalKey] as $k) {
+            $t = Store::read($k);
+            if (!empty($t['until']) && $t['until'] > $now) {
+                return ['ok' => false, 'error' => 'locked', 'retry_after' => $t['until'] - $now];
+            }
+        }
+
+        $a = Store::read(self::AUTH_FILE);
+        $ok = !empty($a['hash']) && password_verify($password, (string) $a['hash']);
+        // Constant-ish timing when no password is configured.
+        if (empty($a['hash'])) {
+            password_verify($password, '$2y$10$abcdefghijklmnopqrstuuJ4J4m3lZ6HX3dKk5bS0Q9b8I1G2u7Wa');
+        }
+
+        if (!$ok) {
+            $max = max(3, (int) $cfg['login_max_attempts']);
+            $lock = max(1, (int) $cfg['login_lockout_minutes']) * 60;
+            Store::update($ipKey, static function (array $t) use ($now, $max, $lock) {
+                if (($t['first'] ?? 0) < $now - 3600) {
+                    $t = ['fails' => 0, 'first' => $now, 'lockouts' => $t['lockouts'] ?? 0];
+                }
+                $t['fails'] = ($t['fails'] ?? 0) + 1;
+                if ($t['fails'] >= $max) {
+                    $t['lockouts'] = ($t['lockouts'] ?? 0) + 1;
+                    // Exponential back-off: 15, 30, 60 … minutes (max 24h).
+                    $t['until'] = $now + min(86400, $lock * (2 ** ($t['lockouts'] - 1)));
+                    $t['fails'] = 0;
+                }
+                return $t;
+            });
+            // Global limit protects against distributed guessing.
+            Store::update($globalKey, static function (array $t) use ($now) {
+                if (($t['first'] ?? 0) < $now - 3600) {
+                    $t = ['fails' => 0, 'first' => $now];
+                }
+                $t['fails'] = ($t['fails'] ?? 0) + 1;
+                if ($t['fails'] >= 30) {
+                    $t['until'] = $now + 1800;
+                    $t['fails'] = 0;
+                }
+                return $t;
+            });
+            usleep(random_int(300000, 600000));
+            return ['ok' => false, 'error' => 'invalid'];
+        }
+
+        if (password_needs_rehash((string) $a['hash'], defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT)) {
+            // Keep generation so existing sessions stay valid.
+            $gen = $a['generation'] ?? bin2hex(random_bytes(8));
+            $a['hash'] = password_hash($password, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT);
+            $a['generation'] = $gen;
+            Store::write(self::AUTH_FILE, $a);
+        }
+        @unlink(Store::path($ipKey));
+
+        session_regenerate_id(true);
+        $_SESSION = [
+            'auth' => true,
+            'gen' => self::generation(),
+            'login_at' => $now,
+            'last' => $now,
+            'csrf' => bin2hex(random_bytes(32)),
+            'sid' => bin2hex(random_bytes(12)),
+        ];
+        return ['ok' => true];
+    }
+
+    public static function logout(): void
+    {
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $p = session_get_cookie_params();
+            setcookie(session_name(), '', [
+                'expires' => time() - 3600,
+                'path' => $p['path'],
+                'secure' => $p['secure'],
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+            session_destroy();
+        }
+    }
+
+    /** True if the current session is authenticated and not expired. */
+    public static function check(bool $touch = true): bool
+    {
+        if (empty($_SESSION['auth'])) {
+            return false;
+        }
+        $cfg = app_config();
+        $now = time();
+        $idle = max(5, (int) $cfg['session_idle_minutes']) * 60;
+        $maxAge = max(1, (int) $cfg['session_max_hours']) * 3600;
+        if (($_SESSION['gen'] ?? '') !== self::generation()
+            || $now - (int) ($_SESSION['last'] ?? 0) > $idle
+            || $now - (int) ($_SESSION['login_at'] ?? 0) > $maxAge) {
+            $csrf = $_SESSION['csrf'] ?? null;
+            $_SESSION = [];
+            if ($csrf) {
+                $_SESSION['csrf'] = $csrf;
+            }
+            return false;
+        }
+        if ($touch) {
+            $_SESSION['last'] = $now;
+        }
+        return true;
+    }
+
+    public static function requireAuth(): void
+    {
+        if (!self::check()) {
+            json_out(['error' => 'unauthorized'], 401);
+        }
+    }
+}

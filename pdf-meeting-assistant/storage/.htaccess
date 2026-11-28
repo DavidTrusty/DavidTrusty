@@ -1,0 +1,6 @@
+# Deny all web access (defence in depth)
+Require all denied
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

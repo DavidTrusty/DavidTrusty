@@ -1,0 +1,66 @@
+# PDF Meeting Assistant — Apache / LiteSpeed configuration (GoDaddy cPanel)
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Force HTTPS
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Never serve private folders, dotfiles or backups if they were uploaded here by mistake
+  RewriteRule ^(app|storage|tests|vendor)(/|$) - [F,L]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule (^|/)\. - [F,L]
+  RewriteRule \.(bak|sql|log|json\.bak|ini|sh|md|lock)$ - [F,L]
+  RewriteRule ^_boot\.php$ - [F,L]
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType text/javascript .js .mjs
+  AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
+  AddType application/octet-stream .bcmap
+</IfModule>
+
+# Streaming answers must not be compressed or buffered
+<Files "ask.php">
+  <IfModule mod_env.c>
+    SetEnv no-gzip 1
+    SetEnv dont-vary 1
+  </IfModule>
+  <IfModule mod_deflate.c>
+    SetEnvIfNoCase Request_URI ask\.php no-gzip=1
+  </IfModule>
+  <IfModule LiteSpeed>
+    CacheDisable public /
+  </IfModule>
+</Files>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always set X-Robots-Tag "noindex, nofollow"
+  <FilesMatch "\.(js|css|woff2|png|svg|bcmap|pfb|ttf)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <FilesMatch "(sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.php$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+</IfModule>
+
+# PHP settings (honoured on hosts that allow php_value in .htaccess)
+<IfModule mod_php.c>
+  php_flag display_errors Off
+  php_flag expose_php Off
+  php_value post_max_size 8M
+  php_value output_buffering 0
+  php_value zlib.output_compression 0
+  php_value max_execution_time 180
+</IfModule>

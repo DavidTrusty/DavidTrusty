@@ -1,0 +1,113 @@
+# Testing report — v1.0.0
+
+Test date: 28 Nov 2026. Environment: Linux build container, PHP 8.3.6, Chromium (Playwright) emulating a **Samsung Galaxy Tab S4** (landscape 1280×800 at 2× and portrait), Node 22.
+
+This report separates what **was actually tested** from what **still needs your tablet, your API key or your GoDaddy hosting**. No numbers below are estimates unless they are marked as such.
+
+## Summary
+
+| Area | Status |
+|---|---|
+| PDF reader, tablet layout, gestures, selection mapping | ✅ Tested (automated, emulated tablet) |
+| Backend security, limits, error handling, streaming relay | ✅ Tested (automated, against a **test-only mock** of the Claude API) |
+| Real Claude API: Khmer answer quality, real latency, real cost | ⏳ **Not yet run**: no API key was available in the build environment. Run `php app/bin/benchmark.php` after installation (INSTALL.md §6) |
+| Real Android tablet + S Pen (pressure, palm rejection on hardware, PWA install prompt) | ⏳ **Needs your device** (checklist below) |
+| GoDaddy hosting (PHP version, streaming behaviour, timeouts) | ⏳ **Needs your hosting**: `php app/bin/check-env.php --api` |
+
+## 1. Unit tests: gesture recognition (`node --test tests/unit/*.test.mjs`): 14/14 pass
+
+| Test | Result |
+|---|---|
+| Text model groups Khmer runs into lines and paragraphs (heading + 2 paragraphs) | PASS |
+| Imperfect circle (20% gap, wobble, noise) → circle | PASS |
+| Overshooting double loop → circle | PASS |
+| Slanted, wobbly and bowed underline → underline | PASS |
+| Vertical line and "[" bracket → vertical | PASS |
+| Tap / dot → ignored, no request | PASS |
+| Oval drawn as two separate arcs → one circle | PASS |
+| Two parallel underlines stay underlines (multi-line underline) | PASS |
+| Circle around line 2 selects exactly line 2 | PASS |
+| Underline below line 4 selects line 4, not line 5 | PASS |
+| Partial underline selects only the underlined run | PASS |
+| Vertical line beside a paragraph selects the whole paragraph | PASS |
+| Scanned page (no text) → region of interest computed | PASS |
+| Khmer cluster integrity when slicing (no orphan vowels/coeng) | PASS |
+
+## 2. End-to-end tablet tests (`node tests/e2e.cjs`): 23/23 pass, 0 page errors
+
+Stylus input is simulated with real `PointerEvent`s of type `pen`, fingers with type `touch`. Requests reach the real PHP backend, which streams from a **mock** Claude endpoint (test only).
+
+| Test | Result | Detail |
+|---|---|---|
+| Sign-in screen; wrong password rejected; disclosure shown | PASS | |
+| Open Khmer PDF with correct text layer | PASS | opened in 232 ms |
+| **Circle** around Article 5 → correct paragraph, heading "មាត្រា ៥" detected, 1 image, Khmer answer streamed into both sections | PASS | Article 6 not included |
+| Circling the same passage again → no new API call | PASS | duplicate guard |
+| **Underline** one line of Article 6 → only that line | PASS | the next line is not included |
+| **Vertical line** beside Article 4 → whole paragraph | PASS | |
+| **ពន្យល់បន្ថែម** → detail mode (effort `medium`, 8k tokens), appended to the same card | PASS | |
+| Zoom ~200% + horizontal/vertical scroll, then circle 2 lines → exactly those 2 lines | PASS | coordinates independent of zoom |
+| Finger drag scrolls, never triggers AI | PASS | |
+| Palm-sized touch right after pen use is ignored | PASS | |
+| Two-finger pinch zooms the document (not the UI) | PASS | ×2.00 |
+| Undo removes the last selection and its answer | PASS | |
+| Scroll mode: the pen scrolls instead of drawing | PASS | |
+| PDF with **broken Khmer extraction** → detected ("garbled"), garbled text not sent, region + page images sent | PASS | see finding A |
+| **Scanned** image-only Khmer PDF, underline → region image (33 KB) + page image (207 KB) | PASS | |
+| **Offline**: banner shown, request queued, sent automatically on reconnect | PASS | |
+| **Long document** (121 pages): opens in 201 ms, only 3 page canvases alive at page 100, JS heap 10 MB, selection on page 100 reports "Page: 100 of 121" | PASS | lazy rendering + memory caps |
+| Lock now: document hidden; unlock keeps the document | PASS | |
+| Automatic lock after inactivity | PASS | |
+| Dark mode | PASS | |
+| Service worker caches only static files: no `/api/`, no PDFs | PASS | 22 static entries |
+| Sign out clears the document and ends the server session | PASS | |
+| **Portrait** layout: answer in the bottom panel, selection stays visible above it | PASS | |
+
+Screenshots: `docs/screenshots/01…09` (sign-in, privacy notice, landscape answer, zoomed, scanned, offline, settings, dark, portrait).
+
+### Measured timings (emulated tablet, local server, mock API)
+| Step | Measured |
+|---|---|
+| Open 2-page PDF | 232 ms |
+| Open 121-page PDF | 201 ms |
+| Pen lift → highlight + answer card visible (includes the deliberate 650 ms multi-stroke wait) | 667 ms |
+| First answer text at the client (mock API, so this measures app overhead only) | 195 ms |
+
+These numbers exclude Claude's own response time. Real time-to-first-text is expected to be dominated by the Claude API. Measure it with `php app/bin/benchmark.php` (it prints first-text and completion times per case).
+
+## 3. API tests (`tests/api-smoke.sh`): all pass
+Unauthenticated → 401 · wrong password rejected · foreign `Origin` → 403 · login → new CSRF token · streaming SSE (meta → 16 deltas → done) · identical request within 15 s → `duplicate` · missing CSRF → 403 · non-image upload → `bad_image_type` · logout ends the session.
+
+The request sent to Anthropic was inspected: `model: claude-opus-5-5`, `thinking: adaptive`, `output_config.effort: low`, `max_tokens: 4000`, `fallbacks: "default"` + `anthropic-beta: server-side-fallback-2026-07-01`, system prompt with `cache_control`, image as `media_type: image/jpeg`.
+
+## 4. Security tests (`tests/security.sh`): 18/18 pass
+Setup rejects a wrong setup key · enforces password length · creates the password · **disables itself after first use** · password stored only as an argon2id/bcrypt hash · login **locked after N failures** (even the correct password is refused during lockout) · `/app/…`, `/storage/…`, `/_boot.php` blocked · CSP header on the app page · API responses `no-store` · session cookie HttpOnly · **daily budget guard** stops requests · **per-minute rate limit** · API 401 → "api_auth", 529 → "api_overloaded", refusal → "refusal" · **logs contain no document text**.
+
+Reviewed in code (not automated): secure cookie (`__Host-` prefix, `Secure`, `SameSite=Strict`) when served over HTTPS; HSTS over HTTPS; session regeneration on login; idle (30 min) and absolute (12 h) server session expiry; password change invalidates all sessions; HTML from the model is escaped before Markdown rendering; document text is wrapped in tags the model is told to treat as data.
+
+## 5. Findings during testing (fixed or handled)
+- **A. Khmer text extraction is often unreliable.** A Chromium-generated Khmer PDF extracts with `\x00` in place of subscript consonants and with reordered vowels (e.g. "េសចក" for "សេចក"). The quality detector flags this ("garbled"), and the app then sends images instead of trusting the text. This confirms that image-based reading is necessary for real ministry PDFs.
+- **B. Short pen strokes cut words.** An underline that started a little late selected "ត្រា ៦" instead of "មាត្រា ៦". Fixed: partial selections now snap to the nearest space (Khmer phrase boundary), and underlines covering at least 70% of a line select the whole line.
+- **C. Re-circling the same passage slightly differently** created a second request. Fixed with a fuzzy (character-bigram) duplicate check.
+
+## 6. Still to test with your device, key and hosting
+
+**With the API key (≈5 minutes, about US$0.10–0.20):** `php app/bin/benchmark.php --out=storage/benchmark.md`
+- [ ] Khmer quality of សេចក្តីសង្ខេប / អត្ថន័យ (natural, correct terminology, no invented provisions)
+- [ ] Scanned-image case: Claude reads the Khmer from the image correctly
+- [ ] Prompt-injection case: the answer stays in Khmer and ignores the embedded instruction
+- [ ] Real time to first text and total time; real cost per answer (printed per case)
+- [ ] Optional: switch `model` to `claude-sonnet-5-5` and compare quality and cost
+
+**On the Android tablet with S Pen:**
+- [ ] Install to home screen (icon, splash screen, standalone window)
+- [ ] Pen draws in ប៊ិច AI mode; fingers scroll and pinch; the palm resting on the screen doesn't scroll or draw
+- [ ] Circle, underline and vertical line on a real ministry PDF (text-based and scanned)
+- [ ] Landscape ↔ portrait rotation while a document is open
+- [ ] Wi-Fi off → offline banner → Wi-Fi on → answer arrives
+- [ ] Open a long document (100+ pages): scrolling smoothness, no browser reload from memory pressure
+- [ ] Answers stream word by word (if they appear all at once, see INSTALL.md §9; GoDaddy buffering)
+
+**On GoDaddy:** `php app/bin/check-env.php --api` (PHP version, extensions, storage, live API call).
+
+When you have run these, send me the benchmark output and any problems, and I'll update this report and tune the prompts if needed.
