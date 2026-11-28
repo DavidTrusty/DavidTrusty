@@ -12,9 +12,12 @@ The fastest safe preview is to deploy the ZIP to a **new, separate subdomain** o
 2. cPanel → **SSL/TLS Status** → select the subdomain → **Run AutoSSL** (HTTPS is required on iPhone).
 3. cPanel → **MultiPHP Manager** → set only the new subdomain to **PHP 8.3**.
 4. **File Manager** → your home folder (the one *containing* `public_html`) → upload and extract `pdf-meeting-assistant-v1.1.0.zip` → rename the folder to `meeting-assistant`.
-5. In `meeting-assistant/app/`, copy `config.sample.php` to `config.php` and fill in `anthropic_api_key` and `setup_key`. Set the file's permissions to `600`.
-6. Open `https://meeting.yourdomain.com/setup.php` once to create the password.
-7. Optional but recommended: cPanel → Terminal → `php ~/meeting-assistant/app/bin/check-env.php --api`
+5. cPanel → **Terminal** → run **one command** and answer the questions (API key, daily limit, app password; the key and password are typed hidden):
+   ```bash
+   /opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php
+   ```
+   It writes `app/config.php` (permissions 600), stores the password as a hash, secures `storage/`, and tests the Claude API. Every line should show ✓.
+   *(No Terminal in your plan? Do it by hand instead: copy `app/config.sample.php` to `app/config.php`, fill in `anthropic_api_key` and `setup_key`, set permissions to 600, then open `/setup.php` once.)*
 
 Nothing in these steps edits `public_html`, the main domain's settings or any database.
 

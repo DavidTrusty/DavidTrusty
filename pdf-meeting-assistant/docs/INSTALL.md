@@ -45,6 +45,8 @@ I could not log in to your GoDaddy account, so the checks above have **not** bee
 
 ## 3. Configure the API key
 
+**Quickest:** cPanel → Terminal → `/opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php`. It asks for the API key, a daily limit and the app password, then does steps 3–5 for you and tests the API. The manual route is below.
+
 1. In `meeting-assistant/app/`, copy `config.sample.php` to **`config.php`**.
 2. Edit `config.php`:
    - `'anthropic_api_key' => 'sk-ant-…'` (create the key at <https://platform.claude.com> → Settings → API keys; a dedicated key for this app is recommended).
