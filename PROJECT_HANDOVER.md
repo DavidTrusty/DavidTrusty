@@ -1,0 +1,68 @@
+# Project handover
+
+For the next Claude session or development team. Read with `CLAUDE.md` (rules) and `ARCHITECTURE.md`.
+
+## State on 2026-11-29
+
+| Phase | Status |
+|---|---|
+| 1 Architecture, branding, design system | Done |
+| 2 Mobile foundation and navigation | Done |
+| 3 Registration, authentication, onboarding | Done (OTP delivery and real KYC are simulated) |
+| 4 Home and card management | Done (demo tokeniser) |
+| 5 KHQR camera scanner | Built; verified with official-SDK codes and a simulated camera feed. **Not yet verified on a phone or with physical codes.** |
+| 6 Confirmation and currency conversion | Done (deterministic sandbox rates) |
+| 7 Simulated payment engine and ledger | Done |
+| 8 History and receipts | Done (PDF export untested on devices) |
+| 9 Admin dashboard | Done |
+| 10 Provider adapters / sandbox integration | Interfaces + demo adapters done. **No real sandbox integration** — blocked on credentials. |
+| 11 Security testing and failure recovery | Automated tests done; no independent review |
+| 12 Device testing and meeting package | Guide, EAS config and demo script written; **device testing not performed** |
+| 13 Official banking integration | Not started — blocked on authorisation |
+
+Test totals and the list of what was not executed: `TEST_REPORT.md`.
+
+## Blocked on the owner
+1. **Run the app on your phones** (`DEVICE_TESTING_GUIDE.md`) and report scanner results for real KHQR codes — highest-value next step.
+2. **Expo account** (`eas init`), **Apple Developer** and **Google Play** accounts for builds.
+3. **Banking partners**: answers to `BANKING_INTEGRATION.md` §5; sandbox credentials and official docs.
+4. **Decisions**: final product name/brand and bundle ID (`com.khgopay.app` is a placeholder); fee and FX markup; licensing route; hosting region; SMS/e-mail provider for OTP; live FX rate source.
+5. **Khmer copy review** by a native-speaking financial copywriter (and Chinese review).
+6. **GitHub**: pushing from the build environment failed because the Claude GitHub App has no access to the repository — install it or reconnect GitHub, then push branch `claude/kh-gopay-payment-app-tgq8ci`.
+
+## Decisions made (and why)
+See the table in `ARCHITECTURE.md`. Additional ones:
+- **Placeholders**: fees 1.5 % + 0.5 % FX markup; limits USD 100/300 (unverified) and 500/2,000 (verified); 6 payments per 10 min; quote lifetime 180 s; step-up 120 s. All admin-configurable except lifetimes.
+- **Demo recipients** use the reserved `@demo` account suffix and names starting "DEMO" so printed test codes cannot be paid by real banking apps.
+- **Real KHQR codes in demo mode** are always shown as *unverified* and paid only in simulation.
+- **Auth-then-settle-then-capture** flow; may need to change to purchase-then-refund depending on the acquirer.
+- **Home shows no balance** — card-funded model.
+- **Web build** is a dev/test artefact only (insecure storage).
+
+## Known issues and rough edges
+- KHQR decoder is tolerant of tag order and unknown tags; real bank codes may reveal variants (e.g. extra tags, missing tag 99 on dynamic codes) — adjust `packages/core/src/khqr/decode.ts` and add each real sample (anonymised) as a test fixture.
+- `institutions.ts` bank-code table is small and indicative.
+- Payment timeline on the receipt shows internal state names in English.
+- A few admin/lab strings are English-only by design; the "Planned" badge on the cards screen and one hint on the review screen are not translated.
+- No passcode reset / account recovery, no account deletion, no push notifications (in-app only).
+- Quote expiry countdown relies on device clock.
+- FX exposure between capture currency and settlement currency is not modelled in the ledger.
+- Rate limiter is per-process memory.
+- `npm audit` advisories in dev tooling not triaged; `expo-doctor` not run (network-restricted build machine).
+- Admin: KYC/alerts/support action dialogs were not exercised in the browser test.
+
+## Suggested next steps (in order)
+1. Device testing round; fix what it finds (scanner edge cases, safe areas, Khmer line heights, haptics).
+2. Collect ~20 real KHQR samples across banks → decoder fixtures.
+3. After the first bank meeting: update `BANKING_INTEGRATION.md` with confirmed facts; choose the flow variant.
+4. With sandbox credentials: implement `providers/sandbox` adapters and the provider card SDK; run the engine suite against them.
+5. OTP gateway, passcode recovery, push notifications, real KYC vendor.
+6. Infrastructure: TLS, secret store, least-privilege DB role, shared rate limiter, monitoring, backups.
+7. Independent security review and regulatory sign-off before any production adapter is written.
+
+## Where things are
+- KHQR codec: `packages/core/src/khqr/` · money: `packages/core/src/money/`
+- Payment engine: `apps/api/src/modules/engine.ts` · pricing: `modules/quotes.ts` · schema + integrity triggers: `apps/api/migrations/001_init.sql`
+- Adapters: `apps/api/src/providers/` · production gates: `apps/api/src/config.ts`
+- Scanner: `apps/mobile/src/app/scanner.tsx` · pay flow: `apps/mobile/src/app/pay/` · design system: `apps/mobile/src/theme`, `src/ui`
+- Translations: `apps/mobile/src/i18n/` · tests: `packages/core/test`, `apps/api/test`, `apps/mobile/src/__tests__`, `apps/mobile/e2e`, `apps/admin/e2e`

@@ -1,0 +1,65 @@
+# Architecture
+
+## System overview
+
+```
+┌────────────────┐  HTTPS/JSON   ┌──────────────────────────────┐        ┌─────────────────────┐
+│ Mobile app     │──────────────▶│ API (Fastify)                │───────▶│ PostgreSQL          │
+│ Expo / RN      │               │  auth · cards · quotes       │        │ one DB per env      │
+└────────────────┘               │  PaymentEngine (state machine│        └─────────────────────┘
+┌────────────────┐  cookie+proxy │  + append-only ledger)       │        ┌─────────────────────┐
+│ Admin (Next.js)│──────────────▶│  provider adapters ──────────┼───────▶│ Banking providers   │
+└────────────────┘               │  webhooks · reconciliation   │◀───────│ (demo simulators    │
+                                 └──────────────────────────────┘ signed │  today)             │
+        packages/core: KHQR codec · money maths · shared contracts webhooks└─────────────────────┘
+```
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| npm-workspaces monorepo, shared `@khgopay/core` consumed as TypeScript source | One KHQR decoder and one money library for app, API and dashboard; no build step. |
+| Own KHQR codec, cross-tested against the official NBC `bakong-khqr` SDK | Platform-neutral (runs in Hermes and Node), never throws, returns typed errors; the official SDK is used as a test oracle only. |
+| Opaque, hashed session tokens (15-min access, rotating 30-day refresh with reuse detection) instead of JWTs | Instantly revocable per device; nothing sensitive in the token. |
+| Biometric confirmation = Ed25519 signature of a server challenge by a device key | Server verifies proof from the enrolled device rather than trusting the client. |
+| Quote → payment split | Pricing is computed and frozen server-side; the payment request cannot carry an amount, fee or recipient. |
+| One API process = one environment = one database, stamped in `meta` | Demo, sandbox and production data cannot mix; the API refuses to start against the wrong database. |
+| Plain SQL migrations + DB triggers for immutability and legal state transitions | Integrity holds even against bugs or direct SQL. |
+| Card-funded model, no stored balance | Matches the product brief; avoids e-money issuance in the app's own design (regulatory position still to be confirmed — see BANKING_INTEGRATION.md). |
+
+## Payment lifecycle
+
+```
+created → authorizing → authorized → settling → capturing → succeeded → refunded
+              │  └→ declined             │           └→ capture_pending → succeeded
+              └→ authorization_unknown   ├→ settlement_unknown → capturing | reversing
+                   → authorized|declined|failed          └→ reversing → reversed
+```
+Customer-facing statuses: pending, succeeded, failed, declined, reversed, refunded (`STATE_TO_STATUS` in core).
+
+1. `POST /v1/quotes` — server decodes the QR, checks the recipient adapter, prices FX + fee, stores an immutable quote (180 s).
+2. `POST /v1/auth/step-up` — passcode or biometric signature → single-use, session-bound token (120 s).
+3. `POST /v1/payments` with `Idempotency-Key` — risk checks under a per-user lock, payment row created, engine runs:
+   card **authorise** (hold) → KHQR **initiate** → on confirmed settlement, card **capture** → `succeeded`.
+4. Settlement rejected → authorisation **voided** → `reversed`. Unknown outcomes park in `*_unknown` (customer sees *pending*) until a status inquiry or signed webhook resolves them. Nothing is re-sent.
+5. Reconciliation (every 60 s and on demand) resolves stale payments by inquiry, and checks every ledger group balances and matches payment state.
+
+**Open design point for banks:** authorise-then-settle-then-capture assumes the card processor supports pre-authorisation and the KHQR leg confirms quickly. If the partner only supports single-message purchase, the flow becomes purchase → settle → refund-on-failure; the adapters and state machine allow this but it changes customer experience and must be agreed.
+
+## Ledger
+Double-entry, append-only, per currency. Capture: DR `card_scheme_receivable`; CR `customer_funds_clearing`, `fx_markup_revenue`, `service_fee_revenue` (home currency). Settlement: DR `merchant_settlement_clearing`, CR `khqr_settlement_payable` (transaction currency). Refund posts reversing entries plus `merchant_refund_receivable`. FX position between the two currencies is not yet modelled — it depends on who performs conversion (partner decision).
+
+## Provider adapters (`apps/api/src/providers`)
+`types.ts` defines: card tokenisation, card processing (authorise / status / capture / void / refund), recipient verification, KHQR payment (initiate / status), webhook verifier. `demo/` simulates all of them with its own "bank-side" tables; `sandbox/` fails closed with *not configured*; production has none. FX rates are an admin-managed table seeded with deterministic sandbox values.
+
+## Mobile app (`apps/mobile/src`)
+`app/` routes (Expo Router) · `ui/` design-system components · `theme/` tokens (light/dark) · `lib/` API client, secure storage, biometrics, tiny store · `features/` pay flow, receipts, tokeniser adapter · `i18n/` en / km / zh.
+Scanner: `expo-camera` live QR detection + gallery import → local `decodeKhqr` (instant checksum feedback) → server decode (authoritative).
+
+## Environments
+| | DEMO | BANK SANDBOX | PRODUCTION |
+|---|---|---|---|
+| Adapters | simulators | none yet (fails closed) | none (start-up throws) |
+| OTP | shown in app | no gateway configured | — |
+| Lab / test cards / demo users | yes | no (404) | no |
+| Money | none | none | disabled |

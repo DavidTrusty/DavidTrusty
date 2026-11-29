@@ -1,0 +1,45 @@
+# Security
+
+This document describes controls that **exist in the code today** and what is **outstanding**. KH GoPay has had **no independent security review or penetration test** and holds **no certification** (PCI DSS or otherwise). Nothing here is a compliance claim.
+
+## Implemented controls
+
+| Area | Control | Where |
+|---|---|---|
+| Card data | API accepts provider tokens only; strict schema rejects `pan`/`cvv`/extra fields; no DB column can hold a PAN; demo accepts published test cards only and tokenises on the device | `modules/account.ts`, `features/tokenizer.ts` |
+| Authentication | 6-digit passcode, scrypt-hashed; weak codes refused; uniform errors + timing equalisation against account enumeration | `modules/auth.ts` |
+| Lockout | 5 failures → 15-minute lock + risk alert (customers and admins) | `checkPasscode`, admin login |
+| Sessions | Opaque tokens stored as SHA-256; 15-min access; rotating refresh; reuse of an old refresh token revokes the session and raises a high alert; per-device list and revoke | `sessions` table |
+| Payment confirmation | Single-use, session-bound step-up token required for every payment; biometric = Ed25519 challenge signature | `/v1/auth/step-up` |
+| App lock | Restored sessions start locked; relock after 60 s in background | `LockScreen.tsx` |
+| Device storage | Tokens and device key in Keychain/Keystore via SecureStore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`) | `lib/storage.ts` |
+| Tamper resistance | Quotes immutable (trigger); payment body carries only `quoteId`; state transitions validated in code and by trigger; ledger/events/audit append-only | `001_init.sql` |
+| Idempotency | Mandatory `Idempotency-Key`; unique per user; concurrent duplicates return the same payment; same key + different quote → 409 | `engine.create` |
+| Duplicate / velocity | Same recipient+amount warning window; per-payment, daily and velocity limits (lower when identity unverified) | `engine.checkRisk` |
+| Webhooks | HMAC-SHA256 over raw body + timestamp, 5-min tolerance, event-id de-duplication, stale events ignored, invalid signatures alert | `modules/lab.ts`, `lib/crypto.ts` |
+| API hardening | zod validation everywhere, 64 KB body limit, global + strict per-route rate limits, helmet headers, `no-store`, CORS allow-list, generic 500s | `app.ts` |
+| Logging | Authorization headers and sensitive keys redacted; card-number patterns scrubbed; audit log for sensitive actions | `lib/redact.ts`, `lib/audit.ts` |
+| Admin | Separate credentials and sessions; RBAC (viewer/support/compliance/admin); token kept in httpOnly SameSite=Strict cookie behind a path allow-listed proxy; contact details masked; no ledger/status editing endpoints | `modules/admin.ts`, `apps/admin` |
+| Environments | Database stamped per environment; lab routes 404 outside demo; production gated ×4 and has no adapters | `config.ts`, `lib/db.ts` |
+| KYC | Simulated: no passport or selfie image is uploaded or stored; API has no field for one | `modules/account.ts` |
+
+Production activation phrase (documented deliberately, it is a tripwire not a secret): `PRODUCTION_OWNER_APPROVAL=I-THE-OWNER-APPROVE-REAL-MONEY-PAYMENTS`, plus `PRODUCTION_ENABLED=true`, `PRODUCTION_SECURITY_REVIEW_REF`, `PRODUCTION_REGULATORY_APPROVAL_REF` — and even then the API refuses to start until production adapters are written.
+
+## Known gaps before any real payment (not exhaustive)
+
+- **TLS**: the dev API is plain HTTP on the LAN. Production needs TLS 1.2+ at a load balancer; consider certificate pinning in the app.
+- **Secrets management**: `.env` files only. Needs a managed secret store, rotation, separate DB roles (the app role should not own the tables; revoke `TRIGGER`/DDL).
+- **Rate limiting** is in-memory per process; needs a shared store (Redis) and edge/WAF protection.
+- **Device integrity**: no jailbreak/root detection, App Attest / Play Integrity, or screenshot protection on sensitive screens.
+- **Web build** stores the session in `sessionStorage` — development/testing only; never ship it.
+- **Passcode** is 6 digits; consider device binding + server-side attempt throttling per device, and a recovery flow (none exists).
+- **OTP delivery**: no SMS/e-mail gateway; demo returns the code in the response.
+- **Sanctions/AML screening, real KYC, transaction monitoring rules, data-retention and privacy notices**: architecture hooks only (alerts table, KYC statuses, limits).
+- **PCI DSS scope**: to be determined with the acquirer. Using a provider-hosted card form/SDK is intended to keep card data out of our systems, but scope is assessed by a QSA, not by us.
+- **3-D Secure / SCA**: not implemented; comes with the card provider.
+- **Fraud model**: simple thresholds only.
+- **Dependency audit**: `npm audit` reports advisories in transitive dev tooling; not yet triaged.
+- **Backups, DR, monitoring/alerting, key ceremony, incident response**: not set up.
+
+## Reference frameworks used as checklists
+OWASP API Security Top 10 and OWASP MASVS were used as design checklists. This is self-assessment only.
