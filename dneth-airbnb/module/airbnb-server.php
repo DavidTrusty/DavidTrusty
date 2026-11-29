@@ -1,5 +1,5 @@
 <?php
-// Airbnb server functions as appended to api.php in update 2026-11-29b (plus the abbook/abcancel/abdelete/abevhide/abroom/absync cases, the public abical export and the CLI absync branch).
+// Airbnb server functions as appended to api.php in update 2026-11-29c (plus the abbook/abcancel/abdelete/abevhide/abroom/abroomdel/absync cases, the ab_guard_put call in put, the public abical export and the CLI absync branch).
 /* ===== 29a: Airbnb / short-term rentals =====
    Bookings are ordinary daily stays (kind 'daily', so no electricity/water, no late fee, no monthly rent)
    with src 'airbnb', abTotal (whole stay), abFee (Airbnb service fee), status booked|active|ended|cancelled.
@@ -129,7 +129,9 @@ function ab_book(array $me, array $b): void {
     unset($stay['abFlag']);
     guard_write($me, 'stays', $id, $stay);
     put_doc('stays', $id, $stay);
+    if ($old && $moved && ab_auto_off($cfg, (string)($old['roomId'] ?? ''))) put_doc('config', 'airbnb', $cfg);   // 29c
     if (empty($ac['on'])) {                                         // 29b: first Airbnb booking in this room: it becomes an Airbnb room
+      if (!isset($cfg['rooms'][$roomId])) $ac['auto'] = true;       // 29c: registered by this booking, not by the owner
       $ac['on'] = true; if (empty($ac['token'])) $ac['token'] = bin2hex(random_bytes(16));
       $cfg['rooms'][$roomId] = $ac; put_doc('config', 'airbnb', $cfg);
     }
@@ -168,7 +170,7 @@ function ab_cancel(array $me, string $id, string $why): void {
   if (!preg_match('/^[A-Za-z0-9_-]{4,64}$/', $id)) fail('bad_id');
   $pdo = db(); $pdo->beginTransaction(); $void = 0; $off = 0.0;
   try {
-    ab_lock('stays', $id);
+    ab_lock('stays', $id); ab_lock('config', 'airbnb');
     $s = get_doc('stays', $id);
     if (!$s || ($s['src'] ?? '') !== 'airbnb') { $pdo->rollBack(); fail('not_found', 404); }
     $s['id'] = $id; ab_own($me, $s);
@@ -191,9 +193,38 @@ function ab_cancel(array $me, string $id, string $why): void {
     }
     $s['status'] = 'cancelled'; $s['cancelled'] = date('Y-m-d'); $s['cancelledFrom'] = $st0; $s['cancelNote'] = substr($why, 0, 200); unset($s['abFlag']);
     if ($void) $s['abVoid'] = $void; if ($off > 0) $s['abWriteOff'] = round($off, 2);
-    guard_write($me, 'stays', $id, $s); put_doc('stays', $id, $s); $pdo->commit();
+    guard_write($me, 'stays', $id, $s); put_doc('stays', $id, $s);
+    $cfg = ab_cfg(); if (ab_auto_off($cfg, (string)($s['roomId'] ?? ''))) put_doc('config', 'airbnb', $cfg);
+    $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-  audit($me, 'ab:cancel', 'stays', $id); out(['ok' => true, 'stay' => $s, 'void' => $void, 'writeOff' => round($off, 2)]);
+  audit($me, 'ab:cancel', 'stays', $id); out(['ok' => true, 'stay' => $s, 'void' => $void, 'writeOff' => round($off, 2), 'ab' => ab_public_cfg($me)]);
+}
+/* 29c: Airbnb bookings are created only by abbook. A plain put for an Airbnb stay that no longer exists (deleted on another device), or for an invoice/payment of one, is refused. */
+function ab_guard_put(string $col, string $id, array $d): void {
+  if ($col === 'stays' && ($d['src'] ?? '') === 'airbnb' && get_doc('stays', $id) === null) fail('ab_gone', 409);
+  if ($col === 'bills' || $col === 'payments') { $sid = (string)($d['stayId'] ?? ''); if (preg_match('/^ab[a-z0-9]{6}[a-f0-9]{10}$/', $sid) && get_doc('stays', $sid) === null) fail('ab_gone', 409); }
+}
+/* 29c: a room that became an Airbnb room only because a booking was saved in it (auto) leaves the Airbnb calendar again when its last reservation is deleted or cancelled */
+function ab_auto_off(array &$cfg, string $roomId): bool {
+  $r = $cfg['rooms'][$roomId] ?? null; if (!is_array($r) || empty($r['auto']) || !empty($r['ical']) || !empty($r['ev'])) return false;
+  foreach (ab_room_stays($roomId) as $s) if (($s['src'] ?? '') === 'airbnb' && ($s['status'] ?? '') !== 'cancelled') return false;
+  unset($cfg['rooms'][$roomId]); return true;
+}
+/* 29c: remove a room from Airbnb management. Refused while it still has a booked or staying Airbnb guest. Past and cancelled stays keep their history in Tenants and the reports. */
+function ab_room_remove(array $me, string $roomId): void {
+  if (($me['role'] ?? '') !== 'admin') fail('forbidden', 403);
+  $room = get_doc('rooms', $roomId);
+  if ($room && ($me['loc'] ?? '') !== '' && ($room['locId'] ?? '') !== $me['loc']) fail('forbidden', 403);
+  $pdo = db(); $pdo->beginTransaction();
+  try {
+    ab_lock('config', 'airbnb'); if ($room) ab_lock('rooms', $roomId); $cfg = ab_cfg();
+    if (!isset($cfg['rooms'][$roomId])) { $pdo->rollBack(); fail('not_found', 404); }
+    $live = 0; foreach (ab_room_stays($roomId) as $s) if (($s['src'] ?? '') === 'airbnb' && in_array($s['status'] ?? '', ['booked', 'active'], true)) $live++;
+    if ($live) { $pdo->rollBack(); out(['error' => 'ab_room_busy', 'n' => $live], 409); }
+    unset($cfg['rooms'][$roomId]); put_doc('config', 'airbnb', $cfg); $pdo->commit();
+  } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+  audit($me, 'ab:roomdel', 'rooms', $roomId);
+  out(['ok' => true, 'ab' => ab_public_cfg($me), 'sig' => signature()]);
 }
 /* 29b: hide / restore one imported entry. Hidden entries stay hidden through every sync until restored here; Airbnb itself is never changed. */
 function ab_ev_hide(array $me, string $roomId, string $uid, bool $hide): void {
@@ -231,6 +262,7 @@ function ab_delete(array $me, string $id, bool $hide = false): void {
     $tr = is_array($cfg['trash'] ?? null) ? $cfg['trash'] : [];
     array_unshift($tr, ['at' => date('c'), 'by' => (string)($me['username'] ?? ''), 'stay' => $s, 'bills' => array_values($f['bills'])]);
     $cfg['trash'] = array_slice($tr, 0, 30);
+    ab_auto_off($cfg, $rid);
     put_doc('config', 'airbnb', $cfg);
     $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -260,6 +292,7 @@ function ab_room_save(array $me, array $b, bool $quiet = false): array {
     if ($has('listing')) $r['listing'] = substr($listing, 0, 400);
     if ($has('name')) $r['name'] = substr(trim((string)$b['name']), 0, 120);
     if (empty($r['token'])) $r['token'] = bin2hex(random_bytes(16));
+    if (!$quiet) unset($r['auto']);
     $cfg['rooms'][$roomId] = $r; put_doc('config', 'airbnb', $cfg); $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
   audit($me, 'ab:room', 'rooms', $roomId);

@@ -1,4 +1,4 @@
-# Dneth Apartment: Airbnb section (update 2026-11-29b)
+# Dneth Apartment: Airbnb section (update 2026-11-29c)
 
 The working module is built into the live app's own files and shipped as `dneth-update-2026-11-29a.zip`
 (index.html + api.php, installed with the in-app updater; the full package is in the project files, not in this repo).
@@ -28,3 +28,11 @@ The working module is built into the live app's own files and shipped as `dneth-
 - Imported calendar entries can be removed from the Dneth calendar or restored (`abevhide`); hidden entries stay hidden through sync and no longer block dates.
 - Disconnect a room's calendar, keeping or removing its imported entries.
 - One "Add Airbnb Tenant" card: any open room (it becomes an Airbnb room on its first booking), optional iCal link saved once per room, Sync now / Edit link / Disconnect, extra settings collapsed. Typing a booking with the same dates as an imported entry completes that entry.
+
+## Update 2026-11-29c (audit fixes)
+- Room number in the calendar opens a room menu: edit connection, disconnect iCal, remove from Airbnb management (server action abroomdel; refused while a booked or staying guest exists).
+- A room registered only by a booking (auto) leaves Airbnb again when its last reservation is deleted, cancelled or moved away.
+- The line under the room number is the location from the room record, then the listing name.
+- A stale device can no longer bring back a deleted Airbnb booking or its invoices (ab_guard_put).
+- The Tenants edit form on an Airbnb guest saves personal details only; it no longer creates invoices for a booked guest.
+- Finance keeps the history of rooms that left Airbnb; occupancy is capped at 100%; overlaps between manual and imported bookings are flagged in Daily Tasks.
