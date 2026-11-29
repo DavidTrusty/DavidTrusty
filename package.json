@@ -1,0 +1,18 @@
+{
+  "name": "kh-gopay",
+  "private": true,
+  "version": "0.1.0",
+  "description": "KH GoPay — international KHQR payment application (sandbox build)",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "db:up": "docker compose up -d postgres",
+    "api:dev": "npm run dev -w @khgopay/api",
+    "api:migrate": "npm run migrate -w @khgopay/api",
+    "api:seed": "npm run seed -w @khgopay/api",
+    "admin:dev": "npm run dev -w @khgopay/admin",
+    "mobile:start": "npm run start -w @khgopay/mobile",
+    "test": "npm run test -w @khgopay/khqr && npm run test -w @khgopay/api && npm run test -w @khgopay/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

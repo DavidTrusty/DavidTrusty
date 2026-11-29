@@ -1,0 +1,17 @@
+{
+  "name": "@khgopay/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform-neutral domain logic shared by the mobile app, API and admin dashboard: KHQR codec, money maths, API contracts.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "bakong-khqr": "^1.0.20",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
