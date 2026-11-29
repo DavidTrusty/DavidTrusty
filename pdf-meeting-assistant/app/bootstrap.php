@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Included by every PHP entry point in public/.
  */
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 define('APP_DIR', __DIR__);
 
 ini_set('display_errors', '0');
@@ -108,7 +108,8 @@ function send_security_headers(bool $html = false): void
     header('Referrer-Policy: no-referrer');
     header('Cross-Origin-Opener-Policy: same-origin');
     header('Cross-Origin-Resource-Policy: same-origin');
-    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    // camera=(self): the built-in document scanner (v1.4) may use the camera on this site only — never in frames from other sites.
+    header('Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
     header('Cache-Control: no-store, max-age=0');
     header('Pragma: no-cache');
     if (is_https()) {
@@ -123,7 +124,7 @@ function send_security_headers(bool $html = false): void
         $gc = $g ? ' https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com https://content.googleapis.com' : '';
         $gf = $g ? " frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com;" : '';
         $gi = $g ? ' https://*.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com' : '';
-        header("Content-Security-Policy: default-src 'self'; script-src 'self'$gs; style-src 'self' 'unsafe-inline'" . ($g ? ' https://accounts.google.com' : '') . "; img-src 'self' data: blob:$gi; font-src 'self' data: blob:; connect-src 'self'$gc; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';$gf");
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'$gs; style-src 'self' 'unsafe-inline'" . ($g ? ' https://accounts.google.com' : '') . "; img-src 'self' data: blob:$gi; font-src 'self' data: blob:; connect-src 'self'$gc; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';$gf");
     } else {
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
     }

@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.4.0 — Built-in document scanner (ស្កេនឯកសារ)
+Backups of v1.3.0 are kept unchanged: git tag `v1.3.0`, `dist/archive/pdf-meeting-assistant-v1.3.0.zip`, `dist/archive/meeting-assistant-preview-v1.3.html` (the v1.3 preview link keeps working). The Dneth Apartment website was not accessed or modified (its code is not available to this project); the scanner was written for this app.
+
+**Scanner**
+- New toolbar button **ស្កេនឯកសារ** (and a large button on the empty screen), separate from **បញ្ចូលឯកសារ** (upload). It opens the **live rear camera** inside the app (`facingMode: environment`, up to 4K), with the browser's permission prompt; no gallery or Google Photos.
+- **Samsung / multi-lens phones:** if the browser hands over the ultra-wide or telephoto lens, the app switches to the main rear camera ("camera2 0"); a lens-switch button appears when several rear cameras exist. Continuous autofocus is requested where supported. **Flashlight** button when the camera offers a torch.
+- **Live edge detection** outlines the page in blue while aiming; full-resolution still photo via `ImageCapture.takePhoto()` where available (Android Chrome), otherwise the video frame.
+- **Automatic crop + perspective correction** (homography), which also straightens tilted pages. If no page edges are visible, the whole photo is kept and the **text lines are straightened** (skew estimate ±12°).
+- **Four modes:** ពណ៌ច្បាស់ (enhanced colour — shadows and uneven light removed, white paper, crisper ink, stamps and signatures keep their colour; default), ពណ៌ដើម (original colour), ប្រផេះ (grayscale), ស-ខ្មៅ (adaptive black & white). Pages are kept at up to 2600 px on the long side so small Khmer text stays legible. **រូបដើម** shows the original photo at any time.
+- **Manual corners:** four large handles with a magnifier under the finger; "Automatic" and "Whole photo" shortcuts. **Rotate**, **Retake**, **Keep · scan next page**, **Keep · open**.
+- **Multi-page:** scan pages one after another; review grid to reorder, edit, retake or delete single pages (with confirmation); add more pages later (Scan again while a scanned document is open → its pages are shown, new pages are added and the document reopens); **Save as PDF** (built on the device, no library or server).
+- **Straight into the reader:** confirmed pages open immediately as a document — AI Pen (finger or S Pen), circle / underline / vertical line, AI summaries, Note Pen, meeting notes, zoom, page navigation, and the existing consent-based **AI reading** that makes scanned pages searchable. No saving and re-uploading.
+- **Fallbacks:** if the live camera is unavailable (permission refused, no HTTPS, old browser, camera busy), a Khmer explanation is shown with **បើកកាមេរ៉ាទូរស័ព្ទ** (native camera, `capture="environment"`) and **ជ្រើសរូបថត** (choose existing photos, several at once — each is auto-cropped).
+- **Camera shutdown:** the camera is switched off when leaving the camera screen, closing the scanner, the app going to the background (resumes when back), the screen locking, and on page exit.
+
+**Privacy** — detection, cropping, perspective correction, enhancement and PDF creation run entirely on the device and use no Claude credit. Nothing is sent while scanning; only a passage the user marks (and the existing consent-based AI reading) reaches Claude. Scanned pages are kept in memory only and are cleared with the document (new document, sign-out, lock wipe).
+
+**Security** — `Permissions-Policy` changed from `camera=()` (camera blocked) to `camera=(self)` in both PHP and `.htaccess`: the camera is allowed for this site only, never for embedded third-party frames; microphone and location stay disabled. CSP adds `media-src 'self' blob:`. New security test for the policy.
+
+**Layout fixes** — portrait tablets (Galaxy Tab, iPad mini) no longer overflow the toolbar (compact search and mode buttons); on phones the page counter moves out of the toolbar to make room for the Scan button (page numbers remain under each page).
+
 ## v1.3.0 — Android finger drawing, all document types, meeting notes, Note Pen
 Backups of the previous release are kept unchanged: `dist/archive/pdf-meeting-assistant-v1.2.0.zip`, `dist/archive/meeting-assistant-preview-v1.2.html` and git tag `v1.2.0` (the v1.2 preview link also keeps working).
 

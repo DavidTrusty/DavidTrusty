@@ -77,11 +77,11 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="data:image/png;base64,${touchIcon}">`)
   // If JavaScript is not running (e.g. iPhone Files / Quick Look), the static sign-in screen explains why.
   .replace(/<p class="lock-sub" id="lock-sub"[^>]*>[^<]*<\/p>/, '<p class="lock-sub" id="lock-sub">កំណែសាកល្បង៖ មិនត្រូវការពាក្យសម្ងាត់ទេ។ បើអ្នកឃើញអេក្រង់នេះ ហើយវាមិនបន្ត មានន័យថាកម្មវិធីមិនដំណើរការទេ — សូមបើកតំណក្នុង Safari។<br><small>Preview: no password needed. If this screen does not continue, the app is not running here (e.g. iPhone Files viewer). Open the link in Safari instead. If the app locks later, any text unlocks it.</small></p>')
-  .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង ១.៣</title>')
+  .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង ១.៤</title>')
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
   .replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
 
 fs.mkdirSync(path.join(here, 'dist'), { recursive: true });
-const out = path.join(here, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.3.html');
+const out = path.join(here, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.4.html');
 fs.writeFileSync(out, html);
 console.log(`${out}  ${(fs.statSync(out).size / 1048576).toFixed(2)} MB`);

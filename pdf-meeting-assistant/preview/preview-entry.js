@@ -1,7 +1,7 @@
 // PREVIEW ONLY — entry point of the standalone, single-file preview.
 // Runs PDF.js on the main thread (no separate worker file is needed, so it
 // works from a single HTML file), disables the service worker, then starts
-// the unmodified application code (v1.3.0).
+// the unmodified application code (v1.4.0).
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
 import { overrideStrings } from '../public/assets/js/i18n.js';
@@ -21,8 +21,12 @@ overrideStrings('km', {
   costEstimate: 'ក្នុងកម្មវិធីពិត ការចំណាយប្រមាណ US${usd}',
   sendToClaude: 'បង្ហាញការសាកល្បង',
   err_preview_unavailable: 'ការអានទំព័រស្កេនដោយ AI មិនមានក្នុងកំណែសាកល្បងទេ (ត្រូវការ Claude)។',
+  scanDenied: '<b>កំណែសាកល្បង៖ កាមេរ៉ាផ្ទាល់ត្រូវបានបិទដោយកម្មវិធីមើល claude.ai។</b><br>ចុច «បើកកាមេរ៉ាទូរស័ព្ទ» ដើម្បីថតឯកសារដោយកាមេរ៉ារបស់ទូរស័ព្ទ ឬ «ជ្រើសរូបថត»។ ការកាត់ ការតម្រង់ និងការធ្វើឱ្យច្បាស់ ដំណើរការដូចកម្មវិធីពិត។ កាមេរ៉ាផ្ទាល់ (មើលឃើញក្នុងកម្មវិធី ពិល) ត្រូវសាកលើគេហទំព័រពិត។',
+  scanUnsupported: '<b>កំណែសាកល្បង៖ កាមេរ៉ាផ្ទាល់ត្រូវបានបិទដោយកម្មវិធីមើល claude.ai។</b><br>ចុច «បើកកាមេរ៉ាទូរស័ព្ទ» ដើម្បីថតឯកសារដោយកាមេរ៉ារបស់ទូរស័ព្ទ ឬ «ជ្រើសរូបថត»។ ការកាត់ ការតម្រង់ និងការធ្វើឱ្យច្បាស់ ដំណើរការដូចកម្មវិធីពិត។ កាមេរ៉ាផ្ទាល់ (មើលឃើញក្នុងកម្មវិធី ពិល) ត្រូវសាកលើគេហទំព័រពិត។',
+  scanCamFailed: '<b>កំណែសាកល្បង៖ កាមេរ៉ាផ្ទាល់ត្រូវបានបិទដោយកម្មវិធីមើល claude.ai។</b><br>ចុច «បើកកាមេរ៉ាទូរស័ព្ទ» ដើម្បីថតឯកសារដោយកាមេរ៉ារបស់ទូរស័ព្ទ ឬ «ជ្រើសរូបថត»។ ការកាត់ ការតម្រង់ និងការធ្វើឱ្យច្បាស់ ដំណើរការដូចកម្មវិធីពិត។ កាមេរ៉ាផ្ទាល់ (មើលឃើញក្នុងកម្មវិធី ពិល) ត្រូវសាកលើគេហទំព័រពិត។',
+  scanNoCamera: '<b>កំណែសាកល្បង៖ កាមេរ៉ាផ្ទាល់ត្រូវបានបិទដោយកម្មវិធីមើល claude.ai។</b><br>ចុច «បើកកាមេរ៉ាទូរស័ព្ទ» ដើម្បីថតឯកសារដោយកាមេរ៉ារបស់ទូរស័ព្ទ ឬ «ជ្រើសរូបថត»។ ការកាត់ ការតម្រង់ និងការធ្វើឱ្យច្បាស់ ដំណើរការដូចកម្មវិធីពិត។ កាមេរ៉ាផ្ទាល់ (មើលឃើញក្នុងកម្មវិធី ពិល) ត្រូវសាកលើគេហទំព័រពិត។',
 });
-overrideStrings('en', { modeAi: 'AI search · simulated', aiAnswerTag: '⚠️ SIMULATED answer — not from Claude', resultsAi: '{n} results · simulated AI search', sendToClaude: 'Show simulation', err_preview_unavailable: 'AI reading of scanned pages is not available in the preview (needs Claude).' });
+overrideStrings('en', { scanDenied: '<b>Preview: the live camera is blocked by the claude.ai viewer.</b><br>Tap “Open phone camera” to photograph the document with the phone camera, or “Choose an existing photo”. Cropping, straightening and enhancement work exactly as in the real app. The live in-app camera and flashlight must be tested on the hosted website.', scanUnsupported: '<b>Preview: the live camera is blocked by the claude.ai viewer.</b><br>Tap “Open phone camera” to photograph the document with the phone camera, or “Choose an existing photo”. Cropping, straightening and enhancement work exactly as in the real app. The live in-app camera and flashlight must be tested on the hosted website.', scanCamFailed: '<b>Preview: the live camera is blocked by the claude.ai viewer.</b><br>Tap “Open phone camera” to photograph the document with the phone camera, or “Choose an existing photo”. Cropping, straightening and enhancement work exactly as in the real app. The live in-app camera and flashlight must be tested on the hosted website.', scanNoCamera: '<b>Preview: the live camera is blocked by the claude.ai viewer.</b><br>Tap “Open phone camera” to photograph the document with the phone camera, or “Choose an existing photo”. Cropping, straightening and enhancement work exactly as in the real app. The live in-app camera and flashlight must be tested on the hosted website.', modeAi: 'AI search · simulated', aiAnswerTag: '⚠️ SIMULATED answer — not from Claude', resultsAi: '{n} results · simulated AI search', sendToClaude: 'Show simulation', err_preview_unavailable: 'AI reading of scanned pages is not available in the preview (needs Claude).' });
 
 // Notes export (Word/TXT): the claude.ai artifact viewer ignores plain download links,
 // so the preview hands files to the viewer's "downloads" capability when it is there.
@@ -55,9 +59,9 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.3.0។ ការបើកឯកសារ (PDF, Word, រូបថត…) ការគូសដោយម្រាមដៃ ឬប៊ិច ប៊ិចកត់ត្រា កំណត់ត្រាកិច្ចប្រជុំ ការស្វែងរកពាក្យគន្លឹះ មាតិកា និងការរុករក ដំណើរការពិតប្រាកដ។</p>
+    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.4.0។ ការស្កេនឯកសារ (ថតរូប កាត់ តម្រង់ ធ្វើឱ្យច្បាស់) ការបើកឯកសារ (PDF, Word, រូបថត…) ការគូសដោយម្រាមដៃ ឬប៊ិច ប៊ិចកត់ត្រា កំណត់ត្រាកិច្ចប្រជុំ ការស្វែងរកពាក្យគន្លឹះ មាតិកា និងការរុករក ដំណើរការពិតប្រាកដ។</p>
     <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីទូរស័ព្ទនេះទេ។</p>
-    <p class="en">Test version of v1.3.0. Opening documents (PDF, Word, photos…), finger/pen drawing, Note Pen, meeting notes, keyword search, outline and navigation are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
+    <p class="en">Test version of v1.4.0. Document scanning (photo, crop, straighten, enhance — the live camera itself only works on the hosted site), opening documents (PDF, Word, photos…), finger/pen drawing, Note Pen, meeting notes, keyword search, outline and navigation are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);

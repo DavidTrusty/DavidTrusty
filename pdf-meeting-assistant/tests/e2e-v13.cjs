@@ -264,6 +264,9 @@ async function setFinger(page, v) {
   }
 
   // =================================================================== 2. NOTE PEN + NOTES + LAYOUT (tablet)
+  // The Android section sends many AI requests; let the server's per-minute rate limit
+  // (12/min, a security feature) reset so the notes steps get real answers.
+  if (!ONLY) await new Promise((r) => setTimeout(r, 61000));
   if (!ONLY || ONLY === 'notes' || ONLY === 'wk') {
     const { ctx, page } = await newPage(browser, TAB);
     await openFile(page, 'khmer-textlayer.pdf');
@@ -383,6 +386,8 @@ async function setFinger(page, v) {
       const b = await viewerBox(page);
       await ptrs(page, stroke(ellipse(b.x + b.w * 0.45, b.y + b.h * 0.4, b.w * 0.3, 40), 'pen', 60, 1));
       await waitCards(page, 1);
+      const errCard = await page.$eval('.card.current', (c) => (c.querySelector('.card-error') ? c.querySelector('.card-error').textContent : ''));
+      assert(!errCard, 'answer failed: ' + errCard);
       await page.click('.card.current button[data-a="note"]', { timeout: 5000 });
       await page.click('#tab-notes');
       const txt = await page.innerText('#notes-editor');

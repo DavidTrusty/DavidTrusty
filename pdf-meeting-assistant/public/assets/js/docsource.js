@@ -491,7 +491,7 @@ export function docTextToHtml(text) {
 }
 
 // ------------------------------------------------------------------ images
-async function decodeImage(file, kind) {
+export async function decodeImage(file, kind) {
   let blob = file;
   if (kind === 'heic') {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { /* Safari may decode natively; else convert */ }

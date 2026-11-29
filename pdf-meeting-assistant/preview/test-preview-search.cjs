@@ -2,7 +2,7 @@
 // on WebKit with the iPhone 15 profile, loaded from a local file.
 const { webkit, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.3.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.4.html');
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 const SHOTS = path.join(__dirname, 'screenshots');
 let fails = 0, n = 0;

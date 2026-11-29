@@ -1,3 +1,74 @@
+# Testing report — v1.4.0 (built-in document scanner)
+
+## Read this first: simulated camera vs. physical devices
+**No real camera was used.** All scanner tests ran in a cloud container with emulated browsers:
+- **Simulated camera (Chromium):** Chromium's fake capture device played a *synthetic* video of a photo of a tilted Khmer page on a dark table (`tests/fixtures/scan/camera-tilted.y4m`, 720×960). Permission prompts, the flashlight, several rear lenses (Samsung "camera2 0 / camera2 2"), a refused permission and the app going to the background were **simulated by stubbing the browser's media APIs**.
+- **Test photos:** generated with ImageMagick from a Khmer test page with a red stamp and a blue signature — angled with a corner shadow on a dark table, on a light grey desk (low contrast), and sideways — with the exact page corners recorded, so detection accuracy is measured, not eyeballed.
+- **WebKit (iPhone engine):** Playwright's WebKit has no camera; only the photo / native-camera fallback and the image processing were tested there.
+- **Not tested on hardware:** real Samsung / Android / iPhone cameras, autofocus, real lens selection, real flashlight, image quality of real photos under room lighting, physical orientation changes, the installed PWA, and the real GoDaddy HTTPS site. See the checklist at the end.
+
+## v1.4.0 summary (29 Nov 2026)
+All suites ran on the final code with 0 JavaScript page errors. Note on one re-run: the first full v1.3 Chromium run had 3 meeting-notes steps fail because the AI answer just before them was refused by the local server's 12-requests-per-minute limit (a security feature; the Android section sends many requests in a row). The test now waits one minute before that section and checks the answer is not an error card; the re-run passed 52/52.
+v1.3.0 was backed up first (git tag `v1.3.0`, `dist/archive/pdf-meeting-assistant-v1.3.0.zip`, `dist/archive/meeting-assistant-preview-v1.3.html`).
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| **New** scanner end-to-end (`tests/e2e-scan.cjs`), simulated camera | Chromium · Pixel 7, Galaxy S9+, Galaxy Tab S4 with Samsung Internet UA | **24/24** (incl. plain-http fallback check) |
+| **New** scanner fallback + processing | WebKit · iPhone 15 | **2/2** |
+| **New** scanner in the single-file preview (camera blocked as in claude.ai) | WebKit iPhone 15 + Chromium Pixel 7 | **10/10** |
+| Unit tests (incl. **13 new** scan-processing tests: corner accuracy, warp, shadows, stamp colour, B&W, skew, PDF) | Node | **42/42** |
+| Regression: v1.3 suite (Android input, Note Pen, notes, layouts, all document types) | Chromium (4 Android profiles) / WebKit | **52/52** / **28/28** |
+| Regression: Android tablet (S Pen, palm rejection, gestures, lock, offline…) | Chromium · Galaxy Tab S4 | **24/24** |
+| Regression: iPhone | WebKit · iPhone 15, SE, 15 Pro Max | **13/13** on each |
+| Regression: search & navigation | Chromium tablet / WebKit iPhone | **15/15** · **15/15** |
+| Regression: earlier preview tests on the v1.4 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22** |
+| Security (new: camera Permissions-Policy check) · API smoke | PHP | **29/29** · all pass |
+
+### What the scanner tests verify
+- **Opening:** the separate ស្កេនឯកសារ button opens the live camera at once; the request is rear camera (`facingMode: environment`), video only (no microphone).
+- **Detection accuracy** (vs. the known corners): tilted page with shadow **0.71 %**, light desk **0.42 %**, sideways **0.38 %** of the image size (unit tests, full-size photos); through the simulated camera **0.71 %**. Live outline appears while aiming. Detection takes ≈ 50–100 ms per photo (Node).
+- **Enhancement:** in the shadowed photo the spread of paper brightness in the margin drops from **46 to 5** levels and the paper becomes white (≥ 225); the **red stamp keeps its colour** (4,468 red pixels vs. 3,937 in the flattened original); B&W output is pure black/white with the shadowed corner *not* turned black; text tilt of a flat page estimated at **3° for a true 3°**.
+- **Controls:** four modes each re-render; original photo viewable; corner drag (with magnifier) changes the crop and "Automatic" restores it; rotate 90°; retake; keep & next; review: reorder, retake one page in place, add, delete with confirmation; PDF export read back by pypdf (correct page count).
+- **Reader integration:** the scan opens immediately as a 2-page document; a one-finger circle sends exactly one AI request containing only images of the circled area; Note Pen, add-to-notes and zoom work; Scan again with a scanned document open shows its pages, adds a page and reopens (asks first, because marks would be cleared).
+- **Privacy:** **0 AI requests and 0 external requests** during the whole scanning session; scanned pages are released on "New document" (app and scanner memory).
+- **Camera shutdown:** 0 live camera tracks after the review, after closing, while the app is in the background (and the camera restarts on return), and after the lock screen appears.
+- **Samsung lens selection (simulated):** when the default stream is the ultra-wide "camera2 2", the app reopens "camera2 0"; the front camera is excluded; a lens-switch button appears. **Flashlight (simulated torch):** button shown and toggles on → off; hidden on a camera without torch.
+- **HTTPS:** opened over plain http (not a secure context) the live camera is not offered and the Khmer message explains that HTTPS is needed, with the native-camera button.
+- **Fallbacks:** permission refused → Khmer instructions + **native camera** input (`capture="environment"`, `accept="image/*"`) → photo auto-cropped (0.42 %) and opened; several photos picked at once are each auto-cropped; a photo without visible page edges keeps the whole photo and straightens the text.
+
+### Bugs found and fixed during v1.4 testing
+1. **The app's own security header blocked the camera** (`Permissions-Policy: camera=()` in PHP and `.htaccess`): on the real site the live scanner could never have started. Now `camera=(self)`.
+2. Delete-page confirmation opened **behind** the scanner screen (could not be tapped) — stacking order fixed.
+3. Corner editor outline was shrunk to a 26 px box by a generic icon style — fixed.
+4. Tablet landscape: the scanned-page preview ran below the screen — fixed (the test now checks it fits).
+5. Samsung lens switching stopped the first camera before the replacement was confirmed — now falls back to the default camera if the switch fails.
+6. **Portrait tablets** (Galaxy Tab S4 712 px, iPad mini 768 px): toolbar overflowed (already slightly in v1.3) — compact layout.
+7. Scanned pages stayed referenced in the scanner after "New document" — now wiped.
+
+### Honest limitations of v1.4
+1. **Physical cameras are untested.** Real Samsung devices differ in lens order, autofocus, exposure and `takePhoto()` support; the main-camera choice relies on lens labels ("camera2 0"), which some phones do not provide (then the browser's default rear camera is used and the lens-switch button can be used).
+2. **Live in-app camera resolution** depends on the browser: Android Chrome (and other Chromium browsers such as Samsung Internet, where supported) can take a full-resolution still photo; **iPhone Safari gives only the video frame (typically 1920×1080 or 4K, depending on the model)**, which is readable for normal text but weaker for very small print. For maximum detail use **បើកកាមេរ៉ាទូរស័ព្ទ** (native camera) — it uses the phone's full camera.
+3. **The flashlight** works only where the browser exposes it (many Android phones in Chrome; **not on iPhone**, where the button stays hidden).
+4. **Edge detection is classical image processing**, not machine learning: it needs the page to contrast with the background or have visible edges. White paper on a white table, pages held in hand, folded or curled pages, or several papers overlapping may need manual corners. Curved pages (thick books) are not flattened.
+5. **Orientation:** a page photographed sideways is cropped correctly but must be turned with **បង្វិល** (no automatic text-direction detection).
+6. **Khmer OCR is not done on the device.** Scanned pages are images; circling sends the image region to Claude; making the whole page searchable uses the existing consent-based "AI reading" (cost shown first).
+7. **Processing speed on phones** was not measured on hardware; in the test environment a page takes ≈ 0.2 s (warp + enhancement). Older phones may take 1–3 s per page; a spinner is shown.
+8. **Preview:** the claude.ai viewer blocks the live camera, so the preview uses the native-camera / photo fallback (labelled). The live camera, flashlight, lens switching, PWA mode and HTTPS behaviour can only be tested on the hosted site.
+
+### Checklist for the real devices (please do on the hosted site before relying on it)
+On your father's **Samsung phone** (Samsung Internet **and** Chrome), the **Samsung tablet**, and your **iPhone** (Safari and the home-screen app):
+1. Tap **ស្កេនឯកសារ** → the permission prompt → **Allow** → the rear camera shows inside the app (not the gallery).
+2. Hold over a printed page: the blue outline follows the page. Tap the shutter: page cropped and straight. Try a page in shadow and one on a light table.
+3. Check small Khmer text, a stamp and a signature in **ពណ៌ច្បាស់**; compare **ស-ខ្មៅ**; tap **រូបដើម**.
+4. Drag a corner (magnifier visible). Rotate. Retake.
+5. Scan 3 pages, reorder, delete one, add one, **រក្សាទុកជា PDF**, **បើកអាន**.
+6. Circle a paragraph with a finger and with the S Pen → AI explanation.
+7. Flashlight button (Android) on/off. On Samsung, is the picture sharp up close? If not, try the lens-switch button.
+8. Lock the phone / switch apps while the camera is open → the camera light goes off; coming back resumes.
+9. Refuse the permission once → the Khmer help and **បើកកាមេរ៉ាទូរស័ព្ទ** work.
+
+---
+
 # Testing report — v1.3.0 (Android finger drawing, all document types, notes, Note Pen)
 
 ## Read this first: emulated vs. physical testing

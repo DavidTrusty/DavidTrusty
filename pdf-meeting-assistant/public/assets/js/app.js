@@ -11,6 +11,7 @@ import { Indexer } from './indexer.js';
 import { Nav } from './nav.js';
 import { Annotations } from './annotations.js';
 import { Notes } from './notes.js';
+import { Scanner } from './scanner.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -59,7 +60,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
-let indexer = null, nav = null, annotations = null, notes = null;
+let indexer = null, nav = null, annotations = null, notes = null, scanner = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -176,6 +177,7 @@ function showLock(message, disabled = false) {
   $('lock-password').disabled = disabled;
   $('lock-submit').disabled = disabled;
   input.cancelPending();
+  if (scanner) scanner.close();     // never leave the camera running behind the lock screen
   // Wipe a locked document after the configured time.
   clearTimeout(state.wipeTimer);
   if (state.doc) {
@@ -331,7 +333,7 @@ async function openPdf(file, buf) {
   }
 }
 
-async function openImages(items) {
+async function openImages(items, { maxSide = 2200, name: docName = '' } = {}) {
   clearDocument();
   $('empty').hidden = true;
   $('loading-doc').hidden = false;
@@ -339,10 +341,10 @@ async function openImages(items) {
     const pages = [];
     for (let k = 0; k < items.length; k++) {
       $('loading-text').textContent = t('preparingImages', { d: num(k + 1), n: num(items.length) });
-      pages.push(await prepareImage(items[k].file, items[k].rotate));
+      pages.push(await prepareImage(items[k].file, items[k].rotate, maxSide));
     }
     viewer.openPages({ type: 'image', pages });
-    const name = items.length === 1 ? items[0].file.name : t('photoDocName', { n: num(items.length) });
+    const name = docName || (items.length === 1 ? items[0].file.name : t('photoDocName', { n: num(items.length) }));
     state.doc = { name, title: name.replace(/\.[^.]+$/, ''), docId: viewer.docId, kind: 'image' };
     $('loading-doc').hidden = true;
     afterOpen();
@@ -408,6 +410,8 @@ function toast(msg, ms = 3200) {
 }
 
 function clearDocument() {
+  state.scanPages = null;           // scanned pages are temporary: gone with the document
+  if (scanner) scanner.wipe();
   for (const r of state.requests.values()) r.abort();
   state.requests.clear();
   state.queued = null;
@@ -763,6 +767,28 @@ updatePalette();
 
 // ------------------------------------------------------------------ Meeting notes + panel layout
 notes = new Notes({ dialog, toast });
+
+// ------------------------------------------------------------------ Document scanner (v1.4)
+scanner = new Scanner({
+  dialog, toast,
+  async onOpen(pages) {
+    const extending = state.doc && state.doc.scan;
+    if (extending && (state.selections.length || annotations.count)) {
+      const r = await dialog({ title: t('scanAddTitle'), html: `<p>${t('scanAddBody')}</p>`, ok: t('scanAddOk') });
+      if (!r.ok) return;
+    }
+    const items = pages.map((p, i) => ({ file: new File([p.outBlob], `scan-${i + 1}.jpg`, { type: 'image/jpeg' }), rotate: 0 }));
+    await openImages(items, { maxSide: 2600, name: t('scanDocName', { n: num(pages.length) }) });
+    if (state.doc) { state.doc.scan = true; state.scanPages = pages; }
+  },
+});
+function openScanner() {
+  if (state.locked) return;
+  input.cancelPending();
+  scanner.open(state.doc && state.doc.scan ? state.scanPages : null);
+}
+$('btn-scan').addEventListener('click', openScanner);
+$('empty-scan').addEventListener('click', openScanner);
 function setPanelTab(tab) {
   settings.panelTab = tab;
   store.set('panelTab', tab);
@@ -961,6 +987,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner };
 
 boot();

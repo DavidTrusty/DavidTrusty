@@ -109,9 +109,16 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
   Optional in-app Drive picker: create a Google Cloud project, enable *Google Drive API* and *Google Picker API*, create an *OAuth client ID (Web)* with your subdomain as authorised JavaScript origin and an *API key* restricted to that origin, then fill `google_client_id`, `google_api_key`, `google_app_id` (project number) in `app/config.php`. The app requests only the `drive.file` scope (access to the file the user picks), exports Google Docs as .docx directly to the device and revokes the token afterwards. The Content-Security-Policy allows Google's script hosts only when these values are set. *This picker could not be tested without your Google credentials — test it once before relying on it.*
 - **Legacy .doc** files open as text only (no tables/images/formatting). For full fidelity, save as .docx or PDF.
 
+## 7b. Camera / document scanner (v1.4)
+
+- The live camera only works over **HTTPS** (keep `force_https => true`; GoDaddy's free AutoSSL certificate for the subdomain is enough). Over plain http the app falls back to the phone's own camera app automatically.
+- The package sends `Permissions-Policy: camera=(self)` (PHP and `.htaccess`). If you add your own headers in cPanel, do not set `camera=()` — that would block the scanner.
+- The first time **ស្កេនឯកសារ** is pressed, the browser asks for camera permission — tap **Allow**. If it was refused: Chrome / Samsung Internet → tap 🔒 or ⓘ next to the address → Permissions → Camera → Allow; iPhone → Settings → Safari → Camera → Allow (or the "aA" menu → Website Settings). Installed home-screen app (PWA): same permission as the browser.
+- Nothing extra is installed on the server: scanning, enhancement and PDF creation run in the browser.
+
 ## 8. Privacy and data retention (please read before production use)
 
-- Documents (PDF, Word, photos), handwritten annotations and meeting notes never leave the tablet. Notes are kept only for the browser session unless you allow saving them on the device.
+- Documents (PDF, Word, photos, scanned pages), handwritten annotations and meeting notes never leave the tablet. Notes are kept only for the browser session unless you allow saving them on the device.
 - PDFs never leave the tablet. They are not cached by the service worker and are wiped when you open a new document, sign out, close the app, or after 60 minutes locked.
 - Content sent to Claude (the marked text, a crop of that area, about 2 pages of surrounding text, and the page image for scanned pages) **is processed externally by Anthropic**. Only use documents that are authorised for external AI processing.
 - **Do not assume zero data retention.** Check your organisation's data-retention terms and settings in the Claude Console, or ask Anthropic, before using the app with sensitive documents. Zero-data-retention arrangements exist but must be agreed with Anthropic.

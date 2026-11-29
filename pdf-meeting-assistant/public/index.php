@@ -54,10 +54,109 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
   <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="M9 15l-3 3v2h6l2-2M9 15l7.5-7.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L12 18M9 15l3 3"/></symbol>
   <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.2 3.8l4 4a1.8 1.8 0 0 1 0 2.5L11 19.5H6.5l-2.7-2.7a1.8 1.8 0 0 1 0-2.5L13.7 3.8a1.8 1.8 0 0 1 2.5 0zM9 9l6 6"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9h8M8 12h8M8 15h5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-torch" viewBox="0 0 24 24"><path d="M8 3h8l-1 5H9zM9 8l1 13h4l1-13"/><path d="M12 12v3"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 7l-5 5 5 5M5 12h10a4 4 0 0 1 4 4v1"/></symbol>
   <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.8M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></symbol>
 </svg>
+
+<!-- Built-in document scanner (v1.4) — processed on the device only -->
+<div id="scanner" class="scanner" hidden role="dialog" aria-modal="true" aria-label="Scan document">
+  <div class="sc-top">
+    <button type="button" class="sc-ibtn" id="sc-close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <span class="sc-title" data-i18n="scanDoc">ស្កេនឯកសារ</span>
+    <span class="sc-top-r">
+      <button type="button" class="sc-ibtn" id="sc-switch" hidden aria-label="Switch camera"><svg><use href="#i-switch"/></svg></button>
+      <button type="button" class="sc-ibtn" id="sc-torch" hidden aria-pressed="false" aria-label="Flashlight"><svg><use href="#i-torch"/></svg></button>
+    </span>
+  </div>
+
+  <section class="sc-view" id="sc-cam">
+    <div class="sc-stage">
+      <video id="sc-video" playsinline muted autoplay></video>
+      <canvas id="sc-overlay" aria-hidden="true"></canvas>
+      <p class="sc-status" id="sc-status" aria-live="polite"></p>
+      <div class="sc-nocam" id="sc-nocam" hidden>
+        <p id="sc-nocam-msg"></p>
+        <button type="button" class="btn-primary btn-lg" id="sc-native-btn"><svg><use href="#i-camera"/></svg><span data-i18n="scanNativeCamera">បើកកាមេរ៉ា</span></button>
+        <button type="button" class="btn-secondary" id="sc-pick-btn2"><svg><use href="#i-image"/></svg><span data-i18n="scanPickPhoto">ជ្រើសរូបថតដែលមានស្រាប់</span></button>
+        <button type="button" class="link-btn" id="sc-retry" data-i18n="scanRetry">ព្យាយាមបើកកាមេរ៉ាម្តងទៀត</button>
+      </div>
+    </div>
+    <div class="sc-bar">
+      <button type="button" class="sc-side" id="sc-pick-btn" aria-label="Choose a photo"><svg><use href="#i-image"/></svg><span data-i18n="scanPhoto">រូបថត</span></button>
+      <button type="button" class="sc-shutter" id="sc-shutter" aria-label="Take photo"><span></span></button>
+      <span class="sc-side sc-donewrap">
+        <img id="sc-thumb" class="sc-thumb" alt="" hidden>
+        <button type="button" class="sc-done" id="sc-done" hidden><span data-i18n="scanDone">រួចរាល់</span> <b id="sc-count"></b></button>
+      </span>
+    </div>
+    <input type="file" id="sc-native" accept="image/*" capture="environment" hidden>
+    <input type="file" id="sc-pick" accept="image/*,.heic,.heif" multiple hidden>
+  </section>
+
+  <section class="sc-view" id="sc-edit" hidden>
+    <div class="sc-stage sc-stage-edit">
+      <div class="sc-resultwrap" id="sc-resultwrap"><img id="sc-result" alt=""></div>
+      <div class="sc-corners" id="sc-corners" hidden>
+        <img id="sc-photo" alt="">
+        <svg id="sc-quad" class="sc-quad" preserveAspectRatio="none"><polygon points=""/></svg>
+        <span class="sc-h" data-i="0"></span><span class="sc-h" data-i="1"></span><span class="sc-h" data-i="2"></span><span class="sc-h" data-i="3"></span>
+        <div class="sc-loupe" id="sc-loupe" hidden></div>
+      </div>
+    </div>
+    <div class="sc-edit-main" id="sc-edit-main">
+      <p class="sc-auto-msg" id="sc-auto-msg"></p>
+      <div class="sc-modes" id="sc-modes" role="group" aria-label="Colour mode">
+        <button type="button" data-m="color" data-i18n="scanModeColor">ពណ៌ច្បាស់</button>
+        <button type="button" data-m="original" data-i18n="scanModeOriginal">ពណ៌ដើម</button>
+        <button type="button" data-m="gray" data-i18n="scanModeGray">ប្រផេះ</button>
+        <button type="button" data-m="bw" data-i18n="scanModeBw">ស-ខ្មៅ</button>
+      </div>
+      <div class="sc-tools">
+        <button type="button" class="sc-tool" id="sc-crop"><svg><use href="#i-crop"/></svg><span data-i18n="scanCorners">កែជ្រុង</span></button>
+        <button type="button" class="sc-tool" id="sc-rotate"><svg><use href="#i-rotate"/></svg><span data-i18n="scanRotate">បង្វិល</span></button>
+        <button type="button" class="sc-tool" id="sc-original" aria-pressed="false"><svg><use href="#i-image"/></svg><span data-i18n="scanViewOriginal">រូបដើម</span></button>
+        <button type="button" class="sc-tool" id="sc-retake"><svg><use href="#i-camera"/></svg><span data-i18n="scanRetake">ថតម្តងទៀត</span></button>
+      </div>
+      <div class="sc-actions">
+        <button type="button" class="btn-secondary btn-lg" id="sc-confirm" data-i18n="scanConfirm">យល់ព្រម · ថតទំព័របន្ទាប់</button>
+        <button type="button" class="btn-primary btn-lg" id="sc-confirm-open"><svg><use href="#i-check"/></svg><span data-i18n="scanConfirmOpen">យល់ព្រម · បើកអាន</span></button>
+      </div>
+    </div>
+    <div class="sc-edit-corners" id="sc-edit-corners" hidden>
+      <p class="sc-auto-msg" data-i18n="scanDragCorners">អូសជ្រុងទាំងបួនទៅគែមក្រដាស</p>
+      <div class="sc-tools">
+        <button type="button" class="sc-tool" id="sc-corners-auto" data-i18n="scanAuto">ស្វ័យប្រវត្តិ</button>
+        <button type="button" class="sc-tool" id="sc-corners-full" data-i18n="scanFull">ពេញរូប</button>
+      </div>
+      <div class="sc-actions">
+        <button type="button" class="btn-secondary btn-lg" id="sc-corners-cancel" data-i18n="cancel">បោះបង់</button>
+        <button type="button" class="btn-primary btn-lg" id="sc-corners-ok" data-i18n="scanApply">អនុវត្ត</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sc-view sc-review" id="sc-review" hidden>
+    <h2 id="sc-review-title"></h2>
+    <ol class="sc-list" id="sc-list"></ol>
+    <p class="sc-privacy" data-i18n="scanPrivacy">ទំព័រស្កេនរក្សាទុកតែក្នុងឧបករណ៍នេះ ជាបណ្តោះអាសន្ន។ មិនផ្ញើទៅ AI ទេ លុះត្រាតែអ្នកគូសសួរ។</p>
+    <div class="sc-actions">
+      <button type="button" class="btn-secondary btn-lg" id="sc-add"><svg><use href="#i-camera"/></svg><span data-i18n="scanAddPage">ស្កេនទំព័របន្ថែម</span></button>
+      <button type="button" class="btn-secondary btn-lg" id="sc-pdf" data-i18n="scanExportPdf">រក្សាទុកជា PDF</button>
+      <button type="button" class="btn-primary btn-lg" id="sc-open"><svg><use href="#i-check"/></svg><span data-i18n="scanOpen">បើកអាន</span></button>
+    </div>
+  </section>
+
+  <div class="sc-busy" id="sc-busy" hidden><span class="spinner"></span><span id="sc-busy-text"></span></div>
+</div>
 
 <!-- Lock / sign-in screen -->
 <div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-title">
@@ -75,6 +174,7 @@ $v = rawurlencode(APP_VERSION);
 <div id="app" class="app" hidden>
   <header class="toolbar" role="toolbar" aria-label="Main toolbar">
     <button class="tb" id="btn-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+    <button class="tb tb-scan" id="btn-scan" type="button" title="ស្កេនឯកសារ" aria-label="ស្កេនឯកសារ"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
     <button class="tb tb-search" id="btn-search" type="button" aria-expanded="false" aria-controls="nav"><svg><use href="#i-search"/></svg><span data-i18n="searchShort">ស្វែងរក…</span></button>
     <div class="tb-sep"></div>
     <button class="tb tb-mode" id="btn-pen" type="button" aria-pressed="true"><svg><use href="#i-pen"/></svg><span data-i18n="aiPen">ប៊ិច AI</span></button>
@@ -121,6 +221,7 @@ $v = rawurlencode(APP_VERSION);
           <h2 data-i18n="emptyTitle">បញ្ចូលឯកសារ ដើម្បីចាប់ផ្តើម</h2>
           <p data-i18n="emptyHelp">បន្ទាប់មក ប្រើប៊ិចគូសរង្វង់ ឬគូសបន្ទាត់លើអត្ថបទ ដើម្បីទទួលបានសេចក្តីសង្ខេប និងអត្ថន័យ។</p>
           <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+          <button class="btn-secondary btn-lg empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
           <p class="empty-formats" data-i18n="formats">PDF · Word (.docx, .doc) · ODT · RTF · TXT · រូបថត (JPG, PNG, HEIC, WebP)</p>
           <button class="link-btn" id="btn-gdocs" type="button" data-i18n="googleDocs">បើកពី Google Docs / Drive</button>
           <p class="empty-note" id="empty-finger-hint" hidden data-i18n="fingerHint">គូសដោយម្រាមដៃមួយ · អូស ឬពង្រីកដោយម្រាមដៃពីរ</p>

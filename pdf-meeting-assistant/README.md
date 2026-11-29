@@ -54,6 +54,10 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
+### Document scanner (v1.4)
+- **ស្កេនឯកសារ** opens the live rear camera inside the app, outlines the page, crops and flattens it automatically, removes shadows and offers enhanced colour / original / grayscale / black-and-white, manual corners, rotate, retake, multi-page review and PDF export. All on the device (`public/assets/js/scanproc.js`, `scanner.js`), no AI credit used.
+- Pages open straight into the reader for AI Pen, notes and AI reading. Native-camera and photo fallbacks when the live camera is unavailable.
+
 ### Claude integration
 - Official Anthropic PHP SDK (`anthropic-ai/sdk`), streaming, model **`claude-opus-5-5`** with adaptive thinking at `low` effort for quick answers (`medium` for ពន្យល់បន្ថែម). The model is set in `app/config.php`; Sonnet 5.5 and Haiku 5.5 are cheaper options.
 - Server-side refusal fallback (`fallbacks: "default"`, beta) is enabled. If the main model declines, Anthropic retries on a recommended fallback model. You can switch it off with `use_fallbacks => false`.

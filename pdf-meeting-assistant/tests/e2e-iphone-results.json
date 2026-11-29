@@ -1,85 +1,85 @@
 {
- "when": "2026-11-29T07:10:38.229Z",
- "device": "iPhone 15",
+ "when": "2026-11-29T12:41:13.993Z",
+ "device": "iPhone 15 Pro Max",
  "engine": "webkit",
  "results": [
   {
-   "name": "[iPhone 15 portrait] Sign-in screen fits, input ≥16px (no iOS auto-zoom)",
+   "name": "[iPhone 15 Pro Max portrait] Sign-in screen fits, input ≥16px (no iOS auto-zoom)",
    "ok": true,
-   "ms": 1188,
+   "ms": 980,
    "info": "input 18px; UA iPhone OS 17_5"
   },
   {
    "name": "PWA: Apple meta tags, 180px touch icon, splash screens, manifest, service worker",
    "ok": true,
-   "ms": 187,
+   "ms": 172,
    "info": "10 splash images, SW ready, install hint shown"
   },
   {
    "name": "Upload PDF (file picker) and render; toolbar fits the screen",
    "ok": true,
-   "ms": 1023,
+   "ms": 813,
    "info": "finger drawing auto-enabled"
   },
   {
    "name": "Finger CIRCLE in AI Pen mode → Article 5 sent, Khmer answer streamed",
    "ok": true,
-   "ms": 2424,
+   "ms": 2318,
    "info": "ok"
   },
   {
    "name": "Finger UNDERLINE → only the underlined line",
    "ok": true,
-   "ms": 1751,
+   "ms": 1704,
    "info": "ok"
   },
   {
    "name": "Finger VERTICAL line beside Article 3 → whole paragraph",
    "ok": true,
-   "ms": 1736,
+   "ms": 1692,
    "info": "2 lines"
   },
   {
    "name": "Two-finger drag scrolls in AI Pen mode, no AI request",
    "ok": true,
-   "ms": 1015,
+   "ms": 946,
    "info": "scrolled 250 px"
   },
   {
    "name": "Two-finger pinch zooms the document",
    "ok": true,
-   "ms": 432,
+   "ms": 419,
    "info": "×3.33"
   },
   {
    "name": "Scroll mode: one finger scrolls normally, no AI request",
    "ok": true,
-   "ms": 1346,
-   "info": "scrolled 665 px"
+   "ms": 1265,
+   "info": "scrolled 719 px"
   },
   {
    "name": "Finger drawing can be switched off in Settings (Stylus only) (then fingers navigate)",
    "ok": true,
-   "ms": 2101,
+   "ms": 1985,
    "info": "ok"
   },
   {
    "name": "Scanned PDF on iPhone → image fallback (WebKit canvas crop)",
    "ok": true,
-   "ms": 3474,
+   "ms": 3467,
    "info": "2 images"
   },
   {
    "name": "Long 121-page PDF on iPhone: lazy rendering within iOS canvas limits",
    "ok": true,
-   "ms": 2368,
-   "info": "open 852 ms, 3 canvases, 3.5 MP total"
+   "ms": 2123,
+   "info": "open 602 ms, 3 canvases, 4.2 MP total"
   },
   {
-   "name": "[iPhone 15 landscape] Sign in, document + side panel, finger circle → answer",
+   "name": "[iPhone 15 Pro Max landscape] Sign in, document + side panel, finger circle → answer",
    "ok": true,
-   "ms": 3948,
-   "info": "viewer 451px · panel 279px"
+   "ms": 3705,
+   "info": "viewer 501px · panel 309px"
   }
  ],
  "pageErrors": []

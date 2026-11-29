@@ -6,3 +6,5 @@ dist/build/
 tests/e2e-results.json
 node_modules/
 tests/fixtures/khmer-textlayer-long.pdf
+tests/fixtures/scan/camera-tilted.y4m
+tests/e2e-*-results.json
