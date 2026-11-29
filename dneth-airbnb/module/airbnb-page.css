@@ -50,6 +50,7 @@
 .abmsg.ok{background:light-dark(#e9f7ef,#0f2a1d);color:light-dark(#127a52,#3ccf8e)}
 .abmsg.err{background:light-dark(#fdecea,#2a1513);color:light-dark(#c4281c,#ff7468)}
 .abmsg.info{background:var(--pan);color:var(--mut)}
+.abadv summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:40px;display:flex;align-items:center}.abadv[open] summary{color:var(--ink)}
 .abmsg.warn{background:light-dark(#fff8db,#2b2610);color:light-dark(#8a5b00,#f0c060)}
 .abspin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
 .btn.p:disabled{opacity:.7;cursor:progress}

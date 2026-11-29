@@ -1,4 +1,4 @@
-# Dneth Apartment: Airbnb section (update 2026-11-29a)
+# Dneth Apartment: Airbnb section (update 2026-11-29b)
 
 The working module is built into the live app's own files and shipped as `dneth-update-2026-11-29a.zip`
 (index.html + api.php, installed with the in-app updater; the full package is in the project files, not in this repo).
@@ -19,3 +19,12 @@ The working module is built into the live app's own files and shipped as `dneth-
 - Room settings + imported calendar events live in one doc `config/airbnb` (no table changes, room records untouched).
 - iCal: `absync` (manual button, automatic from the app every ~30 min, optional cron `php api.php absync`) and a public
   per-room export `api.php?a=abical&k=<token>` (dates only, no names or prices).
+
+
+## Update 2026-11-29b
+- Click a reservation: details dialog with Edit (guest, room, total, dates), Cancel and Delete.
+- Delete removes the booking and its unpaid invoices in one server transaction (); it is refused when payments, a deposit or invoice changes exist. A copy is kept in  trash (last 30).
+- Cancel works for started stays too: unpaid invoices are closed (kept as history), invoices with payments keep them and get one minus line for the unpaid rest.
+- Imported calendar entries can be removed from the Dneth calendar or restored (); hidden entries stay hidden through sync and no longer block dates.
+- Disconnect a room's calendar, keeping or removing its imported entries.
+- One "Add Airbnb Tenant" card: any open room (it becomes an Airbnb room on its first booking), optional iCal link saved once per room, Sync now / Edit link / Disconnect, extra settings collapsed. Typing a booking with the same dates as an imported entry completes that entry.

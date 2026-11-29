@@ -1,4 +1,3 @@
-/* Airbnb page module as inserted into index.html (inside the main script block, right after const ACT={};) in update 2026-11-29a */
 /* ========== 29a: Airbnb / short-term rentals ==========
    A booking is a daily stay (kind 'daily': no electricity/water, no late fee, no monthly rent) with src 'airbnb',
    abTotal (whole stay), abFee (Airbnb service fee) and status booked → active → ended (or cancelled).
@@ -14,7 +13,7 @@ cal:'ប្រតិទិនការកក់',prev:'ខែមុន',next:'�
 lg_res:'ភ្ញៀវ Airbnb',lg_unk:'ពីប្រតិទិន Airbnb — ខ្វះឈ្មោះ/តម្លៃ',lg_blk:'បិទនៅលើ Airbnb',lg_lt:'ភ្ញៀវផ្សេងទៀត (ប្រចាំខែ/ថ្ងៃ)',lg_rsv:'ភ្ញៀវកក់',lg_free:'ទំនេរ',lg_today:'ថ្ងៃនេះ',
 cal_hint:'ចុចលើរបារ ដើម្បីមើល កែ ឬបោះបង់ · ចុចលើថ្ងៃទំនេរ ដើម្បីចាប់ផ្តើមកក់ · ភ្ញៀវថ្មីអាចចូលថ្ងៃដែលភ្ញៀវមុនចេញ',
 no_rooms:'មិនទាន់មានបន្ទប់ Airbnb ក្នុងទីតាំងនេះទេ។',no_rooms_a:'ចុច «គ្រប់គ្រងបន្ទប់ Airbnb» ដើម្បីជ្រើសបន្ទប់។',no_rooms_s:'សូមឲ្យអ្នកគ្រប់គ្រងជ្រើសបន្ទប់ Airbnb។',
-add:'បន្ថែមភ្ញៀវ Airbnb',sel_room:'ជ្រើសរើសបន្ទប់',choose:'— ជ្រើសរើសបន្ទប់ —',guest:'ឈ្មោះភ្ញៀវ',total:'តម្លៃសរុប ($)',total_hint:'តម្លៃសរុបសម្រាប់ការស្នាក់នៅទាំងមូល',cin:'ថ្ងៃចូល',cout:'ថ្ងៃចេញ',add_btn:'បន្ថែមការកក់ (Add Listing)',
+add:'បន្ថែមភ្ញៀវ Airbnb',sel_room:'ជ្រើសរើសបន្ទប់',choose:'— ជ្រើសរើសបន្ទប់ —',guest:'ឈ្មោះភ្ញៀវ',total:'តម្លៃសរុប ($)',total_hint:'តម្លៃសរុបសម្រាប់ការស្នាក់នៅទាំងមូល',cin:'ថ្ងៃចូល',cout:'ថ្ងៃចេញ',add_btn:'➕ បន្ថែមការកក់ (Add Listing)',
 phone:'លេខទូរស័ព្ទ',people:'ចំនួនអ្នកស្នាក់នៅ',note:'ចំណាំ',fee:'ថ្លៃសេវា Airbnb ($)',fee_hint:'Airbnb កាត់ពីប្រាក់ម្ចាស់ផ្ទះ (បើដឹង)',
 nights:'យប់',per_night:'ក្នុងមួយយប់',not_ab:'មិនមែនបន្ទប់ Airbnb',
 saving:'កំពុងរក្សាទុក…',saving_all:'កំពុងរក្សាទុកការកក់ ទៅក្នុងប្រព័ន្ធ… សូមរង់ចាំ',
@@ -56,6 +55,27 @@ export:'តំណឲ្យ Airbnb នាំចូល (Airbnb → Import calendar
 bad_ical:'នេះមិនដូចតំណប្រតិទិន Airbnb ទេ (គួរចាប់ផ្តើមដោយ https://www.airbnb.com/calendar/ical/)។',bad_listing:'តំណ listing គួរចាប់ផ្តើមដោយ https://www.airbnb.com/',m_saved:'បានរក្សាទុកការកំណត់បន្ទប់ {r}។',
 sync_res:'បន្ទប់ {r}៖ ថ្មី {n} · ប្តូរ {c} · បាត់ {g}{f}',sync_flags:' · ត្រូវពិនិត្យ {n}',sync_fail:'បន្ទប់ {r}៖ មិនអាចទាញយកប្រតិទិនបាន',
 g_ab:'🏠 Airbnb',g_all:'ទាំងអស់',airbnb_tag:'Airbnb',booked_tag:'កក់ទុក',ab_hint:'ភ្ញៀវ Airbnb មិនទទួលវិក្កយបត្រជួលប្រចាំខែ ថ្លៃអគ្គិសនី/ទឹក ឬថ្លៃបង់ហួសកាលកំណត់ទេ — ប្រវត្តិនៅតែរក្សាទុកក្រោយចេញ'
+,edit_res:'✏️ កែការកក់',del_res:'🗑 លុបការកក់',d_title:'ព័ត៌មានការកក់',back:'← ត្រឡប់',
+del_q:'លុបការកក់របស់ {g} នៅបន្ទប់ {r} ({d}) ជាអចិន្ត្រៃយ៍?',del_what:'វានឹងបាត់ពីប្រតិទិន បញ្ជីភ្ញៀវជួល សង្ខេបហិរញ្ញវត្ថុ និងការងារប្រចាំថ្ងៃ ហើយថ្ងៃទាំងនោះនឹងទំនេរវិញ។',
+del_bills:'វិក្កយបត្រមិនទាន់បង់ {n} ({a}) របស់ការកក់នេះ ក៏នឹងត្រូវលុបដែរ។',del_ical:'ការកក់នេះមកពីប្រតិទិន Airbnb។ ការលុបនៅទីនេះ មិនបោះបង់ការកក់នៅលើ Airbnb ទេ។ ថ្ងៃទាំងនោះនៅតែបិទ រហូតដល់ Airbnb លុបវាចេញ ដើម្បីកុំឱ្យកក់ជាន់គ្នា។',
+del_btn:'លុបជាអចិន្ត្រៃយ៍',del_ok:'បានលុបការកក់។ ប្រតិទិន ភ្ញៀវជួល សង្ខេប និងការងារ បានធ្វើបច្ចុប្បន្នភាព។',
+del_no:'មិនអាចលុបការកក់នេះបានទេ ព្រោះមានប្រវត្តិហិរញ្ញវត្ថុ (ការបង់ប្រាក់ {a}, ប្រាក់កក់ ឬការកែវិក្កយបត្រ)។ សូមប្រើ «បោះបង់ការកក់» ជំនួសវិញ៖ វារក្សាប្រវត្តិទុក ហើយថ្ងៃទាំងនោះនឹងទំនេរវិញ។',del_no_t:'មិនអាចលុបបាន',cancel_inst:'បោះបង់ការកក់ជំនួសវិញ',
+cancel_q2:'បោះបង់ការស្នាក់នៅរបស់ {g} នៅបន្ទប់ {r} ({d})? វិក្កយបត្រមិនទាន់បង់ {n} ({a}) នឹងត្រូវបិទ (នៅតែមើលឃើញក្នុងប្រវត្តិ ជា «បានបិទ»)។ ថ្ងៃទាំងនោះនឹងទំនេរវិញ។',
+cancel_q3:'បោះបង់ការស្នាក់នៅរបស់ {g} នៅបន្ទប់ {r} ({d})? ប្រាក់ដែលបានទទួល {p} នៅតែរាប់ជាចំណូល។ សមតុល្យមិនទាន់បង់ {a} នឹងត្រូវលុបចោល ដូច្នេះមិនរាប់ជាបំណុលទៀតទេ។ ថ្ងៃទាំងនោះនឹងទំនេរវិញ។',
+cancel_ical:'ការបោះបង់នៅទីនេះ មិនបោះបង់នៅលើ Airbnb ទេ។ បើភ្ញៀវពិតជាបោះបង់ សូមបោះបង់នៅលើ Airbnb ផងដែរ។ ថ្ងៃទាំងនោះនៅតែបិទ រហូតដល់ Airbnb លុបវាចេញ។',
+cx_info:'បានបោះបង់ថ្ងៃ {d}។ ប្រវត្តិ និងវិក្កយបត្រ នៅតែអាចមើលបាន។',lock_money:'មានប្រាក់បានកត់ត្រាហើយ — បន្ទប់ និងថ្ងៃចូល មិនអាចប្តូរបានទេ។',
+e_moved:'មានប្រាក់បានកត់ត្រាហើយ — មិនអាចប្តូរបន្ទប់ ឬថ្ងៃចូលបានទេ។ សូមបោះបង់ ហើយបញ្ចូលការកក់ថ្មីវិញ។',e_moved_ical:'ការកក់ពីប្រតិទិន Airbnb ត្រូវនៅបន្ទប់ដដែល។',e_cxd:'ការកក់នេះបានបោះបង់រួចហើយ។',e_gone:'រកការកក់នេះមិនឃើញទេ (ប្រហែលជាត្រូវបានលុបរួចហើយ)។',
+dis_note:'អ្នកបានលុបការកក់នេះនៅក្នុងកម្មវិធី។ Airbnb នៅតែបង្ហាញថ្ងៃទាំងនេះថាបានកក់ ដូច្នេះវានៅតែបិទ ដើម្បីកុំឱ្យកក់ជាន់គ្នា។ វានឹងបាត់ដោយខ្លួនឯង ពេល Airbnb លុបវាចេញ។',st_dis:'Airbnb · បានលុបក្នុងកម្មវិធី',
+past_q:'ថ្ងៃចូល {d} កន្លងផុតហើយ។ វិក្កយបត្រនឹងត្រូវបង្កើតចាប់ពីថ្ងៃនោះ ({n} យប់រហូតមកដល់ថ្ងៃនេះ)។ បន្តទេ?',src:'ប្រភព'
+,ical_opt:'តំណប្រតិទិន Airbnb (iCal) — មិនចាំបាច់',ical_once:'ដាក់តែម្តងគត់សម្រាប់បន្ទប់នេះ។ ទុកព័ត៌មានភ្ញៀវទទេ បើចង់តភ្ជាប់ប្រតិទិនតែប៉ុណ្ណោះ។',
+conn:'🔗 បានតភ្ជាប់ប្រតិទិន Airbnb',edit_link:'✏️ កែតំណ',disc:'⛓ ផ្តាច់',disc_t:'ផ្តាច់ប្រតិទិន Airbnb · បន្ទប់ {r}',
+disc_q:'Dneth នឹងឈប់ទាញយកការកក់ពីតំណនេះ។ ការនេះមិនផ្លាស់ប្តូរ ឬបោះបង់អ្វីនៅលើ Airbnb ទេ។',disc_keep:'រក្សាការកក់ដែលបាននាំចូល ({n}) នៅក្នុងប្រតិទិន Dneth',disc_rm:'លុបការកក់ដែលបាននាំចូល ({n}) ចេញពីប្រតិទិន Dneth',
+disc_linked:'ភ្ញៀវដែលអ្នកបានបញ្ចូលព័ត៌មានរួច ({n}) នៅតែរក្សាទុកដដែល។',warn_conf:'⚠ Airbnb នៅតែមានការកក់ដែលបានបញ្ជាក់ {n} សម្រាប់បន្ទប់នេះ ({d})។ បើលុបចេញ ថ្ងៃទាំងនោះនឹងទំនេរនៅក្នុង Dneth ហើយអាចកក់ជាន់គ្នាបាន។',disc_ok:'បានផ្តាច់ប្រតិទិន។',
+rm_cal:'🗑 លុបចេញពីប្រតិទិន Dneth',rm_cal_q:'លុបការកក់ Airbnb នេះ ({d}) ចេញពីប្រតិទិន Dneth? ការនេះមិនបោះបង់ការកក់នៅលើ Airbnb ទេ។ វានឹងមិនត្រឡប់មកវិញពេលធ្វើសមកាលកម្មទេ លុះត្រាតែអ្នកស្ដារវាវិញ។',rm_cal_ok:'បានលុបចេញពីប្រតិទិន Dneth។',
+hidden_n:'បានលុបចេញពីប្រតិទិន៖ {n}',restore:'↩ ស្ដារវិញ',restore_ok:'បានស្ដារវិញ។',restore_t:'ការកក់ Airbnb ដែលបានលុបចេញ · បន្ទប់ {r}',adv:'ការកំណត់បន្ថែម',
+conn_ok:'បានតភ្ជាប់ប្រតិទិន។ បានទាញយកការកក់ {n}។',conn_fail:'បានរក្សាទុកតំណ ប៉ុន្តែមិនអាចទាញយកប្រតិទិនបានទេពេលនេះ។ សូមចុច «ធ្វើសមកាលកម្មឥឡូវ» ម្តងទៀតពេលក្រោយ។',need_any:'សូមបញ្ចូលព័ត៌មានភ្ញៀវ ឬតំណ iCal។',
+del_keep:'លុបតែការកក់ក្នុង Dneth (ថ្ងៃដែល Airbnb បានកក់ នៅតែបិទ)',del_hide:'លុប ហើយដកការកក់ Airbnb ចេញពីប្រតិទិន Dneth ផង (ថ្ងៃទាំងនោះនឹងទំនេរ)',not_cancel:'ការលុបនៅទីនេះ មិនដែលបោះបង់ការកក់ពិតនៅលើ Airbnb ទេ។',
+room_new:'នឹងក្លាយជាបន្ទប់ Airbnb',link_saved:'បានរក្សាទុកតំណ។'
 },en:{
 sub:'Airbnb and short-stay guests: calendar, bookings and income',manage:'Manage Airbnb Rooms',
 k_rooms:'Active Airbnb Rooms',k_in:"Today's Arrivals",k_out:"Today's Departures",k_rev:"This Month's Revenue",k_rev_s:'booking value · received {v}',
@@ -63,7 +83,7 @@ cal:'Reservation Calendar',prev:'Previous month',next:'Next month',room:'Room',t
 lg_res:'Airbnb guest',lg_unk:'From Airbnb calendar, name/price missing',lg_blk:'Blocked on Airbnb',lg_lt:'Other tenant (monthly/daily)',lg_rsv:'Reservation',lg_free:'Available',lg_today:'Today',
 cal_hint:'Tap a bar to view, edit or cancel · tap an empty day to start a booking · a new guest can arrive the day the last one leaves',
 no_rooms:'No Airbnb rooms in this location yet.',no_rooms_a:'Use Manage Airbnb Rooms to choose rooms.',no_rooms_s:'Ask an administrator to choose the Airbnb rooms.',
-add:'Add Airbnb Tenant',sel_room:'Select Room',choose:'— Choose a room —',guest:'Guest Name',total:'Total Rate ($)',total_hint:'Total price for the whole stay',cin:'Check-in Date',cout:'Check-out Date',add_btn:'Add Listing',
+add:'Add Airbnb Tenant',sel_room:'Select Room',choose:'— Choose a room —',guest:'Guest Name',total:'Total Rate ($)',total_hint:'Total price for the whole stay',cin:'Check-in Date',cout:'Check-out Date',add_btn:'➕ Add Listing',
 phone:'Phone',people:'Guests',note:'Note',fee:'Airbnb fee ($)',fee_hint:'What Airbnb deducts from the host (if known)',
 nights:'nights',per_night:'per night',not_ab:'not an Airbnb room',
 saving:'Saving…',saving_all:'Saving the booking to the system… please wait',
@@ -105,6 +125,27 @@ export:'Link for Airbnb to import (Airbnb → Import calendar): shows the dates 
 bad_ical:'This does not look like an Airbnb calendar link (it should start with https://www.airbnb.com/calendar/ical/).',bad_listing:'The listing link should start with https://www.airbnb.com/',m_saved:'Room {r} settings saved.',
 sync_res:'Room {r}: new {n} · changed {c} · gone {g}{f}',sync_flags:' · to check {n}',sync_fail:'Room {r}: could not download the calendar',
 g_ab:'🏠 Airbnb',g_all:'All',airbnb_tag:'Airbnb',booked_tag:'Booked',ab_hint:'Airbnb guests never get monthly rent invoices, electricity/water bills or late fees; their history stays after checkout'
+,edit_res:'✏️ Edit reservation',del_res:'🗑 Delete reservation',d_title:'Reservation details',back:'← Back',
+del_q:"Permanently delete {g}'s reservation in room {r} ({d})?",del_what:'It disappears from the calendar, Tenants, the financial summary and daily tasks, and the dates become free again.',
+del_bills:'Its {n} unpaid invoice(s) ({a}) are deleted too.',del_ical:'This booking came from the Airbnb calendar. Deleting it here does not cancel it on Airbnb. The dates stay blocked until Airbnb removes them, to prevent double bookings.',
+del_btn:'Delete permanently',del_ok:'Reservation deleted. Calendar, Tenants, summary and tasks are updated.',
+del_no:"This reservation can't be deleted because it has financial history (payments of {a}, a deposit or invoice changes). Use Cancel reservation instead: it keeps the history and frees the dates.",del_no_t:"Can't delete",cancel_inst:'Cancel reservation instead',
+cancel_q2:"Cancel {g}'s stay in room {r} ({d})? Its {n} unpaid invoice(s) ({a}) are closed (still visible in history as Closed). The dates become free again.",
+cancel_q3:"Cancel {g}'s stay in room {r} ({d})? The {p} already received stays counted as income. The unpaid rest of {a} is written off, so it no longer counts as debt. The dates become free again.",
+cancel_ical:'Cancelling here does not cancel the booking on Airbnb. If the guest really cancelled, cancel it on Airbnb too. The dates stay blocked until Airbnb removes them.',
+cx_info:'Cancelled on {d}. Its history and invoices stay available.',lock_money:'Money is recorded, so the room and check-in date can no longer be changed.',
+e_moved:'Money is recorded, so the room or check-in date can no longer be changed. Cancel it and add a new reservation instead.',e_moved_ical:'A booking from the Airbnb calendar has to stay in its room.',e_cxd:'This reservation is already cancelled.',e_gone:'This reservation was not found (it may already be deleted).',
+dis_note:'You deleted this booking in the app. Airbnb still shows these dates as booked, so they stay blocked to prevent double bookings. This disappears by itself once Airbnb removes it.',st_dis:'Airbnb · deleted here',
+past_q:'Check-in {d} is in the past. Invoices will be created from that day ({n} nights up to today). Continue?',src:'Source'
+,ical_opt:'Airbnb iCal link (optional)',ical_once:'Saved once for this room. Leave the guest details empty to only connect the calendar.',
+conn:'🔗 Airbnb calendar connected',edit_link:'✏️ Edit link',disc:'⛓ Disconnect',disc_t:'Disconnect Airbnb calendar · room {r}',
+disc_q:'Dneth stops reading bookings from this link. Nothing is changed or cancelled on Airbnb.',disc_keep:'Keep the imported entries ({n}) in the Dneth calendar',disc_rm:'Remove the imported entries ({n}) from the Dneth calendar',
+disc_linked:'Guests you already completed ({n}) stay as they are.',warn_conf:'⚠ Airbnb still has {n} confirmed booking(s) for this room ({d}). If you remove them, those dates become available in Dneth and could be double-booked.',disc_ok:'Calendar disconnected.',
+rm_cal:'🗑 Remove from Dneth calendar',rm_cal_q:'Remove this Airbnb entry ({d}) from the Dneth calendar? This does not cancel the booking on Airbnb. It will not come back on sync unless you restore it.',rm_cal_ok:'Removed from the Dneth calendar.',
+hidden_n:'Removed from calendar: {n}',restore:'↩ Restore',restore_ok:'Restored.',restore_t:'Removed Airbnb entries · room {r}',adv:'More settings',
+conn_ok:'Calendar connected. {n} booking(s) imported.',conn_fail:'Link saved, but the calendar could not be downloaded right now. Try Sync now later.',need_any:'Enter the guest details, or an iCal link.',
+del_keep:'Delete the Dneth reservation only (the dates Airbnb booked stay blocked)',del_hide:'Delete it and remove the Airbnb entry from the Dneth calendar too (the dates become available)',not_cancel:'Deleting here never cancels the real booking on Airbnb.',
+room_new:'becomes an Airbnb room',link_saved:'Link saved.'
 }};
 const at=(k,v)=>{let s=(ABT[abLang]||ABT.km)[k];if(s==null)s=ABT.km[k];if(s==null)s=k;if(v&&typeof s==='string')for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s};
 const ABM={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],enF:['January','February','March','April','May','June','July','August','September','October','November','December'],wkm:['អា','ច','អ','ព','ព្រ','សុ','ស'],wen:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']};
@@ -125,20 +166,26 @@ function abSpan(s){const st=s.status,a=s.checkIn;if(!a||st==='ended'||st==='canc
  if(s.kind==='daily'){let b=s.checkOut;if(!b||b<=a)b='9999-12-31';if(st==='active'&&b<=t)b=addDays(t,1);return [a,b]}
  const pe=s.planEnd||'';return [a,pe&&pe>t?pe:'9999-12-31']}
 const abLinked=uid=>uid?Object.values(S.stays).find(s=>s.icalUid===uid&&s.status!=='cancelled'):null;
-const abEv=rid=>(abCfg(rid).ev||[]).filter(e=>!e.gone&&!abLinked(e.uid));
+const abEv=rid=>(abCfg(rid).ev||[]).filter(e=>!e.gone&&!e.dis&&!abLinked(e.uid));
+const abLive2=rid=>!!abCfg(rid).hasIcal;
 function abConflict(rid,a,b,ignore,ignUid){const r=S.rooms[rid]||{};if(r.blocked)return {type:'off'};
  for(const s of ix('stays','roomId').get(rid)||[]){if(s.id===ignore)continue;const sp=abSpan(s);if(sp&&a<sp[1]&&sp[0]<b)return {type:'stay',name:s.name,from:sp[0],to:sp[1],kind:s.kind}}
  const rv=r.resv;if(rv&&rv.name){const f=rv.from||today(),to=rv.to||'9999-12-31';if(a<to&&f<b)return {type:'resv',name:rv.name,from:f}}
- for(const e of abCfg(rid).ev||[]){if(e.gone||e.uid===ignUid||abLinked(e.uid))continue;if(a<e.to&&e.from<b)return {type:e.blk?'block':'ical',from:e.from,to:e.to}}
+ for(const e of abCfg(rid).ev||[]){if(e.gone||e.dis||e.uid===ignUid||abLinked(e.uid))continue;if(a<e.to&&e.from<b)return {type:e.blk?'block':'ical',from:e.from,to:e.to}}
  return null}
 function abConfMsg(c,rid){const r=roomNo(rid);if(!c)return '';if(c.type==='off')return at('e_off',{r});if(c.type==='resv')return at('e_rsv',{r,g:c.name,d:fdate(c.from)});if(c.type==='block')return at('e_blk',{r,d:abRange(c.from,c.to)});if(c.type==='ical')return at('e_ical',{r,d:abRange(c.from,c.to)});if(c.kind==='monthly')return at('e_lt',{r,g:c.name});return at('e_conf',{r,g:c.name,d:abRange(c.from,c.to)})}
 /* money: booking value, fee, payout expected, received (payments on this stay's invoices), still due */
 function abMoney(s){const bills=billsAll(s.id).filter(b=>!b.closed),got=r2(bills.reduce((a,b)=>a+payOf(b.id).reduce((x,p)=>x+(+p.amount||0),0),0)),exp=r2(Math.max(0,(+s.abTotal||0)-(+s.abFee||0)));
  const due=s.status==='booked'||s.status==='cancelled'?0:r2(Math.max(0,exp-got));return {total:+s.abTotal||0,fee:+s.abFee||0,exp,got,due,st:s.status==='booked'?'booked':got<=0.004&&exp>0?'unpaid':due<0.005?'paid':'partial'}}
+/* 29b: money on one stay: invoices, payments, and whether it is real financial history (then it can be cancelled but not deleted) */
+function abFin(s){const bills=billsAll(s.id),pays=bills.flatMap(b=>payOf(b.id)),paid=r2(pays.reduce((a,p)=>a+(+p.amount||0),0)),open=bills.filter(b=>!b.closed);
+ const money=pays.length>0||bills.some(b=>Math.abs(+b.paid||0)>0.004||Math.abs(+b.other||0)>0.004||Math.abs(+b.discount||0)>0.004||(b.items||[]).some(i=>!i.ab&&!i.abx))||(+s.deposit||0)>0||(+s.depApplied||0)>0||(+s.depRefunded||0)>0;
+ return {bills,open,pays,paid,money,owe:r2(open.filter(b=>!b.carriedTo).reduce((a,b)=>a+Math.max(0,bal(b)),0))}}
+const abPastOk=v=>{const t=today();if(!v.checkIn||v.checkIn>=t)return true;return confirm(at('past_q',{d:fdate(v.checkIn),n:diffDays(v.checkIn,v.checkOut<t?v.checkOut:t)}))};
 /* validation shared by the add form and the edit dialog */
 function abCheck(v,ignore,ignUid){if(!v.roomId)return at('e_room');if(String(v.name||'').trim().length<2)return at('e_guest');if(!(+v.total>0))return at('e_total');if(+v.fee<0||+v.fee>=+v.total)return at('e_fee');
  if(!v.checkIn||!v.checkOut)return at('e_dates');if(v.checkOut<=v.checkIn)return at('e_order');if(diffDays(v.checkIn,v.checkOut)>366)return at('e_long');
- if(!ignore&&(!abOn(v.roomId)||(S.rooms[v.roomId]||{}).blocked))return at('e_off',{r:roomNo(v.roomId)});
+ if((S.rooms[v.roomId]||{}).blocked)return at('e_off',{r:roomNo(v.roomId)});
  const nm=String(v.name).trim().toLowerCase();if(Object.values(S.stays).some(s=>s.id!==ignore&&s.roomId===v.roomId&&abLive(s)&&s.checkIn===v.checkIn&&s.checkOut===v.checkOut&&String(s.name||'').toLowerCase()===nm))return at('e_dup');
  return abConfMsg(abConflict(v.roomId,v.checkIn,v.checkOut,ignore,ignUid),v.roomId)||null}
 async function abPost(a,body){let r;try{r=await fetch(API+'?a='+a,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF':CSRF},body:JSON.stringify(body)})}catch(e){const x=new Error('net');x.code='net';throw x}
@@ -147,7 +194,7 @@ async function abPost(a,body){let r;try{r=await fetch(API+'?a='+a,{method:'POST'
  if(!r.ok||!j||j.error){const x=new Error(j&&j.error||('HTTP '+r.status));x.code=j&&j.error||(r.status>=500?'server_error':'net');x.j=j;throw x}return j}
 function abErr(e,rid){const c=e&&e.code;if(c==='net')return at('fail');if(c==='auth')return at('fail_auth');if(c==='forbidden')return at('fail_perm');
  if(c==='ab_conflict')return abConfMsg(e.j&&e.j.with,rid)||at('e_conf',{r:roomNo(rid),g:'',d:''});if(c==='ab_dup_guest')return at('e_dup');if(c==='ab_dup_ical')return at('e_dupical');if(c==='ab_room_off'||c==='ab_room')return at('e_off',{r:roomNo(rid)});
- if(c==='ab_not_booked')return at('e_started');if(c==='ab_started')return at('dates_locked');if(c==='ab_dates')return at('e_order');if(c==='ab_total')return at('e_total');if(c==='ab_name')return at('e_guest');return at('fail_srv',{c:c||'?'})}
+ if(c==='ab_not_booked')return at('e_started');if(c==='ab_moved')return at('e_moved');if(c==='ab_moved_ical')return at('e_moved_ical');if(c==='ab_cancelled')return at('e_cxd');if(c==='not_found')return at('e_gone');if(c==='ab_has_money')return at('del_no',{a:usd(e.j&&e.j.paid||0)});if(c==='ab_started')return at('dates_locked');if(c==='ab_dates')return at('e_order');if(c==='ab_total')return at('e_total');if(c==='ab_name')return at('e_guest');return at('fail_srv',{c:c||'?'})}
 /* save one booking: server first (one transaction), then the screen */
 async function abSave(v,id){
  if(mode!=='server'){const old=id?S.stays[id]:null,n=diffDays(v.checkIn,v.checkOut),sid=id||'ab'+uid();
@@ -156,7 +203,7 @@ async function abSave(v,id){
    status:old&&['active','ended'].includes(old.status)?old.status:v.checkIn<=today()?'active':'booked'};if(v.icalUid)st.icalUid=v.icalUid;delete st.abFlag;
   await put('stays',st);await abEnsure(st);return st}
  const j=await abPost('abbook',{...v,id:id||''});
- S.stays[j.stay.id]=j.stay;IXV.stays=(IXV.stays||0)+1;
+ S.stays[j.stay.id]=j.stay;IXV.stays=(IXV.stays||0)+1;if(j.ab)AB=j.ab;abLastSync=j.sync||null;if(j.rm&&j.rm.length){for(const b of j.rm)delete S.bills[b];IXV.bills=(IXV.bills||0)+1}
  try{quiet=true;await abEnsure(j.stay)}finally{quiet=false}
  return j.stay}
 /* once a guest has arrived: status active, daily invoices (existing syncDaily), Airbnb fee as a minus line on each invoice */
@@ -177,7 +224,7 @@ async function abEnsure(s){s=S.stays[s.id]||s;if(!isAB(s)||readOnly||abStuck.has
  for(const b0 of billsAll(s.id)){const b=S.bills[b0.id];if(!b||b.closed)continue;const w=abFeeWant(s,b);if(w===abFeeHas(b))continue;
   const items=(b.items||[]).filter(i=>!i.ab);if(w)items.push({n:ABFEE,a:w,ab:1});const nb=calc({...b,items});await put('bills',nb);if(nb.carriedTo)await recarry(s.id,nb.carriedTo)}
  if(abNeeds(S.stays[s.id]||s)){abStuck.add(s.id);console.warn('airbnb: could not settle',s.id)}}
-let abBusy=false,abSyncAt=0;
+let abBusy=false,abSyncAt=0,abLastSync=null;
 /* after every data load: start the stays that have reached their check-in day, and fetch the Airbnb calendars when due */
 async function abAfterLoad(){if(abBusy||mode!=='server'||readOnly)return;abBusy=true;
  try{const need=Object.values(S.stays).filter(abNeeds);if(need.length){quiet=true;try{for(const s of need)await abEnsure(s)}finally{quiet=false}render()}
@@ -186,7 +233,7 @@ async function abAfterLoad(){if(abBusy||mode!=='server'||readOnly)return;abBusy=
  }catch(e){console.warn('airbnb',e)}finally{abBusy=false}}
 /* ---------- page state ---------- */
 var abDirty=false;let abCm=curMonth(),abFm=curMonth(),abFr='',abTask='',abSaving=false,abMsg=null;
-const AB0={roomId:'',name:'',total:'',checkIn:'',checkOut:''};
+const AB0={roomId:'',name:'',total:'',checkIn:'',checkOut:'',ical:''};
 let abForm=(()=>{try{const j=JSON.parse(localStorage.getItem('dneth-ab-draft')||'null');if(j&&typeof j==='object')return {...AB0,...j}}catch(e){}return {...AB0}})();
 if(Object.values(abForm).some(v=>String(v).trim()))abMsg=['warn','restored'];
 const abFormDirty=()=>Object.values(abForm).some(v=>String(v).trim());
@@ -197,13 +244,13 @@ function abFinance(m,roomF){const ms=m+'-01',me=nextMonth(m)+'-01',days=dim(m);
  const rs=abRooms().filter(r=>!roomF||r.id===roomF),ids=new Set(rs.map(r=>r.id));
  let gross=0,fees=0,nights=0,occN=0;
  for(const s of abStays())if(abLive(s)&&ids.has(s.roomId)&&s.checkOut){const a=s.checkIn>ms?s.checkIn:ms,b=s.checkOut<me?s.checkOut:me,n=diffDays(a,b);if(n<=0)continue;const tn=abN(s);gross+=(+s.abTotal||0)*n/tn;fees+=(+s.abFee||0)*n/tn;nights+=n;occN+=n}
- for(const r of rs)for(const e of abEv(r.id))if(!e.blk){const a=e.from>ms?e.from:ms,b=e.to<me?e.to:me,n=diffDays(a,b);if(n>0)occN+=n}
+ for(const r of rs)for(const e of abEv(r.id))if(!e.blk&&!e.dis){const a=e.from>ms?e.from:ms,b=e.to<me?e.to:me,n=diffDays(a,b);if(n>0)occN+=n}
  const P=L('payments').filter(p=>ids.has(p.roomId)&&isAB(S.stays[p.stayId])&&payM(p)===m&&!NONCASH.includes(p.method)),received=sum(P,p=>p.amount);
  const B=L('bills').filter(b=>ids.has(b.roomId)&&isAB(S.stays[b.stayId])&&b.month===m&&!b.carriedTo),toRecv=r2(B.reduce((a,b)=>a+Math.max(0,bal(b)),0));
  const X=L('expenses').filter(e=>/^Airbnb/.test(e.category||'')&&(e.date||'').slice(0,7)===m&&(!roomF||e.roomId===roomF)),expenses=sum(X,e=>e.amount);
  const cap=rs.filter(r=>!r.blocked).length*days;
  return {gross:r2(gross),fees:r2(fees),net:r2(gross-fees),occ:cap?occN/cap:0,adr:nights?gross/nights:0,received,toRecv,expenses,profit:r2(received-expenses)}}
-function abKpis(){const t=today(),ss=abStays().filter(abLive),f=abFinance(curMonth(),''),ev=abRooms().flatMap(r=>abEv(r.id).filter(e=>!e.blk));
+function abKpis(){const t=today(),ss=abStays().filter(abLive),f=abFinance(curMonth(),''),ev=abRooms().flatMap(r=>abEv(r.id).filter(e=>!e.blk&&!e.dis));
  return [[at('k_rooms'),abRooms().filter(r=>!r.blocked).length,''],[at('k_in'),ss.filter(s=>s.checkIn===t).length+ev.filter(e=>e.from===t).length,''],[at('k_out'),ss.filter(s=>s.checkOut===t&&s.status!=='booked').length+ev.filter(e=>e.to===t).length,''],[at('k_rev'),usd(f.gross),at('k_rev_s',{v:usd(f.received)})]]
   .map(([k,v,s])=>`<div class="kpi"><span>${esc(k)}</span><b>${esc(v)}</b>${s?`<small>${esc(s)}</small>`:''}</div>`).join('')}
 function abCalHTML(){const rs=abRooms();if(!rs.length)return `<div class="abempty">${esc(at('no_rooms'))} ${esc(abAdm()?at('no_rooms_a'):at('no_rooms_s'))}</div>`;
@@ -217,17 +264,31 @@ function abCalHTML(){const rs=abRooms();if(!rs.length)return `<div class="abempt
   for(const s of (ix('stays','roomId').get(r.id)||[])){if(!abLive(s))continue;
    if(isAB(s)){if(s.checkOut)bars+=bar(s.checkIn,s.checkOut,s.abFlag?'flag':'',s.name,abRange(s.checkIn,s.checkOut)+(s.status==='ended'?' ✓':''),`data-act="abRes" data-id="${s.id}"`)}
    else{const sp=abSpan(s);if(sp)bars+=bar(sp[0],sp[1],'lt',s.name,(s.kind==='monthly'?KIND.monthly:KIND.daily)+(sp[1]<'9999'?' → '+abD(sp[1]):''),`data-act="stay" data-id="${s.id}"`)}}
-  for(const e of abEv(r.id))bars+=bar(e.from,e.to,e.blk?'blk':'unk',e.blk?at('st_blk'):'Airbnb · '+at('st_unk'),abRange(e.from,e.to),`data-act="abEv" data-id="${esc(r.id+'|'+e.uid)}"`);
+  for(const e of abEv(r.id))bars+=bar(e.from,e.to,e.blk||e.dis?'blk':'unk',e.dis?at('st_dis'):e.blk?at('st_blk'):'Airbnb · '+at('st_unk'),abRange(e.from,e.to),`data-act="abEv" data-id="${esc(r.id+'|'+e.uid)}"`);
   if(r.resv&&r.resv.name)bars+=bar(r.resv.from||t,r.resv.to||'9999-12-31','rsv',r.resv.name,at('lg_rsv'),'');
   const ac=abCfg(r.id);return `<div class="abrow"><div class="abroom"><b>${esc(r.no)}</b><small>${esc(ac.name||(curLoc==='all'?locName(r.locId):'')||(r.blocked?'⛔':''))}</small></div><div class="abtrack">${cells.map(c=>`<button type="button" class="${cls(c)}" data-act="abDay" data-id="${r.id}|${c.s}" aria-label="${esc(at('room')+' '+r.no+' '+fdate(c.s))}"></button>`).join('')}${bars}</div></div>`}).join('');
  return `<div class="abscroll" id="abscroll"><div class="abcal">${head}${rows}</div></div>`}
+const abIcalOk=u=>/^https:\/\/([a-z0-9-]+\.)*airbnb\.[a-z.]{2,12}\/calendar\/ical\/\d+\.ics(\?[\w=&%.-]*)?$/i.test(u);
+const abSyncTxt=c=>c.syncErr?at('sync_err'):c.lastSync?at('last_sync')+': '+fdate(c.lastSync.slice(0,10))+' '+c.lastSync.slice(11,16):at('never');
+/* 29b: the selected room's Airbnb calendar: connected status + Sync now / Edit link / Disconnect, removed entries, and the rarely used settings (collapsed) */
+function abRoomPanel(rid){if(!rid||readOnly)return '';const c=abCfg(rid),adm=abAdm(),hid=(c.ev||[]).filter(e=>e.dis&&!e.gone).length;let h='';
+ if(c.hasIcal)h+=`<div class="abmsg info absync" style="margin:0"><span><b>${esc(at('conn'))}</b> · ${esc(abSyncTxt(c))}</span>${adm?`<span class="gap"></span><button type="button" class="btn s" data-act="abSyncNow" data-id="${rid}">${esc(at('sync_now'))}</button><button type="button" class="btn s" data-act="abLinkEdit" data-id="${rid}">${esc(at('edit_link'))}</button><button type="button" class="btn s" data-act="abDisc" data-id="${rid}">${esc(at('disc'))}</button>`:''}</div>`;
+ else if(adm)h+=`<label>${esc(at('ical_opt'))}<input id="ab-ical" name="ical" type="url" inputmode="url" autocomplete="off" value="${esc(abForm.ical||'')}" placeholder="https://www.airbnb.com/calendar/ical/….ics?s=…"><small class="mut">${esc(at('ical_once'))}</small></label>`;
+ if(hid)h+=`<div class="absync"><span>${esc(at('hidden_n',{n:hid}))}</span><button type="button" class="btn s" data-act="abRestore" data-id="${rid}">${esc(at('restore'))}</button></div>`;
+ if(adm){const exp=c.token?location.origin+location.pathname.replace(/[^/]*$/,'')+'api.php?a=abical&k='+c.token:'';
+  h+=`<details class="abadv"><summary>${esc(at('adv'))}</summary><div class="abf" style="margin-top:8px"><label class="chk"><input type="checkbox" id="ab-aon"${c.on||!AB.rooms[rid]?' checked':''}>${esc(at('use_ab'))}</label>
+  <div class="grid2"><label>${esc(at('lname'))}<input id="ab-aname" value="${esc(c.name||'')}" maxlength="120"></label><label>${esc(at('listing'))}<input id="ab-alist" type="url" inputmode="url" value="${esc(c.listing||'')}" placeholder="https://www.airbnb.com/rooms/…"></label></div>
+  ${exp?`<label>${esc(at('export'))}<div class="abcopy"><input readonly value="${esc(exp)}" aria-label="${esc(at('export'))}"><button type="button" class="btn s" data-act="abCopy" data-id="${esc(exp)}">${esc(at('copy'))}</button></div></label>`:''}
+  <button type="button" class="btn s" data-act="abAdvSave" data-id="${rid}">${esc(at('save'))}</button></div></details>`}
+ return h}
 function abFormHTML(){const f=abForm,ro=readOnly;
- const opts=rooms().map(r=>{const ok=abOn(r.id)&&!r.blocked;return ok||f.roomId===r.id?`<option value="${r.id}"${f.roomId===r.id?' selected':''}${ok?'':' disabled'}>${esc(at('room'))} ${esc(r.no)}${curLoc==='all'?' · '+esc(locName(r.locId)):''}${abCfg(r.id).name?' · '+esc(abCfg(r.id).name):''}${ok?'':' ('+esc(at('not_ab'))+')'}</option>`:''}).join('');
+ const opts=rooms().map(r=>{const c=abCfg(r.id),ok=!r.blocked;return `<option value="${r.id}"${f.roomId===r.id?' selected':''}${ok?'':' disabled'}>${c.on?'🏠 ':''}${esc(at('room'))} ${esc(r.no)}${curLoc==='all'?' · '+esc(locName(r.locId)):''}${c.name?' · '+esc(c.name):''}${c.hasIcal?' 🔗':''}${ok?'':' (⛔)'}</option>`}).join('');
  return `<form class="abf" id="abaddf" novalidate>
  <label>${esc(at('sel_room'))} <b class="red">*</b><select id="ab-room" name="roomId"${ro?' disabled':''}><option value="">${esc(at('choose'))}</option>${opts}</select></label>
- <label>${esc(at('guest'))} <b class="red">*</b><input id="ab-name" name="name" autocomplete="off" maxlength="120" value="${esc(f.name)}"${ro?' disabled':''}></label>
- <label>${esc(at('total'))} <b class="red">*</b><input id="ab-total" name="total" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.total)}" placeholder="${esc(at('total_hint'))}"${ro?' disabled':''}></label>
- <div class="grid2"><label>${esc(at('cin'))} <b class="red">*</b><input id="ab-in" name="checkIn" type="date" value="${esc(f.checkIn)}"${ro?' disabled':''}></label><label>${esc(at('cout'))} <b class="red">*</b><input id="ab-out" name="checkOut" type="date" value="${esc(f.checkOut)}"${f.checkIn?` min="${addDays(f.checkIn,1)}"`:''}${ro?' disabled':''}></label></div>
+ <div id="ab-rp" class="abf">${abRoomPanel(f.roomId)}</div>
+ <label>${esc(at('guest'))}<input id="ab-name" name="name" autocomplete="off" maxlength="120" value="${esc(f.name)}"${ro?' disabled':''}></label>
+ <label>${esc(at('total'))}<input id="ab-total" name="total" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.total)}" placeholder="${esc(at('total_hint'))}"${ro?' disabled':''}></label>
+ <div class="grid2"><label>${esc(at('cin'))}<input id="ab-in" name="checkIn" type="date" value="${esc(f.checkIn)}"${ro?' disabled':''}></label><label>${esc(at('cout'))}<input id="ab-out" name="checkOut" type="date" value="${esc(f.checkOut)}"${f.checkIn?` min="${addDays(f.checkIn,1)}"`:''}${ro?' disabled':''}></label></div>
  <div class="calc" id="ab-nights">${abNightsHTML()}</div><div id="ab-msg" aria-live="polite">${abMsgHTML()}</div>
  ${ro?'':`<button class="btn p" id="ab-add" type="submit"${abSaving?' disabled':''}>${abSaving?`<span class="abspin"></span>${esc(at('saving'))}`:esc(at('add_btn'))}</button>`}</form>`}
 function abNightsHTML(){const f=abForm,n=f.checkIn&&f.checkOut?diffDays(f.checkIn,f.checkOut):0;if(n<=0)return `<span class="mut">0 ${esc(at('nights'))}</span>`;const tot=+f.total;return `🌙 <b>${n}</b> ${esc(at('nights'))}${tot>0?` · ${usd(tot/n)} ${esc(at('per_night'))}`:''}`}
@@ -239,7 +300,7 @@ function abFltHTML(){const ms=[];for(let i=-12;i<=3;i++){let m=curMonth();if(i<0
  return `<div class="abflt"><select id="ab-fm" aria-label="${esc(at('r_date'))}">${ms.map(m=>opt(m,abMonF(+m.slice(5)-1)+' '+m.slice(0,4),m===abFm)).join('')}</select>
  <select id="ab-floc" aria-label="Location"${ME&&ME.loc?' disabled':''}>${ME&&ME.loc?opt(ME.loc,locName(ME.loc),true):opt('all',at('all_loc'),curLoc==='all')+locs().map(l=>opt(l.id,l.name,l.id===curLoc)).join('')}</select>
  <select id="ab-froom" aria-label="${esc(at('room'))}">${opt('',at('all_rooms'),!abFr)}${abRooms().map(r=>opt(r.id,at('room')+' '+r.no,abFr===r.id)).join('')}</select></div>`}
-function abTaskData(){const t=today(),wk=addDays(t,7),ss=abStays().filter(abLive),ev=abRooms().flatMap(r=>abEv(r.id).filter(e=>!e.blk).map(e=>({e,r})));
+function abTaskData(){const t=today(),wk=addDays(t,7),ss=abStays().filter(abLive),ev=abRooms().flatMap(r=>abEv(r.id).filter(e=>!e.blk&&!e.dis).map(e=>({e,r})));
  return {arr:[...ss.filter(s=>s.status==='booked'&&s.checkIn<=wk||s.checkIn===t).map(s=>({k:s.checkIn,s,sub:at('arrives')+' '+abRel(s.checkIn)+' · '+abRange(s.checkIn,s.checkOut)})),...ev.filter(x=>x.e.from>=t&&x.e.from<=wk).map(x=>({k:x.e.from,ev:x,sub:at('arrives')+' '+abRel(x.e.from)+' · '+at('st_unk')}))].sort((a,b)=>a.k<b.k?-1:1),
   dep:ss.filter(s=>s.status==='active'&&s.checkOut&&s.checkOut<=wk).sort((a,b)=>a.checkOut<b.checkOut?-1:1).map(s=>({s,sub:(s.checkOut<t?at('left')+' ':at('leaves')+' ')+abRel(s.checkOut),co:s.checkOut<=t})),
   clean:ss.filter(s=>(s.status==='ended'||s.status==='active'&&s.checkOut&&s.checkOut<=t)&&s.checkOut>=addDays(t,-7)&&!s.cleaned).map(s=>({s,sub:at('left')+' '+abRel(s.checkOut),clean:1})),
@@ -251,7 +312,7 @@ function abTasksHTML(){const d=abTaskData(),K=[['arr','t_arr','🛬'],['dep','t_
  return `<div class="abtasks">${K.map(([k,l,i])=>`<button type="button" class="abtask${abTask===k?' on':''}${(k==='pay'||k==='flag')&&d[k].length?' hot':''}" data-act="abTask" data-id="${k}" aria-expanded="${abTask===k}"><i>${i}</i><span>${esc(at(l))}</span><b>${d[k].length}</b></button>`).join('')}</div>${abTask&&d[abTask]?`<div class="abtl">${d[abTask].length?d[abTask].map(item).join(''):`<div class="abli"><small>${esc(at('none'))}</small></div>`}</div>`:''}`}
 function vAirbnb(){setTimeout(abAfter,0);setTimeout(abAfterLoad,60);
  return `<div class="abw"><section class="exhero ghero"><div class="exh-l"><span class="exh-k">${esc(curLocName())}</span><h1>Airbnb</h1><span class="exh-s">${esc(at('sub'))}</span></div>
- <div class="exh-r abhead"><div class="ablang" role="group" aria-label="Language"><button type="button" data-act="abLang" data-id="km" class="${abLang==='km'?'on':''}">ខ្មែរ</button><button type="button" data-act="abLang" data-id="en" class="${abLang==='en'?'on':''}">EN</button></div>${abAdm()?`<button type="button" class="btn gout" data-act="abManage">⚙ ${esc(at('manage'))}</button>`:''}</div></section>
+ <div class="exh-r abhead"><div class="ablang" role="group" aria-label="Language"><button type="button" data-act="abLang" data-id="km" class="${abLang==='km'?'on':''}">ខ្មែរ</button><button type="button" data-act="abLang" data-id="en" class="${abLang==='en'?'on':''}">EN</button></div></div></section>
  <div class="kpis" id="abkpis">${abKpis()}</div>
  <section class="card"><div class="abch"><h2>📅 ${esc(at('cal'))}</h2><div class="abmnav"><button type="button" class="btn s" data-act="abCal" data-id="0">${esc(at('today'))}</button><button type="button" class="abicb" data-act="abCal" data-id="-1" aria-label="${esc(at('prev'))}">‹</button><b id="ab-clabel">${esc(abMonF(+abCm.slice(5)-1)+' '+abCm.slice(0,4))}</b><button type="button" class="abicb" data-act="abCal" data-id="1" aria-label="${esc(at('next'))}">›</button></div></div>
  <div id="abcal">${abCalHTML()}</div>
@@ -267,22 +328,29 @@ ACT.abLang=l=>{abLang=l==='en'?'en':'km';try{localStorage.setItem('dneth-ab-lang
 ACT.abTask=k=>{abTask=abTask===k?'':k;const e=$('#abtasks');if(e)e.innerHTML=abTasksHTML()};
 ACT.abDay=v=>{if(readOnly)return;const [rid,d]=String(v).split('|');abForm={...abForm,roomId:rid,checkIn:d,checkOut:abForm.checkOut&&abForm.checkOut>d?abForm.checkOut:addDays(d,1)};abMsg=null;abDraft();render();const p=$('#abaddp');if(p)p.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>{const n=$('#ab-name');if(n)n.focus({preventScroll:true})},350)};
 ACT.abClean=async sid=>{const s=S.stays[sid];if(!s||readOnly)return;await put('stays',{...s,cleaned:today()});toast(at('cleaned'))};
-document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest('#abaddf'))return;const f=t.form;abForm={roomId:f.roomId.value,name:f.name.value,total:f.total.value,checkIn:f.checkIn.value,checkOut:f.checkOut.value};
+document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest('#abaddf')||t.closest('.abadv'))return;const f=t.form;abForm={...abForm,roomId:f.roomId.value,name:f.name.value,total:f.total.value,checkIn:f.checkIn.value,checkOut:f.checkOut.value,ical:f.ical?f.ical.value:(abForm.ical||'')};
  if(t.id==='ab-in'&&abForm.checkIn){f.checkOut.min=addDays(abForm.checkIn,1);if(!abForm.checkOut||abForm.checkOut<=abForm.checkIn){f.checkOut.value=addDays(abForm.checkIn,1);abForm.checkOut=f.checkOut.value}}
  abDraft();$('#ab-nights').innerHTML=abNightsHTML();
  const g=abForm.name.trim().toLowerCase(),ex=g.length>1&&Object.values(S.stays).find(s=>isAB(s)&&String(s.name||'').toLowerCase()===g);abMsg=ex?['info',at('dup_guest',{g:ex.name})]:null;$('#ab-msg').innerHTML=abMsgHTML()});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='ab-fm'){abFm=t.value;$('#abfin').innerHTML=abFinHTML()}else if(t.id==='ab-froom'){abFr=t.value;$('#abfin').innerHTML=abFinHTML()}else if(t.id==='ab-floc'){abFr='';setLoc(t.value)}else if(t.id==='ab-room'){abForm.roomId=t.value;abDraft()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='ab-fm'){abFm=t.value;$('#abfin').innerHTML=abFinHTML()}else if(t.id==='ab-froom'){abFr=t.value;$('#abfin').innerHTML=abFinHTML()}else if(t.id==='ab-floc'){abFr='';setLoc(t.value)}else if(t.id==='ab-room'){abForm.roomId=t.value;abDraft();const rp=$('#ab-rp');if(rp)rp.innerHTML=abRoomPanel(t.value)}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='abaddf')return;e.preventDefault();if(abSaving||readOnly)return;
- const v={...abForm,name:abForm.name.trim(),fee:0,reqId:abForm.reqId||(abForm.reqId=uid()+uid())};abDraft();
- const er=abCheck(v);if(er){abMsg=['err',er];$('#ab-msg').innerHTML=abMsgHTML();return}
+ const v={...abForm,name:abForm.name.trim(),ical:String(abForm.ical||'').trim(),fee:0,reqId:abForm.reqId||(abForm.reqId=uid()+uid())};abDraft();
+ const showErr=m=>{abMsg=['err',m];$('#ab-msg').innerHTML=abMsgHTML()};
+ if(v.ical&&!abIcalOk(v.ical))return showErr(at('bad_ical'));
+ if(abCfg(v.roomId).hasIcal)v.ical='';
+ const guestEmpty=!v.name&&!String(v.total).trim()&&!v.checkIn&&!v.checkOut;
+ if(guestEmpty){if(!v.roomId)return showErr(at('e_room'));if(!v.ical)return showErr(at('need_any'));return abConnect(v.roomId,v.ical)}
+ const evm=abEv(v.roomId).find(e=>!e.blk&&e.from===v.checkIn&&e.to===v.checkOut);if(evm)v.icalUid=evm.uid;   // the same dates as an imported booking: complete it, no second booking
+ const er=abCheck(v,'',v.icalUid||'');if(er)return showErr(er);
+ if(!abPastOk(v))return;
  abSaving=true;const b=$('#ab-add');if(b){b.disabled=true;b.innerHTML=`<span class="abspin"></span>${esc(at('saving'))}`}abMsg=['info',at('saving_all')];$('#ab-msg').innerHTML=abMsgHTML();
- try{const st=await abSave(v);abForm={...AB0};abDraft();abCm=st.checkIn.slice(0,7);abMsg=['ok',at('saved',{g:st.name})];abSaving=false;render()}
+ try{const st=await abSave(v);abForm={...AB0,roomId:v.roomId};abDraft();abCm=st.checkIn.slice(0,7);abMsg=['ok',at('saved',{g:st.name})+(abLastSync?' '+(abLastSync.ok?at('conn_ok',{n:abLastSync.new||0}):at('conn_fail')):'')];abSaving=false;if(abLastSync&&mode==='server')await srvLoad().catch(()=>{});render()}
  catch(x){abSaving=false;abMsg=['err',abErr(x,v.roomId)];if(x&&x.code!=='net'&&x.code!=='auth'&&x.code!=='server_error')delete abForm.reqId;abDraft();
   if(x&&x.code==='ab_conflict'&&mode==='server')srvLoad().catch(()=>{});const bb=$('#ab-add');if(bb){bb.disabled=false;bb.textContent=at('add_btn')}const m=$('#ab-msg');if(m)m.innerHTML=abMsgHTML();else render()}});
 window.addEventListener('beforeunload',e=>{if(abSaving||(location.hash==='#airbnb'&&abFormDirty()&&!readOnly)||abDirty){abDraft();e.preventDefault();e.returnValue=at('leave_q')}});
 /* ---------- dialogs ---------- */
 const abMoneyHTML=s=>{const m=abMoney(s);return `<div class="card" style="margin:0"><h2>💵 ${esc(at('money'))}</h2><div class="absub" style="margin:0"><div><span>${esc(at('booking_val'))}</span><b>${usd(m.total)}</b></div><div><span>${esc(at('fees'))}</span><b>${m.fee?'−'+usd(m.fee):usd(0)}</b></div><div><span>${esc(at('payout'))}</span><b>${usd(m.exp)}</b></div><div><span>${esc(at('paid_amt'))}</span><b class="grn">${usd(m.got)}</b></div><div><span>${esc(at('due'))}</span><b class="${m.due>0.004?'red':''}">${s.status==='booked'?esc(at('after_in')):usd(m.due)}</b></div></div></div>`};
-const abFields=(v,o={})=>`<label>${esc(at('sel_room'))}<select name="roomId"${o.lockRoom?' disabled':''}>${rooms().filter(r=>abOn(r.id)||r.id===v.roomId).map(r=>opt(r.id,at('room')+' '+r.no+(curLoc==='all'?' · '+locName(r.locId):''),r.id===v.roomId)).join('')}</select></label>
+const abFields=(v,o={})=>`<label>${esc(at('sel_room'))}<select name="roomId"${o.lockRoom?' disabled':''}>${rooms().filter(r=>!r.blocked||r.id===v.roomId).map(r=>opt(r.id,(abOn(r.id)?'🏠 ':'')+at('room')+' '+r.no+(curLoc==='all'?' · '+locName(r.locId):''),r.id===v.roomId)).join('')}</select></label>
  <label>${esc(at('guest'))} <b class="red">*</b><input name="name" value="${esc(v.name||'')}" maxlength="120" autocomplete="off"></label>
  <div class="grid2"><label>${esc(at('total'))} <b class="red">*</b><input name="total" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(v.total??'')}"></label><label>${esc(at('fee'))}<input name="fee" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(v.fee||'')}" placeholder="${esc(at('fee_hint'))}"></label></div>
  <div class="grid2"><label>${esc(at('cin'))} <b class="red">*</b><input name="checkIn" type="date" value="${esc(v.checkIn||'')}"${o.lockDates||o.lockIn?' readonly':''}></label><label>${esc(at('cout'))} <b class="red">*</b><input name="checkOut" type="date" value="${esc(v.checkOut||'')}"${o.lockDates?' readonly':''}></label></div>
@@ -294,23 +362,56 @@ const abDlgIn=(f)=>{abDirty=true;const n=f.checkIn.value&&f.checkOut.value?diffD
 const abEm=(c,m)=>{const e=$('#ab-em');if(e){e.innerHTML=`<div class="abmsg ${c}">${esc(m)}</div>`;e.scrollIntoView({block:'nearest'})}};
 const abFv=(f,base)=>({roomId:f.roomId.value,name:f.name.value.trim(),total:f.total.value,fee:f.fee.value||0,checkIn:f.checkIn.value,checkOut:f.checkOut.value,phone:f.phone.value.trim(),people:f.people.value,note:f.note.value.trim(),...(base||{})});
 async function abDlgSave(f,id,extra,okMsg){const v=abFv(f,extra),cur=id?S.stays[id]:null,er=abCheck(v,id,v.icalUid||(cur&&cur.icalUid)||'');if(er){abEm('err',er);return false}
+ if((!cur||v.checkIn!==cur.checkIn||cur.status==='booked')&&!abPastOk(v))return false;
  const b=M.querySelector('button[type=submit]');if(b)b.innerHTML=`<span class="abspin"></span>${esc(at('saving'))}`;
  try{const st=await abSave(v,id);abDirty=false;render();toast(okMsg||at('updated_ok'));return st}catch(x){if(b)b.textContent=at('save');abEm('err',abErr(x,v.roomId));if(x&&x.code==='ab_conflict'&&mode==='server')srvLoad().catch(()=>{});return false}}
-ACT.abRes=sid=>{const s=S.stays[sid];if(!s)return;const st=s.status,lock=!!s.icalUid,ro=readOnly||st==='cancelled';
+const abChips=s=>{const st=s.status;return `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="gk ab">🏠 ${esc(at('airbnb_tag'))}</span><span class="${st==='cancelled'?'gk cx':'chip '+(st==='active'?'ok':st==='booked'?'mon':'car')}">${esc(at('st_'+st))}</span><span class="chip car">${esc(s.icalUid?at('src_ical'):at('src_manual'))}</span><span class="chip car">${esc(locName(locOf(s.roomId)))}</span></div>`};
+/* 29b: tap a reservation: its details, then Edit / Cancel / Delete */
+ACT.abRes=sid=>{const s=S.stays[sid];if(!s)return toast(at('e_gone'));abDirty=false;const st=s.status,ro=readOnly;
  const flag=s.abFlag?`<div class="abmsg warn">${esc(s.abFlag==='gone'?at('flag_gone'):at('flag_dates',{d:abRange(...s.abFlag.split('|').slice(1))}))}</div>`:'';
- const chips=`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="gk ab">🏠 ${esc(at('airbnb_tag'))}</span><span class="chip ${st==='active'?'ok':st==='booked'?'mon':'car'}">${esc(at('st_'+st))}</span><span class="chip car">${esc(lock?at('src_ical'):at('src_manual'))}</span><span class="chip car">${esc(locName(locOf(s.roomId)))}</span></div>`;
- const left=ro?'':`${st==='booked'?`<button type="button" class="btn x" data-act="abCancel" data-id="${sid}">${esc(at('cancel_res'))}</button>`:''}${st!=='booked'?`<button type="button" class="btn" data-act="abPay" data-id="${sid}">${esc(at('record'))}</button>`:''}<button type="button" class="btn" data-act="abStay" data-id="${sid}">${esc(at('open_stay'))}</button>`;
- open(esc(s.name)+' · '+esc(at('room'))+' '+esc(roomNo(s.roomId)),`${chips}${flag}${abFields({roomId:s.roomId,name:s.name,total:s.abTotal,fee:s.abFee,checkIn:s.checkIn,checkOut:s.checkOut,phone:s.phone,people:s.people,note:s.note},{lockDates:lock||st==='ended',lockIn:st==='active',lockRoom:st!=='booked'})}${abMoneyHTML(s)}`,{wide:1,left,submit:at('save'),
-  onIn:(f,t)=>{if(t)abDlgIn(f);else{abDlgIn(f);abDirty=false;if(ro)f.querySelectorAll('input,select').forEach(i=>i.disabled=true)}},
-  onSub:ro?null:async(fd,f)=>{const r=await abDlgSave(f,sid,{},at('updated_ok'));return r?undefined:false}})};
+ const cx=st==='cancelled'?`<div class="abmsg info">${esc(at('cx_info',{d:fdate(s.cancelled||today())}))}</div>`:'';
+ const row=(k,v)=>v===''||v==null?'':`<div><span>${esc(k)}</span><b>${esc(String(v))}</b></div>`;
+ const info=`<div class="absub" style="margin:8px 0 0">${row(at('guest'),s.name)}${row(at('room'),roomNo(s.roomId))}${row(at('cin'),fdate(s.checkIn))}${row(at('cout'),s.checkOut?fdate(s.checkOut):'')}${row(at('nights'),abN(s))}${row(at('total'),usd(+s.abTotal||0))}${row(at('phone'),s.phone||'')}${row(at('people'),s.people||'')}${row(at('note'),s.note||'')}</div>`;
+ const acts=ro?'':`<div class="row" style="gap:8px;flex-wrap:wrap">${st!=='cancelled'?`<button type="button" class="btn" data-act="abEdit" data-id="${sid}">${esc(at('edit_res'))}</button><button type="button" class="btn" data-act="abCancel" data-id="${sid}">${esc(at('cancel_res'))}</button>`:''}<button type="button" class="btn x" data-act="abDel" data-id="${sid}">${esc(at('del_res'))}</button>${s.icalUid&&abAdm()&&abLive2(s.roomId)?`<button type="button" class="btn" data-act="abDisc" data-id="${s.roomId}">${esc(at('disc'))}</button>`:''}</div>`;
+ const left=ro?'':`${st==='active'||st==='ended'?`<button type="button" class="btn" data-act="abPay" data-id="${sid}">${esc(at('record'))}</button>`:''}<button type="button" class="btn" data-act="abStay" data-id="${sid}">${esc(at('open_stay'))}</button>`;
+ open(esc(s.name)+' · '+esc(at('room'))+' '+esc(roomNo(s.roomId)),`${abChips(s)}${flag}${cx}${info}${acts}${abMoneyHTML(s)}`,{wide:1,left})};
+ACT.abEdit=sid=>{const s=S.stays[sid];if(!s)return toast(at('e_gone'));if(readOnly||s.status==='cancelled')return ACT.abRes(sid);
+ const st=s.status,lock=!!s.icalUid&&abLive2(s.roomId),fin=abFin(s),started=st==='active'||st==='ended',paidLock=fin.money&&started;
+ const o={lockDates:lock||(fin.money&&st==='ended'),lockIn:paidLock,lockRoom:lock||(fin.money&&st!=='booked')};
+ const note=paidLock?`<div class="abmsg info">🔒 ${esc(at('lock_money'))}</div>`:'';
+ open(esc(at('edit_res'))+' · '+esc(s.name),`${abChips(s)}${note}${abFields({roomId:s.roomId,name:s.name,total:s.abTotal,fee:s.abFee,checkIn:s.checkIn,checkOut:s.checkOut,phone:s.phone,people:s.people,note:s.note},o)}`,{wide:1,submit:at('save'),
+  left:`<button type="button" class="btn" data-act="abBack" data-id="${sid}">${esc(at('back'))}</button>`,
+  onIn:(f,t)=>{abDlgIn(f);if(!t)abDirty=false},
+  onSub:async(fd,f)=>{const r=await abDlgSave(f,sid,{},at('updated_ok'));return r?undefined:false}})};
+ACT.abBack=sid=>{if(abDirty&&!confirm(at('discard_q')))return;abDirty=false;ACT.abRes(sid)};
 ACT.abStay=sid=>{abDirty=false;close();ACT.stay(sid)};
 ACT.abPay=sid=>{abDirty=false;close();ACT.pay(sid)};
-ACT.abCancel=sid=>{const s=S.stays[sid];if(!s)return;abDirty=false;
- confirmBox(esc(at('cancel_q',{g:s.name,r:roomNo(s.roomId),d:abRange(s.checkIn,s.checkOut)})),async()=>{
-  if(mode!=='server'){await put('stays',{...s,status:'cancelled',cancelled:today()});toast(at('cancelled_ok'));return}
-  try{const j=await abPost('abcancel',{id:sid});S.stays[sid]=j.stay;IXV.stays=(IXV.stays||0)+1;render();toast(at('cancelled_ok'))}catch(x){toast(abErr(x,s.roomId))}},at('cancel_res'))};
+const abAfterChange=async()=>{if(mode==='server'){try{await srvLoad()}catch(e){}}render()};
+ACT.abCancel=sid=>{const s=S.stays[sid];if(!s)return toast(at('e_gone'));abDirty=false;if(s.status==='cancelled')return toast(at('e_cxd'));
+ const fin=abFin(s),g=s.name,r=roomNo(s.roomId),d=abRange(s.checkIn,s.checkOut),unpaid=fin.open.filter(b=>!(+b.paid||0)&&!payOf(b.id).length);
+ const msg=s.status==='booked'||!fin.open.length?at('cancel_q',{g,r,d}):fin.paid>0.004?at('cancel_q3',{g,r,d,p:usd(fin.paid),a:usd(fin.owe)}):at('cancel_q2',{g,r,d,n:unpaid.length,a:usd(fin.owe)});
+ open(esc(at('cancel_res')),`${abChips(s)}<p>${esc(msg)}</p>${s.icalUid?`<div class="abmsg warn">${esc(at('cancel_ical'))}</div>`:''}<div id="ab-em" aria-live="polite"></div>`,{submit:at('cancel_res'),
+  left:`<button type="button" class="btn" data-act="abBack" data-id="${sid}">${esc(at('back'))}</button>`,
+  onSub:async()=>{const b=M.querySelector('button[type=submit]');if(b){b.innerHTML=`<span class="abspin"></span>${esc(at('saving'))}`}
+   try{if(mode!=='server'){quiet=true;try{for(const x of fin.open){if(!(+x.paid||0)&&!payOf(x.id).length)await put('bills',{...x,closed:true,closedNote:'Airbnb · បានបោះបង់'})}await put('stays',{...s,status:'cancelled',cancelled:today(),cancelledFrom:s.status})}finally{quiet=false}}
+    else{const j=await abPost('abcancel',{id:sid});S.stays[sid]=j.stay;IXV.stays=(IXV.stays||0)+1}
+    abDirty=false;await abAfterChange();toast(at('cancelled_ok'))}
+   catch(x){if(b){b.textContent=at('cancel_res')}abEm('err',abErr(x,s.roomId));return false}}})};
+/* 29b: delete a reservation entered by mistake: the booking and its unpaid invoices go in one server transaction; refused when money is recorded */
+ACT.abDel=sid=>{const s=S.stays[sid];if(!s)return toast(at('e_gone'));abDirty=false;if(readOnly)return;
+ const fin=abFin(s),g=s.name,r=roomNo(s.roomId),d=abRange(s.checkIn,s.checkOut);
+ if(fin.money)return open(esc(at('del_no_t')),`${abChips(s)}<div class="abmsg err">${esc(at('del_no',{a:usd(fin.paid)}))}</div>`,{left:`<button type="button" class="btn" data-act="abBack" data-id="${sid}">${esc(at('back'))}</button>${s.status!=='cancelled'?`<button type="button" class="btn p" data-act="abCancel" data-id="${sid}">${esc(at('cancel_inst'))}</button>`:''}`});
+ const owe=r2(fin.open.filter(b=>!b.carriedTo).reduce((a,b)=>a+Math.max(0,bal(b)),0));
+ open('🗑 '+esc(at('del_res')),`${abChips(s)}<p><b>${esc(at('del_q',{g,r,d}))}</b></p><p>${esc(at('del_what'))}</p>${fin.bills.length?`<p>${esc(at('del_bills',{n:fin.bills.length,a:usd(owe)}))}</p>`:''}${s.icalUid&&(abCfg(s.roomId).ev||[]).some(e=>e.uid===s.icalUid&&!e.gone&&!e.dis)?`<label class="chk"><input type="radio" name="hide" value="0" checked>${esc(at('del_keep'))}</label><label class="chk"><input type="radio" name="hide" value="1">${esc(at('del_hide'))}</label><div class="abmsg warn" id="ab-dw" hidden>${esc(at('warn_conf',{n:1,d:d}))}</div><p class="mut" style="margin:0;font-size:13px">${esc(at('not_cancel'))}</p>`:''}<div id="ab-em" aria-live="polite"></div>`,{submit:at('del_btn'),
+  left:`<button type="button" class="btn" data-act="abBack" data-id="${sid}">${esc(at('back'))}</button>`,
+  onIn:(f,t)=>{if(!t){const b=M.querySelector('button[type=submit]');if(b){b.classList.remove('p');b.classList.add('x')}}const w=$('#ab-dw');if(w)w.hidden=!(f.hide&&f.querySelector('input[name=hide][value="1"]').checked)},
+  onSub:async(fd)=>{const b=M.querySelector('button[type=submit]');if(b){b.innerHTML=`<span class="abspin"></span>${esc(at('saving'))}`}
+   try{if(mode!=='server'){quiet=true;try{for(const x of fin.bills)await del('bills',x.id);await del('stays',sid)}finally{quiet=false}}
+    else{const j=await abPost('abdelete',{id:sid,hide:fd&&fd.hide==='1'});for(const x of j.bills||[])delete S.bills[x];delete S.stays[sid];IXV.stays=(IXV.stays||0)+1;IXV.bills=(IXV.bills||0)+1;if(j.ab)AB=j.ab}
+    abDirty=false;await abAfterChange();toast(at('del_ok'))}
+   catch(x){if(b){b.textContent=at('del_btn')}abEm('err',abErr(x,s.roomId));return false}}})};
 ACT.abEv=v=>{const i=String(v).indexOf('|'),rid=v.slice(0,i),uid0=v.slice(i+1),e=(abCfg(rid).ev||[]).find(x=>x.uid===uid0);if(!e)return;const L0=abLinked(e.uid);if(L0)return ACT.abRes(L0.id);
- open('Airbnb · '+esc(at('room'))+' '+esc(roomNo(rid))+' · '+esc(abRange(e.from,e.to)),`<div class="abmsg ${e.blk?'info':'warn'}">${esc(e.blk?at('blk_note'):at('unk_note'))}</div>${readOnly?'':abFields({roomId:rid,checkIn:e.from,checkOut:e.to},{lockDates:true,lockRoom:true})}`,{wide:1,submit:at('save'),
+ open('Airbnb · '+esc(at('room'))+' '+esc(roomNo(rid))+' · '+esc(abRange(e.from,e.to)),`<div class="abmsg ${e.blk||e.dis?'info':'warn'}">${esc(e.dis?at('dis_note'):e.blk?at('blk_note'):at('unk_note'))}</div>${readOnly?'':`<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn x" data-act="abEvHide" data-id="${esc(rid+'|'+e.uid)}">${esc(at('rm_cal'))}</button>${abAdm()&&abCfg(rid).hasIcal?`<button type="button" class="btn" data-act="abDisc" data-id="${rid}">${esc(at('disc'))}</button>`:''}</div><p class="mut" style="margin:0;font-size:13px">${esc(at('not_cancel'))}</p>`}${readOnly?'':abFields({roomId:rid,checkIn:e.from,checkOut:e.to},{lockDates:true,lockRoom:true})}`,{wide:1,submit:at('save'),
   onIn:(f,t)=>{if(!readOnly)abDlgIn(f);if(!t)abDirty=false},
   onSub:readOnly?null:async(fd,f)=>{const r=await abDlgSave(f,'',{roomId:rid,checkIn:e.from,checkOut:e.to,icalUid:e.uid,reqId:'ev'+uid()},at('saved',{g:f.name.value.trim()}));return r?undefined:false}})};
 ACT.abRecord=sid=>{if(readOnly)return;const ss=abStays().filter(s=>s.status==='active'||s.status==='ended').sort((a,b)=>b.checkIn.localeCompare(a.checkIn)),bk=abStays().filter(s=>s.status==='booked'||s.status==='active'||s.status==='ended').sort((a,b)=>b.checkIn.localeCompare(a.checkIn));
@@ -353,6 +454,34 @@ ACT.abManage=()=>{if(!abAdm())return toast(at('fail_perm'));
   try{const j=await abPost('absync',{roomId:rid});AB=j.ab||AB;const x=(j.rooms||{})[rid]||{};abEm(x.ok?'ok':'err',x.ok?at('sync_res',{r:roomNo(rid),n:x.new||0,c:x.changed||0,g:x.gone||0,f:x.flags?at('sync_flags',{n:x.flags}):''}):at('sync_fail',{r:roomNo(rid)}));const el=M.querySelector(`.abmr[data-rid="${rid}"]`);if(el)el.outerHTML=row(S.rooms[rid]);if(x.ok&&(x.new||x.changed||x.gone||x.flags))srvLoad().catch(()=>{})}
   catch(x){abEm('err',abErr(x,rid));if(b){b.disabled=false;b.textContent=at('sync_now')}}};
 };
+async function abConnect(rid,ical){if(mode!=='server')return;abSaving=true;const b=$('#ab-add');if(b){b.disabled=true;b.innerHTML=`<span class="abspin"></span>${esc(at('syncing'))}`}
+ try{const j=await abPost('abroom',{roomId:rid,ical});AB=j.ab||AB;abForm={...AB0,roomId:rid};abDraft();const x=j.sync||{};abMsg=[x.ok?'ok':'warn',x.ok?at('conn_ok',{n:x.new||0}):at('conn_fail')];abSaving=false;await srvLoad().catch(()=>{});render()}
+ catch(x){abSaving=false;abMsg=['err',x.code==='ab_ical_url'?at('bad_ical'):abErr(x,rid)];render()}}
+ACT.abSyncNow=async rid=>{const bs=document.querySelectorAll(`[data-act="abSyncNow"][data-id="${rid}"]`);bs.forEach(b=>{b.disabled=true;b.textContent=at('syncing')});
+ try{const j=await abPost('absync',{roomId:rid});AB=j.ab||AB;const x=(j.rooms||{})[rid]||{};abMsg=[x.ok?'ok':'err',x.ok?at('sync_res',{r:roomNo(rid),n:x.new||0,c:x.changed||0,g:x.gone||0,f:x.flags?at('sync_flags',{n:x.flags}):''}):at('sync_fail',{r:roomNo(rid)})];if(x.ok&&(x.new||x.changed||x.gone||x.flags||x.linked))await srvLoad().catch(()=>{});render()}
+ catch(x){abMsg=['err',abErr(x,rid)];render()}};
+ACT.abLinkEdit=rid=>{if(!abAdm())return;const c=abCfg(rid);
+ open(esc(at('edit_link'))+' · '+esc(at('room'))+' '+esc(roomNo(rid)),`<label>${esc(at('ical'))}<input name="ical" type="url" inputmode="url" value="${esc(c.ical||'')}" placeholder="https://www.airbnb.com/calendar/ical/….ics?s=…"></label><p class="mut" style="margin:0;font-size:13px">🔐 ${esc(at('ical_help'))}</p><div id="ab-em" aria-live="polite"></div>`,{submit:at('save'),
+  onIn:(f,t)=>{abDirty=!!t},
+  onSub:async(fd)=>{const u=String(fd.ical||'').trim();if(!u)return ACT.abDisc(rid),false;if(!abIcalOk(u)){abEm('err',at('bad_ical'));return false}
+   try{const j=await abPost('abroom',{roomId:rid,ical:u});AB=j.ab||AB;abDirty=false;await srvLoad().catch(()=>{});const x=j.sync||{};abMsg=[x.ok?'ok':'warn',x.ok?at('conn_ok',{n:x.new||0}):at('conn_fail')];render();toast(at('link_saved'))}catch(x){abEm('err',x.code==='ab_ical_url'?at('bad_ical'):abErr(x,rid));return false}}})};
+const abConfirmed=rid=>abEv(rid).filter(e=>!e.blk&&e.to>today());
+ACT.abDisc=rid=>{if(!abAdm())return;const c=abCfg(rid),ev=(c.ev||[]).filter(e=>!e.gone&&!e.dis),un=ev.filter(e=>!abLinked(e.uid)),lk=ev.length-un.length,cf=abConfirmed(rid);
+ const warn=cf.length?`<div class="abmsg warn" id="ab-dw" hidden>${esc(at('warn_conf',{n:cf.length,d:cf.slice(0,3).map(e=>abRange(e.from,e.to)).join(', ')}))}</div>`:'';
+ open(esc(at('disc_t',{r:roomNo(rid)})),`<p>${esc(at('disc_q'))}</p>${un.length?`<label class="chk"><input type="radio" name="keep" value="1" checked>${esc(at('disc_keep',{n:un.length}))}</label><label class="chk"><input type="radio" name="keep" value="0">${esc(at('disc_rm',{n:un.length}))}</label>${warn}`:''}${lk?`<p class="mut" style="margin:0">${esc(at('disc_linked',{n:lk}))}</p>`:''}<div id="ab-em" aria-live="polite"></div>`,{submit:at('disc'),
+  onIn:(f,t)=>{const w=$('#ab-dw');if(w)w.hidden=!(f.keep&&f.querySelector('input[name=keep][value="0"]').checked)},
+  onSub:async(fd)=>{try{const j=await abPost('abroom',{roomId:rid,ical:'',keep:fd.keep!=='0'});AB=j.ab||AB;await abAfterChange();toast(at('disc_ok'))}catch(x){abEm('err',abErr(x,rid));return false}}})};
+async function abHide(rid,uid0,hide){const j=await abPost('abevhide',{roomId:rid,uid:uid0,hide});AB=j.ab||AB;return j}
+ACT.abEvHide=v=>{const i=String(v).indexOf('|'),rid=v.slice(0,i),uid0=v.slice(i+1),e=(abCfg(rid).ev||[]).find(x=>x.uid===uid0);if(!e)return;
+ open(esc(at('rm_cal')),`<p>${esc(at('rm_cal_q',{d:abRange(e.from,e.to)}))}</p>${!e.blk&&e.to>today()?`<div class="abmsg warn">${esc(at('warn_conf',{n:1,d:abRange(e.from,e.to)}))}</div>`:''}<div id="ab-em" aria-live="polite"></div>`,{submit:at('rm_cal'),
+  left:`<button type="button" class="btn" data-act="abEv" data-id="${esc(v)}">${esc(at('back'))}</button>`,
+  onSub:async()=>{try{await abHide(rid,uid0,true);render();toast(at('rm_cal_ok'))}catch(x){abEm('err',abErr(x,rid));return false}}})};
+ACT.abRestore=rid=>{const hid=(abCfg(rid).ev||[]).filter(e=>e.dis&&!e.gone);
+ open(esc(at('restore_t',{r:roomNo(rid)})),`<div class="abtl" style="margin:0">${hid.map(e=>`<div class="abli"><div class="who"><b>${esc(abRange(e.from,e.to))}</b><small>${esc(e.blk?at('st_blk'):'Airbnb')}</small></div><button type="button" class="btn s" data-act="abEvShow" data-id="${esc(rid+'|'+e.uid)}">${esc(at('restore'))}</button></div>`).join('')||`<div class="abempty">—</div>`}</div><div id="ab-em" aria-live="polite"></div>`,{foot:`<span class="gap"></span><button type="button" class="btn" data-close>${esc(at('close'))}</button>`})};
+ACT.abEvShow=async v=>{const i=String(v).indexOf('|'),rid=v.slice(0,i),uid0=v.slice(i+1);try{await abHide(rid,uid0,false);toast(at('restore_ok'));render();if((abCfg(rid).ev||[]).some(e=>e.dis&&!e.gone))ACT.abRestore(rid);else close()}catch(x){abEm('err',abErr(x,rid))}};
+ACT.abAdvSave=async rid=>{const listing=($('#ab-alist')||{}).value||'';if(listing&&!/^https:\/\/([a-z0-9-]+\.)*airbnb\.[a-z.]{2,12}\//i.test(listing.trim())){abMsg=['err',at('bad_listing')];$('#ab-msg').innerHTML=abMsgHTML();return}
+ try{const j=await abPost('abroom',{roomId:rid,on:!!($('#ab-aon')||{}).checked,name:(($('#ab-aname')||{}).value||'').trim(),listing:listing.trim()});AB=j.ab||AB;abMsg=['ok',at('m_saved',{r:roomNo(rid)})];render()}
+ catch(x){abMsg=['err',x.code==='ab_listing_url'?at('bad_listing'):abErr(x,rid)];$('#ab-msg').innerHTML=abMsgHTML()}};
 ACT.abCopy=async v=>{try{await navigator.clipboard.writeText(v);toast(at('copied'))}catch(e){const i=M.querySelector('.abcopy input');if(i){i.select();try{document.execCommand('copy');toast(at('copied'))}catch(_){}}}};
 /* close a dialog: ask first when it holds unsaved Airbnb changes */
 function closeAsk(){if(abDirty&&!M.hidden&&!confirm(at('discard_q')))return;abDirty=false;close()}

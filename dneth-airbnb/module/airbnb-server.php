@@ -1,5 +1,5 @@
 <?php
-// Airbnb server functions as appended to api.php in update 2026-11-29a (plus the abbook/abcancel/abroom/absync cases, the public abical export and the CLI absync branch).
+// Airbnb server functions as appended to api.php in update 2026-11-29b (plus the abbook/abcancel/abdelete/abevhide/abroom/absync cases, the public abical export and the CLI absync branch).
 /* ===== 29a: Airbnb / short-term rentals =====
    Bookings are ordinary daily stays (kind 'daily', so no electricity/water, no late fee, no monthly rent)
    with src 'airbnb', abTotal (whole stay), abFee (Airbnb service fee), status booked|active|ended|cancelled.
@@ -52,7 +52,7 @@ function ab_conflict(string $roomId, string $in, string $out, string $ignoreId, 
   }
   foreach ((array)($cfg['rooms'][$roomId]['ev'] ?? []) as $e) {
     $u = (string)($e['uid'] ?? '');
-    if (!empty($e['gone']) || $u === $ignoreUid || ab_linked($stays, $u)) continue;
+    if (!empty($e['gone']) || !empty($e['dis']) || $u === $ignoreUid || ab_linked($stays, $u)) continue;
     if (ab_overlap($in, $out, (string)$e['from'], (string)$e['to'])) return ['type' => !empty($e['blk']) ? 'block' : 'ical', 'from' => (string)$e['from'], 'to' => (string)$e['to']];
   }
   return null;
@@ -68,6 +68,9 @@ function ab_book(array $me, array $b): void {
   $total = round((float)($b['total'] ?? 0), 2); $fee = round((float)($b['fee'] ?? 0), 2);
   $req = substr(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['reqId'] ?? '')), 0, 32);
   $id = (string)($b['id'] ?? ''); $uid = substr((string)($b['icalUid'] ?? ''), 0, 255);
+  $newIcal = array_key_exists('ical', $b) ? trim((string)$b['ical']) : null;   // 29b: optional room calendar link saved with the booking
+  if ($newIcal !== null && $newIcal !== '' && !ab_ical_url_ok($newIcal)) fail('ab_ical_url');
+  if ($newIcal !== null && $newIcal !== '' && ($me['role'] ?? '') !== 'admin') fail('forbidden', 403);
   if (mb_strlen($name) < 2 || mb_strlen($name) > 120) fail('ab_name');
   if (!ab_date_ok($in) || !ab_date_ok($out) || $out <= $in) fail('ab_dates');
   if (ab_nights($in, $out) > 366) fail('ab_dates');
@@ -83,19 +86,26 @@ function ab_book(array $me, array $b): void {
     if ($id === '') {                                               // new booking: idempotent by reqId
       foreach ($stays as $s) if (($s['abReq'] ?? '') === $req) { $pdo->commit(); out(['ok' => true, 'id' => $s['id'], 'stay' => $s, 'repeat' => true]); }
       $id = 'ab' . substr(base_convert((string)time(), 10, 36), -6) . bin2hex(random_bytes(5));
-      $old = null;
+      $old = null; $redo = false; $fin = null; $ost = '';
     } else {
       $old = get_doc('stays', $id);
       if (!$old || ($old['src'] ?? '') !== 'airbnb') { $pdo->rollBack(); fail('not_found', 404); }
       if (($old['status'] ?? '') === 'cancelled') { $pdo->rollBack(); fail('ab_cancelled', 409); }
-      if (($old['roomId'] ?? '') !== $roomId && ($old['status'] ?? '') !== 'booked') { $pdo->rollBack(); fail('ab_moved', 409); }
+      $old['id'] = $id; $ost = (string)($old['status'] ?? ''); $fin = ab_stay_fin($old); $money = $fin['money'];
+      $moved = ($old['roomId'] ?? '') !== $roomId;
+      if ($moved && !empty($old['icalUid']) && !empty($cfg['rooms'][(string)($old['roomId'] ?? '')]['ical'])) { $pdo->rollBack(); fail('ab_moved_ical', 409); }      // the Airbnb calendar belongs to its room
+      if ($moved && $ost !== 'booked' && $money) { $pdo->rollBack(); fail('ab_moved', 409); }
       if (!empty($old['icalUid'])) $uid = (string)$old['icalUid'];  // linked to Airbnb: Airbnb owns the dates
-      $ost = (string)($old['status'] ?? '');
-      if (($ost === 'active' || $ost === 'ended') && $in !== (string)($old['checkIn'] ?? '')) { $pdo->rollBack(); fail('ab_started', 409); }   // invoices already follow these dates
-      if ($ost === 'ended' && $out !== (string)($old['checkOut'] ?? '')) { $pdo->rollBack(); fail('ab_started', 409); }
+      if ($money && ($ost === 'active' || $ost === 'ended') && $in !== (string)($old['checkIn'] ?? '')) { $pdo->rollBack(); fail('ab_started', 409); }   // paid invoices follow these dates
+      if ($money && $ost === 'ended' && $out !== (string)($old['checkOut'] ?? '')) { $pdo->rollBack(); fail('ab_started', 409); }
+      /* 29b: nothing paid yet: a started stay may still be moved; its unpaid invoices are removed here and made again from the new dates */
+      $redo = !$money && ($ost === 'active' || $ost === 'ended') && ($moved || $in !== (string)($old['checkIn'] ?? '') || $out !== (string)($old['checkOut'] ?? ''));
     }
     $ac = $cfg['rooms'][$roomId] ?? [];
-    if (!$old && empty($ac['on'])) { $pdo->rollBack(); fail('ab_room_off', 409); }
+    if (!empty($room['blocked'])) { $pdo->rollBack(); fail('ab_room_off', 409); }
+    if ($uid === '' && !$old) foreach ((array)($ac['ev'] ?? []) as $e) {
+      if (empty($e['gone']) && empty($e['dis']) && empty($e['blk']) && ($e['from'] ?? '') === $in && ($e['to'] ?? '') === $out && !ab_linked($stays, (string)$e['uid'])) { $uid = (string)$e['uid']; break; }
+    }
     if ($uid !== '') { $l = ab_linked($stays, $uid); if ($l && $l['id'] !== $id) { $pdo->rollBack(); fail('ab_dup_ical', 409); } }
     foreach ($stays as $s) {                                        // the same guest twice for the same dates
       if ($s['id'] === $id || ($s['status'] ?? '') === 'cancelled') continue;
@@ -110,51 +120,152 @@ function ab_book(array $me, array $b): void {
       'phone' => substr(trim((string)($b['phone'] ?? ($old['phone'] ?? ''))), 0, 40), 'people' => max(1, min(30, (int)($b['people'] ?? ($old['people'] ?? 1)))),
       'note' => substr(trim((string)($b['note'] ?? ($old['note'] ?? ''))), 0, 500),
       'checkIn' => $in, 'billStart' => $in, 'checkOut' => $out, 'abTotal' => $total, 'abFee' => $fee, 'abNights' => $n, 'rate' => $total / $n,
-      'status' => ab_status($in, (string)($old['status'] ?? '')),
+      'status' => ($old && $redo) ? ($ost === 'ended' ? 'ended' : ab_status($in, '')) : ab_status($in, (string)($old['status'] ?? '')),
     ]);
+    $rm = [];
+    if ($old && $redo) foreach ($fin['bills'] as $bid => $bb) { guard_write($me, 'bills', $bid, null); del_doc('bills', $bid); $rm[] = $bid; }
     if ($req !== '' && !$old) $stay['abReq'] = $req;
     if ($uid !== '') $stay['icalUid'] = $uid;
     unset($stay['abFlag']);
     guard_write($me, 'stays', $id, $stay);
     put_doc('stays', $id, $stay);
+    if (empty($ac['on'])) {                                         // 29b: first Airbnb booking in this room: it becomes an Airbnb room
+      $ac['on'] = true; if (empty($ac['token'])) $ac['token'] = bin2hex(random_bytes(16));
+      $cfg['rooms'][$roomId] = $ac; put_doc('config', 'airbnb', $cfg);
+    }
     $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
   audit($me, $old ? 'ab:edit' : 'ab:book', 'stays', $id);
-  out(['ok' => true, 'id' => $id, 'stay' => $stay]);
+  $sync = null;
+  if ($newIcal !== null && $newIcal !== '' && $newIcal !== (string)($cfg['rooms'][$roomId]['ical'] ?? '')) { ab_room_save($me, ['roomId' => $roomId, 'ical' => $newIcal], true); $sync = ab_sync_room($roomId); $stay = get_doc('stays', $id) ?? $stay; }
+  out(['ok' => true, 'id' => $id, 'stay' => $stay, 'rm' => $rm, 'sync' => $sync, 'ab' => ab_public_cfg($me)]);
 }
-/* cancel a booking that has not started; the record is kept as history */
+/* 29b: the money attached to one stay: its invoices, payments, and whether any of it is real financial history */
+function ab_like(string $v): string { return str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $v); }
+function ab_stay_fin(array $s): array {
+  $id = (string)($s['id'] ?? ''); $bills = []; $pays = []; $why = [];
+  $q = db()->prepare("SELECT id, data FROM docs WHERE col = 'bills' AND id LIKE ?"); $q->execute([ab_like($id) . '\_%']);
+  foreach ($q as $r) { $b = json_decode((string)$r['data'], true); if (is_array($b) && ($b['stayId'] ?? '') === $id) $bills[(string)$r['id']] = $b; }
+  $q = db()->prepare("SELECT id, data FROM docs WHERE col = 'payments' AND data LIKE ?"); $q->execute(['%' . ab_like($id) . '%']);
+  foreach ($q as $r) { $p = json_decode((string)$r['data'], true); if (is_array($p) && (($p['stayId'] ?? '') === $id || isset($bills[(string)($p['billId'] ?? '')]))) $pays[(string)$r['id']] = $p; }
+  $paid = 0.0; foreach ($pays as $p) $paid += (float)($p['amount'] ?? 0);
+  if ($pays) $why[] = 'pay';
+  foreach ($bills as $b) {
+    if (abs((float)($b['paid'] ?? 0)) > 0.004) $why[] = 'paid';
+    if (abs((float)($b['other'] ?? 0)) > 0.004 || abs((float)($b['discount'] ?? 0)) > 0.004) $why[] = 'adj';
+    foreach ((array)($b['items'] ?? []) as $it) if (is_array($it) && empty($it['ab']) && empty($it['abx'])) $why[] = 'item';
+  }
+  if ((float)($s['deposit'] ?? 0) > 0 || (float)($s['depApplied'] ?? 0) > 0 || (float)($s['depRefunded'] ?? 0) > 0) $why[] = 'deposit';
+  return ['bills' => $bills, 'pays' => $pays, 'paid' => round($paid, 2), 'money' => (bool)$why, 'why' => array_values(array_unique($why))];
+}
+function ab_own(array $me, array $s): void {
+  $room = get_doc('rooms', (string)($s['roomId'] ?? '')) ?? [];
+  if (($me['loc'] ?? '') !== '' && ($room['locId'] ?? '') !== $me['loc']) fail('forbidden', 403);
+}
+/* cancel a booking; the record is kept as history. Booked: just cancelled. Started: its unpaid invoices are voided (kept, marked closed);
+   an invoice that already has payments keeps them and gets one minus line for the unpaid rest, so nothing stays as debt and income is unchanged. */
 function ab_cancel(array $me, string $id, string $why): void {
-  $pdo = db(); $pdo->beginTransaction();
+  if (!preg_match('/^[A-Za-z0-9_-]{4,64}$/', $id)) fail('bad_id');
+  $pdo = db(); $pdo->beginTransaction(); $void = 0; $off = 0.0;
   try {
+    ab_lock('stays', $id);
     $s = get_doc('stays', $id);
     if (!$s || ($s['src'] ?? '') !== 'airbnb') { $pdo->rollBack(); fail('not_found', 404); }
-    $room = get_doc('rooms', (string)($s['roomId'] ?? '')) ?? [];
-    if (($me['loc'] ?? '') !== '' && ($room['locId'] ?? '') !== $me['loc']) { $pdo->rollBack(); fail('forbidden', 403); }
-    if (($s['status'] ?? '') !== 'booked') { $pdo->rollBack(); fail('ab_not_booked', 409); }
-    $s['status'] = 'cancelled'; $s['cancelled'] = date('Y-m-d'); $s['cancelNote'] = substr($why, 0, 200); unset($s['abFlag']);
+    $s['id'] = $id; ab_own($me, $s);
+    $st0 = (string)($s['status'] ?? '');
+    if ($st0 === 'cancelled') { $pdo->rollBack(); fail('ab_cancelled', 409); }
+    if (!in_array($st0, ['booked', 'active', 'ended'], true)) { $pdo->rollBack(); fail('ab_status', 409); }
+    if ($st0 !== 'booked') {
+      $f = ab_stay_fin($s);
+      foreach ($f['bills'] as $bid => $b) {
+        if (!empty($b['closed'])) continue;
+        $paid = (float)($b['paid'] ?? 0); $hasPay = false; foreach ($f['pays'] as $p) if (($p['billId'] ?? '') === $bid) { $hasPay = true; break; }
+        if (abs($paid) <= 0.004 && !$hasPay) { $b['closed'] = true; $b['closedNote'] = 'Airbnb · បានបោះបង់'; $b['abVoid'] = date('Y-m-d'); $void++; }
+        elseif (empty($b['carriedTo'])) {
+          $rest = round((float)($b['total'] ?? 0) - $paid, 2); if ($rest <= 0.004) continue;
+          $items = (array)($b['items'] ?? []); $items[] = ['n' => 'ការលុបចោលការកក់ Airbnb', 'a' => -$rest, 'abx' => 1];
+          $b['items'] = $items; $b['svc'] = round((float)($b['svc'] ?? 0) - $rest, 2); $b['total'] = round((float)($b['total'] ?? 0) - $rest, 2); $off += $rest;
+        } else continue;
+        guard_write($me, 'bills', $bid, $b); put_doc('bills', $bid, $b);
+      }
+    }
+    $s['status'] = 'cancelled'; $s['cancelled'] = date('Y-m-d'); $s['cancelledFrom'] = $st0; $s['cancelNote'] = substr($why, 0, 200); unset($s['abFlag']);
+    if ($void) $s['abVoid'] = $void; if ($off > 0) $s['abWriteOff'] = round($off, 2);
     guard_write($me, 'stays', $id, $s); put_doc('stays', $id, $s); $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-  audit($me, 'ab:cancel', 'stays', $id); out(['ok' => true, 'stay' => $s]);
+  audit($me, 'ab:cancel', 'stays', $id); out(['ok' => true, 'stay' => $s, 'void' => $void, 'writeOff' => round($off, 2)]);
+}
+/* 29b: hide / restore one imported entry. Hidden entries stay hidden through every sync until restored here; Airbnb itself is never changed. */
+function ab_ev_hide(array $me, string $roomId, string $uid, bool $hide): void {
+  $room = get_doc('rooms', $roomId); if (!$room) fail('ab_room', 404);
+  if (($me['loc'] ?? '') !== '' && ($room['locId'] ?? '') !== $me['loc']) fail('forbidden', 403);
+  $pdo = db(); $pdo->beginTransaction(); $hit = false;
+  try {
+    ab_lock('config', 'airbnb'); $cfg = ab_cfg();
+    foreach ((array)($cfg['rooms'][$roomId]['ev'] ?? []) as $k => $e) if (($e['uid'] ?? '') === $uid) {
+      $hit = true; if ($hide) $cfg['rooms'][$roomId]['ev'][$k]['dis'] = date('Y-m-d'); else unset($cfg['rooms'][$roomId]['ev'][$k]['dis']);
+    }
+    if (!$hit) { $pdo->rollBack(); fail('not_found', 404); }
+    put_doc('config', 'airbnb', $cfg); $pdo->commit();
+  } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+  audit($me, $hide ? 'ab:evhide' : 'ab:evshow', 'rooms', $roomId);
+  out(['ok' => true, 'ab' => ab_public_cfg($me), 'sig' => signature()]);
+}
+/* 29b: delete a reservation entered by mistake, with its invoices, in ONE transaction. Refused when money is recorded on it (cancel instead).
+   A copy is kept in config/airbnb "trash" (last 30). If it came from the Airbnb calendar, the calendar dates stay blocked until Airbnb removes them. */
+function ab_delete(array $me, string $id, bool $hide = false): void {
+  if (!preg_match('/^[A-Za-z0-9_-]{4,64}$/', $id)) fail('bad_id');
+  $pdo = db(); $pdo->beginTransaction();
+  try {
+    ab_lock('stays', $id); ab_lock('config', 'airbnb');
+    $s = get_doc('stays', $id);
+    if (!$s || ($s['src'] ?? '') !== 'airbnb') { $pdo->rollBack(); fail('not_found', 404); }
+    $s['id'] = $id; ab_own($me, $s);
+    $f = ab_stay_fin($s);
+    if ($f['money']) { $pdo->rollBack(); out(['error' => 'ab_has_money', 'paid' => $f['paid'], 'pays' => count($f['pays']), 'why' => $f['why']], 409); }
+    guard_write($me, 'stays', $id, null);
+    foreach ($f['bills'] as $bid => $b) { guard_write($me, 'bills', $bid, null); del_doc('bills', $bid); }
+    del_doc('stays', $id);
+    $cfg = ab_cfg(); $rid = (string)($s['roomId'] ?? ''); $uid = (string)($s['icalUid'] ?? '');
+    if ($hide && $uid !== '' && isset($cfg['rooms'][$rid]['ev']) && is_array($cfg['rooms'][$rid]['ev'])) foreach ($cfg['rooms'][$rid]['ev'] as $k => $e) if (($e['uid'] ?? '') === $uid) $cfg['rooms'][$rid]['ev'][$k]['dis'] = date('Y-m-d');
+    $tr = is_array($cfg['trash'] ?? null) ? $cfg['trash'] : [];
+    array_unshift($tr, ['at' => date('c'), 'by' => (string)($me['username'] ?? ''), 'stay' => $s, 'bills' => array_values($f['bills'])]);
+    $cfg['trash'] = array_slice($tr, 0, 30);
+    put_doc('config', 'airbnb', $cfg);
+    $pdo->commit();
+  } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+  audit($me, 'ab:delete', 'stays', $id);
+  out(['ok' => true, 'id' => $id, 'bills' => array_keys($f['bills']), 'ab' => ab_public_cfg($me), 'sig' => signature()]);
 }
 function ab_ical_url_ok(string $u): bool { return $u === '' || (bool)preg_match('~^https://([a-z0-9-]+\.)*airbnb\.[a-z.]{2,12}/calendar/ical/[0-9]+\.ics(\?[A-Za-z0-9_=&%.-]*)?$~i', $u); }
 function ab_listing_ok(string $u): bool { return $u === '' || (bool)preg_match('~^https://([a-z0-9-]+\.)*airbnb\.[a-z.]{2,12}/~i', $u); }
 /* save one room's Airbnb settings (admin) */
-function ab_room_save(array $me, array $b): void {
+function ab_room_save(array $me, array $b, bool $quiet = false): array {
   if (($me['role'] ?? '') !== 'admin') fail('forbidden', 403);
   $roomId = (string)($b['roomId'] ?? ''); $room = get_doc('rooms', $roomId); if (!$room) fail('ab_room', 404);
   if (($me['loc'] ?? '') !== '' && ($room['locId'] ?? '') !== $me['loc']) fail('forbidden', 403);
+  $has = fn($k) => array_key_exists($k, $b);
   $ical = trim((string)($b['ical'] ?? '')); $listing = trim((string)($b['listing'] ?? ''));
-  if (!ab_ical_url_ok($ical)) fail('ab_ical_url'); if (!ab_listing_ok($listing)) fail('ab_listing_url');
+  if ($has('ical') && !ab_ical_url_ok($ical)) fail('ab_ical_url'); if ($has('listing') && !ab_listing_ok($listing)) fail('ab_listing_url');
   $pdo = db(); $pdo->beginTransaction();
   try {
     ab_lock('config', 'airbnb'); $cfg = ab_cfg(); $r = $cfg['rooms'][$roomId] ?? [];
-    if (($r['ical'] ?? '') !== $ical) { $r['ev'] = []; unset($r['lastSync'], $r['syncErr'], $r['lastTry']); }
-    $r['on'] = !empty($b['on']); $r['listing'] = substr($listing, 0, 400); $r['ical'] = substr($ical, 0, 600);
-    $r['name'] = substr(trim((string)($b['name'] ?? ($r['name'] ?? ''))), 0, 120);
+    if ($has('ical') && ($r['ical'] ?? '') !== $ical) {
+      if ($ical === '' && !empty($b['keep'])) { foreach ((array)($r['ev'] ?? []) as $k => $e) $r['ev'][$k]['kept'] = 1; }   // disconnected, imported entries kept as they are
+      else $r['ev'] = [];                                                                                                 // removed, or another listing's calendar
+      unset($r['lastSync'], $r['syncErr'], $r['lastTry']);
+      $r['ical'] = substr($ical, 0, 600);
+    }
+    if ($has('on')) $r['on'] = !empty($b['on']); elseif (!isset($r['on'])) $r['on'] = true;
+    if ($has('listing')) $r['listing'] = substr($listing, 0, 400);
+    if ($has('name')) $r['name'] = substr(trim((string)$b['name']), 0, 120);
     if (empty($r['token'])) $r['token'] = bin2hex(random_bytes(16));
     $cfg['rooms'][$roomId] = $r; put_doc('config', 'airbnb', $cfg); $pdo->commit();
   } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-  audit($me, 'ab:room', 'rooms', $roomId); out(['ok' => true, 'room' => $r]);
+  audit($me, 'ab:room', 'rooms', $roomId);
+  if ($quiet) return $r;
+  $sync = ($has('ical') && $ical !== '') ? ab_sync_room($roomId) : null;   // connected: pull the calendar right away
+  out(['ok' => true, 'room' => $r, 'sync' => $sync, 'ab' => ab_public_cfg($me), 'sig' => signature()]);
 }
 /* what the browser gets: tokens and feed links only for administrators; location users see only their rooms */
 function ab_public_cfg(?array $me): array {
@@ -215,6 +326,7 @@ function ab_sync_room(string $roomId): array {
       $p = $prev[$e['uid']] ?? null;
       if (!$p) $res['new']++; elseif ($p['from'] !== $e['from'] || $p['to'] !== $e['to']) $res['changed']++;
       $row = ['uid' => $e['uid'], 'from' => $e['from'], 'to' => $e['to'], 'blk' => $e['blk']];
+      if ($p && !empty($p['dis'])) $row['dis'] = $p['dis'];        // 29b: local entry deleted on purpose: never prompt again, dates stay blocked
       if (!$e['blk'] && !ab_linked($stays, $e['uid'])) {             // a booking typed in by hand before the calendar was connected: same room, same dates = same booking
         foreach ($stays as $k => $s0) if (($s0['src'] ?? '') === 'airbnb' && empty($s0['icalUid']) && in_array($s0['status'] ?? '', ['booked', 'active'], true) && ($s0['checkIn'] ?? '') === $e['from'] && ($s0['checkOut'] ?? '') === $e['to']) {
           $s1 = get_doc('stays', $s0['id']); if ($s1) { $s1['icalUid'] = $e['uid']; put_doc('stays', $s0['id'], $s1); $stays[$k]['icalUid'] = $e['uid']; $res['linked'] = ($res['linked'] ?? 0) + 1; } break;
