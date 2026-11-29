@@ -148,8 +148,9 @@ export default function Review() {
           {bio ? <Button label={t('pay.usePasscode')} variant="ghost" size="md" onPress={() => { setCode(''); setPassError(null); pendingDuplicate.current = false; setPassOpen(true); }} /> : null}
         </View>
       )}>
-      <Header title={t('pay.reviewTitle')} onBack={() => router.back()} right={<Badge label={expired ? t('pay.quoteExpired') : t('pay.quoteExpires', { seconds: secondsLeft })} tone={expired ? 'danger' : secondsLeft < 30 ? 'warning' : 'neutral'} icon="clock" />} />
+      <Header title={t('pay.reviewTitle')} onBack={() => router.back()} />
       <View style={{ gap: space.lg }}>
+        <Badge label={expired ? t('pay.quoteExpired') : t('pay.quoteExpires', { seconds: secondsLeft })} tone={expired ? 'danger' : secondsLeft < 30 ? 'warning' : 'neutral'} icon="clock" />
         {uncertain ? <Notice tone="warning" title={t('pay.uncertainTitle')} body={t('pay.uncertainBody')} /> : null}
         {error ? <Notice tone="danger" body={error} /> : null}
         {quote.simulated ? <Notice tone="warning" body={t('pay.simulatedNote')} /> : null}

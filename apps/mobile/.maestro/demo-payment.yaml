@@ -1,0 +1,29 @@
+# Maestro flow for REAL devices/emulators (iOS + Android). NOT executed in the cloud build
+# environment (no emulator available) — run locally: maestro test .maestro/demo-payment.yaml
+appId: com.khgopay.app
+---
+- launchApp: { clearState: true }
+- assertVisible: "Pay like a local."
+- tapOn: { id: "welcome-signin" }
+- tapOn: { id: "signin-demo" }
+- tapOn: { id: "demo-account-AU" }
+- assertVisible: { id: "home-screen" }
+- tapOn: { id: "tab-profile" }
+- scrollUntilVisible: { element: { id: "profile-lab" } }
+- tapOn: { id: "profile-lab" }
+- tapOn: { id: "lab-code-dynamic-usd-hotel" }
+- tapOn: { id: "lab-pay-code" }
+- assertVisible: "DEMO Angkor Hotel"
+- tapOn: { id: "pay-review" }
+- assertVisible: { id: "review-total" }
+- tapOn: { id: "pay-confirm" }
+- tapOn: { id: "pay-key-2" }
+- tapOn: { id: "pay-key-4" }
+- tapOn: { id: "pay-key-6" }
+- tapOn: { id: "pay-key-8" }
+- tapOn: { id: "pay-key-1" }
+- tapOn: { id: "pay-key-0" }
+- assertVisible: { id: "pay-result-succeeded" }
+- assertVisible: { id: "result-simulated" }
+- tapOn: { id: "result-receipt" }
+- assertVisible: { id: "receipt-watermark" }

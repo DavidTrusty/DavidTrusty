@@ -64,7 +64,6 @@ export default function Welcome() {
   const { width: w } = useWindowDimensions();
   const width = Math.min(w, MAX_CONTENT_WIDTH);
   const [page, setPage] = useState(0);
-  const ref = useRef<ScrollView>(null);
   const slides = [1, 2, 3, 4].map((n) => ({ title: t(`onboarding.slide${n}Title`), body: t(`onboarding.slide${n}Body`) }));
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / width));
 
@@ -79,7 +78,7 @@ export default function Welcome() {
         <BrandMark size={36} />
         <Text variant="h3">KH GoPay</Text>
       </View>
-      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ alignItems: 'center' }}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ alignItems: 'center' }}>
         {slides.map((s, i) => (
           <View key={i} style={{ width, paddingHorizontal: space.xxl, alignItems: 'center', gap: space.xl }} accessible accessibilityLabel={`${s.title} ${s.body}`}>
             <Illustration index={i} active={page === i} />

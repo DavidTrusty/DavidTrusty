@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, RefreshControl, ScrollView, View, type PressableProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, View, type PressableProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { haptic } from '@/lib/haptics';
 import { MAX_CONTENT_WIDTH, elevation, radius, space, useTheme, type Theme } from '@/theme';
@@ -54,13 +54,25 @@ export function Header({ title, onBack, right, subtitle }: { title?: string; onB
   );
 }
 
-/** Pressable with a quick scale/opacity response. */
+const OUTER_KEYS = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom', 'maxWidth'] as const;
+
+/**
+ * Pressable with a quick scale/opacity response. Layout-in-parent styles (flex, margins, percentage
+ * widths) are applied to the outer Pressable so the control sizes correctly inside rows and grids.
+ */
 export function Tap({ children, onPress, style, disabled, hapticOnPress = true, ...rest }: PressableProps & { style?: StyleProp<ViewStyle>; hapticOnPress?: boolean }) {
   const v = useRef(new Animated.Value(0)).current;
   const to = (n: number) => Animated.timing(v, { toValue: n, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
+  const outer: Record<string, unknown> = {};
+  const inner: Record<string, unknown> = { ...flat };
+  for (const k of OUTER_KEYS) if (k in flat) { outer[k] = flat[k]; delete inner[k]; }
+  if (typeof flat.width === 'string') { outer.width = flat.width; inner.width = '100%'; }
+  if (flat.flex !== undefined) inner.flex = 1;
   return (
     <Pressable
       {...rest}
+      style={outer as ViewStyle}
       disabled={disabled}
       onPressIn={() => to(1)}
       onPressOut={() => to(0)}
@@ -69,7 +81,7 @@ export function Tap({ children, onPress, style, disabled, hapticOnPress = true, 
         onPress?.(e);
       }}
     >
-      <Animated.View style={[style, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [disabled ? 0.45 : 1, 0.82] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.975] }) }] }]}>{children as ReactNode}</Animated.View>
+      <Animated.View style={[inner as ViewStyle, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [disabled ? 0.45 : 1, 0.82] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.975] }) }] }]}>{children as ReactNode}</Animated.View>
     </Pressable>
   );
 }
@@ -238,8 +250,8 @@ export function KeyValue({ label, value, strong, tone, hint, testID }: { label: 
   return (
     <View style={{ paddingVertical: 7 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.lg }}>
-        <Text variant={strong ? 'bodyStrong' : 'callout'} color={strong ? 'text' : 'textMuted'} style={{ flexShrink: 1 }}>{label}</Text>
-        <Text variant={strong ? 'bodyStrong' : 'callout'} color={tone ?? 'text'} tabular align="right" style={{ flexShrink: 1 }} testID={testID}>{value}</Text>
+        <Text variant={strong ? 'bodyStrong' : 'callout'} color={strong ? 'text' : 'textMuted'} style={{ flex: 1 }}>{label}</Text>
+        <Text variant={strong ? 'bodyStrong' : 'callout'} color={tone ?? 'text'} tabular align="right" style={{ flexShrink: 0, maxWidth: '66%' }} testID={testID}>{value}</Text>
       </View>
       {hint ? <Text variant="caption" color="textFaint">{hint}</Text> : null}
     </View>

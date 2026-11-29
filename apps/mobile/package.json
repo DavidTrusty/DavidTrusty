@@ -62,7 +62,11 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "export:web": "expo export --platform web",
+    "e2e": "node e2e/mobile.e2e.mjs"
   },
   "private": true
 }
