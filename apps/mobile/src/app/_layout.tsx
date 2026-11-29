@@ -1,18 +1,84 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { NotoSansKhmer_400Regular, NotoSansKhmer_500Medium, NotoSansKhmer_600SemiBold, NotoSansKhmer_700Bold } from '@expo-google-fonts/noto-sans-khmer';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
+import { AppState, View } from 'react-native';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EnvBanner } from '@/features/EnvBanner';
+import { LockScreen } from '@/features/LockScreen';
+import { loadConfig, useConfig } from '@/features/config';
+import '@/i18n';
+import { setLanguage } from '@/i18n';
+import { restoreSession, session, useSession } from '@/lib/api';
+import { hydrateSettings, useSettings } from '@/lib/settings';
+import { ThemeProvider, useTheme } from '@/theme';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-SplashScreen.preventAutoHideAsync();
+/** Lock the app when it has been in the background longer than this. */
+const LOCK_AFTER_MS = 60_000;
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function Shell() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { config } = useConfig();
+  const locked = useSession((s) => s.locked && s.status === 'signedIn');
+  const bannerVisible = !!config && config.environment !== 'production';
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <View style={{ flex: 1, backgroundColor: theme.color.bg }}>
+      <StatusBar style={bannerVisible ? 'dark' : theme.dark ? 'light' : 'dark'} />
+      <EnvBanner />
+      {/* The banner already covers the status-bar inset, so screens below start at 0. */}
+      <SafeAreaInsetsContext.Provider value={{ ...insets, top: bannerVisible ? 0 : insets.top }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.color.bg }, animation: 'slide_from_right' }}>
+          <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="add-card" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="pay/result" options={{ gestureEnabled: false, animation: 'fade' }} />
+        </Stack>
+        {locked ? <LockScreen /> : null}
+      </SafeAreaInsetsContext.Provider>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, NotoSansKhmer_400Regular, NotoSansKhmer_500Medium, NotoSansKhmer_600SemiBold, NotoSansKhmer_700Bold });
+  const hydrated = useSettings((s) => s.hydrated);
+  const language = useSettings((s) => s.language);
+  const status = useSession((s) => s.status);
+  const backgroundedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      await hydrateSettings();
+      await Promise.all([loadConfig(), restoreSession()]);
+    })();
+  }, []);
+  useEffect(() => setLanguage(language), [language]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') backgroundedAt.current = Date.now();
+      if (state === 'active' && backgroundedAt.current) {
+        if (Date.now() - backgroundedAt.current > LOCK_AFTER_MS && session.get().status === 'signedIn') session.set({ locked: true });
+        backgroundedAt.current = null;
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const ready = (fontsLoaded || !!fontError) && hydrated && status !== 'loading';
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+  if (!ready) return null;
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <Shell />
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }

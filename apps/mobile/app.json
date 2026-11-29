@@ -1,42 +1,45 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "name": "KH GoPay",
+    "slug": "kh-gopay",
+    "version": "0.1.0",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "khgopay",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": true,
+      "bundleIdentifier": "com.khgopay.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "KH GoPay uses the camera to scan KHQR payment codes.",
+        "NSFaceIDUsageDescription": "KH GoPay uses Face ID to confirm payments and unlock the app.",
+        "NSPhotoLibraryUsageDescription": "KH GoPay reads a photo you choose to find a KHQR payment code in it.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.khgopay.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B1F3A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "permissions": ["android.permission.CAMERA", "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
       "predictiveBackGestureEnabled": false
     },
-    "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
-    },
+    "web": { "output": "single", "favicon": "./assets/images/favicon.png", "bundler": "metro" },
     "plugins": [
       "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
-        }
-      ]
+      ["expo-splash-screen", { "backgroundColor": "#0B1F3A", "image": "./assets/images/splash-icon.png", "imageWidth": 96 }],
+      ["expo-camera", { "cameraPermission": "KH GoPay uses the camera to scan KHQR payment codes.", "recordAudioAndroid": false }],
+      ["expo-local-authentication", { "faceIDPermission": "KH GoPay uses Face ID to confirm payments and unlock the app." }],
+      ["expo-image-picker", { "photosPermission": "KH GoPay reads a photo you choose to find a KHQR payment code in it.", "cameraPermission": false, "microphonePermission": false }],
+      "expo-secure-store",
+      "expo-localization",
+      "expo-font"
     ],
-    "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
-    }
+    "experiments": { "typedRoutes": false },
+    "extra": { "router": {}, "eas": { "projectId": "" } }
   }
 }
