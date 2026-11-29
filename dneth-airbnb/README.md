@@ -23,8 +23,8 @@ The working module is built into the live app's own files and shipped as `dneth-
 
 ## Update 2026-11-29b
 - Click a reservation: details dialog with Edit (guest, room, total, dates), Cancel and Delete.
-- Delete removes the booking and its unpaid invoices in one server transaction (); it is refused when payments, a deposit or invoice changes exist. A copy is kept in  trash (last 30).
+- Delete removes the booking and its unpaid invoices in one server transaction (`abdelete`); it is refused when payments, a deposit or invoice changes exist. A copy is kept in `config/airbnb` trash (last 30).
 - Cancel works for started stays too: unpaid invoices are closed (kept as history), invoices with payments keep them and get one minus line for the unpaid rest.
-- Imported calendar entries can be removed from the Dneth calendar or restored (); hidden entries stay hidden through sync and no longer block dates.
+- Imported calendar entries can be removed from the Dneth calendar or restored (`abevhide`); hidden entries stay hidden through sync and no longer block dates.
 - Disconnect a room's calendar, keeping or removing its imported entries.
 - One "Add Airbnb Tenant" card: any open room (it becomes an Airbnb room on its first booking), optional iCal link saved once per room, Sync now / Edit link / Disconnect, extra settings collapsed. Typing a booking with the same dates as an imported entry completes that entry.
