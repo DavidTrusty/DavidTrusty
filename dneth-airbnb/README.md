@@ -1,57 +1,34 @@
-# Dneth Management: Airbnb section (draft, not deployed)
+# Dneth Apartment: Airbnb section (draft, not deployed)
 
-Status: **preview and draft code only.** Nothing here has been uploaded to dnethmanagement.com
-or run against the live MySQL database. The owner will deploy later, after the current data entry is finished.
-
-## Important: the production source is not in this repository
-`DavidTrusty/DavidTrusty` currently holds an unrelated project (KH GoPay) and no
-`DNETH_PROJECT_HANDOVER.md`. So:
-
-- `preview/airbnb-preview.html` is a self-contained preview with made-up data. Open it in any browser
-  (computer or phone). Its colours and fonts are placeholders until they are matched to the live site.
-- `php/` and `sql/` are written against **assumed** table and column names (`rooms`, `tenants`,
-  `room_number`, `move_in_date`, `move_out_date`, `includes/db.php`, `includes/auth_check.php`).
-  Every assumption is marked `ASSUMPTION` in the code. They must be checked against the real
-  production schema before anything is deployed.
+Nothing here has been uploaded to dnethmanagement.com or touched the live database.
+It is built against the live 28af package (`index.html` + `api.php`, one `docs(col,id,data JSON)` table).
 
 ## What is here
-| Path | Purpose |
-|---|---|
-| `preview/airbnb-preview.html` | Clickable preview: Airbnb menu item, 4 cards, calendar, Add Airbnb Tenant, Financial Summary, Daily Tasks, Manage Airbnb Rooms, Tenants filter, EN/ខ្មែរ |
-| `sql/001_airbnb_tables.sql` | New tables only (`airbnb_rooms`, `airbnb_reservations`, `airbnb_ledger`, `airbnb_sync_log`) |
-| `php/migrate.php` | Runs the SQL and adds `tenants.tenant_type` if missing. Additive, re-runnable |
-| `php/airbnb_lib.php` | Conflict checks, duplicate-guest check, one-transaction create/edit/cancel, money records |
-| `php/airbnb_api.php` | JSON endpoint for the page; replies success only after commit; idempotent via `request_id` |
-| `php/cron_ical_sync.php` | Official Airbnb iCal import for the GoDaddy cron, and for "Sync now" |
-| `php/ical_export.php` | Calendar link Airbnb can import, so dates taken in Dneth close on Airbnb |
-| `docs/AIRBNB_API_RESEARCH.md` | What the official Airbnb API allows and what it would take |
+- `preview/airbnb-preview.html`: a self-contained HTML preview in the real app's style (sidebar, cards,
+  dialogs, Khmer with an English toggle). Demo data only, saved in the browser. Open it on a computer or phone.
+- `php/airbnb.php`: server functions: booking in one transaction with overlap/duplicate checks, cancel,
+  daily status roll (booked → active → ended), iCal import per room, iCal export.
+- `php/api_patch.php`: where each piece goes in `api.php` (cron CLI branch, public `abical`, new cases
+  `abbook`, `abcancel`, `absync`, `abroom`).
+- `php/ical.php`: small iCal reader/escaper (tested on a sample Airbnb feed).
+- `docs/AIRBNB_API_RESEARCH.md`: official API status (partner-only); iCal is the supported route.
 
-## Key rules the design follows
-- **Dates:** check-out day is free that night, so same-day turnover is not a conflict
-  (`new.in < old.out AND old.in < new.out`). Bars run across months.
-- **Long-term tenants block Airbnb** on their occupied dates. Future bookings never mark a room occupied today.
-- **One button saves everything** in one database transaction: reservation, tenant record (tagged Airbnb),
-  availability. The money summary is computed from those rows, so it cannot drift.
-- **No double submits:** the form sends a `request_id`; a repeat returns the first result.
-- **Never lose typing:** the form keeps a draft in the browser and restores it after a failed save,
-  lost connection or expired login. Success is shown only after the server confirms.
-- **Imported iCal bookings** are stored as "details missing". They are not tenants and not income until
-  the owner types the guest name and price. Host blocks stay "blocked". Re-sync matches by UID (no duplicates).
-  Bookings that vanish from the feed are cancelled if still unidentified, or flagged (never auto-cancelled) if identified.
-- **Money:** booking value (what the stay is worth) is kept apart from money received (`airbnb_ledger`).
-  Monthly gross is split by nights in each month. Overall Financial Reports should add **Airbnb payments received**
-  only, so nothing is counted twice; long-term calculations are untouched.
+## Data model (no new tables)
+- `stays/{id}`: `src:'airbnb'`, `kind:'daily'`, `status` booked|active|ended|cancelled, `abTotal`, `abFee`,
+  `rate = abTotal/nights`, optional `icalUid`. `kind:'daily'` already skips electricity/water and late fees.
+  A future booking is `booked`, so `activeStayOf` does not mark the room occupied today.
+- `rooms/{id}.ab`: `on`, `open`, `listing`, `ical`, `token` (export), `lastSync`, `syncErr`, `ev[]` imported events.
+- Payouts are `payments` with method `Airbnb`; Airbnb costs are `expenses` with category `Airbnb — …`.
+  Booking value and money received stay separate; income is counted once.
 
-## Changes needed in existing pages (once the real source is available)
-1. Main navigation: add **Airbnb** between Tenants and Invoices, desktop and hamburger menu.
-2. Tenants page: Airbnb label, filter All / Long-Term / Airbnb, Airbnb columns (rate, dates, payment status).
-3. Monthly invoice, electricity bill, recurring charge and late-fee jobs: add `WHERE tenant_type = 'long_term'`.
-4. Financial Reports: add an "Airbnb received" line from `airbnb_ledger` (kind = payment, minus refunds).
-5. Language files: add the Khmer and English strings (all strings are in the preview's `T` object).
+## Rules enforced on the server
+- Overlap is `a1 < b2 && b1 < a2`, so a guest can arrive on the previous guest's checkout day.
+- Long-term tenants block until `planEnd` (or open-ended). Room reservations and unlinked iCal events block too.
+- Rows are locked (`SELECT … FOR UPDATE`) during a save; retries with the same `reqId` return the same booking.
+- iCal blocks are never turned into guests; no names or prices are invented. Completing an imported booking
+  links it by `icalUid` instead of creating a duplicate. Events that disappear are flagged, not deleted.
 
-## Deployment checklist (later, with the owner's approval)
-1. Full backup of the live database and files.
-2. Test on a copy of the database first.
-3. Run `php/migrate.php` (additive only).
-4. Upload the new files; add the cron job (every 30 minutes).
-5. Check on desktop, iPhone, iPad, Android tablet, Galaxy Z Flip and the installed PWA.
+## Still needed before a real build
+- The owner's Airbnb listing links and iCal links per room (the room-to-listing mapping is not guessed).
+- index.html wiring: sidebar item, page, Tenants filter (the preview shows the exact UI).
+- Staging test, then deploy only with the owner's approval and a pre-update backup (CLAUDE.md rules).

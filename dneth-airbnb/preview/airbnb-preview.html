@@ -2,208 +2,241 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Pinyon+Script&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a calm management tool an older non-technical owner can run
-   IDEA a hotel front-desk booking sheet: rooms down the side, days across, guests written on the bars
-   PICTURE the reservation calendar, largest block on the page
-   COLOUR white panels on a soft green-grey ground, deep green for bookings, pale green for free nights, amber for today
-   TYPE Inter + Kantumruy Pro for Khmer
-   LAYOUT laptop: sidebar nav, cards row, full-width calendar, form beside finance, tasks below; phone: hamburger, everything stacked, calendar scrolls sideways */
-:root{color-scheme:light dark;--bg:light-dark(#f3f5f2,#0e1310);--panel:light-dark(#ffffff,#161c18);--ink:light-dark(#17201a,#e6ece8);--mute:light-dark(#5b695f,#9aa89f);--line:light-dark(#e1e6e2,#29322c);--brand:light-dark(#1d6b44,#5cc08b);--green:light-dark(#1d6b44,#2a8a5a);--free:light-dark(#eef6f0,#142219);--free2:light-dark(#e3efe6,#18291e);--lt:light-dark(#6b7a90,#4f5e72);--today:light-dark(#c2410c,#f59e0b);--warn:light-dark(#8a5300,#f3b860);--warnbg:light-dark(#fff3dc,#2c2210);--err:light-dark(#b42318,#ff8f85);--errbg:light-dark(#fdecea,#2f1715);--okbg:light-dark(#e5f3ea,#12281b);--shadow:0 1px 2px rgba(0,0,0,.06);--cw:66px;--rw:92px}
+/* VOICE work: the live Dneth Apartment app (update 28af) with one new page; tokens and components copied from its index.html
+   IDEA a reception booking sheet: rooms down the side, nights across, guests written on the bars
+   PICTURE the reservation calendar, the largest block on the page
+   COLOUR the app's own: dark sidebar #1c2330, brick #b3412a, card shadows, 27w status colours; green bookings (the app's "free/ok" family) on pale nights
+   TYPE Kantumruy Pro (the app's only face)
+   LAYOUT the app shell: fixed sidebar, sticky top bar, page header card, KPI cards, calendar, form beside finance, tasks; phone: hamburger, stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#1b222b,#e9edf2);--mut:light-dark(#5d6875,#9ba6b2);--pan:light-dark(#f3f4f6,#1a1f26);--line:light-dark(#e4e8ee,#2a313b);--br:light-dark(#b3412a,#9c3a26);--brd:light-dark(#8e321f,#7d2e1e);--day:light-dark(#1f66d1,#5b9bf5);--mon:light-dark(#7440c9,#a57cf0);--debt:light-dark(#c4281c,#ff7468);--ok:light-dark(#127a52,#3ccf8e);--warn:light-dark(#9a5b00,#f0b44c);--app:light-dark(#f3f5f8,#0d1015);--card:light-dark(#ffffff,#161b22);--sideb:#1c2330;--sidet:#c9d1dc;--sh:0 1px 2px rgba(16,24,40,.06),0 4px 14px -6px rgba(16,24,40,.10);--abg:light-dark(#166534,#1f8a4c);--free:light-dark(#ecf7f0,#132219);--free2:light-dark(#e1f1e7,#172a1e);--cw:66px;--rw:96px}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Kantumruy Pro",system-ui,sans-serif;overflow-x:clip}
-body.km{font-family:"Kantumruy Pro",Inter,system-ui,sans-serif}
+body{background:var(--app);color:var(--ink);font:16px/1.6 "Kantumruy Pro","Noto Sans Khmer",system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer}
-.pv{background:var(--warnbg);color:var(--warn);font-size:14px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-.pv b{font-weight:600}
+h1,h2,h3{line-height:1.2;margin:0}
+.pv{position:relative;z-index:31;background:#fff3d6;color:#7a4a00;font-size:13.5px;padding:7px max(16px,env(safe-area-inset-right,0px)) 7px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
 .pv label{display:flex;gap:6px;align-items:center}
-.pv button{background:none;border:1px solid currentColor;border-radius:8px;padding:2px 10px;font-size:13px}
-.top{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
-.brand{font-weight:700;font-size:18px;color:var(--brand);flex:1}
-.ham{display:none;border:1px solid var(--line);background:var(--panel);border-radius:10px;width:44px;height:44px;align-items:center;justify-content:center}
-.lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.lang button{border:0;background:none;padding:8px 12px;font-size:14px;min-height:40px}
-.lang button.on{background:var(--brand);color:#fff}
-.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 100px)}
-.side{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px}
-.side a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:15px;margin-bottom:2px}
-.side a:hover{background:var(--free)}
-.side a.on{background:var(--brand);color:#fff;font-weight:600}
-.side svg,.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-main{padding:22px max(3vw,16px) 60px;max-width:1320px;width:100%}
-.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
-.head h1{font-size:32px;line-height:1.1;margin:0;flex:1;letter-spacing:-.02em}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 16px;min-height:44px;font-weight:500;font-size:15px}
-.btn:hover{border-color:var(--brand)}
-.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
-.btn.pri:disabled{opacity:.6;cursor:progress}
-.btn.dan{color:var(--err);border-color:color-mix(in srgb,var(--err) 40%,transparent)}
-.btn.sm{min-height:38px;padding:6px 12px;font-size:14px}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.kpi span{display:block;color:var(--mute);font-size:14px}
-.kpi b{display:block;font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
-.panel h2{font-size:20px;margin:0;letter-spacing:-.01em}
-.ph{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
-.ph h2{flex:1}
-.mnav{display:flex;align-items:center;gap:6px}
-.mnav b{min-width:150px;text-align:center;font-size:16px}
-.icb{width:44px;height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
-.legend i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.pv button{background:none;border:1px solid currentColor;border-radius:8px;padding:1px 10px;font-size:13px;cursor:pointer}
+.pv .lg{display:flex;border:1px solid currentColor;border-radius:8px;overflow:hidden}
+.pv .lg button{border:0;border-radius:0;padding:2px 10px}
+.pv .lg button.on{background:#7a4a00;color:#fff3d6}
+.side{position:fixed;top:0;bottom:0;left:0;width:252px;background:var(--sideb);color:var(--sidet);display:flex;flex-direction:column;z-index:30;overflow-y:auto}
+.sbrand{display:flex;gap:12px;align-items:center;padding:20px 18px 14px}
+.sbrand svg{width:42px;height:42px;flex:none}
+.sbrand b{display:block;font-family:'Pinyon Script',cursive;color:#FFC000;font-size:28px;line-height:1.1;font-weight:400;white-space:nowrap}
+.sbrand span{font-size:12.5px;color:#9aa6b6}
+.sloc{display:block;margin:4px 14px 10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);color:#9aa6b6;font-size:12.5px}
+.sloc select{width:100%;margin-top:6px;min-height:40px;background:#fff;color:#1b222b;border:0;border-radius:10px;font-weight:600;font-size:15px;padding:6px 10px}
+.side nav{display:flex;flex-direction:column;gap:2px;padding:6px 10px 20px}
+.side .ng{margin:14px 10px 6px;font-size:12px;color:#7f8ba0}
+.side nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:44px;border-radius:10px;color:var(--sidet);text-decoration:none;font-weight:500;font-size:15px}
+.side nav a svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.side nav a.on{background:#b3412a;color:#fff;box-shadow:0 6px 16px -8px rgba(179,65,42,.9)}
+.side nav a .new{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;background:#16a34a;color:#fff;border-radius:99px;padding:0 8px}
+.shell{margin-left:252px;min-height:100vh;display:flex;flex-direction:column}
+.tbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px max(3vw,16px);background:color-mix(in srgb,var(--app) 85%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tbt{font-weight:600;font-size:15px;flex:1}
+.tbt small{display:block;font-weight:400;color:var(--mut);font-size:12.5px}
+.hamb{display:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;place-items:center}
+.hamb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.scrim{display:none}
+main{max-width:1320px;width:100%;margin:0 auto;padding:22px max(3vw,16px) 56px;flex:1}
+.head{display:flex;align-items:center;gap:16px;margin-bottom:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--sh);flex-wrap:wrap}
+.head>div{flex:1 1 300px}
+.head h1{font-size:clamp(20px,2.4vw,27px)}
+.head p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.pico{flex:none!important;width:50px;height:50px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,#b3412a 12%,transparent);color:#b3412a}
+.pico svg,.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.btn:hover{background:light-dark(#f4f6f9,#1f2630)}
+.btn.p{background:var(--br);border-color:var(--br);color:#fff;box-shadow:0 6px 14px -8px rgba(179,65,42,.9)}
+.btn.p:hover{background:var(--brd)}
+.btn.p:disabled{opacity:.6;cursor:progress}
+.btn.s{min-height:36px;padding:4px 12px;font-size:14px}
+.btn.x{color:var(--debt)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);padding:14px 16px 14px 18px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--kc,#4a7fe3)}
+.kpi:nth-child(1){--kc:#12805c}.kpi:nth-child(2){--kc:#4a7fe3}.kpi:nth-child(3){--kc:#7440c9}.kpi:nth-child(4){--kc:#e39b00}
+.kpi span{display:block;font-size:13px;color:var(--mut);font-weight:500}
+.kpi b{font-size:clamp(22px,2.4vw,27px);white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:var(--sh)}
+.ch{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.ch h2{flex:1;font-size:17px;display:flex;align-items:center;gap:8px}
+.ch h2::before{content:"";width:4px;height:16px;border-radius:4px;background:#b3412a;flex:none}
+.mnav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mnav b{min-width:130px;text-align:center}
+.icb{width:44px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;display:inline-grid;place-items:center;cursor:pointer;color:var(--ink)}
+.icb .ic{width:20px;height:20px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ehint{font-size:12.5px;color:var(--mut);margin:8px 0 0}
 .cal-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
 .cal{width:max-content;min-width:100%}
 .crow{display:flex;border-bottom:1px solid var(--line)}
 .crow:last-child{border-bottom:0}
-.croom{position:sticky;left:0;z-index:3;width:var(--rw);flex:none;background:var(--panel);border-right:1px solid var(--line);padding:8px 10px;display:flex;flex-direction:column;justify-content:center}
-.croom b{font-size:17px}
-.croom small{color:var(--mute);font-size:12px;line-height:1.2}
-.croom.off b{color:var(--mute)}
-.track{position:relative;display:flex;height:58px}
-.cell{width:var(--cw);flex:none;border:0;border-right:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:var(--free);padding:0;border-radius:0}
-.cell.ms{border-left:2px solid var(--mute)}
-.chead .cell.ms span{color:var(--ink);font-weight:600}
+.croom{position:sticky;left:0;z-index:3;width:var(--rw);flex:none;background:var(--card);border-right:1px solid var(--line);padding:6px 10px;display:flex;flex-direction:column;justify-content:center}
+.croom b{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 7px;border-radius:8px;background:light-dark(#eef2f7,#1f2733);font-weight:700;font-size:14px;width:max-content}
+.croom small{color:var(--mut);font-size:11.5px;line-height:1.3;margin-top:2px}
+.croom.off b{opacity:.5}
+.track{position:relative;display:flex;height:60px}
+.cell{width:var(--cw);flex:none;border:0;border-right:1px solid color-mix(in srgb,var(--line) 80%,transparent);background:var(--free);padding:0;border-radius:0;cursor:pointer}
 .cell.we{background:var(--free2)}
-.cell.td{box-shadow:inset 2px 0 0 var(--today),inset -2px 0 0 var(--today)}
-.cell:hover{background:color-mix(in srgb,var(--brand) 14%,var(--free))}
-.chead .cell{height:52px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--mute);cursor:default}
+.cell.td{box-shadow:inset 2px 0 0 #e8890c,inset -2px 0 0 #e8890c}
+.cell.ms{border-left:2px solid var(--mut)}
+.cell:hover{background:color-mix(in srgb,var(--abg) 16%,var(--free))}
+.chead .cell{height:50px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--mut);cursor:default;line-height:1.3}
 .chead .cell b{font-size:16px;color:var(--ink)}
-.chead .cell.td b{color:var(--today)}
-.chead .croom{font-size:13px;color:var(--mute)}
-.bar{position:absolute;top:6px;bottom:6px;border-radius:8px;background:var(--green);color:#fff;border:0;text-align:left;padding:4px 6px;overflow:clip;line-height:1.2;z-index:2;display:flex;align-items:center}
+.chead .cell.td b{color:#c2410c}
+.chead .cell.ms span{color:var(--ink);font-weight:600}
+.chead .croom{font-size:13px;color:var(--mut)}
+.bar{position:absolute;top:6px;bottom:6px;border-radius:9px;background:var(--abg);color:#fff;border:0;text-align:left;padding:3px 6px;overflow:clip;line-height:1.25;z-index:2;display:flex;align-items:center;cursor:pointer;box-shadow:0 2px 6px -2px rgba(16,24,40,.35)}
 .bar .bl{position:sticky;left:calc(var(--rw) + 4px);display:flex;flex-direction:column;max-width:100%}
-.bar b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar span{font-size:12px;opacity:.92;white-space:nowrap}
-.bar:hover{filter:brightness(1.1)}
-.bar.lt{background:var(--lt)}
-.bar.unk{background:repeating-linear-gradient(135deg,var(--green) 0 8px,color-mix(in srgb,var(--green) 70%,#000) 8px 16px)}
-.bar.blk{background:repeating-linear-gradient(135deg,#8b949e 0 6px,#6e7681 6px 12px)}
+.bar b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar span{font-size:12px;opacity:.95;white-space:nowrap}
+.bar:hover{filter:brightness(1.12)}
+.bar.lt{background:#3b6fd8;cursor:default}
+.bar.unk{background:repeating-linear-gradient(135deg,var(--abg) 0 8px,color-mix(in srgb,var(--abg) 65%,#000) 8px 16px)}
+.bar.blk{background:repeating-linear-gradient(135deg,#8b949e 0 6px,#6b7280 6px 12px)}
+.bar.rsv{background:#8b5cf6;cursor:default}
 .bar.cl{border-top-left-radius:0;border-bottom-left-radius:0}
 .bar.cr{border-top-right-radius:0;border-bottom-right-radius:0}
-.cal-empty{padding:30px;text-align:center;color:var(--mute)}
+.cal-empty{padding:30px;text-align:center;color:var(--mut)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.two>.panel{margin-bottom:0}
-.f{display:grid;gap:14px}
-.fr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-label.l{display:grid;gap:6px;font-size:14px;font-weight:500}
-.in{width:100%;min-height:48px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--panel)}
-.in:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
-.nights{background:var(--free);border-radius:10px;padding:10px 12px;font-size:15px}
-.nights b{font-size:17px}
-.msg{border-radius:10px;padding:12px 14px;font-size:15px}
-.msg.ok{background:var(--okbg);color:var(--brand)}
-.msg.err{background:var(--errbg);color:var(--err)}
-.msg.info{background:var(--free);color:var(--mute)}
-.msg.warn{background:var(--warnbg);color:var(--warn)}
-.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+.two>.card{margin-bottom:0}
+.f{display:grid;gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label.l{display:block;font-size:14px;font-weight:500;color:light-dark(#4a5563,#a9b3c0)}
+.in{display:block;width:100%;margin-top:4px;min-height:46px;font-size:16px;padding:8px 12px;border:1px solid light-dark(#d6dce4,#2c343f);border-radius:10px;background:light-dark(#fbfcfd,#12171e);color:var(--ink)}
+.in:focus{outline:0;border-color:#b3412a;box-shadow:0 0 0 3px color-mix(in srgb,#b3412a 18%,transparent)}
+.calc{background:light-dark(#f2f6ff,#141c2b);border:1px solid light-dark(#dbe5ff,#24314a);border-radius:10px;padding:10px 12px;font-size:15px}
+.calc b{font-size:17px}
+.msg{border-radius:10px;padding:10px 14px;font-size:14.5px}
+.msg.ok{background:light-dark(#e9f7ef,#0f2a1d);color:#127a52}
+.msg.err{background:light-dark(#fdecea,#2a1513);color:#c4281c}
+.msg.info{background:var(--pan);color:var(--mut)}
+.msg.warn{background:light-dark(#fff8db,#2b2610);color:light-dark(#8a5b00,#f0c060)}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-.fig4{background:var(--free);border-radius:12px;padding:12px 14px}
-.fig4 span{display:block;font-size:13px;color:var(--mute)}
-.fig4 b{font-size:24px;font-variant-numeric:tabular-nums}
-.sub{font-size:14px;color:var(--mute);display:grid;gap:4px;margin-bottom:12px}
+.fig4{background:light-dark(#f6f8fb,#1b212a);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.fig4 span{display:block;font-size:12.5px;color:var(--mut)}
+.fig4 b{font-size:22px;font-variant-numeric:tabular-nums}
+.sub{font-size:14px;color:var(--mut);display:grid;gap:4px;margin-bottom:12px}
 .sub div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:4px}
 .sub b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.filters .in{min-height:42px;font-size:15px;padding:8px 10px}
+.filters .in{min-height:42px;font-size:15px;margin:0}
 .tasks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.task{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:14px;text-align:left;display:flex;align-items:center;gap:12px;min-height:72px}
-.task.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
-.task .ic{width:26px;height:26px;color:var(--brand)}
-.task span{flex:1;font-size:15px;line-height:1.25}
+.task{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;min-height:70px;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.task.on{border-color:#b3412a;box-shadow:0 0 0 2px color-mix(in srgb,#b3412a 20%,transparent)}
+.task .ic{color:#b3412a}
+.task span{flex:1;font-size:15px;line-height:1.3;font-weight:500}
 .task b{font-size:24px}
 .tlist{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.ti{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.ti:last-child{border-bottom:0}
-.ti .who{flex:1;min-width:180px}
-.ti small{color:var(--mute);display:block}
-.ti .link{border:0;background:none;color:var(--brand);font-weight:600;padding:6px 0;text-align:left;font-size:16px}
-.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;background:var(--free);color:var(--brand)}
-.chip.ab{background:#ff5a5f1f;color:light-dark(#c2272d,#ff8a8d)}
-.chip.lt{background:color-mix(in srgb,var(--lt) 18%,transparent);color:light-dark(#46546a,#b5c2d6)}
-.chip.paid{background:var(--okbg);color:var(--brand)}
-.chip.unpaid{background:var(--errbg);color:var(--err)}
-.chip.partial{background:var(--warnbg);color:var(--warn)}
-.chip.mute{background:var(--free2);color:var(--mute)}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.tabs button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 16px;min-height:42px}
-.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
-.tw{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
-.note{font-size:14px;color:var(--mute);margin:8px 0 0}
-.grid-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.rc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
-.rc h3{margin:0 0 4px;font-size:20px}
-.rc p{margin:4px 0;font-size:14px;color:var(--mute)}
-.ov{position:fixed;inset:0;background:rgba(10,15,12,.5);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto}
-.md{background:var(--panel);border-radius:16px;width:100%;max-width:620px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
-.md.wide{max-width:860px}
-.md h2{margin:0 0 4px;font-size:22px}
-.mdh{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px}
-.mdh>div{flex:1}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.acts .grow{flex:1}
-.mr{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;display:grid;gap:10px}
-.mr .rowt{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-.mr .rowt b{font-size:18px;min-width:70px}
-.tog{display:flex;gap:8px;align-items:center;font-size:15px;min-height:40px}
-.tog input{width:22px;height:22px;accent-color:var(--brand)}
-.sync{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
-.copy{display:flex;gap:6px}
-.copy .in{font-size:13px;min-height:40px}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:12px;z-index:60;max-width:calc(100vw - 32px);font-size:15px}
-.scrim{display:none}
-@media (max-width:1100px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:980px){.two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:860px){
- .shell{grid-template-columns:minmax(0,1fr)}
- .ham{display:inline-flex}
- .side{position:fixed;top:0;bottom:0;left:0;width:270px;z-index:40;transform:translateX(-100%);transition:transform .2s;padding-top:calc(14px + env(safe-area-inset-top,0px));overflow-y:auto}
- .side.open{transform:none}
- .scrim.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:39}
+.li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.li:last-child{border-bottom:0}
+.li .who{flex:1;min-width:180px}
+.li small{color:var(--mut);display:block;font-size:13px}
+.link{border:0;background:none;color:inherit;font-weight:600;padding:4px 0;text-align:left;font-size:15.5px;cursor:pointer}
+.link:hover{color:#b3412a}
+.proom{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 7px;border-radius:8px;background:light-dark(#eef2f7,#1f2733);font-weight:700;font-size:14px;margin-right:6px}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 10px;border-radius:99px;white-space:nowrap}
+.chip.ab{background:#ff5a5f1c;color:light-dark(#c2272d,#ff8a8d)}
+.chip.mon{background:color-mix(in srgb,var(--mon) 14%,transparent);color:var(--mon)}
+.chip.day{background:color-mix(in srgb,var(--day) 14%,transparent);color:var(--day)}
+.chip.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.chip.part{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.chip.due{background:color-mix(in srgb,var(--debt) 14%,transparent);color:var(--debt)}
+.chip.car{background:var(--pan);color:var(--mut)}
+.exhero{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;background:linear-gradient(120deg,#1f2a44 0%,#2d3a5c 60%,#8a3a24 140%);color:#fff;border-radius:18px;padding:20px 24px;margin-bottom:16px;box-shadow:0 10px 30px rgba(31,42,68,.18)}
+.exh-k{display:block;font-size:12.5px;opacity:.75;margin-bottom:4px}
+.exhero h1{font-size:26px;color:#fff;margin-bottom:6px}
+.exh-s{font-size:13px;opacity:.8}
+.bih{display:flex;gap:10px;flex-wrap:wrap}
+.bik{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 14px;min-width:110px}
+.bik span{display:block;font-size:12px;opacity:.8}
+.bik b{font-size:20px}
+.gtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.gtabs button{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:500;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.gtabs button b{margin-left:6px;font-weight:700}
+.gtabs button.on{background:var(--tc,#1c2330);border-color:var(--tc,#1c2330);color:#fff}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th{text-align:left;font-size:12.5px;color:var(--mut);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:light-dark(#f6f8fb,#1b212a)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.tag{display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;border:0;border-radius:12px;padding:10px 6px;min-height:118px;box-shadow:0 2px 6px -2px rgba(16,24,40,.25)}
+.tag .no{font-size:24px;font-weight:500;line-height:1.25}
+.tag .nm{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.tag .st{font-size:12px;margin-top:auto}
+.tag .abt{font-size:11px;background:rgba(255,255,255,.22);border-radius:99px;padding:0 7px;margin-top:3px}
+.ov{position:fixed;inset:0;background:rgba(13,17,23,.55);backdrop-filter:blur(2px);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto}
+.sheet{background:var(--card);border-radius:18px;width:min(680px,100%);box-shadow:0 30px 60px -20px rgba(0,0,0,.5);overflow:hidden}
+.sheet.wide{width:min(900px,100%)}
+.sheet>header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;background:linear-gradient(90deg,color-mix(in srgb,#b3412a 10%,var(--card)),var(--card));border-bottom:1px solid var(--line)}
+.sheet>header h3{font-size:19px;display:flex;align-items:center;gap:10px}
+.sheet>header h3::before{content:"";width:6px;height:22px;border-radius:6px;background:#b3412a;flex:none}
+.sheet .mb{padding:18px 20px;display:grid;gap:12px}
+.sheet>footer{display:flex;gap:8px;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line);background:light-dark(#f8fafc,#12171e)}
+.sheet>footer .gap{flex:1}
+.xbtn{font-size:26px;line-height:1;background:none;border:0;color:var(--mut);cursor:pointer;width:44px;height:44px}
+.mr{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+.rowt{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.tog{display:flex;gap:8px;align-items:center;font-size:15px;min-height:40px;font-weight:500}
+.tog input{width:22px;height:22px;accent-color:#b3412a}
+.sync{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+.copy{display:flex;gap:6px;margin-top:4px}
+.copy .in{font-size:13px;min-height:40px;margin:0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1c2330;color:#fff;padding:12px 18px;border-radius:12px;z-index:60;max-width:calc(100vw - 32px);font-size:15px}
+.ph{color:var(--mut);text-align:center;padding:48px 16px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}
+@media(max-width:1100px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){
+ .side{transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.4)}
+ body.navopen .side{transform:none}
+ body.navopen .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:25}
+ .shell{margin-left:0}
+ .hamb{display:grid}
+ .two{grid-template-columns:minmax(0,1fr)}
  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-width:600px){
- :root{--cw:60px;--rw:74px}
- .head h1{font-size:28px}
- .kpi b{font-size:26px}
- .panel{padding:14px}
- .fr{grid-template-columns:minmax(0,1fr)}
- .filters{grid-template-columns:minmax(0,1fr)}
- .mnav b{min-width:0;flex:1}
+@media(max-width:600px){
+ :root{--cw:60px;--rw:76px}
+ .head{padding:14px}
+ .pico{width:42px;height:42px}
+ .grid2,.filters{grid-template-columns:minmax(0,1fr)}
  .mnav{width:100%}
+ .mnav b{flex:1;min-width:0}
  .tasks{grid-template-columns:minmax(0,1fr)}
+ .exhero{grid-template-columns:1fr}
  table{font-size:14px}
  .stack thead{display:none}
- .stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}
- .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 6px}
- .stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}
+ .stack tr{display:grid;padding:8px 4px;border-bottom:1px solid var(--line)}
+ .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 8px}
+ .stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}
+ .sheet>footer .btn{flex:1 1 auto}
+ .sheet>footer .gap{flex-basis:100%}
+ .sheet>footer .gap:empty{display:none}
 }
 </style>
 
 <div class="pv" id="pv"></div>
-<header class="top">
- <button class="ham" id="ham" aria-label="Menu" data-testid="menu"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
- <div class="brand">Dneth Management</div>
- <div class="lang" id="lang"><button data-l="en">EN</button><button data-l="km">ខ្មែរ</button></div>
-</header>
+<aside class="side" id="side" aria-label="ម៉ឺនុយ"></aside>
+<div class="scrim" id="scrim"></div>
 <div class="shell">
- <nav class="side" id="side"></nav>
- <div class="scrim" id="scrim"></div>
+ <header class="tbar"><button class="hamb" id="ham" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><div class="tbt" id="tbt"></div></header>
  <main id="main"></main>
 </div>
 <div id="mroot"></div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" hidden></div>
 
 <script>
 {
@@ -218,401 +251,435 @@ const diff=(a,b)=>Math.round((fromISO(b)-fromISO(a))/864e5);
 const TODAY=toISO(new Date());
 const overlaps=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
 const r2=n=>Math.round(n*100)/100;
-const money=n=>'$'+r2(n).toLocaleString('en-US',{minimumFractionDigits:Math.round(n*100)%100?2:0,maximumFractionDigits:2});
+const usd=n=>(r2(n)<0?'-':'')+'$'+Math.abs(r2(n)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fdate=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'—';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
-const T={en:{
-nav_dashboard:'Dashboard',nav_rooms:'Rooms',nav_tenants:'Tenants',nav_airbnb:'Airbnb',nav_invoices:'Invoices',nav_payments:'Payments',nav_reports:'Financial Reports',nav_settings:'Settings',
-pv:'Preview with made-up data. Nothing here touches dnethmanagement.com.',pv_fail:'Test a failed save',pv_reset:'Reset preview',
-manage:'Manage Airbnb Rooms',k_rooms:'Active Airbnb Rooms',k_in:"Today's Check-ins",k_out:"Today's Check-outs",k_rev:"This Month's Revenue",
-cal:'Reservation Calendar',prev:'Previous month',next:'Next month',room:'Room',
-lg_res:'Airbnb guest',lg_unk:'From Airbnb calendar, details missing',lg_blk:'Blocked on Airbnb',lg_lt:'Long-term tenant',lg_free:'Available',lg_today:'Today',
-cal_hint:'Tap a bar to view, edit or cancel. Tap an empty day to start a booking.',no_rooms:'No rooms are set up for Airbnb yet. Use Manage Airbnb Rooms.',
-add:'Add Airbnb Tenant',sel_room:'Select Room',choose:'Choose a room',guest:'Guest Name',total:'Total Rate ($)',total_hint:'Total price for the whole stay',cin:'Check-in Date',cout:'Check-out Date',add_btn:'Add Listing',
-night:'night',nights:'nights',per_night:'per night',not_airbnb:'not set up for Airbnb',
-saving:'Saving…',saving_all:'Saving the booking, the tenant record and the money record together…',
-saved:'Saved. {g} is now in the calendar, in Tenants (marked Airbnb) and in this month’s summary.',
-fail:'Could not save because the connection failed. Nothing was changed. Your information is still in the form, so you can press the button again.',
-restored:'We kept information you had not saved yet. It is back in the form.',
-e_room:'Please choose a room.',e_guest:'Please type the guest’s name.',e_total:'Please enter the total price for the stay.',e_dates:'Please choose check-in and check-out dates.',e_order:'Check-out must be after check-in.',
-e_conf:'Room {r} is already booked by {g} from {d}. Please pick other dates or another room.',e_lt:'Room {r} has a long-term tenant ({g}) on these dates.',e_dup:'This exact booking already exists.',e_off:'Room {r} is switched off for Airbnb.',
-dup_guest:'{g} has stayed before. This stay will be added to the same guest record.',
-fin:'Financial Summary',all_loc:'All locations',all_rooms:'All rooms',gross:'Gross Revenue',net:'Net Payout',occ:'Occupancy Rate',adr:'Average Nightly Rate',
-booking_val:'Booking value of stays this month',received:'Money actually received this month',to_receive:'Still to receive',fees:'Airbnb fees',expenses:'Expenses',
-rec_btn:'Record payment, fee or expense',
-tasks:'Daily Tasks',t_arr:'Upcoming arrivals',t_dep:'Upcoming departures',t_clean:'Rooms requiring cleaning',t_pay:'Outstanding payments',none:'Nothing here right now.',
-today:'Today',tomorrow:'Tomorrow',arrives:'Arrives',leaves:'Leaves',left:'Left',due:'Due',mark_clean:'Mark cleaned',cleaned:'Marked as cleaned.',
-paid:'Paid',unpaid:'Unpaid',partial:'Part paid',
-st_up:'Upcoming',st_now:'Staying',st_past:'Checked out',st_cancel:'Cancelled',st_unk:'Details missing',st_blk:'Blocked',
-view:'Reservation',save:'Save changes',cancel_res:'Cancel reservation',close:'Close',record:'Record payment',
-cancel_q:'Cancel {g}’s stay in room {r} ({d})? The dates become available again. The stay stays in history as Cancelled.',yes_cancel:'Yes, cancel it',no_keep:'No, keep it',
-cancelled_ok:'Reservation cancelled. Calendar, Tenants and the summary are updated.',updated_ok:'Saved. Calendar, Tenants and the summary are updated.',
-unk_note:'This booking came from the Airbnb calendar link. Airbnb’s calendar link does not include the guest name or price. Type them here to finish the booking. Until then it is not counted as a tenant or as income.',
-blk_note:'These dates are blocked on Airbnb (not a guest). Nothing to do. If this is really a guest, add their name and price below.',
-src_ical:'Imported from Airbnb calendar',src_manual:'Added by hand',
-money_title:'Money for this stay',fee:'Airbnb fee',paid_amt:'Received',
-discard_q:'You have changes that are not saved. Close anyway and lose them?',discard:'Close and lose changes',keep_edit:'Keep editing',
-r_title:'Record payment, fee or expense',r_type:'Type',r_payment:'Payment received',r_fee:'Airbnb fee',r_expense:'Expense (cleaning, laundry, repair…)',r_res:'Reservation',r_amount:'Amount ($)',r_date:'Date',r_note:'Note',r_none:'Not linked to a booking',rec_ok:'Recorded.',
-m_title:'Manage Airbnb Rooms',m_intro:'Choose which rooms are used for short stays and connect each one to its Airbnb listing.',use_ab:'Use for Airbnb',avail:'Open for bookings',listing:'Airbnb listing link',ical:'Airbnb calendar link (iCal)',ical_help:'In Airbnb: Calendar → Availability → Connect calendars → Export calendar. Paste the link here. We never ask for your Airbnb password.',
-last_sync:'Last successful sync',never:'Never',sync_now:'Sync now',syncing:'Syncing…',export:'Link for Airbnb to import (copy into Airbnb → Import calendar)',copy:'Copy',copied:'Copied',bad_ical:'This does not look like an Airbnb calendar link (it should start with https://www.airbnb.com/calendar/ical/).',
-m_saved:'Room settings saved.',sync_res:'Room {r}: {n} Airbnb booking(s) found, nothing new (preview only, the real sync runs on the server every 30 minutes).',
-ten_note:'Airbnb guests are added here automatically by Add Listing. They never get monthly rent invoices, electricity bills, recurring charges or late fees.',
-all_t:'All Tenants',lt_t:'Long-Term Tenants',ab_t:'Airbnb Tenants',type:'Type',rate:'Rate',start:'Check-in / Start',end:'Check-out / End',pay:'Payment',status:'Status',name:'Name',per_month:'/ month',total_s:'total',stays:'stays',longterm:'Long-term',
-rooms_note:'Today’s status. A future Airbnb booking does not make a vacant room look occupied today.',vacant:'Vacant today',lt_occ:'Long-term tenant',ab_tonight:'Airbnb guest tonight',next_guest:'Next Airbnb guest',ab_room:'Airbnb room',
-d_note:'The rest of the existing dashboard stays as it is.',d_total:'Total rooms',d_occ:'Occupied today',d_vac:'Vacant today',d_ab:'Airbnb guests tonight',
-inv_note:'Monthly invoices go to long-term tenants only. Airbnb guests are skipped automatically.',inv_month:'Invoices this month',amount:'Amount',
-pay_note:'Long-term rent and Airbnb payouts together, each counted once.',date:'Date',from:'From',
-rep_title:'Financial Reports',rep_lt:'Long-term rent received',rep_ab:'Airbnb money received',rep_exp:'Airbnb expenses',rep_tot:'Total received',rep_note:'Airbnb income is counted once, from the money actually received, not from the booking value, so nothing is double counted. Long-term calculations are unchanged.',
-set_note:'Existing settings page, unchanged in this preview.',ex:'example'
-},km:{
-nav_dashboard:'ផ្ទាំងគ្រប់គ្រង',nav_rooms:'បន្ទប់',nav_tenants:'អ្នកជួល',nav_airbnb:'Airbnb',nav_invoices:'វិក្កយបត្រ',nav_payments:'ការទូទាត់',nav_reports:'របាយការណ៍ហិរញ្ញវត្ថុ',nav_settings:'ការកំណត់',
-pv:'នេះជាគំរូមើលជាមួយទិន្នន័យសាកល្បង។ មិនប៉ះពាល់ dnethmanagement.com ទេ។',pv_fail:'សាកល្បងការរក្សាទុកបរាជ័យ',pv_reset:'កំណត់គំរូឡើងវិញ',
-manage:'គ្រប់គ្រងបន្ទប់ Airbnb',k_rooms:'បន្ទប់ Airbnb សកម្ម',k_in:'ភ្ញៀវចូលថ្ងៃនេះ',k_out:'ភ្ញៀវចេញថ្ងៃនេះ',k_rev:'ចំណូលខែនេះ',
+/* ---------- words: Khmer is the app's language; English only for this preview ---------- */
+const T={km:{
+pv:'👁 កំណែមើលជាមុន — ទិន្នន័យសាកល្បងទាំងអស់ (មិនមែនទិន្នន័យពិត)។ មិនប៉ះពាល់ dnethmanagement.com ទេ។',pv_fail:'សាកល្បងរក្សាទុកបរាជ័យ',pv_reset:'កំណត់ឡើងវិញ',
+brand_s:'ប្រព័ន្ធគ្រប់គ្រងបន្ទប់ជួល',sloc:'ទីតាំងកំពុងគ្រប់គ្រង',all_loc:'Dneth Apartment — គ្រប់ទីតាំង',g1:'ប្រព័ន្ធគ្រប់គ្រង',g2:'របាយការណ៍',g3:'រៀបចំ',
+nav_home:'ផ្ទាំងគ្រប់គ្រង',nav_due:'ថ្ងៃបង់ប្រាក់',nav_fpcs:'FPCS · ទិដ្ឋាការ',nav_guests:'ភ្ញៀវជួល',nav_airbnb:'Airbnb',nav_billing:'វិក្កយបត្រ',nav_payments:'ការបង់ប្រាក់',nav_expenses:'ចំណាយ',nav_reports:'របាយការណ៍ហិរញ្ញវត្ថុ',nav_build:'ចំណាយសាងសង់',nav_locations:'ទីតាំង',nav_rooms:'បន្ទប់',nav_setup:'ការកំណត់',new:'ថ្មី',
+ab_sub:'ភ្ញៀវ Airbnb និងស្នាក់នៅរយៈពេលខ្លី — ប្រតិទិន ការកក់ ប្រាក់ចំណូល',manage:'គ្រប់គ្រងបន្ទប់ Airbnb',
+k_rooms:'បន្ទប់ Airbnb សកម្ម',k_in:'ភ្ញៀវមកដល់ថ្ងៃនេះ',k_out:'ភ្ញៀវចេញថ្ងៃនេះ',k_rev:'ចំណូល Airbnb ខែនេះ',
 cal:'ប្រតិទិនការកក់',prev:'ខែមុន',next:'ខែក្រោយ',room:'បន្ទប់',
-lg_res:'ភ្ញៀវ Airbnb',lg_unk:'ពីប្រតិទិន Airbnb ខ្វះព័ត៌មាន',lg_blk:'បិទនៅលើ Airbnb',lg_lt:'អ្នកជួលរយៈពេលវែង',lg_free:'ទំនេរ',lg_today:'ថ្ងៃនេះ',
-cal_hint:'ចុចលើរបារដើម្បីមើល កែ ឬបោះបង់។ ចុចលើថ្ងៃទំនេរដើម្បីចាប់ផ្តើមកក់។',no_rooms:'មិនទាន់មានបន្ទប់សម្រាប់ Airbnb ទេ។ សូមប្រើ គ្រប់គ្រងបន្ទប់ Airbnb។',
-add:'បន្ថែមភ្ញៀវ Airbnb',sel_room:'ជ្រើសរើសបន្ទប់',choose:'ជ្រើសរើសបន្ទប់',guest:'ឈ្មោះភ្ញៀវ',total:'តម្លៃសរុប ($)',total_hint:'តម្លៃសរុបសម្រាប់ការស្នាក់នៅទាំងមូល',cin:'ថ្ងៃចូល',cout:'ថ្ងៃចេញ',add_btn:'បន្ថែមការកក់',
-night:'យប់',nights:'យប់',per_night:'ក្នុងមួយយប់',not_airbnb:'មិនមែនបន្ទប់ Airbnb',
-saving:'កំពុងរក្សាទុក…',saving_all:'កំពុងរក្សាទុកការកក់ អ្នកជួល និងកំណត់ត្រាប្រាក់ព្រមគ្នា…',
-saved:'បានរក្សាទុក។ {g} មាននៅក្នុងប្រតិទិន អ្នកជួល (សញ្ញា Airbnb) និងសង្ខេបខែនេះ។',
-fail:'មិនអាចរក្សាទុកបានទេ ដោយសារការតភ្ជាប់បរាជ័យ។ គ្មានអ្វីត្រូវបានផ្លាស់ប្តូរ។ ព័ត៌មានរបស់អ្នកនៅតែមានក្នុងទម្រង់ សូមចុចប៊ូតុងម្តងទៀត។',
-restored:'យើងបានរក្សាព័ត៌មានដែលអ្នកមិនទាន់រក្សាទុក។ វាត្រលប់មកក្នុងទម្រង់វិញហើយ។',
+lg_res:'ភ្ញៀវ Airbnb',lg_unk:'ពីប្រតិទិន Airbnb — ខ្វះឈ្មោះ/តម្លៃ',lg_blk:'បិទនៅលើ Airbnb',lg_lt:'ភ្ញៀវប្រចាំខែ',lg_rsv:'ភ្ញៀវកក់',lg_free:'ទំនេរ',lg_today:'ថ្ងៃនេះ',
+cal_hint:'ចុចលើរបារ ដើម្បីមើល កែ ឬបោះបង់ · ចុចលើថ្ងៃទំនេរ ដើម្បីចាប់ផ្តើមកក់ · ភ្ញៀវថ្មីអាចចូលថ្ងៃដែលភ្ញៀវមុនចេញ',no_rooms:'មិនទាន់មានបន្ទប់ Airbnb ក្នុងទីតាំងនេះទេ។ ចុច «គ្រប់គ្រងបន្ទប់ Airbnb»។',
+add:'បន្ថែមភ្ញៀវ Airbnb',sel_room:'ជ្រើសរើសបន្ទប់',choose:'— ជ្រើសរើសបន្ទប់ —',guest:'ឈ្មោះភ្ញៀវ',total:'តម្លៃសរុប ($)',total_hint:'តម្លៃសរុបសម្រាប់ការស្នាក់នៅទាំងមូល',cin:'ថ្ងៃចូល',cout:'ថ្ងៃចេញ',add_btn:'បន្ថែមការកក់ (Add Listing)',
+night:'យប់',nights:'យប់',per_night:'ក្នុងមួយយប់',not_ab:'មិនមែនបន្ទប់ Airbnb',
+saving:'កំពុងរក្សាទុក…',saving_all:'កំពុងរក្សាទុក ការកក់ ភ្ញៀវ និងប្រាក់ ព្រមគ្នាតែម្តង…',
+saved:'✓ បានរក្សាទុក។ {g} មាននៅក្នុងប្រតិទិន ក្នុង «ភ្ញៀវជួល» (សញ្ញា Airbnb) និងក្នុងសង្ខេបហិរញ្ញវត្ថុ។',
+fail:'រក្សាទុកមិនបាន — ការតភ្ជាប់អ៊ីនធឺណិតបរាជ័យ។ គ្មានអ្វីត្រូវបានផ្លាស់ប្តូរទេ។ ព័ត៌មានរបស់អ្នកនៅតែក្នុងទម្រង់ — សូមចុចប៊ូតុងម្តងទៀត។',
+restored:'យើងបានរក្សាព័ត៌មានដែលអ្នកមិនទាន់រក្សាទុក ហើយដាក់ត្រលប់ក្នុងទម្រង់វិញ។',
 e_room:'សូមជ្រើសរើសបន្ទប់។',e_guest:'សូមវាយឈ្មោះភ្ញៀវ។',e_total:'សូមបញ្ចូលតម្លៃសរុប។',e_dates:'សូមជ្រើសរើសថ្ងៃចូល និងថ្ងៃចេញ។',e_order:'ថ្ងៃចេញត្រូវតែក្រោយថ្ងៃចូល។',
-e_conf:'បន្ទប់ {r} មានការកក់រួចហើយដោយ {g} ({d})។ សូមជ្រើសថ្ងៃ ឬបន្ទប់ផ្សេង។',e_lt:'បន្ទប់ {r} មានអ្នកជួលរយៈពេលវែង ({g}) នៅថ្ងៃទាំងនេះ។',e_dup:'ការកក់នេះមានរួចហើយ។',e_off:'បន្ទប់ {r} ត្រូវបានបិទសម្រាប់ Airbnb។',
-dup_guest:'{g} ធ្លាប់ស្នាក់នៅពីមុន។ ការស្នាក់នៅនេះនឹងបញ្ចូលក្នុងកំណត់ត្រាភ្ញៀវដដែល។',
-fin:'សង្ខេបហិរញ្ញវត្ថុ',all_loc:'ទីតាំងទាំងអស់',all_rooms:'បន្ទប់ទាំងអស់',gross:'ចំណូលសរុប',net:'ប្រាក់ទទួលសុទ្ធ',occ:'អត្រាស្នាក់នៅ',adr:'តម្លៃមធ្យមក្នុងមួយយប់',
-booking_val:'តម្លៃការកក់ក្នុងខែនេះ',received:'ប្រាក់ទទួលបានពិតប្រាកដខែនេះ',to_receive:'នៅសល់ត្រូវទទួល',fees:'ថ្លៃសេវា Airbnb',expenses:'ចំណាយ',
-rec_btn:'កត់ត្រាការទូទាត់ ថ្លៃសេវា ឬចំណាយ',
-tasks:'កិច្ចការប្រចាំថ្ងៃ',t_arr:'ភ្ញៀវនឹងមកដល់',t_dep:'ភ្ញៀវនឹងចាកចេញ',t_clean:'បន្ទប់ត្រូវសម្អាត',t_pay:'ការទូទាត់មិនទាន់បង់',none:'មិនមានអ្វីទេ។',
-today:'ថ្ងៃនេះ',tomorrow:'ថ្ងៃស្អែក',arrives:'មកដល់',leaves:'ចាកចេញ',left:'បានចេញ',due:'នៅជំពាក់',mark_clean:'សម្អាតរួច',cleaned:'បានកត់ថាសម្អាតរួច។',
-paid:'បានបង់',unpaid:'មិនទាន់បង់',partial:'បង់ខ្លះ',
-st_up:'នឹងមកដល់',st_now:'កំពុងស្នាក់នៅ',st_past:'បានចេញ',st_cancel:'បានបោះបង់',st_unk:'ខ្វះព័ត៌មាន',st_blk:'បិទ',
-view:'ការកក់',save:'រក្សាទុកការផ្លាស់ប្តូរ',cancel_res:'បោះបង់ការកក់',close:'បិទ',record:'កត់ត្រាការទូទាត់',
-cancel_q:'បោះបង់ការស្នាក់នៅរបស់ {g} នៅបន្ទប់ {r} ({d})? ថ្ងៃទាំងនោះនឹងទំនេរវិញ។ ប្រវត្តិនៅតែរក្សាទុកជា បានបោះបង់។',yes_cancel:'បាទ/ចាស បោះបង់',no_keep:'ទេ រក្សាទុក',
-cancelled_ok:'បានបោះបង់ការកក់។ ប្រតិទិន អ្នកជួល និងសង្ខេបត្រូវបានធ្វើបច្ចុប្បន្នភាព។',updated_ok:'បានរក្សាទុក។ ប្រតិទិន អ្នកជួល និងសង្ខេបត្រូវបានធ្វើបច្ចុប្បន្នភាព។',
-unk_note:'ការកក់នេះមកពីតំណប្រតិទិន Airbnb ដែលមិនមានឈ្មោះភ្ញៀវ ឬតម្លៃ។ សូមវាយបញ្ចូលនៅទីនេះ។ មុននោះ វាមិនត្រូវបានរាប់ជាអ្នកជួល ឬចំណូលទេ។',
-blk_note:'ថ្ងៃទាំងនេះត្រូវបានបិទនៅលើ Airbnb (មិនមែនភ្ញៀវ)។ បើពិតជាភ្ញៀវ សូមបញ្ចូលឈ្មោះ និងតម្លៃខាងក្រោម។',
+e_conf:'បន្ទប់ {r} មានការកក់រួចហើយ ({g}, {d})។ សូមជ្រើសថ្ងៃ ឬបន្ទប់ផ្សេង។',e_lt:'បន្ទប់ {r} មានភ្ញៀវប្រចាំខែ ({g}) នៅថ្ងៃទាំងនេះ។',e_rsv:'បន្ទប់ {r} មានភ្ញៀវកក់ ({g}) ចាប់ពី {d}។',e_dup:'ការកក់នេះមានរួចហើយ។',e_off:'បន្ទប់ {r} បិទសម្រាប់ Airbnb។',
+dup_guest:'{g} ធ្លាប់ស្នាក់នៅពីមុន — ការស្នាក់នៅនេះនឹងបញ្ចូលក្នុងប្រវត្តិភ្ញៀវដដែល។',
+fin:'សង្ខេបហិរញ្ញវត្ថុ',all_rooms:'បន្ទប់ Airbnb ទាំងអស់',gross:'ចំណូលសរុប (តម្លៃកក់)',net:'ប្រាក់ទទួលសុទ្ធ (Net payout)',occ:'អត្រាស្នាក់នៅ',adr:'តម្លៃមធ្យម / យប់',
+received:'ប្រាក់ទទួលបានពិតប្រាកដខែនេះ',to_receive:'នៅសល់ត្រូវទទួល',fees:'ថ្លៃសេវា Airbnb',expenses:'ចំណាយ Airbnb (សម្អាត បោកគក់…)',
+rec_btn:'💵 កត់ត្រាប្រាក់ទទួល / ថ្លៃសេវា / ចំណាយ',
+tasks:'កិច្ចការប្រចាំថ្ងៃ',t_arr:'ភ្ញៀវនឹងមកដល់',t_dep:'ភ្ញៀវនឹងចាកចេញ',t_clean:'បន្ទប់ត្រូវសម្អាត',t_pay:'ប្រាក់មិនទាន់ទទួល',none:'មិនមានអ្វីទេ។',
+today:'ថ្ងៃនេះ',tomorrow:'ថ្ងៃស្អែក',arrives:'មកដល់',leaves:'ចាកចេញ',left:'បានចេញ',due:'នៅសល់',mark_clean:'✓ សម្អាតរួច',cleaned:'បានកត់ថាសម្អាតរួច។',
+paid:'បានទទួល',unpaid:'មិនទាន់ទទួល',partial:'ទទួលខ្លះ',
+st_booked:'កក់ទុក',st_active:'កំពុងស្នាក់នៅ',st_ended:'បានចេញ',st_cancelled:'បានបោះបង់',st_unk:'ខ្វះព័ត៌មាន',st_blk:'បិទ',
+save:'រក្សាទុក',cancel_res:'បោះបង់ការកក់',close:'បិទ',record:'💵 កត់ត្រាប្រាក់ទទួល',
+cancel_q:'បោះបង់ការស្នាក់នៅរបស់ {g} នៅបន្ទប់ {r} ({d})? ថ្ងៃទាំងនោះនឹងទំនេរវិញ។ ប្រវត្តិនៅតែរក្សាទុក ជា «បានបោះបង់»។',yes_cancel:'បាទ/ចាស បោះបង់',no_keep:'ទេ',
+cancelled_ok:'បានបោះបង់ការកក់។ ប្រតិទិន ភ្ញៀវជួល និងសង្ខេប បានធ្វើបច្ចុប្បន្នភាព។',updated_ok:'បានរក្សាទុក។ ប្រតិទិន ភ្ញៀវជួល និងសង្ខេប បានធ្វើបច្ចុប្បន្នភាព។',
+unk_note:'ការកក់នេះមកពីតំណប្រតិទិន Airbnb។ តំណនោះមិនមានឈ្មោះភ្ញៀវ ឬតម្លៃទេ — សូមវាយបញ្ចូលនៅទីនេះ។ មុននោះ វាមិនរាប់ជាភ្ញៀវ ឬចំណូលទេ។',
+blk_note:'ថ្ងៃទាំងនេះបិទនៅលើ Airbnb (មិនមែនភ្ញៀវ)។ បើពិតជាភ្ញៀវ សូមវាយឈ្មោះ និងតម្លៃខាងក្រោម។',
 src_ical:'នាំចូលពីប្រតិទិន Airbnb',src_manual:'បញ្ចូលដោយដៃ',
-money_title:'ប្រាក់សម្រាប់ការស្នាក់នៅនេះ',fee:'ថ្លៃសេវា Airbnb',paid_amt:'បានទទួល',
-discard_q:'អ្នកមានការផ្លាស់ប្តូរមិនទាន់រក្សាទុក។ បិទហើយបាត់វាឬ?',discard:'បិទ ហើយបាត់ការផ្លាស់ប្តូរ',keep_edit:'បន្តកែ',
-r_title:'កត់ត្រាការទូទាត់ ថ្លៃសេវា ឬចំណាយ',r_type:'ប្រភេទ',r_payment:'ប្រាក់ទទួលបាន',r_fee:'ថ្លៃសេវា Airbnb',r_expense:'ចំណាយ (សម្អាត បោកគក់ ជួសជុល…)',r_res:'ការកក់',r_amount:'ចំនួនទឹកប្រាក់ ($)',r_date:'កាលបរិច្ឆេទ',r_note:'កំណត់ចំណាំ',r_none:'មិនភ្ជាប់ការកក់',rec_ok:'បានកត់ត្រា។',
-m_title:'គ្រប់គ្រងបន្ទប់ Airbnb',m_intro:'ជ្រើសរើសបន្ទប់សម្រាប់ស្នាក់នៅរយៈពេលខ្លី ហើយភ្ជាប់វាទៅ listing Airbnb។',use_ab:'ប្រើសម្រាប់ Airbnb',avail:'បើកទទួលការកក់',listing:'តំណ listing Airbnb',ical:'តំណប្រតិទិន Airbnb (iCal)',ical_help:'នៅក្នុង Airbnb៖ Calendar → Availability → Connect calendars → Export calendar។ បិទភ្ជាប់តំណនៅទីនេះ។ យើងមិនសួរពាក្យសម្ងាត់ Airbnb របស់អ្នកទេ។',
-last_sync:'ធ្វើសមកាលកម្មជោគជ័យចុងក្រោយ',never:'មិនធ្លាប់',sync_now:'ធ្វើសមកាលកម្មឥឡូវ',syncing:'កំពុងធ្វើសមកាលកម្ម…',export:'តំណសម្រាប់ Airbnb នាំចូល (ចម្លងទៅ Airbnb → Import calendar)',copy:'ចម្លង',copied:'បានចម្លង',bad_ical:'នេះមិនដូចតំណប្រតិទិន Airbnb ទេ (គួរចាប់ផ្តើមដោយ https://www.airbnb.com/calendar/ical/)។',
-m_saved:'បានរក្សាទុកការកំណត់បន្ទប់។',sync_res:'បន្ទប់ {r}៖ រកឃើញការកក់ Airbnb {n} គ្មានអ្វីថ្មី (គំរូប៉ុណ្ណោះ)។',
-ten_note:'ភ្ញៀវ Airbnb ត្រូវបានបញ្ចូលនៅទីនេះដោយស្វ័យប្រវត្តិ។ ពួកគេមិនទទួលវិក្កយបត្រជួលប្រចាំខែ វិក្កយបត្រអគ្គិសនី ឬការពិន័យយឺតទេ។',
-all_t:'អ្នកជួលទាំងអស់',lt_t:'អ្នកជួលរយៈពេលវែង',ab_t:'អ្នកជួល Airbnb',type:'ប្រភេទ',rate:'តម្លៃ',start:'ថ្ងៃចូល / ចាប់ផ្តើម',end:'ថ្ងៃចេញ / បញ្ចប់',pay:'ការទូទាត់',status:'ស្ថានភាព',name:'ឈ្មោះ',per_month:'/ ខែ',total_s:'សរុប',stays:'ដង',longterm:'រយៈពេលវែង',
-rooms_note:'ស្ថានភាពថ្ងៃនេះ។ ការកក់ Airbnb នាពេលអនាគតមិនធ្វើឲ្យបន្ទប់ទំនេរមើលទៅដូចជាមានអ្នកនៅថ្ងៃនេះទេ។',vacant:'ទំនេរថ្ងៃនេះ',lt_occ:'អ្នកជួលរយៈពេលវែង',ab_tonight:'ភ្ញៀវ Airbnb យប់នេះ',next_guest:'ភ្ញៀវ Airbnb បន្ទាប់',ab_room:'បន្ទប់ Airbnb',
-d_note:'ផ្នែកផ្សេងទៀតនៃផ្ទាំងគ្រប់គ្រងនៅដដែល។',d_total:'បន្ទប់សរុប',d_occ:'មានអ្នកនៅថ្ងៃនេះ',d_vac:'ទំនេរថ្ងៃនេះ',d_ab:'ភ្ញៀវ Airbnb យប់នេះ',
-inv_note:'វិក្កយបត្រប្រចាំខែសម្រាប់តែអ្នកជួលរយៈពេលវែង។ ភ្ញៀវ Airbnb ត្រូវបានរំលងដោយស្វ័យប្រវត្តិ។',inv_month:'វិក្កយបត្រខែនេះ',amount:'ចំនួន',
-pay_note:'ប្រាក់ជួលរយៈពេលវែង និងប្រាក់ Airbnb រាប់តែម្តង។',date:'កាលបរិច្ឆេទ',from:'ពី',
-rep_title:'របាយការណ៍ហិរញ្ញវត្ថុ',rep_lt:'ប្រាក់ជួលរយៈពេលវែងបានទទួល',rep_ab:'ប្រាក់ Airbnb បានទទួល',rep_exp:'ចំណាយ Airbnb',rep_tot:'សរុបបានទទួល',rep_note:'ចំណូល Airbnb រាប់តែម្តង ពីប្រាក់ដែលទទួលបានពិតប្រាកដ មិនមែនពីតម្លៃការកក់ទេ។ ការគណនារយៈពេលវែងនៅដដែល។',
-set_note:'ទំព័រការកំណត់ដដែល មិនផ្លាស់ប្តូរក្នុងគំរូនេះ។',ex:'ឧទាហរណ៍'
+money_title:'ប្រាក់សម្រាប់ការស្នាក់នៅនេះ',booking_val:'តម្លៃកក់សរុប',fee:'ថ្លៃសេវា Airbnb',paid_amt:'បានទទួល',
+discard_q:'មានការផ្លាស់ប្តូរមិនទាន់រក្សាទុក។ បិទហើយបាត់វាឬ?',discard:'បិទ ហើយបាត់',keep_edit:'បន្តកែ',
+r_title:'កត់ត្រាប្រាក់ទទួល ថ្លៃសេវា ឬចំណាយ',r_type:'ប្រភេទ',r_payment:'💵 ប្រាក់ទទួលពី Airbnb (payout)',r_fee:'🏷 ថ្លៃសេវា Airbnb',r_expense:'🧹 ចំណាយ (សម្អាត បោកគក់ ជួសជុល…)',r_res:'ការកក់',r_amount:'ចំនួនទឹកប្រាក់ ($)',r_date:'កាលបរិច្ឆេទ',r_note:'កំណត់ចំណាំ',r_none:'— មិនភ្ជាប់ការកក់ —',rec_ok:'បានកត់ត្រា។',e_amt:'សូមបញ្ចូលចំនួនទឹកប្រាក់។',e_pick:'សូមជ្រើសការកក់។',
+m_title:'គ្រប់គ្រងបន្ទប់ Airbnb',m_intro:'ជ្រើសបន្ទប់សម្រាប់ស្នាក់នៅរយៈពេលខ្លី ហើយភ្ជាប់វាទៅ listing Airbnb។',use_ab:'ប្រើសម្រាប់ Airbnb',avail:'បើកទទួលការកក់',listing:'តំណ listing Airbnb',ical:'តំណប្រតិទិន Airbnb (iCal)',
+ical_help:'នៅក្នុង Airbnb៖ Calendar → Availability → Connect calendars → Export calendar → ចម្លងតំណមកបិទភ្ជាប់នៅទីនេះ។ យើងមិនសួរពាក្យសម្ងាត់ Airbnb ទេ។',
+last_sync:'ធ្វើសមកាលកម្មជោគជ័យចុងក្រោយ',sync_st:'ស្ថានភាព',sync_ok:'✓ ធម្មតា',sync_no:'មិនទាន់ភ្ជាប់',never:'មិនទាន់',sync_now:'🔄 ធ្វើសមកាលកម្មឥឡូវ',syncing:'កំពុងធ្វើ…',export:'តំណឲ្យ Airbnb នាំចូល (Airbnb → Import calendar)',copy:'ចម្លង',copied:'បានចម្លង',
+bad_ical:'នេះមិនដូចតំណប្រតិទិន Airbnb ទេ (គួរចាប់ផ្តើមដោយ https://www.airbnb.com/calendar/ical/)។',m_saved:'បានរក្សាទុកការកំណត់បន្ទប់។',
+sync_res:'បន្ទប់ {r}៖ រកឃើញការកក់ Airbnb {n} — គ្មានអ្វីថ្មី (គំរូ — ការធ្វើសមកាលកម្មពិតដំណើរការលើ server រៀងរាល់ ៣០ នាទី)។',lt_busy:'មានភ្ញៀវប្រចាំខែ',
+g_title:'ភ្ញៀវជួល',g_sub:'ភ្ញៀវកំពុងស្នាក់នៅ រៀបតាមលេខបន្ទប់ · Airbnb = ភ្ញៀវស្នាក់នៅរយៈពេលខ្លី',g_all:'ទាំងអស់',g_now:'កំពុងស្នាក់នៅ',g_mon:'រយៈពេលវែង (ប្រចាំខែ)',g_day:'ប្រចាំថ្ងៃ',g_ab:'🏠 Airbnb',g_old:'🕘 ភ្ញៀវចាស់',
+g_room:'បន្ទប់',g_loc:'ទីតាំង',g_guest:'ភ្ញៀវ',g_dates:'ថ្ងៃចូល → ថ្ងៃចេញ',g_rate:'តម្លៃ',g_pay:'ការទូទាត់',g_st:'ស្ថានភាព',per_month:'/ខែ',total_s:'សរុប',stays:'ដង',
+g_note:'ភ្ញៀវ Airbnb ចូលទីនេះដោយស្វ័យប្រវត្តិ ពេលចុច «បន្ថែមការកក់»។ ពួកគេមិនទទួលវិក្កយបត្រជួលប្រចាំខែ ថ្លៃអគ្គិសនី/ទឹក ឬថ្លៃបង់ហួសកាលកំណត់ទេ។ ប្រវត្តិនៅតែរក្សាទុក ក្រោយចេញ។',
+r_title2:'បន្ទប់',r_note2:'ស្ថានភាពថ្ងៃនេះ · ការកក់ Airbnb ថ្ងៃក្រោយ មិនធ្វើឲ្យបន្ទប់ទំនេរ ក្លាយជា «កំពុងជួល» ថ្ងៃនេះទេ',next_g:'Airbnb បន្ទាប់',
+RS_occ:'កំពុងជួល',RS_free:'ទំនេរ',RS_resv:'ភ្ញៀវកក់',RS_end:'ជិតផុតកិច្ចសន្យា',RS_exp:'ផុតកិច្ចសន្យា',RS_off:'បិទមិនជួល',
+ph:'ទំព័រនេះមិនផ្លាស់ប្តូរទេ — មានដូចកំណែបច្ចុប្បន្ននៅលើ dnethmanagement.com។',rep_note:'ចំណូល Airbnb ចូលរបាយការណ៍ហិរញ្ញវត្ថុ តាមប្រាក់ទទួលបានពិតប្រាកដ (payout) តែមួយដង — មិនរាប់ពីរដង។'
+},en:{
+pv:'👁 Preview with made-up data. Nothing here touches dnethmanagement.com.',pv_fail:'Test a failed save',pv_reset:'Reset',
+brand_s:'Rental room management',sloc:'Location',all_loc:'Dneth Apartment — all locations',g1:'Management',g2:'Reports',g3:'Setup',
+nav_home:'Dashboard',nav_due:'Payment due',nav_fpcs:'FPCS · Visa',nav_guests:'Tenants',nav_airbnb:'Airbnb',nav_billing:'Invoices',nav_payments:'Payments',nav_expenses:'Expenses',nav_reports:'Financial Reports',nav_build:'Construction',nav_locations:'Locations',nav_rooms:'Rooms',nav_setup:'Settings',new:'new',
+ab_sub:'Airbnb and short-stay guests: calendar, bookings and income',manage:'Manage Airbnb Rooms',
+k_rooms:'Active Airbnb Rooms',k_in:"Today's Arrivals",k_out:"Today's Departures",k_rev:"This Month's Revenue",
+cal:'Reservation Calendar',prev:'Previous month',next:'Next month',room:'Room',
+lg_res:'Airbnb guest',lg_unk:'From Airbnb calendar, name/price missing',lg_blk:'Blocked on Airbnb',lg_lt:'Monthly tenant',lg_rsv:'Reservation',lg_free:'Available',lg_today:'Today',
+cal_hint:'Tap a bar to view, edit or cancel · tap an empty day to start a booking · a new guest can arrive the day the last one leaves',no_rooms:'No Airbnb rooms in this location yet. Use Manage Airbnb Rooms.',
+add:'Add Airbnb Tenant',sel_room:'Select Room',choose:'— Choose a room —',guest:'Guest Name',total:'Total Rate ($)',total_hint:'Total price for the whole stay',cin:'Check-in Date',cout:'Check-out Date',add_btn:'Add Listing',
+night:'night',nights:'nights',per_night:'per night',not_ab:'not an Airbnb room',
+saving:'Saving…',saving_all:'Saving the booking, the tenant and the money record together…',
+saved:'✓ Saved. {g} is in the calendar, in Tenants (marked Airbnb) and in the financial summary.',
+fail:'Could not save because the connection failed. Nothing was changed. Your information is still in the form, so press the button again.',
+restored:'We kept information you had not saved yet. It is back in the form.',
+e_room:'Please choose a room.',e_guest:"Please type the guest's name.",e_total:'Please enter the total price.',e_dates:'Please choose check-in and check-out dates.',e_order:'Check-out must be after check-in.',
+e_conf:'Room {r} is already booked ({g}, {d}). Pick other dates or another room.',e_lt:'Room {r} has a monthly tenant ({g}) on these dates.',e_rsv:'Room {r} has a reservation ({g}) from {d}.',e_dup:'This booking already exists.',e_off:'Room {r} is switched off for Airbnb.',
+dup_guest:'{g} has stayed before. This stay is added to the same guest history.',
+fin:'Financial Summary',all_rooms:'All Airbnb rooms',gross:'Gross Revenue (booking value)',net:'Net Payout',occ:'Occupancy Rate',adr:'Average Nightly Rate',
+received:'Money actually received this month',to_receive:'Still to receive',fees:'Airbnb fees',expenses:'Airbnb expenses (cleaning, laundry…)',
+rec_btn:'💵 Record payout, fee or expense',
+tasks:'Daily Tasks',t_arr:'Upcoming arrivals',t_dep:'Upcoming departures',t_clean:'Rooms requiring cleaning',t_pay:'Outstanding payments',none:'Nothing here right now.',
+today:'Today',tomorrow:'Tomorrow',arrives:'Arrives',leaves:'Leaves',left:'Left',due:'Still due',mark_clean:'✓ Cleaned',cleaned:'Marked as cleaned.',
+paid:'Received',unpaid:'Not received',partial:'Part received',
+st_booked:'Booked',st_active:'Staying',st_ended:'Checked out',st_cancelled:'Cancelled',st_unk:'Details missing',st_blk:'Blocked',
+save:'Save',cancel_res:'Cancel reservation',close:'Close',record:'💵 Record payout',
+cancel_q:"Cancel {g}'s stay in room {r} ({d})? The dates become free again. The stay stays in history as Cancelled.",yes_cancel:'Yes, cancel it',no_keep:'No',
+cancelled_ok:'Reservation cancelled. Calendar, Tenants and the summary are updated.',updated_ok:'Saved. Calendar, Tenants and the summary are updated.',
+unk_note:"This booking came from the Airbnb calendar link, which has no guest name or price. Type them here. Until then it is not counted as a tenant or as income.",
+blk_note:'These dates are blocked on Airbnb (not a guest). If it is really a guest, type the name and price below.',
+src_ical:'Imported from Airbnb calendar',src_manual:'Added by hand',
+money_title:'Money for this stay',booking_val:'Booking value',fee:'Airbnb fee',paid_amt:'Received',
+discard_q:'You have unsaved changes. Close and lose them?',discard:'Close and lose',keep_edit:'Keep editing',
+r_title:'Record payout, fee or expense',r_type:'Type',r_payment:'💵 Payout received from Airbnb',r_fee:'🏷 Airbnb fee',r_expense:'🧹 Expense (cleaning, laundry, repair…)',r_res:'Reservation',r_amount:'Amount ($)',r_date:'Date',r_note:'Note',r_none:'— Not linked to a booking —',rec_ok:'Recorded.',e_amt:'Please enter an amount.',e_pick:'Please choose the reservation.',
+m_title:'Manage Airbnb Rooms',m_intro:'Choose rooms for short stays and connect each one to its Airbnb listing.',use_ab:'Use for Airbnb',avail:'Open for bookings',listing:'Airbnb listing link',ical:'Airbnb calendar link (iCal)',
+ical_help:'In Airbnb: Calendar → Availability → Connect calendars → Export calendar, then paste the link here. We never ask for your Airbnb password.',
+last_sync:'Last successful sync',sync_st:'Status',sync_ok:'✓ OK',sync_no:'Not connected',never:'Never',sync_now:'🔄 Sync now',syncing:'Syncing…',export:'Link for Airbnb to import (Airbnb → Import calendar)',copy:'Copy',copied:'Copied',
+bad_ical:'This does not look like an Airbnb calendar link (it should start with https://www.airbnb.com/calendar/ical/).',m_saved:'Room settings saved.',
+sync_res:'Room {r}: {n} Airbnb booking(s) found, nothing new (preview; the real sync runs on the server every 30 minutes).',lt_busy:'has a monthly tenant',
+g_title:'Tenants',g_sub:'Guests by room number · Airbnb = short-stay guests',g_all:'All Tenants',g_now:'Staying now',g_mon:'Long-Term (monthly)',g_day:'Daily',g_ab:'🏠 Airbnb',g_old:'🕘 Past guests',
+g_room:'Room',g_loc:'Location',g_guest:'Guest',g_dates:'Arrival → Departure',g_rate:'Rate',g_pay:'Payment',g_st:'Status',per_month:'/month',total_s:'total',stays:'stays',
+g_note:'Airbnb guests are added here automatically by Add Listing. They never get monthly rent invoices, electricity/water bills or late fees. Their history stays after checkout.',
+r_title2:'Rooms',r_note2:"Today's status · a future Airbnb booking does not make a vacant room look rented today",next_g:'Next Airbnb',
+RS_occ:'Rented',RS_free:'Vacant',RS_resv:'Reserved',RS_end:'Ending soon',RS_exp:'Contract ended',RS_off:'Closed',
+ph:'This page is unchanged; it stays as it is on dnethmanagement.com.',rep_note:'Airbnb income enters the financial reports once, from payouts actually received, so nothing is counted twice.'
 }};
-const MON={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],km:['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ']};
-const MONF={en:['January','February','March','April','May','June','July','August','September','October','November','December'],km:MON.km};
-const WD={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],km:['អា','ច','អ','ព','ព្រ','សុ','ស']};
-let lang=store.get('dneth_lang')||'en';
-const t=(k,v)=>{let s=(T[lang][k]??T.en[k]??k);if(v)for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s};
+const MON={km:['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'],en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']};
+const MONF={km:MON.km,en:['January','February','March','April','May','June','July','August','September','October','November','December']};
+const WD={km:['អា','ច','អ','ព','ព្រ','សុ','ស'],en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']};
+let lang=store.get('dneth_ab_lang')||'km';
+const t=(k,v)=>{let s=(T[lang][k]??T.km[k]??k);if(v)for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s};
 const fd=s=>{const d=fromISO(s);return `${d.getDate()} ${MON[lang][d.getMonth()]}`};
-const range=(a,b)=>{const A=fromISO(a),B=fromISO(b);return A.getMonth()===B.getMonth()&&A.getFullYear()===B.getFullYear()?`${A.getDate()}–${B.getDate()}`:`${A.getDate()} ${MON[lang][A.getMonth()]}–${B.getDate()} ${MON[lang][B.getMonth()]}`};
+const range=(a,b)=>{const A=fromISO(a),B=fromISO(b);return A.getMonth()===B.getMonth()&&A.getFullYear()===B.getFullYear()?`${A.getDate()}–${B.getDate()}`:A.getFullYear()===B.getFullYear()?`${A.getDate()} ${MON[lang][A.getMonth()]}–${B.getDate()} ${MON[lang][B.getMonth()]}`:`${fdate(a)}–${fdate(b)}`};
 const rel=s=>s===TODAY?t('today'):s===addDays(TODAY,1)?t('tomorrow'):fd(s);
-const ICON={dashboard:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',rooms:'<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/>',tenants:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.4.2 4.2 1.8 4.8 4.5"/>',airbnb:'<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8 17v-3l4-2.5 4 2.5v3"/>',invoices:'<path d="M6 2h9l4 4v16H6z"/><path d="M9 11h7M9 15h7M9 7h3"/>',payments:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',left:'<path d="M15 18l-6-6 6-6"/>',right:'<path d="M9 18l6-6-6-6"/>',in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',clean:'<path d="M14 3l7 7M5 21l7-7M12 14l-2-2 5-5 2 2zM3 17l4 4"/>',money:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v12"/>'};
-const ic=(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24">${ICON[n]}</svg>`;
-const NAV=['dashboard','rooms','tenants','airbnb','invoices','payments','reports','settings'];
 
-/* ---------- fictional data ---------- */
+const P={home:'<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',due:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',fpcs:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/>',guests:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',airbnb:'<path d="M2 11 12 4l10 7"/><path d="M4.5 9.5V20h15V9.5"/><path d="M8 20v-5.5h8V20"/><path d="M12 14.5V20"/>',billing:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',payments:'<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/>',expenses:'<path d="M12 3v13M6 10l6 6 6-6M4 21h16"/>',reports:'<path d="M4 20V11M10 20V4M16 20v-7M2 20h20"/>',build:'<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6M2 10l10-7 10 7"/>',locations:'<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',rooms:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/>',setup:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',left:'<path d="M15 18l-6-6 6-6"/>',right:'<path d="M9 18l6-6-6-6"/>',in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',clean:'<path d="M14 3l7 7M5 21l7-7M12 14l-2-2 5-5 2 2zM3 17l4 4"/>',money:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v12"/>'};
+const ic=(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const NAV=[['g1',['home','due','fpcs','guests','airbnb','billing','payments','expenses']],['g2',['reports','build']],['g3',['locations','rooms','setup']]];
+const ROUTES=NAV.flatMap(g=>g[1]);
+
+/* ---------- made-up data, shaped like the live app's collections (rooms, stays, payments, expenses) ---------- */
 function seed(){
  const o=n=>addDays(TODAY,n);
- const rooms=[['101','A',1,1],['102','A',1,1],['103','A',0,0],['201','A',1,1],['202','A',1,1],['203','A',0,0],['301','B',1,1],['302','B',1,0]].map(([no,loc,ab,en],i)=>({id:i+1,no,loc,airbnb:!!ab,enabled:!!en,listing:ab?`https://www.airbnb.com/rooms/10000${no}`:'',ical:no==='301'?'https://www.airbnb.com/calendar/ical/10000301.ics?s=EXAMPLE':'',lastSync:no==='301'?new Date(Date.now()-22*6e4).toISOString():null,token:'ex'+no+'k7f3q'}));
- const guests=[],res=[],ledger=[];let gid=0,rid=0,lid=0;
- const G=n=>{let g=guests.find(x=>x.name===n);if(!g){g={id:'G'+(++gid),name:n};guests.push(g)}return g.id};
- const L=(resId,roomId,kind,amount,date,note='')=>ledger.push({id:'P'+(++lid),resId,roomId,kind,amount,date,note});
- const add=(room,name,i,j,total,pay,extra={})=>{const r={id:'R'+(++rid),roomId:room,guestId:name?G(name):null,in:o(i),out:o(j),total,status:'confirmed',source:'manual',cleaned:j<-1,...extra};res.push(r);
-  if(total&&pay!=='none'){const fee=r2(total*.03);L(r.id,room,'fee',fee,o(i));if(pay==='paid')L(r.id,room,'payment',r2(total-fee),o(Math.min(i+1,0)),'Airbnb payout');if(pay==='part')L(r.id,room,'payment',100,o(Math.min(i+1,0)),'Airbnb payout')}return r};
- add(1,'James',-1,0,45,'paid');add(1,'Sophie',0,3,150,'none');add(1,'Lina',6,9,165,'none');
- add(2,'Ben',-40,-35,250,'paid');add(2,'David',-3,1,160,'paid');add(2,'Kenji',1,4,135,'none');
- add(4,'Anna',-20,-15,240,'paid');add(4,'Mark',-2,2,180,'part');add(4,'Chen Wei',12,40,900,'none');
- add(5,'Tom',10,14,200,'none');
- add(7,'Maya',-9,-6,150,'paid',{source:'ical',uid:'HMEX1@airbnb.com'});
- add(7,null,3,6,0,'none',{status:'unidentified',source:'ical',uid:'HMEX2@airbnb.com'});
- add(7,null,15,18,0,'none',{status:'blocked',source:'ical',uid:'BLK1@airbnb.com'});
- L(null,1,'expense',25,o(-5),'Cleaning supplies');L(null,4,'expense',18,o(-2),'Laundry');
- const longTerm=[{id:'L1',name:'Sokha Chan',roomId:3,rent:350,start:'2025-06-01',end:null},{id:'L2',name:'Dara Kim',roomId:5,rent:320,start:'2025-01-01',end:o(9)}];
- return {v:1,rooms,guests,res,ledger,longTerm,locations:[{id:'A',name:'Dneth Apartment A'},{id:'B',name:'Dneth Apartment B'}]};
+ const locations={'loc-001':{id:'loc-001',name:'Dneth Heng Ly'},'loc-002':{id:'loc-002',name:'Dneth Toul Tom Pong'},'loc-003':{id:'loc-003',name:'Dneth Royal'}};
+ const rooms={};const R=(id,no,locId,kind,ab,extra={})=>rooms[id]={id,no,floor:+no[0]||0,locId,kind,dailyRate:35,monthlyRate:280,blocked:false,resv:null,ab:ab?{on:true,open:ab!=='off',listing:'https://www.airbnb.com/rooms/100'+no,ical:'',token:'ex'+no+'f3a9c1',lastSync:null,ev:[]}:null,...extra};
+ R('r101','101','loc-003','daily',1);R('r102','102','loc-003','daily',1);R('r103','103','loc-003','monthly',0);R('r201','201','loc-003','daily',1);R('r202','202','loc-003','monthly',1);R('r203','203','loc-003','monthly',0,{resv:{name:'Sok Dara',from:o(6),kind:'monthly'}});
+ R('r301','301','loc-001','daily',1);R('r302','302','loc-001','daily','off');R('r303','303','loc-001','monthly',0);R('r401','401','loc-002','monthly',0);
+ rooms.r301.ab.ical='https://www.airbnb.com/calendar/ical/100301.ics?s=EXAMPLE';rooms.r301.ab.lastSync=new Date(Date.now()-22*6e4).toISOString();
+ rooms.r301.ab.ev=[{uid:'HMEX2@airbnb.com',from:o(3),to:o(6),blk:0},{uid:'BLK1@airbnb.com',from:o(15),to:o(18),blk:1}];
+ const stays={},payments={},expenses={};
+ const LT=(id,roomId,name,rate,checkIn,planEnd)=>stays[id]={id,roomId,name,kind:'monthly',rate,checkIn,billStart:checkIn,planEnd,status:'active'};
+ LT('s-lt1','r103','Chan Sokha',350,'2025-06-01','');LT('s-lt2','r202','Kim Dara',320,'2025-01-01',o(9));LT('s-lt3','r303','Meas Vannak',300,'2026-02-10','2027-02-10');LT('s-lt4','r401','Heng Lina',280,'2026-05-01','');
+ const AB=(id,roomId,name,i,j,total,pay,extra={})=>{const s={id,roomId,name,kind:'daily',src:'airbnb',checkIn:o(i),checkOut:o(j),billStart:o(i),abTotal:total,abFee:pay==='none'?0:r2(total*.03),rate:r2(total/(j-i)),status:'booked',cleaned:j<-1,...extra};stays[id]=s;
+  if(pay==='paid'||pay==='part'){const pid='p-'+id;payments[pid]={id:pid,stayId:id,roomId,date:o(Math.min(i+1,0)),amount:pay==='paid'?r2(total-s.abFee):100,method:'Airbnb',note:'Airbnb payout'}}};
+ AB('s-a1','r101','James',-1,0,45,'paid');AB('s-a2','r101','Sophie',0,3,150,'none');AB('s-a3','r101','Lina',6,9,165,'none');
+ AB('s-a4','r102','Ben',-40,-35,250,'paid');AB('s-a5','r102','David',-3,1,160,'paid');AB('s-a6','r102','Kenji',1,4,135,'none');
+ AB('s-a7','r201','Anna',-20,-15,240,'paid');AB('s-a8','r201','Mark',-2,2,180,'part');AB('s-a9','r201','Chen Wei',12,40,900,'none');
+ AB('s-a10','r202','Tom',10,14,200,'none');AB('s-a11','r301','Maya',-9,-6,150,'paid',{icalUid:'HMEX1@airbnb.com'});
+ expenses.e1={id:'e1',date:o(-5),category:'Airbnb — សម្អាត',amount:25,method:'សាច់ប្រាក់',note:'Cleaning supplies',locId:'loc-003',roomId:'r101'};
+ expenses.e2={id:'e2',date:o(-2),category:'Airbnb — បោកគក់',amount:18,method:'សាច់ប្រាក់',note:'Laundry',locId:'loc-003',roomId:'r201'};
+ return {v:2,locations,rooms,stays,payments,expenses};
 }
-let S=store.get('dneth_ab_state')||seed();
-const persist=()=>store.set('dneth_ab_state',S);
-let failMode=false;
-const room=id=>S.rooms.find(r=>r.id==id);
-const guestName=r=>r.guestId?(S.guests.find(g=>g.id===r.guestId)||{}).name:null;
-const locName=id=>(S.locations.find(l=>l.id===id)||{}).name||'';
-const live=r=>r.status!=='cancelled';
-function payInfo(r){const L=S.ledger.filter(l=>l.resId===r.id);const fee=L.filter(l=>l.kind==='fee').reduce((a,l)=>a+l.amount,0);const got=L.filter(l=>l.kind==='payment').reduce((a,l)=>a+l.amount,0);const exp=Math.max(0,r.total-fee);const due=r2(Math.max(0,exp-got));return{fee,got,due,st:got<=0&&exp>0?'unpaid':due<.005?'paid':'partial'}}
-function stayStatus(r){if(r.status==='cancelled')return'st_cancel';if(r.status==='unidentified')return'st_unk';if(r.status==='blocked')return'st_blk';return r.out<=TODAY?'st_past':r.in<=TODAY?'st_now':'st_up'}
+let S=store.get('dneth_ab_state2');if(!S||S.v!==2)S=seed();
+const persist=()=>store.set('dneth_ab_state2',S);
+let failMode=false,curLoc=store.get('dneth_ab_loc')||'loc-003';
+const L=c=>Object.values(S[c]);
+const room=id=>S.rooms[id];
+const isAB=s=>s.src==='airbnb';
+const abStatus=s=>s.status==='cancelled'?'cancelled':s.checkOut<=TODAY?'ended':s.checkIn<=TODAY?'active':'booked';
+const live=s=>s.status!=='cancelled';
+const byNo=(a,b)=>a.no.localeCompare(b.no,undefined,{numeric:true});
+const locRooms=()=>L('rooms').filter(r=>curLoc==='all'||r.locId===curLoc).sort(byNo);
+const abRooms=()=>locRooms().filter(r=>r.ab&&r.ab.on);
+const locName=id=>(S.locations[id]||{}).name||'';
+const ltEnd=s=>s.planEnd&&s.planEnd>=TODAY?s.planEnd:'9999-12-31';
+const linkedEv=(e,ignore)=>L('stays').some(s=>s.icalUid===e.uid&&s.id!==ignore&&live(s));
+function payInfo(s){const got=r2(L('payments').filter(p=>p.stayId===s.id).reduce((a,p)=>a+p.amount,0));const exp=r2(Math.max(0,(s.abTotal||0)-(s.abFee||0)));const due=r2(Math.max(0,exp-got));return{fee:s.abFee||0,got,due,st:got<=0&&exp>0?'unpaid':due<.005?'paid':'partial'}}
+/* same-day turnover: two stays clash only if newIn < oldOut AND oldIn < newOut */
 function conflict(roomId,a,b,ignore){
- const x=S.res.find(r=>r.roomId==roomId&&r.id!==ignore&&live(r)&&overlaps(a,b,r.in,r.out));
- if(x)return t('e_conf',{r:room(roomId).no,g:guestName(x)||t(x.status==='blocked'?'lg_blk':'lg_unk'),d:range(x.in,x.out)});
- const l=S.longTerm.find(l=>l.roomId==roomId&&overlaps(a,b,l.start,l.end||'9999-12-31'));
- if(l)return t('e_lt',{r:room(roomId).no,g:l.name});return null}
+ const rm=room(roomId);
+ for(const s of L('stays')){if(s.roomId!==roomId||s.id===ignore||!live(s))continue;
+  if(isAB(s)){if(overlaps(a,b,s.checkIn,s.checkOut))return t('e_conf',{r:rm.no,g:s.name,d:range(s.checkIn,s.checkOut)})}
+  else if(s.status==='active'&&s.kind==='monthly'){if(overlaps(a,b,s.checkIn,ltEnd(s)))return t('e_lt',{r:rm.no,g:s.name})}
+  else if(s.status==='active'&&overlaps(a,b,s.checkIn,s.checkOut||'9999-12-31'))return t('e_conf',{r:rm.no,g:s.name,d:range(s.checkIn,s.checkOut)})}
+ for(const e of (rm.ab&&rm.ab.ev)||[])if(!e.gone&&!linkedEv(e,ignore)&&overlaps(a,b,e.from,e.to))return t('e_conf',{r:rm.no,g:t(e.blk?'lg_blk':'lg_unk'),d:range(e.from,e.to)});
+ if(rm.resv&&rm.resv.name&&(!rm.resv.from||rm.resv.from<b))return t('e_rsv',{r:rm.no,g:rm.resv.name,d:fdate(rm.resv.from)});
+ return null}
 function fakeServer(){return new Promise((ok,no)=>setTimeout(()=>failMode||navigator.onLine===false?no(new Error('net')):ok(),900))}
 function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,4200)}
 
 /* ---------- shell ---------- */
-let route=(location.hash||'').slice(1);if(!NAV.includes(route))route='airbnb';
+let route=(location.hash||'').slice(1);if(!ROUTES.includes(route))route='airbnb';
 function shell(){
- document.body.classList.toggle('km',lang==='km');document.documentElement.lang=lang;
- $('#pv').innerHTML=`<span><b>${esc(t('pv'))}</b></span><label><input type="checkbox" id="pvfail" ${failMode?'checked':''}> ${esc(t('pv_fail'))}</label><button id="pvreset">${esc(t('pv_reset'))}</button>`;
- $('#side').innerHTML=NAV.map(n=>`<a href="#${n}" class="${n===route?'on':''}" data-testid="nav-${n}">${ic(n)}<span>${esc(t('nav_'+n))}</span></a>`).join('');
- $$('#lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===lang));
+ document.documentElement.lang=lang;
+ $('#pv').innerHTML=`<span><b>${esc(t('pv'))}</b></span><label><input type="checkbox" id="pvfail" ${failMode?'checked':''}> ${esc(t('pv_fail'))}</label><button id="pvreset">${esc(t('pv_reset'))}</button><span class="lg" id="lang"><button data-l="km" class="${lang==='km'?'on':''}">ខ្មែរ</button><button data-l="en" class="${lang==='en'?'on':''}">EN</button></span>`;
+ $('#side').innerHTML=`<div class="sbrand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#b3412a"/><path d="M9 19 20 9l11 10v13H9z" fill="#fff"/><rect x="16.5" y="23" width="7" height="9" rx="1.5" fill="#b3412a"/></svg><div><b>Dneth Apartment</b><span>${esc(t('brand_s'))}</span></div></div>
+ <label class="sloc"><span>${esc(t('sloc'))}</span><select id="locsel"><option value="all">${esc(t('all_loc'))}</option>${L('locations').map(l=>`<option value="${l.id}" ${curLoc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+ <nav>${NAV.map(([g,items])=>`<p class="ng">${esc(t(g))}</p>`+items.map(n=>`<a href="#${n}" class="${n===route?'on':''}" data-testid="nav-${n}"><svg viewBox="0 0 24 24">${P[n]}</svg>${esc(t('nav_'+n))}${n==='airbnb'?`<i class="new">${esc(t('new'))}</i>`:''}</a>`).join('')).join('')}</nav>`;
+ if(curLoc==='all')$('#locsel').value='all';
+ $('#tbt').innerHTML=`${esc(t('nav_'+route))}<small>${esc(curLoc==='all'?t('all_loc'):locName(curLoc))} · ${esc(fdate(TODAY))}</small>`;
 }
-function go(r){if(r===route)return;if(dirty()&&route==='airbnb'){saveDraft()}route=r;closeNav();render()}
-function render(){shell();const v=VIEWS[route]||VIEWS.airbnb;$('#main').innerHTML=v();(AFTER[route]||(()=>{}))();window.scrollTo(0,0)}
-const openNav=()=>{$('#side').classList.add('open');$('#scrim').classList.add('open')};
-const closeNav=()=>{$('#side').classList.remove('open');$('#scrim').classList.remove('open')};
+function render(){shell();$('#main').innerHTML=(VIEWS[route]||VIEWS.ph)();(AFTER[route]||(()=>{}))();}
+function go(r){if(r===route)return;route=r;document.body.classList.remove('navopen');render();window.scrollTo(0,0)}
 
 /* ---------- Airbnb page ---------- */
-let cm=(()=>{const d=fromISO(TODAY);return{y:d.getFullYear(),m:d.getMonth()}})();
-let fm={y:cm.y,m:cm.m,loc:'',room:''};
+const thisMonth=()=>{const d=fromISO(TODAY);return{y:d.getFullYear(),m:d.getMonth()}};
+let cm=thisMonth(),fm={...thisMonth(),room:''};
 let form=store.get('dneth_ab_draft')||{roomId:'',guest:'',total:'',in:'',out:''};
-let restoredDraft=Object.values(form).some(v=>v);
-let formMsg=restoredDraft?['warn',t('restored')]:null;
+let formMsg=Object.values(form).some(v=>v)?['warn',t('restored')]:null;
 let openTask=null,saving=false;
 const dirty=()=>Object.values(form).some(v=>String(v).trim());
 const saveDraft=()=>dirty()?store.set('dneth_ab_draft',form):store.del('dneth_ab_draft');
-const abRooms=()=>S.rooms.filter(r=>r.airbnb);
+const abStays=()=>{const ids=new Set(abRooms().map(r=>r.id));return L('stays').filter(s=>isAB(s)&&ids.has(s.roomId))};
+const openEv=()=>abRooms().flatMap(r=>(r.ab.ev||[]).filter(e=>!e.blk&&!e.gone&&!linkedEv(e)).map(e=>({e,r})));
 
 function kpiHTML(){
- const act=S.rooms.filter(r=>r.airbnb&&r.enabled).length;
- const ins=S.res.filter(r=>live(r)&&r.status!=='blocked'&&r.in===TODAY).length;
- const outs=S.res.filter(r=>live(r)&&r.status!=='blocked'&&r.out===TODAY).length;
- const td=fromISO(TODAY);const f=finance(td.getFullYear(),td.getMonth(),'','');
- return [['k_rooms',act],['k_in',ins],['k_out',outs],['k_rev',money(f.gross)]].map(([k,v])=>`<div class="kpi"><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('')}
+ const ss=abStays().filter(live),f=finance(thisMonth().y,thisMonth().m,''),ev=openEv();
+ return [['k_rooms',abRooms().filter(r=>r.ab.open&&!r.blocked).length],['k_in',ss.filter(s=>s.checkIn===TODAY).length+ev.filter(x=>x.e.from===TODAY).length],['k_out',ss.filter(s=>s.checkOut===TODAY).length+ev.filter(x=>x.e.to===TODAY).length],['k_rev',usd(f.gross)]].map(([k,v])=>`<div class="kpi"><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('')}
 
 function calHTML(){
- const mdays=new Date(cm.y,cm.m+1,0).getDate(),days=mdays+14;const first=`${cm.y}-${pad(cm.m+1)}-01`;const nextFirst=addDays(first,days);
+ const md=new Date(cm.y,cm.m+1,0).getDate(),days=md+14,first=`${cm.y}-${pad(cm.m+1)}-01`,end=addDays(first,days);
  const rooms=abRooms();if(!rooms.length)return`<div class="cal-empty">${esc(t('no_rooms'))}</div>`;
- const dIdx=s=>diff(first,s);
- const cells=Array.from({length:days},(_,i)=>{const s=addDays(first,i),d=fromISO(s);return{s,we:d.getDay()===0||d.getDay()===6,td:s===TODAY,wd:i===mdays?MON[lang][d.getMonth()]:WD[lang][d.getDay()],n:d.getDate(),ms:i===mdays}});
- const head=`<div class="crow chead"><div class="croom">${esc(t('room'))}</div><div class="track" style="height:52px">${cells.map(c=>`<div class="cell ${c.we?'we':''} ${c.td?'td':''} ${c.ms?'ms':''}"><span>${c.wd}</span><b>${c.n}</b></div>`).join('')}</div></div>`;
- const bar=(a,b,cls,title,sub,attrs)=>{if(!overlaps(a,b,first,nextFirst))return'';const cl=a<first,cr=b>nextFirst;const x=cl?0:dIdx(a)+.5;const x2=cr?days:Math.min(days,dIdx(b)+.5);
-  return`<button class="bar ${cls} ${cl?'cl':''} ${cr?'cr':''}" style="left:calc(var(--cw)*${x} + 2px);width:calc(var(--cw)*${x2-x} - 4px)" ${attrs} title="${esc(title+' '+sub)}"><span class="bl"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>`};
+ const cells=Array.from({length:days},(_,i)=>{const s=addDays(first,i),d=fromISO(s);return{s,we:d.getDay()===0||d.getDay()===6,td:s===TODAY,wd:i===md?MON[lang][d.getMonth()]:WD[lang][d.getDay()],n:d.getDate(),ms:i===md}});
+ const cls=c=>`cell${c.we?' we':''}${c.td?' td':''}${c.ms?' ms':''}`;
+ const head=`<div class="crow chead"><div class="croom">${esc(t('room'))}</div><div class="track" style="height:50px">${cells.map(c=>`<div class="${cls(c)}"><span>${c.wd}</span><b>${c.n}</b></div>`).join('')}</div></div>`;
+ const bar=(a,b,k,title,sub,attrs)=>{if(!overlaps(a,b,first,end))return'';const cl=a<first,cr=b>end,x=cl?0:diff(first,a)+.5,x2=cr?days:Math.min(days,diff(first,b)+.5);
+  return`<button class="bar ${k}${cl?' cl':''}${cr?' cr':''}" style="left:calc(var(--cw)*${x} + 2px);width:calc(var(--cw)*${x2-x} - 4px)" ${attrs} title="${esc(title+' '+sub)}"><span class="bl"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>`};
  const rows=rooms.map(rm=>{
-  const bars=S.res.filter(r=>r.roomId===rm.id&&live(r)).map(r=>{const g=guestName(r);const cls=r.status==='unidentified'?'unk':r.status==='blocked'?'blk':'';const ttl=g||(r.status==='blocked'?t('st_blk'):'Airbnb ?');return bar(r.in,r.out,cls,ttl,range(r.in,r.out),`data-res="${r.id}" data-testid="bar-${r.id}"`)}).join('')
-   +S.longTerm.filter(l=>l.roomId===rm.id).map(l=>bar(l.start,l.end||'9999-12-31',`lt`,l.name,t('longterm')+(l.end?' → '+fd(l.end):''),'data-lt="1"')).join('');
-  return`<div class="crow"><div class="croom ${rm.enabled?'':'off'}"><b>${esc(rm.no)}</b><small>${esc(locName(rm.loc).replace('Dneth Apartment ','Bldg '))}${rm.enabled?'':' · off'}</small></div><div class="track">${cells.map(c=>`<button class="cell ${c.we?'we':''} ${c.td?'td':''} ${c.ms?'ms':''}" data-room="${rm.id}" data-day="${c.s}" aria-label="${esc(rm.no+' '+c.s)}"></button>`).join('')}${bars}</div></div>`}).join('');
+  let bars='';
+  for(const s of L('stays').filter(s=>s.roomId===rm.id&&live(s))){
+   if(isAB(s))bars+=bar(s.checkIn,s.checkOut,'',s.name,range(s.checkIn,s.checkOut),`data-sid="${s.id}"`);
+   else if(s.status==='active')bars+=bar(s.checkIn,s.kind==='monthly'?ltEnd(s):(s.checkOut||'9999-12-31'),'lt',s.name,t('lg_lt')+(s.planEnd?' → '+fd(s.planEnd):''),'')}
+  for(const e of rm.ab.ev||[])if(!e.gone&&!linkedEv(e))bars+=bar(e.from,e.to,e.blk?'blk':'unk',e.blk?t('st_blk'):'Airbnb ?',range(e.from,e.to),`data-ev="${rm.id}|${esc(e.uid)}"`);
+  if(rm.resv&&rm.resv.name)bars+=bar(rm.resv.from||TODAY,'9999-12-31','rsv',rm.resv.name,t('lg_rsv'),'');
+  const off=!rm.ab.open||rm.blocked;
+  return`<div class="crow"><div class="croom${off?' off':''}"><b>${esc(rm.no)}</b><small>${esc(curLoc==='all'?locName(rm.locId):(off?'⛔ off':''))}</small></div><div class="track">${cells.map(c=>`<button class="${cls(c)}" data-room="${rm.id}" data-day="${c.s}" aria-label="${esc(rm.no+' '+c.s)}"></button>`).join('')}${bars}</div></div>`}).join('');
  return`<div class="cal-scroll" id="calscroll"><div class="cal">${head}${rows}</div></div>`}
 
 function formHTML(){
- const opts=S.rooms.map(r=>{const ok=r.airbnb&&r.enabled;return`<option value="${r.id}" ${String(form.roomId)===String(r.id)?'selected':''} ${ok?'':'disabled'}>${esc(t('room'))} ${esc(r.no)} · ${esc(locName(r.loc))}${ok?'':' ('+esc(t('not_airbnb'))+')'}</option>`}).join('');
+ const opts=locRooms().map(r=>{const ok=r.ab&&r.ab.on&&r.ab.open&&!r.blocked;return`<option value="${r.id}" ${form.roomId===r.id?'selected':''} ${ok?'':'disabled'}>${esc(t('room'))} ${esc(r.no)}${curLoc==='all'?' · '+esc(locName(r.locId)):''}${ok?'':' ('+esc(t('not_ab'))+')'}</option>`}).join('');
  return`<form class="f" id="addf" novalidate>
  <label class="l">${esc(t('sel_room'))}<select class="in" id="f-room" data-testid="add-room"><option value="">${esc(t('choose'))}</option>${opts}</select></label>
  <label class="l">${esc(t('guest'))}<input class="in" id="f-guest" autocomplete="off" value="${esc(form.guest)}" data-testid="add-guest"></label>
- <label class="l">${esc(t('total'))}<input class="in" id="f-total" inputmode="decimal" type="number" min="0" step="0.01" value="${esc(form.total)}" placeholder="${esc(t('total_hint'))}" data-testid="add-total"></label>
- <div class="fr"><label class="l">${esc(t('cin'))}<input class="in" type="date" id="f-in" value="${esc(form.in)}" data-testid="add-in"></label><label class="l">${esc(t('cout'))}<input class="in" type="date" id="f-out" value="${esc(form.out)}" data-testid="add-out"></label></div>
- <div class="nights" id="nights"></div>
- <div id="fmsg"></div>
- <button class="btn pri" id="addbtn" type="submit" data-testid="add-submit">${esc(t('add_btn'))}</button></form>`}
+ <label class="l">${esc(t('total'))}<input class="in" id="f-total" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(form.total)}" placeholder="${esc(t('total_hint'))}" data-testid="add-total"></label>
+ <div class="grid2"><label class="l">${esc(t('cin'))}<input class="in" type="date" id="f-in" value="${esc(form.in)}" data-testid="add-in"></label><label class="l">${esc(t('cout'))}<input class="in" type="date" id="f-out" value="${esc(form.out)}" data-testid="add-out"></label></div>
+ <div class="calc" id="nights"></div><div id="fmsg"></div>
+ <button class="btn p" id="addbtn" type="submit" data-testid="add-submit">${esc(t('add_btn'))}</button></form>`}
+function nightsHTML(f){const n=f.in&&f.out?diff(f.in,f.out):0;if(n<=0)return`<span style="color:var(--mut)">0 ${esc(t('nights'))}</span>`;const tot=parseFloat(f.total);return`🌙 <b>${n}</b> ${esc(t(n===1?'night':'nights'))}${tot>0?` · ${usd(tot/n)} ${esc(t('per_night'))}`:''}`}
+function showFormMsg(){const e=$('#fmsg');if(e)e.innerHTML=formMsg?`<div class="msg ${formMsg[0]}" role="status">${esc(formMsg[1])}</div>`:''}
 
-function nightsHTML(f){const n=f.in&&f.out?diff(f.in,f.out):0;if(n<=0)return`<span style="color:var(--mute)">0 ${esc(t('nights'))}</span>`;const tot=parseFloat(f.total);return`<b>${n}</b> ${esc(t(n===1?'night':'nights'))}${tot>0?` · ${money(tot/n)} ${esc(t('per_night'))}`:''}`}
-function showFormMsg(){const e=$('#fmsg');if(!e)return;e.innerHTML=formMsg?`<div class="msg ${formMsg[0]}" role="status">${esc(formMsg[1])}</div>`:''}
-
-function finance(y,m,loc,roomF){
- const days=new Date(y,m+1,0).getDate();const a=`${y}-${pad(m+1)}-01`,b=addDays(a,days);
- const rooms=abRooms().filter(r=>(!loc||r.loc===loc)&&(!roomF||String(r.id)===String(roomF)));const ids=new Set(rooms.map(r=>r.id));
- let gross=0,fees=0,nights=0,occN=0,bookVal=0;
- S.res.filter(r=>ids.has(r.roomId)&&live(r)).forEach(r=>{const s=r.in>a?r.in:a,e=r.out<b?r.out:b;const n=diff(s,e);if(n<=0)return;occN+=r.status==='blocked'?0:n;if(r.status!=='confirmed')return;const tn=diff(r.in,r.out);const share=r.total*n/tn;gross+=share;nights+=n;bookVal+=r.total;fees+=payInfo(r).fee*n/tn});
- const inM=l=>l.date>=a&&l.date<b&&ids.has(l.roomId);
- const received=S.ledger.filter(l=>l.kind==='payment'&&inM(l)).reduce((x,l)=>x+l.amount,0);
- const expenses=S.ledger.filter(l=>l.kind==='expense'&&inM(l)).reduce((x,l)=>x+l.amount,0);
- const toRecv=S.res.filter(r=>ids.has(r.roomId)&&r.status==='confirmed'&&overlaps(r.in,r.out,a,b)).reduce((x,r)=>x+payInfo(r).due,0);
- const cap=rooms.filter(r=>r.enabled).length*days;
- return{gross,net:gross-fees,fees,occ:cap?occN/cap:0,adr:nights?gross/nights:0,received,expenses,toRecv,bookVal}}
-
-function finHTML(){
- const f=finance(fm.y,fm.m,fm.loc,fm.room);
- return`<div class="figs">${[['gross',money(f.gross)],['net',money(f.net)],['occ',Math.round(f.occ*100)+'%'],['adr',money(f.adr)]].map(([k,v])=>`<div class="fig4"><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('')}</div>
- <div class="sub"><div><span>${esc(t('received'))}</span><b>${money(f.received)}</b></div><div><span>${esc(t('to_receive'))}</span><b>${money(f.toRecv)}</b></div><div><span>${esc(t('fees'))}</span><b>${money(f.fees)}</b></div><div><span>${esc(t('expenses'))}</span><b>${money(f.expenses)}</b></div></div>`}
-
+function finance(y,m,roomF){
+ const days=new Date(y,m+1,0).getDate(),a=`${y}-${pad(m+1)}-01`,b=addDays(a,days);
+ const rooms=abRooms().filter(r=>!roomF||r.id===roomF),ids=new Set(rooms.map(r=>r.id));
+ let gross=0,fees=0,nights=0,occN=0;
+ for(const s of L('stays'))if(isAB(s)&&live(s)&&ids.has(s.roomId)){const n=diff(s.checkIn>a?s.checkIn:a,s.checkOut<b?s.checkOut:b);if(n<=0)continue;const tn=diff(s.checkIn,s.checkOut);gross+=s.abTotal*n/tn;fees+=(s.abFee||0)*n/tn;nights+=n;occN+=n}
+ for(const r of rooms)for(const e of r.ab.ev||[])if(!e.blk&&!e.gone&&!linkedEv(e)){const n=diff(e.from>a?e.from:a,e.to<b?e.to:b);if(n>0)occN+=n}
+ const inM=d=>d>=a&&d<b;
+ const received=L('payments').filter(p=>inM(p.date)&&ids.has(p.roomId)&&isAB(S.stays[p.stayId]||{})).reduce((x,p)=>x+p.amount,0);
+ const expenses=L('expenses').filter(e=>inM(e.date)&&ids.has(e.roomId)&&/^Airbnb/.test(e.category)).reduce((x,e)=>x+e.amount,0);
+ const toRecv=L('stays').filter(s=>isAB(s)&&live(s)&&ids.has(s.roomId)&&overlaps(s.checkIn,s.checkOut,a,b)).reduce((x,s)=>x+payInfo(s).due,0);
+ const cap=rooms.filter(r=>r.ab.open).length*days;
+ return{gross,net:gross-fees,fees,occ:cap?occN/cap:0,adr:nights?gross/nights:0,received,expenses,toRecv}}
+function finHTML(){const f=finance(fm.y,fm.m,fm.room);
+ return`<div class="figs">${[['gross',usd(f.gross)],['net',usd(f.net)],['occ',Math.round(f.occ*100)+'%'],['adr',usd(f.adr)]].map(([k,v])=>`<div class="fig4"><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('')}</div>
+ <div class="sub"><div><span>${esc(t('received'))}</span><b>${usd(f.received)}</b></div><div><span>${esc(t('to_receive'))}</span><b>${usd(f.toRecv)}</b></div><div><span>${esc(t('fees'))}</span><b>${usd(f.fees)}</b></div><div><span>${esc(t('expenses'))}</span><b>${usd(f.expenses)}</b></div></div>`}
 function finFilters(){
- const base=fromISO(TODAY);const ms=[];for(let i=-6;i<=3;i++){const d=new Date(base.getFullYear(),base.getMonth()+i,1);ms.push(`<option value="${d.getFullYear()}-${d.getMonth()}" ${d.getFullYear()===fm.y&&d.getMonth()===fm.m?'selected':''}>${MONF[lang][d.getMonth()]} ${d.getFullYear()}</option>`)}
- return`<div class="filters"><select class="in" id="fm-month" aria-label="Month">${ms.join('')}</select><select class="in" id="fm-loc" aria-label="Location"><option value="">${esc(t('all_loc'))}</option>${S.locations.map(l=>`<option value="${l.id}" ${fm.loc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select><select class="in" id="fm-room" aria-label="Room"><option value="">${esc(t('all_rooms'))}</option>${abRooms().filter(r=>!fm.loc||r.loc===fm.loc).map(r=>`<option value="${r.id}" ${String(fm.room)===String(r.id)?'selected':''}>${esc(t('room'))} ${esc(r.no)}</option>`).join('')}</select></div>`}
+ const base=fromISO(TODAY),ms=[];for(let i=-12;i<=3;i++){const d=new Date(base.getFullYear(),base.getMonth()+i,1);ms.push(`<option value="${d.getFullYear()}-${d.getMonth()}" ${d.getFullYear()===fm.y&&d.getMonth()===fm.m?'selected':''}>${MONF[lang][d.getMonth()]} ${d.getFullYear()}</option>`)}
+ return`<div class="filters"><select class="in" id="fm-month" aria-label="Month">${ms.join('')}</select><select class="in" id="fm-loc" aria-label="Location"><option value="all">${esc(t('all_loc'))}</option>${L('locations').map(l=>`<option value="${l.id}" ${curLoc===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select><select class="in" id="fm-room" aria-label="Room"><option value="">${esc(t('all_rooms'))}</option>${abRooms().map(r=>`<option value="${r.id}" ${fm.room===r.id?'selected':''}>${esc(t('room'))} ${esc(r.no)}</option>`).join('')}</select></div>`}
 
 function taskData(){
- const wk=addDays(TODAY,7);const L=S.res.filter(r=>live(r)&&r.status!=='blocked');
+ const wk=addDays(TODAY,7),ss=abStays().filter(live),evs=openEv();
  return{
-  arr:L.filter(r=>r.in>=TODAY&&r.in<=wk).sort((a,b)=>a.in<b.in?-1:1).map(r=>({r,sub:`${t('arrives')} ${rel(r.in)} · ${range(r.in,r.out)}`})),
-  dep:L.filter(r=>r.out>=TODAY&&r.out<=wk).sort((a,b)=>a.out<b.out?-1:1).map(r=>({r,sub:`${t('leaves')} ${rel(r.out)}`})),
-  clean:L.filter(r=>r.out<=TODAY&&r.out>=addDays(TODAY,-3)&&!r.cleaned).map(r=>({r,sub:`${t('left')} ${rel(r.out)}`,clean:true})),
-  pay:L.filter(r=>r.status==='confirmed'&&payInfo(r).st!=='paid').sort((a,b)=>a.in<b.in?-1:1).map(r=>({r,sub:`${t('due')} ${money(payInfo(r).due)} · ${t(payInfo(r).st)}`}))}}
+  arr:[...ss.filter(s=>s.checkIn>=TODAY&&s.checkIn<=wk).map(s=>({k:s.checkIn,s,sub:`${t('arrives')} ${rel(s.checkIn)} · ${range(s.checkIn,s.checkOut)}`})),...evs.filter(x=>x.e.from>=TODAY&&x.e.from<=wk).map(x=>({k:x.e.from,ev:x,sub:`${t('arrives')} ${rel(x.e.from)} · ${t('st_unk')}`}))].sort((a,b)=>a.k<b.k?-1:1),
+  dep:ss.filter(s=>s.checkOut>=TODAY&&s.checkOut<=wk).sort((a,b)=>a.checkOut<b.checkOut?-1:1).map(s=>({s,sub:`${t('leaves')} ${rel(s.checkOut)}`})),
+  clean:ss.filter(s=>s.checkOut<=TODAY&&s.checkOut>=addDays(TODAY,-3)&&!s.cleaned).map(s=>({s,sub:`${t('left')} ${rel(s.checkOut)}`,clean:1})),
+  pay:ss.filter(s=>s.checkIn<=TODAY&&payInfo(s).st!=='paid').sort((a,b)=>a.checkIn<b.checkIn?-1:1).map(s=>({s,sub:`${t('due')} ${usd(payInfo(s).due)} · ${t(payInfo(s).st)}`}))}}
 function tasksHTML(){
- const d=taskData();const K=[['arr','t_arr','in'],['dep','t_dep','out'],['clean','t_clean','clean'],['pay','t_pay','money']];
- const list=openTask?`<div class="tlist">${d[openTask].length?d[openTask].map(x=>`<div class="ti"><div class="who"><button class="link" data-res="${x.r.id}">${esc(t('room'))} ${esc(room(x.r.roomId).no)} · ${esc(guestName(x.r)||t('lg_unk'))}</button><small>${esc(x.sub)}</small></div>${x.clean?`<button class="btn sm" data-clean="${x.r.id}">${esc(t('mark_clean'))}</button>`:''}</div>`).join(''):`<div class="ti"><small>${esc(t('none'))}</small></div>`}</div>`:'';
- return`<div class="tasks">${K.map(([k,l,i])=>`<button class="task ${openTask===k?'on':''}" data-task="${k}" aria-expanded="${openTask===k}">${ic(i)}<span>${esc(t(l))}</span><b>${d[k].length}</b></button>`).join('')}</div>${list}`}
+ const d=taskData(),K=[['arr','t_arr','in'],['dep','t_dep','out'],['clean','t_clean','clean'],['pay','t_pay','money']];
+ const item=x=>x.ev?`<div class="li"><div class="who"><button class="link" data-ev="${x.ev.r.id}|${esc(x.ev.e.uid)}"><span class="proom">${esc(x.ev.r.no)}</span>Airbnb ?</button><small>${esc(x.sub)}</small></div></div>`:`<div class="li"><div class="who"><button class="link" data-sid="${x.s.id}"><span class="proom">${esc(room(x.s.roomId).no)}</span>${esc(x.s.name)}</button><small>${esc(x.sub)}</small></div>${x.clean?`<button class="btn s" data-clean="${x.s.id}">${esc(t('mark_clean'))}</button>`:''}</div>`;
+ return`<div class="tasks">${K.map(([k,l,i])=>`<button class="task${openTask===k?' on':''}" data-task="${k}" aria-expanded="${openTask===k}">${ic(i)}<span>${esc(t(l))}</span><b>${d[k].length}</b></button>`).join('')}</div>${openTask?`<div class="tlist">${d[openTask].length?d[openTask].map(item).join(''):`<div class="li"><small>${esc(t('none'))}</small></div>`}</div>`:''}`}
 
-const VIEWS={};const AFTER={};
-VIEWS.airbnb=()=>`<div class="head"><h1>Airbnb</h1><button class="btn sm" id="manage" data-testid="manage-rooms">${ic('settings')} ${esc(t('manage'))}</button></div>
+const VIEWS={},AFTER={};
+VIEWS.airbnb=()=>`<div class="head"><div class="pico">${ic('airbnb')}</div><div><h1>Airbnb</h1><p>${esc(t('ab_sub'))}</p></div><button class="btn s" id="manage" data-testid="manage-rooms">⚙ ${esc(t('manage'))}</button></div>
 <div class="kpis" id="kpis">${kpiHTML()}</div>
-<section class="panel"><div class="ph"><h2>${esc(t('cal'))}</h2><div class="mnav"><button class="icb" id="cprev" aria-label="${esc(t('prev'))}">${ic('left')}</button><b id="clabel"></b><button class="icb" id="cnext" aria-label="${esc(t('next'))}">${ic('right')}</button></div></div>
+<section class="card"><div class="ch"><h2>📅 ${esc(t('cal'))}</h2><div class="mnav"><button class="btn s" id="ctoday">${esc(t('today'))}</button><button class="icb" id="cprev" aria-label="${esc(t('prev'))}">${ic('left')}</button><b id="clabel"></b><button class="icb" id="cnext" aria-label="${esc(t('next'))}">${ic('right')}</button></div></div>
 <div id="cal"></div>
-<div class="legend"><span><i style="background:var(--green)"></i>${esc(t('lg_res'))}</span><span><i style="background:repeating-linear-gradient(135deg,var(--green) 0 4px,#0b3d25 4px 8px)"></i>${esc(t('lg_unk'))}</span><span><i style="background:#7d858e"></i>${esc(t('lg_blk'))}</span><span><i style="background:var(--lt)"></i>${esc(t('lg_lt'))}</span><span><i style="background:var(--free);border:1px solid var(--line)"></i>${esc(t('lg_free'))}</span><span><i style="background:var(--today)"></i>${esc(t('lg_today'))}</span></div>
-<p class="note">${esc(t('cal_hint'))}</p></section>
-<div class="two"><section class="panel" id="addp"><div class="ph"><h2>${esc(t('add'))}</h2></div>${formHTML()}</section>
-<section class="panel"><div class="ph"><h2>${esc(t('fin'))}</h2></div>${finFilters()}<div id="fin">${finHTML()}</div><button class="btn" id="recbtn" style="width:100%">${ic('money')} ${esc(t('rec_btn'))}</button></section></div>
-<section class="panel" style="margin-top:16px"><div class="ph"><h2>${esc(t('tasks'))}</h2></div><div id="tasks">${tasksHTML()}</div></section>`;
-function drawCal(){$('#clabel').textContent=`${MONF[lang][cm.m]} ${cm.y}`;$('#cal').innerHTML=calHTML();const sc=$('#calscroll');if(sc&&cm.y===fromISO(TODAY).getFullYear()&&cm.m===fromISO(TODAY).getMonth()){const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'))||58;sc.scrollLeft=Math.max(0,(fromISO(TODAY).getDate()-(innerWidth<600?2:4))*cw)}}
+<div class="legend"><span><i style="background:var(--abg)"></i>${esc(t('lg_res'))}</span><span><i style="background:repeating-linear-gradient(135deg,var(--abg) 0 4px,#0b3d20 4px 8px)"></i>${esc(t('lg_unk'))}</span><span><i style="background:#7d858e"></i>${esc(t('lg_blk'))}</span><span><i style="background:#3b6fd8"></i>${esc(t('lg_lt'))}</span><span><i style="background:#8b5cf6"></i>${esc(t('lg_rsv'))}</span><span><i style="background:var(--free);border:1px solid var(--line)"></i>${esc(t('lg_free'))}</span><span><i style="background:#e8890c"></i>${esc(t('lg_today'))}</span></div>
+<p class="ehint">${esc(t('cal_hint'))}</p></section>
+<div class="two"><section class="card" id="addp"><div class="ch"><h2>➕ ${esc(t('add'))}</h2></div>${formHTML()}</section>
+<section class="card"><div class="ch"><h2>💹 ${esc(t('fin'))}</h2></div>${finFilters()}<div id="fin">${finHTML()}</div><button class="btn" id="recbtn" style="width:100%">${esc(t('rec_btn'))}</button><p class="ehint">${esc(t('rep_note'))}</p></section></div>
+<section class="card" style="margin-top:16px"><div class="ch"><h2>✅ ${esc(t('tasks'))}</h2></div><div id="tasks">${tasksHTML()}</div></section>`;
+function drawCal(){$('#clabel').textContent=`${MONF[lang][cm.m]} ${cm.y}`;$('#cal').innerHTML=calHTML();const sc=$('#calscroll'),td=fromISO(TODAY);if(sc&&cm.y===td.getFullYear()&&cm.m===td.getMonth()){const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'))||66;sc.scrollLeft=Math.max(0,(td.getDate()-(innerWidth<600?2:4))*cw)}}
 function refreshAll(){if(route!=='airbnb')return;$('#kpis').innerHTML=kpiHTML();drawCal();$('#fin').innerHTML=finHTML();$('#tasks').innerHTML=tasksHTML()}
 AFTER.airbnb=()=>{drawCal();$('#nights').innerHTML=nightsHTML(form);showFormMsg();
- if(form.roomId)$('#f-room').value=form.roomId;
+ $('#ctoday').onclick=()=>{cm=thisMonth();drawCal()};
  $('#cprev').onclick=()=>{cm.m--;if(cm.m<0){cm.m=11;cm.y--}drawCal()};
  $('#cnext').onclick=()=>{cm.m++;if(cm.m>11){cm.m=0;cm.y++}drawCal()};
  $('#manage').onclick=manageModal;$('#recbtn').onclick=()=>recordModal();
  const f=$('#addf');
  f.addEventListener('input',()=>{form={roomId:$('#f-room').value,guest:$('#f-guest').value,total:$('#f-total').value,in:$('#f-in').value,out:$('#f-out').value};
-  if($('#f-in').value)$('#f-out').min=addDays($('#f-in').value,1);saveDraft();$('#nights').innerHTML=nightsHTML(form);
-  const g=form.guest.trim().toLowerCase();const ex=g&&S.guests.find(x=>x.name.toLowerCase()===g);formMsg=ex?['info',t('dup_guest',{g:ex.name})]:null;showFormMsg()});
+  if(form.in)$('#f-out').min=addDays(form.in,1);saveDraft();$('#nights').innerHTML=nightsHTML(form);
+  const g=form.guest.trim().toLowerCase(),ex=g&&L('stays').find(s=>isAB(s)&&s.name.toLowerCase()===g);formMsg=ex?['info',t('dup_guest',{g:ex.name})]:null;showFormMsg()});
  f.addEventListener('submit',submitAdd);
  $('#fm-month').onchange=e=>{const[y,m]=e.target.value.split('-').map(Number);fm.y=y;fm.m=m;$('#fin').innerHTML=finHTML()};
- $('#fm-loc').onchange=e=>{fm.loc=e.target.value;fm.room='';render()};
+ $('#fm-loc').onchange=e=>setLoc(e.target.value);
  $('#fm-room').onchange=e=>{fm.room=e.target.value;$('#fin').innerHTML=finHTML()};
 };
+function setLoc(v){curLoc=v;store.set('dneth_ab_loc',v);fm.room='';render()}
 
 function validate(f,ignore){
  if(!f.roomId)return t('e_room');if(!String(f.guest).trim())return t('e_guest');if(!(parseFloat(f.total)>0))return t('e_total');
  if(!f.in||!f.out)return t('e_dates');if(f.out<=f.in)return t('e_order');
- const rm=room(f.roomId);if(!rm.airbnb||!rm.enabled)return t('e_off',{r:rm.no});
- if(S.res.some(r=>r.id!==ignore&&live(r)&&r.roomId==f.roomId&&r.in===f.in&&r.out===f.out&&(guestName(r)||'').toLowerCase()===f.guest.trim().toLowerCase()))return t('e_dup');
- return conflict(Number(f.roomId),f.in,f.out,ignore)}
-function guestFor(name){const n=name.trim().replace(/\s+/g,' ');let g=S.guests.find(x=>x.name.toLowerCase()===n.toLowerCase());if(!g){g={id:'G'+Date.now().toString(36),name:n};S.guests.push(g)}return g.id}
+ const rm=room(f.roomId);if(!rm.ab||!rm.ab.on||!rm.ab.open||rm.blocked)return t('e_off',{r:rm.no});
+ if(L('stays').some(s=>s.id!==ignore&&isAB(s)&&live(s)&&s.roomId===f.roomId&&s.checkIn===f.in&&s.checkOut===f.out&&s.name.toLowerCase()===f.guest.trim().toLowerCase()))return t('e_dup');
+ return conflict(f.roomId,f.in,f.out,ignore)}
+function abStay(f,base){const n=diff(f.in,f.out),total=r2(parseFloat(f.total));return{...(base||{id:'s-ab-'+uid(),src:'airbnb',kind:'daily',status:'booked',created:TODAY,cleaned:false,abFee:0}),roomId:f.roomId,name:f.guest.trim().replace(/\s+/g,' '),checkIn:f.in,checkOut:f.out,billStart:f.in,abTotal:total,rate:r2(total/n)}}
 async function submitAdd(e){
  e.preventDefault();if(saving)return;const err=validate(form);if(err){formMsg=['err',err];showFormMsg();return}
  saving=true;const btn=$('#addbtn');btn.disabled=true;btn.innerHTML=`<span class="spin"></span>${esc(t('saving'))}`;formMsg=['info',t('saving_all')];showFormMsg();
- try{await fakeServer();
-  const again=validate(form);if(again)throw Object.assign(new Error('v'),{msg:again});
-  const snapshot=JSON.stringify(S);
-  try{const r={id:'R'+Date.now().toString(36),roomId:Number(form.roomId),guestId:guestFor(form.guest),in:form.in,out:form.out,total:r2(parseFloat(form.total)),status:'confirmed',source:'manual',cleaned:false};S.res.push(r);persist()}catch(x){S=JSON.parse(snapshot);throw x}
-  const g=form.guest.trim();form={roomId:'',guest:'',total:'',in:'',out:''};saveDraft();
-  const d=fromISO(S.res[S.res.length-1].in);cm={y:d.getFullYear(),m:d.getMonth()};
+ try{await fakeServer();const again=validate(form);if(again)throw Object.assign(new Error('v'),{msg:again});
+  const s=abStay(form);S.stays[s.id]=s;persist();
+  const g=s.name;form={roomId:'',guest:'',total:'',in:'',out:''};saveDraft();const d=fromISO(s.checkIn);cm={y:d.getFullYear(),m:d.getMonth()};
   formMsg=['ok',t('saved',{g})];$('#addf').reset();$('#f-room').value='';$('#nights').innerHTML=nightsHTML(form);refreshAll();
  }catch(x){formMsg=['err',x.msg||t('fail')]}
  finally{saving=false;btn.disabled=false;btn.textContent=t('add_btn');showFormMsg()}}
 
-/* ---------- modals ---------- */
+/* ---------- dialogs (same look as the app's #modal .sheet) ---------- */
 let modalDirty=false;
-function modal(html,wide){$('#mroot').innerHTML=`<div class="ov" id="ov"><div class="md ${wide?'wide':''}" role="dialog" aria-modal="true">${html}</div></div>`;modalDirty=false;
- $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')tryClose()});$('#ov').addEventListener('input',()=>modalDirty=true)}
+function sheet(title,body,foot,wide){$('#mroot').innerHTML=`<div class="ov" id="ov"><div class="sheet${wide?' wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3><button type="button" class="xbtn" data-x aria-label="${esc(t('close'))}">×</button></header><form id="mf" class="mb" novalidate>${body}</form><footer>${foot}</footer></div></div>`;modalDirty=false;
+ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-x]'))tryClose()});$('#mf').addEventListener('input',()=>modalDirty=true)}
 function closeModal(){$('#mroot').innerHTML='';modalDirty=false}
-function tryClose(){if(!modalDirty)return closeModal();const md=$('.md');if($('#discard',md))return;md.insertAdjacentHTML('beforeend',`<div class="msg warn" id="discard" style="margin-top:12px">${esc(t('discard_q'))}<div class="acts"><button class="btn dan sm" id="dyes">${esc(t('discard'))}</button><button class="btn sm" id="dno">${esc(t('keep_edit'))}</button></div></div>`);$('#dyes').onclick=closeModal;$('#dno').onclick=()=>$('#discard').remove()}
+function tryClose(){if(!modalDirty)return closeModal();if($('#discard'))return;$('#mf').insertAdjacentHTML('beforeend',`<div class="msg warn" id="discard">${esc(t('discard_q'))}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn s x" id="dyes">${esc(t('discard'))}</button><button type="button" class="btn s" id="dno">${esc(t('keep_edit'))}</button></div></div>`);$('#dyes').onclick=closeModal;$('#dno').onclick=()=>$('#discard').remove();$('#discard').scrollIntoView({block:'nearest'})}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov'))tryClose()});
+const spinBtn=(b,txt)=>{b.disabled=true;b.innerHTML=`<span class="spin"></span>${esc(txt||t('saving'))}`};
+const fieldsHTML=(v,lockDates,off)=>`<label class="l">${esc(t('sel_room'))}<select class="in" name="roomId" ${off?'disabled':''}>${L('rooms').filter(r=>r.ab&&r.ab.on).sort(byNo).map(r=>`<option value="${r.id}" ${r.id===v.roomId?'selected':''}>${esc(t('room'))} ${esc(r.no)} · ${esc(locName(r.locId))}</option>`).join('')}</select></label>
+ <label class="l">${esc(t('guest'))}<input class="in" name="guest" value="${esc(v.guest)}" ${off?'disabled':''}></label>
+ <label class="l">${esc(t('total'))}<input class="in" name="total" type="number" step="0.01" min="0" value="${esc(v.total)}" ${off?'disabled':''}></label>
+ <div class="grid2"><label class="l">${esc(t('cin'))}<input class="in" type="date" name="in" value="${v.in}" ${off||lockDates?'disabled':''}></label><label class="l">${esc(t('cout'))}<input class="in" type="date" name="out" value="${v.out}" ${off||lockDates?'disabled':''}></label></div>
+ <div class="calc" id="e-n">${nightsHTML(v)}</div>`;
+const readF=()=>{const f=$('#mf');return{roomId:f.roomId.value,guest:f.guest.value,total:f.total.value,in:f.in.value,out:f.out.value}};
+const em=(c,m)=>{$('#emsg').innerHTML=`<div class="msg ${c}">${esc(m)}</div>`;$('#emsg').scrollIntoView({block:'nearest'})};
 
-function resModal(id){
- const r=S.res.find(x=>x.id===id);if(!r)return;const rm=room(r.roomId);const g=guestName(r)||'';const p=payInfo(r);const st=stayStatus(r);const off=r.status==='cancelled';
- const entries=S.ledger.filter(l=>l.resId===r.id);
- modal(`<div class="mdh"><div><h2>${esc(t('room'))} ${esc(rm.no)} · ${esc(g||t(r.status==='blocked'?'st_blk':'lg_unk'))}</h2><span class="chip ab">Airbnb</span> <span class="chip mute">${esc(t(st))}</span> <span class="chip mute">${esc(t(r.source==='ical'?'src_ical':'src_manual'))}</span></div><button class="icb" id="mx" aria-label="${esc(t('close'))}">✕</button></div>
- ${r.status==='unidentified'?`<div class="msg warn" style="margin-bottom:12px">${esc(t('unk_note'))}</div>`:''}${r.status==='blocked'?`<div class="msg info" style="margin-bottom:12px">${esc(t('blk_note'))}</div>`:''}
- <form class="f" id="ef" novalidate><label class="l">${esc(t('sel_room'))}<select class="in" id="e-room" ${off?'disabled':''}>${S.rooms.filter(x=>x.airbnb).map(x=>`<option value="${x.id}" ${x.id===r.roomId?'selected':''}>${esc(t('room'))} ${esc(x.no)}</option>`).join('')}</select></label>
- <label class="l">${esc(t('guest'))}<input class="in" id="e-guest" value="${esc(g)}" ${off?'disabled':''}></label>
- <label class="l">${esc(t('total'))}<input class="in" id="e-total" type="number" step="0.01" min="0" value="${r.total||''}" ${off?'disabled':''}></label>
- <div class="fr"><label class="l">${esc(t('cin'))}<input class="in" type="date" id="e-in" value="${r.in}" ${off||r.source==='ical'?'disabled':''}></label><label class="l">${esc(t('cout'))}<input class="in" type="date" id="e-out" value="${r.out}" ${off||r.source==='ical'?'disabled':''}></label></div>
- <div class="nights" id="e-n">${nightsHTML(r)}</div>
- ${r.status==='confirmed'||off?`<div class="sub" style="margin:0"><strong style="color:var(--ink)">${esc(t('money_title'))}</strong><div><span>${esc(t('booking_val').split(' ').slice(0,2).join(' '))}</span><b>${money(r.total)}</b></div><div><span>${esc(t('fee'))}</span><b>${money(p.fee)}</b></div><div><span>${esc(t('paid_amt'))}</span><b>${money(p.got)}</b></div><div><span>${esc(t('to_receive'))}</span><b>${money(p.due)}</b></div>${entries.map(l=>`<div><span>${esc(fd(l.date))} · ${esc(t('r_'+l.kind))}${l.note?' · '+esc(l.note):''}</span><b>${money(l.amount)}</b></div>`).join('')}</div>`:''}
- <div id="emsg"></div>
- <div class="acts">${off?'':`<button class="btn pri" type="submit" id="esave">${esc(t('save'))}</button>${r.status==='confirmed'?`<button class="btn" type="button" id="erec">${esc(t('record'))}</button>`:''}<span class="grow"></span>${r.source==='ical'?'':`<button class="btn dan" type="button" id="ecan">${esc(t('cancel_res'))}</button>`}`}<button class="btn" type="button" id="eclose">${esc(t('close'))}</button></div></form>`);
- $('#mx').onclick=tryClose;$('#eclose').onclick=tryClose;
- const ef=$('#ef');const val=()=>({roomId:$('#e-room').value,guest:$('#e-guest').value,total:$('#e-total').value,in:$('#e-in').value,out:$('#e-out').value});
- ef.addEventListener('input',()=>{$('#e-n').innerHTML=nightsHTML(val())});
- const em=(c,m)=>$('#emsg').innerHTML=`<div class="msg ${c}">${esc(m)}</div>`;
- if($('#erec'))$('#erec').onclick=()=>recordModal(r.id);
- if($('#ecan'))$('#ecan').onclick=()=>{if($('#cq'))return;$('#emsg').innerHTML=`<div class="msg warn" id="cq">${esc(t('cancel_q',{g,r:rm.no,d:range(r.in,r.out)}))}<div class="acts"><button class="btn dan sm" id="cyes" type="button">${esc(t('yes_cancel'))}</button><button class="btn sm" id="cno" type="button">${esc(t('no_keep'))}</button></div></div>`;
+function resModal(sid){
+ const s=S.stays[sid];if(!s)return;const rm=room(s.roomId),p=payInfo(s),st=abStatus(s),off=st==='cancelled';
+ const pays=L('payments').filter(x=>x.stayId===s.id);
+ sheet(`${t('room')} ${rm.no} · ${s.name}`,`<div><span class="chip ab">Airbnb</span> <span class="chip car">${esc(t('st_'+st))}</span> <span class="chip car">${esc(t(s.icalUid?'src_ical':'src_manual'))}</span></div>
+ ${fieldsHTML({roomId:s.roomId,guest:s.name,total:s.abTotal,in:s.checkIn,out:s.checkOut},!!s.icalUid,off)}
+ <div class="sub" style="margin:0"><strong style="color:var(--ink)">${esc(t('money_title'))}</strong><div><span>${esc(t('booking_val'))}</span><b>${usd(s.abTotal)}</b></div><div><span>${esc(t('fee'))}</span><b>−${usd(p.fee)}</b></div><div><span>${esc(t('paid_amt'))}</span><b>${usd(p.got)}</b></div><div><span>${esc(t('to_receive'))}</span><b>${usd(p.due)}</b></div>${pays.map(x=>`<div><span>${esc(fdate(x.date))} · ${esc(x.method)}${x.note?' · '+esc(x.note):''}</span><b>${usd(x.amount)}</b></div>`).join('')}</div>
+ <div id="emsg"></div>`,
+ off?`<span class="gap"></span><button type="button" class="btn" data-x>${esc(t('close'))}</button>`:`<span class="gap">${s.icalUid?'':`<button type="button" class="btn x" id="ecan">${esc(t('cancel_res'))}</button>`}</span><button type="button" class="btn" id="erec">${esc(t('record'))}</button><button type="button" class="btn" data-x>${esc(t('close'))}</button><button type="submit" form="mf" class="btn p" id="esave">${esc(t('save'))}</button>`);
+ $('#mf').addEventListener('input',()=>$('#e-n').innerHTML=nightsHTML(readF()));
+ if($('#erec'))$('#erec').onclick=()=>recordModal(s.id);
+ if($('#ecan'))$('#ecan').onclick=()=>{if($('#cq'))return;$('#emsg').innerHTML=`<div class="msg warn" id="cq">${esc(t('cancel_q',{g:s.name,r:rm.no,d:range(s.checkIn,s.checkOut)}))}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn s x" id="cyes" type="button">${esc(t('yes_cancel'))}</button><button class="btn s" id="cno" type="button">${esc(t('no_keep'))}</button></div></div>`;$('#cq').scrollIntoView({block:'nearest'});
   $('#cno').onclick=()=>$('#emsg').innerHTML='';
-  $('#cyes').onclick=async()=>{const b=$('#cyes');b.disabled=true;b.innerHTML=`<span class="spin" style="border-top-color:currentColor"></span>${esc(t('saving'))}`;try{await fakeServer();r.status='cancelled';persist();closeModal();refreshAll();toast(t('cancelled_ok'))}catch(x){em('err',t('fail'))}}};
- ef.addEventListener('submit',async e=>{e.preventDefault();const b=$('#esave');if(!b||b.disabled)return;const v=val();const err=validate(v,r.id);if(err)return em('err',err);
-  b.disabled=true;b.innerHTML=`<span class="spin"></span>${esc(t('saving'))}`;em('info',t('saving_all'));
-  try{await fakeServer();Object.assign(r,{roomId:Number(v.roomId),guestId:guestFor(v.guest),total:r2(parseFloat(v.total)),in:v.in,out:v.out,status:'confirmed'});persist();modalDirty=false;closeModal();refreshAll();toast(t('updated_ok'))}
+  $('#cyes').onclick=async()=>{const b=$('#cyes');spinBtn(b);try{await fakeServer();s.status='cancelled';persist();closeModal();refreshAll();toast(t('cancelled_ok'))}catch(x){em('err',t('fail'))}}};
+ $('#mf').addEventListener('submit',async e=>{e.preventDefault();const b=$('#esave');if(!b||b.disabled)return;const v=readF();const err=validate(v,s.id);if(err)return em('err',err);
+  spinBtn(b);em('info',t('saving_all'));
+  try{await fakeServer();Object.assign(s,abStay(v,s));persist();modalDirty=false;closeModal();refreshAll();toast(t('updated_ok'))}catch(x){em('err',t('fail'));b.disabled=false;b.textContent=t('save')}});
+}
+/* an imported iCal event: completing it creates ONE stay linked by icalUid (the event then shows as that stay, no duplicate) */
+function evModal(key){
+ const [rid,uidv]=key.split('|'),rm=room(rid),e=(rm.ab.ev||[]).find(x=>x.uid===uidv);if(!e)return;
+ sheet(`${t('room')} ${rm.no} · ${e.blk?t('st_blk'):'Airbnb ?'}`,`<div><span class="chip ab">Airbnb</span> <span class="chip car">${esc(t(e.blk?'st_blk':'st_unk'))}</span> <span class="chip car">${esc(t('src_ical'))}</span></div>
+ <div class="msg ${e.blk?'info':'warn'}">${esc(t(e.blk?'blk_note':'unk_note'))}</div>${fieldsHTML({roomId:rid,guest:'',total:'',in:e.from,out:e.to},true)}<div id="emsg"></div>`,
+ `<span class="gap"></span><button type="button" class="btn" data-x>${esc(t('close'))}</button><button type="submit" form="mf" class="btn p" id="esave">${esc(t('save'))}</button>`);
+ $('#mf').roomId.disabled=true;
+ $('#mf').addEventListener('submit',async ev=>{ev.preventDefault();const b=$('#esave');if(b.disabled)return;const v=readF();v.roomId=rid;
+  if(!v.guest.trim())return em('err',t('e_guest'));if(!(parseFloat(v.total)>0))return em('err',t('e_total'));
+  spinBtn(b);try{await fakeServer();const s=abStay(v);s.icalUid=e.uid;S.stays[s.id]=s;persist();modalDirty=false;closeModal();refreshAll();toast(t('updated_ok'))}catch(x){em('err',t('fail'));b.disabled=false;b.textContent=t('save')}});
+}
+function recordModal(sid){
+ const ss=abStays().filter(live).sort((a,b)=>a.checkIn<b.checkIn?1:-1);
+ sheet(t('r_title'),`<label class="l">${esc(t('r_type'))}<select class="in" name="kind"><option value="payment">${esc(t('r_payment'))}</option><option value="fee">${esc(t('r_fee'))}</option><option value="expense">${esc(t('r_expense'))}</option></select></label>
+ <label class="l">${esc(t('r_res'))}<select class="in" name="sid"><option value="">${esc(t('r_none'))}</option>${ss.map(s=>`<option value="${s.id}" ${s.id===sid?'selected':''}>${esc(room(s.roomId).no)} · ${esc(s.name)} · ${esc(range(s.checkIn,s.checkOut))}</option>`).join('')}</select></label>
+ <label class="l" id="r-roomw" hidden>${esc(t('room'))}<select class="in" name="room">${abRooms().map(r=>`<option value="${r.id}">${esc(t('room'))} ${esc(r.no)}</option>`).join('')}</select></label>
+ <div class="grid2"><label class="l">${esc(t('r_amount'))}<input class="in" name="amt" type="number" step="0.01" min="0" inputmode="decimal"></label><label class="l">${esc(t('r_date'))}<input class="in" name="date" type="date" value="${TODAY}"></label></div>
+ <label class="l">${esc(t('r_note'))}<input class="in" name="note"></label><div id="emsg"></div>`,
+ `<span class="gap"></span><button type="button" class="btn" data-x>${esc(t('close'))}</button><button type="submit" form="mf" class="btn p" id="rsave">${esc(t('save'))}</button>`);
+ const f=$('#mf'),sync=()=>{$('#r-roomw').hidden=!!f.sid.value};sync();f.sid.onchange=sync;
+ f.addEventListener('submit',async e=>{e.preventDefault();const b=$('#rsave');if(b.disabled)return;const kind=f.kind.value,amt=parseFloat(f.amt.value),s=f.sid.value?S.stays[f.sid.value]:null;
+  if(!(amt>0))return em('err',t('e_amt'));if(kind!=='expense'&&!s)return em('err',t('e_pick'));
+  spinBtn(b);
+  try{await fakeServer();const date=f.date.value||TODAY,note=f.note.value.trim();
+   if(kind==='payment'){const id='p-'+uid();S.payments[id]={id,stayId:s.id,roomId:s.roomId,date,amount:r2(amt),method:'Airbnb',note:note||'Airbnb payout'}}
+   else if(kind==='fee')s.abFee=r2((s.abFee||0)+amt);
+   else{const rid=s?s.roomId:f.room.value,id='e-'+uid();S.expenses[id]={id,date,category:'Airbnb — ចំណាយ',amount:r2(amt),method:'សាច់ប្រាក់',note,locId:room(rid).locId,roomId:rid}}
+   persist();modalDirty=false;closeModal();refreshAll();toast(t('rec_ok'))}catch(x){em('err',t('fail'));b.disabled=false;b.textContent=t('save')}});
+}
+function manageModal(){
+ const fmt=s=>{if(!s)return t('never');const d=new Date(s);return `${fdate(toISO(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+ const okIcal=v=>!v||/^https:\/\/([a-z0-9-]+\.)?airbnb\.[a-z.]+\/calendar\/ical\//i.test(v);
+ sheet(t('m_title'),`<p class="ehint" style="margin:0">${esc(t('m_intro'))} ${esc(t('ical_help'))}</p>
+ ${locRooms().map(r=>{const a=r.ab||{on:false,open:true,listing:'',ical:'',token:'ex'+r.no+'new',lastSync:null};const lt=L('stays').find(s=>s.roomId===r.id&&s.kind==='monthly'&&s.status==='active');
+ return`<div class="mr" data-r="${r.id}"><div class="rowt"><span class="proom">${esc(r.no)}</span><span class="ehint" style="margin:0">${esc(locName(r.locId))}${lt?' · '+esc(t('lt_busy'))+' ('+esc(lt.name)+')':''}</span><label class="tog"><input type="checkbox" class="m-ab" ${a.on?'checked':''}> ${esc(t('use_ab'))}</label><label class="tog"><input type="checkbox" class="m-en" ${a.open?'checked':''}> ${esc(t('avail'))}</label></div>
+ <div class="mx" ${a.on?'':'hidden'}><div class="grid2"><label class="l">${esc(t('listing'))}<input class="in m-list" value="${esc(a.listing)}" placeholder="https://www.airbnb.com/rooms/…"></label><label class="l">${esc(t('ical'))}<input class="in m-ical" value="${esc(a.ical)}" placeholder="https://www.airbnb.com/calendar/ical/….ics?s=…"></label></div>
+ <div class="m-warn"></div><div class="sync" style="margin-top:8px"><span>${esc(t('sync_st'))}: <b>${esc(a.ical?t('sync_ok'):t('sync_no'))}</b></span><span>${esc(t('last_sync'))}: <b class="m-last">${esc(fmt(a.lastSync))}</b></span><button type="button" class="btn s m-sync" ${a.ical?'':'disabled'}>${esc(t('sync_now'))}</button></div>
+ <label class="l" style="margin-top:8px">${esc(t('export'))}<div class="copy"><input class="in" readonly value="https://dnethmanagement.com/api.php?a=abical&amp;k=${esc(a.token)}"><button type="button" class="btn s m-copy">${esc(t('copy'))}</button></div></label></div></div>`}).join('')}<div id="emsg"></div>`,
+ `<span class="gap"></span><button type="button" class="btn" data-x>${esc(t('close'))}</button><button type="submit" form="mf" class="btn p" id="msave">${esc(t('save'))}</button>`,true);
+ $$('.mr').forEach(el=>{const r=room(el.dataset.r);
+  $('.m-ab',el).onchange=e=>{$('.mx',el).hidden=!e.target.checked};
+  $('.m-ical',el).oninput=e=>{$('.m-warn',el).innerHTML=okIcal(e.target.value.trim())?'':`<div class="msg warn" style="margin-top:8px">${esc(t('bad_ical'))}</div>`};
+  $('.m-copy',el).onclick=async e=>{try{await navigator.clipboard.writeText($('.copy .in',el).value);e.target.textContent=t('copied')}catch(x){$('.copy .in',el).select()}};
+  $('.m-sync',el).onclick=async e=>{const b=e.target;b.disabled=true;b.textContent=t('syncing');await new Promise(z=>setTimeout(z,800));if(r.ab){r.ab.lastSync=new Date().toISOString();persist();$('.m-last',el).textContent=fmt(r.ab.lastSync)}b.disabled=false;b.textContent=t('sync_now');toast(t('sync_res',{r:r.no,n:(r.ab&&r.ab.ev||[]).filter(x=>!x.blk).length+L('stays').filter(s=>s.roomId===r.id&&s.icalUid&&s.checkOut>=TODAY).length}))};
+ });
+ $('#mf').addEventListener('submit',async e=>{e.preventDefault();const b=$('#msave');if(b.disabled)return;
+  if($$('.mr').some(el=>!$('.mx',el).hidden&&!okIcal($('.m-ical',el).value.trim())))return em('err',t('bad_ical'));
+  spinBtn(b);
+  try{await fakeServer();$$('.mr').forEach(el=>{const r=room(el.dataset.r),on=$('.m-ab',el).checked;if(!on&&!r.ab)return;r.ab={...(r.ab||{token:'ex'+r.no+uid().slice(0,6),lastSync:null,ev:[]}),on,open:$('.m-en',el).checked,listing:$('.m-list',el).value.trim(),ical:$('.m-ical',el).value.trim()}});persist();modalDirty=false;closeModal();render();toast(t('m_saved'))}
   catch(x){em('err',t('fail'));b.disabled=false;b.textContent=t('save')}});
 }
 
-function recordModal(resId){
- const conf=S.res.filter(r=>r.status==='confirmed').sort((a,b)=>a.in<b.in?1:-1);
- modal(`<div class="mdh"><div><h2>${esc(t('r_title'))}</h2></div><button class="icb" id="mx" aria-label="${esc(t('close'))}">✕</button></div>
- <form class="f" id="rf" novalidate><label class="l">${esc(t('r_type'))}<select class="in" id="r-kind"><option value="payment">${esc(t('r_payment'))}</option><option value="fee">${esc(t('r_fee'))}</option><option value="expense">${esc(t('r_expense'))}</option></select></label>
- <label class="l">${esc(t('r_res'))}<select class="in" id="r-res"><option value="">${esc(t('r_none'))}</option>${conf.map(r=>`<option value="${r.id}" ${r.id===resId?'selected':''}>${esc(t('room'))} ${esc(room(r.roomId).no)} · ${esc(guestName(r))} · ${esc(range(r.in,r.out))}</option>`).join('')}</select></label>
- <label class="l" id="r-roomw" hidden>${esc(t('room'))}<select class="in" id="r-room">${abRooms().map(r=>`<option value="${r.id}">${esc(t('room'))} ${esc(r.no)}</option>`).join('')}</select></label>
- <div class="fr"><label class="l">${esc(t('r_amount'))}<input class="in" id="r-amt" type="number" step="0.01" min="0"></label><label class="l">${esc(t('r_date'))}<input class="in" id="r-date" type="date" value="${TODAY}"></label></div>
- <label class="l">${esc(t('r_note'))}<input class="in" id="r-note"></label><div id="rmsg"></div>
- <div class="acts"><button class="btn pri" type="submit" id="rsave">${esc(t('save'))}</button><button class="btn" type="button" id="rclose">${esc(t('close'))}</button></div></form>`);
- $('#mx').onclick=tryClose;$('#rclose').onclick=tryClose;
- const sync=()=>{$('#r-roomw').hidden=!!$('#r-res').value};sync();$('#r-res').onchange=sync;
- $('#rf').addEventListener('submit',async e=>{e.preventDefault();const b=$('#rsave');if(b.disabled)return;const kind=$('#r-kind').value,rid=$('#r-res').value,amt=parseFloat($('#r-amt').value);
-  const m=(c,s)=>$('#rmsg').innerHTML=`<div class="msg ${c}">${esc(s)}</div>`;
-  if(!(amt>0))return m('err',t('e_total'));if(kind!=='expense'&&!rid)return m('err',t('r_res')+'?');
-  b.disabled=true;b.innerHTML=`<span class="spin"></span>${esc(t('saving'))}`;
-  try{await fakeServer();const rr=rid?S.res.find(x=>x.id===rid):null;S.ledger.push({id:'P'+Date.now().toString(36),resId:rid||null,roomId:rr?rr.roomId:Number($('#r-room').value),kind,amount:r2(amt),date:$('#r-date').value||TODAY,note:$('#r-note').value.trim()});persist();modalDirty=false;closeModal();refreshAll();toast(t('rec_ok'))}
-  catch(x){m('err',t('fail'));b.disabled=false;b.textContent=t('save')}});
-}
+/* ---------- Tenants (ភ្ញៀវជួល): existing tabs kept, «ទាំងអស់» and «Airbnb» added ---------- */
+let gTab='all';
+VIEWS.guests=()=>{
+ const ids=new Set(locRooms().map(r=>r.id)),all=L('stays').filter(s=>ids.has(s.roomId));
+ const now=s=>isAB(s)?abStatus(s)==='active':s.status==='active';
+ const cur_=s=>isAB(s)?['active','booked'].includes(abStatus(s)):s.status==='active';
+ const tabs=[['all',t('g_all'),'#1c2330',all.filter(cur_)],['active',t('g_now'),'#334155',all.filter(now)],['monthly',t('g_mon'),'#2f6fd6',all.filter(s=>s.kind==='monthly'&&s.status==='active')],['daily',t('g_day'),'#d97706',all.filter(s=>s.kind==='daily'&&now(s))],['ab',t('g_ab'),'#c2272d',all.filter(isAB)],['ended',t('g_old'),'#64748b',all.filter(s=>isAB(s)?['ended','cancelled'].includes(abStatus(s)):s.status==='ended')]];
+ const cur=tabs.find(x=>x[0]===gTab)||tabs[0];
+ const ord={active:0,booked:1,ended:2,cancelled:3};
+ const list=cur[3].slice().sort((a,b)=>byNo(room(a.roomId),room(b.roomId))||(isAB(a)&&isAB(b)?(ord[abStatus(a)]-ord[abStatus(b)])||(a.checkIn<b.checkIn?-1:1):0));
+ const row=s=>{const ab=isAB(s),p=ab?payInfo(s):null,st=ab?abStatus(s):s.status,n=ab?all.filter(x=>isAB(x)&&x.name===s.name&&live(x)).length:0;
+  return`<tr><td data-l="${esc(t('g_room'))}"><span class="proom">${esc(room(s.roomId).no)}</span></td><td data-l="${esc(t('g_loc'))}">${esc(locName(room(s.roomId).locId))}</td><td data-l="${esc(t('g_guest'))}">${ab?`<button class="link" data-sid="${s.id}">${esc(s.name)}</button>`:`<b>${esc(s.name)}</b>`} ${ab?'<span class="chip ab">Airbnb</span>':`<span class="chip ${s.kind==='monthly'?'mon':'day'}">${s.kind==='monthly'?'📅':'☀'}</span>`}${n>1?` <small style="color:var(--mut)">${n} ${esc(t('stays'))}</small>`:''}</td>
+  <td data-l="${esc(t('g_dates'))}" class="num">${esc(fdate(s.checkIn))} → ${esc(ab?fdate(s.checkOut):(s.planEnd?fdate(s.planEnd):'—'))}</td><td class="num" data-l="${esc(t('g_rate'))}">${ab?usd(s.abTotal)+' '+esc(t('total_s')):usd(s.rate)+esc(t('per_month'))}</td>
+  <td data-l="${esc(t('g_pay'))}">${ab&&st!=='cancelled'?`<span class="chip ${p.st==='paid'?'ok':p.st==='partial'?'part':'due'}">${esc(t(p.st))}</span>`:'—'}</td><td data-l="${esc(t('g_st'))}"><span class="chip car">${esc(ab?t('st_'+st):t('g_now'))}</span></td></tr>`};
+ return`<section class="exhero"><div><span class="exh-k">${esc(curLoc==='all'?t('all_loc'):locName(curLoc))}</span><h1>${esc(t('g_title'))}</h1><span class="exh-s">${esc(t('g_sub'))}</span></div><div class="bih"><div class="bik"><span>${esc(t('g_now'))}</span><b>${tabs[1][3].length}</b></div><div class="bik"><span>🏠 Airbnb</span><b>${tabs[4][3].filter(s=>['active','booked'].includes(abStatus(s))).length}</b></div></div></section>
+ <section class="card"><div class="gtabs">${tabs.map(x=>`<button data-gt="${x[0]}" class="${gTab===x[0]?'on':''}" style="--tc:${x[2]}">${esc(x[1])}<b>${x[3].length}</b></button>`).join('')}</div>
+ <div class="scroll"><table class="stack"><thead><tr><th>${esc(t('g_room'))}</th><th>${esc(t('g_loc'))}</th><th>${esc(t('g_guest'))}</th><th>${esc(t('g_dates'))}</th><th class="num">${esc(t('g_rate'))}</th><th>${esc(t('g_pay'))}</th><th>${esc(t('g_st'))}</th></tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="7">${esc(t('none'))}</td></tr>`}</tbody></table></div>
+ <p class="ehint">${esc(t('g_note'))}</p></section>`};
+AFTER.guests=()=>$$('[data-gt]').forEach(b=>b.onclick=()=>{gTab=b.dataset.gt;render()});
 
-function manageModal(){
- const fmt=s=>{if(!s)return t('never');const d=new Date(s);return `${fd(toISO(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
- modal(`<div class="mdh"><div><h2>${esc(t('m_title'))}</h2><p class="note" style="margin:0">${esc(t('m_intro'))}</p></div><button class="icb" id="mx" aria-label="${esc(t('close'))}">✕</button></div>
- <p class="note">${esc(t('ical_help'))}</p>
- <form id="mf" novalidate>${S.rooms.map(r=>`<div class="mr" data-r="${r.id}"><div class="rowt"><b>${esc(t('room'))} ${esc(r.no)}</b><span class="note" style="margin:0">${esc(locName(r.loc))}</span><label class="tog"><input type="checkbox" class="m-ab" ${r.airbnb?'checked':''} ${S.longTerm.some(l=>l.roomId===r.id&&(!l.end||l.end>TODAY))&&!r.airbnb?'':''}> ${esc(t('use_ab'))}</label><label class="tog"><input type="checkbox" class="m-en" ${r.enabled?'checked':''}> ${esc(t('avail'))}</label></div>
- <div class="mx-more" ${r.airbnb?'':'hidden'}><div class="fr"><label class="l">${esc(t('listing'))}<input class="in m-list" value="${esc(r.listing)}" placeholder="https://www.airbnb.com/rooms/…"></label><label class="l">${esc(t('ical'))}<input class="in m-ical" value="${esc(r.ical)}" placeholder="https://www.airbnb.com/calendar/ical/….ics?s=…"></label></div>
- <div class="m-warn"></div>
- <div class="sync" style="margin-top:8px"><span>${esc(t('last_sync'))}: <b class="m-last">${esc(fmt(r.lastSync))}</b></span><button type="button" class="btn sm m-sync" ${r.ical?'':'disabled'}>${esc(t('sync_now'))}</button></div>
- <label class="l" style="margin-top:8px">${esc(t('export'))}<div class="copy"><input class="in" readonly value="https://dnethmanagement.com/airbnb/ical_export.php?room=${esc(r.no)}&amp;key=${esc(r.token)}"><button type="button" class="btn sm m-copy">${esc(t('copy'))}</button></div></label></div></div>`).join('')}
- <div id="mmsg"></div><div class="acts"><button class="btn pri" type="submit" id="msave">${esc(t('save'))}</button><button class="btn" type="button" id="mclose">${esc(t('close'))}</button></div></form>`,true);
- $('#mx').onclick=tryClose;$('#mclose').onclick=tryClose;
- const okIcal=v=>!v||/^https:\/\/(www\.)?airbnb\.[a-z.]+\/calendar\/ical\//i.test(v);
- $$('.mr').forEach(el=>{const r=room(el.dataset.r);
-  $('.m-ab',el).onchange=e=>{$('.mx-more',el).hidden=!e.target.checked};
-  $('.m-ical',el).oninput=e=>{$('.m-warn',el).innerHTML=okIcal(e.target.value.trim())?'':`<div class="msg warn" style="margin-top:8px">${esc(t('bad_ical'))}</div>`};
-  $('.m-copy',el).onclick=async e=>{const v=$('.copy .in',el).value;try{await navigator.clipboard.writeText(v);e.target.textContent=t('copied')}catch(x){$('.copy .in',el).select()}};
-  $('.m-sync',el).onclick=async e=>{const b=e.target;b.disabled=true;b.textContent=t('syncing');await new Promise(z=>setTimeout(z,800));r.lastSync=new Date().toISOString();persist();$('.m-last',el).textContent=fmt(r.lastSync);b.disabled=false;b.textContent=t('sync_now');toast(t('sync_res',{r:r.no,n:S.res.filter(x=>x.roomId===r.id&&x.source==='ical'&&live(x)&&x.out>=TODAY).length}))};
- });
- $('#mf').addEventListener('submit',async e=>{e.preventDefault();const b=$('#msave');if(b.disabled)return;
-  const bad=$$('.mr').find(el=>!$('.mx-more',el).hidden&&!okIcal($('.m-ical',el).value.trim()));if(bad){$('#mmsg').innerHTML=`<div class="msg err">${esc(t('bad_ical'))}</div>`;return}
-  b.disabled=true;b.innerHTML=`<span class="spin"></span>${esc(t('saving'))}`;
-  try{await fakeServer();$$('.mr').forEach(el=>{const r=room(el.dataset.r);r.airbnb=$('.m-ab',el).checked;r.enabled=r.airbnb&&$('.m-en',el).checked;r.listing=$('.m-list',el).value.trim();r.ical=$('.m-ical',el).value.trim()});persist();modalDirty=false;closeModal();render();toast(t('m_saved'))}
-  catch(x){$('#mmsg').innerHTML=`<div class="msg err">${esc(t('fail'))}</div>`;b.disabled=false;b.textContent=t('save')}});
-}
+/* ---------- Rooms (same statuses/colours as the app, 27w) ---------- */
+const RSC={occ:'#3b6fd8',free:'#2e9b5f',resv:'#8b5cf6',end:'#e8890c',exp:'#dc2626',off:'#6b7280'};
+function roomState(r){
+ const s=L('stays').find(s=>s.roomId===r.id&&(isAB(s)?abStatus(s)==='active':s.status==='active'));
+ if(s){const e=s.kind==='daily'?s.checkOut:(s.planEnd||''),n=e?diff(TODAY,e):null;return{k:n!=null&&n<0?'exp':n!=null&&n<=(s.kind==='daily'?1:30)?'end':'occ',s}}
+ if(r.blocked)return{k:'off'};if(r.resv&&r.resv.name)return{k:'resv'};return{k:'free'}}
+VIEWS.rooms=()=>`<div class="head"><div class="pico">${ic('rooms')}</div><div><h1>${esc(t('r_title2'))}</h1><p>${esc(t('r_note2'))}</p></div></div>
+<div class="board">${locRooms().map(r=>{const R=roomState(r),nx=L('stays').filter(s=>s.roomId===r.id&&isAB(s)&&abStatus(s)==='booked').sort((a,b)=>a.checkIn<b.checkIn?-1:1)[0];
+ return`<div class="tag" style="background:${RSC[R.k]}"><span class="no">${esc(r.no)}</span><span class="nm">${R.s?esc(R.s.name):''}</span>${r.ab&&r.ab.on?'<span class="abt">Airbnb</span>':''}${nx?`<span class="abt">${esc(t('next_g'))}: ${esc(fd(nx.checkIn))}</span>`:''}<span class="st">${esc(t('RS_'+R.k))}</span></div>`}).join('')}</div>`;
+VIEWS.ph=()=>`<div class="head"><div class="pico">${ic(P[route]?route:'home')}</div><div><h1>${esc(t('nav_'+route))}</h1><p>${esc(t('ph'))}</p></div></div><div class="ph">${esc(t('ph'))}</div>`;
 
-/* ---------- other pages ---------- */
-let tf='all';
-VIEWS.tenants=()=>{
- const lt=S.longTerm.map(l=>({k:'lt',name:l.name,room:room(l.roomId).no,rate:`${money(l.rent)} ${t('per_month')}`,a:l.start,b:l.end,pay:'paid',st:l.end&&l.end<=TODAY?'st_past':'st_now'}));
- const ab=S.res.filter(r=>r.guestId&&(r.status==='confirmed'||r.status==='cancelled')).map(r=>{const n=S.res.filter(x=>x.guestId===r.guestId&&x.status==='confirmed').length;return{k:'ab',id:r.id,name:guestName(r)+(n>1?` (${n} ${t('stays')})`:''),room:room(r.roomId).no,rate:`${money(r.total)} ${t('total_s')}`,a:r.in,b:r.out,pay:r.status==='cancelled'?null:payInfo(r).st,st:stayStatus(r)}}).sort((x,y)=>{const o={st_now:0,st_up:1,st_past:2,st_cancel:3};return o[x.st]-o[y.st]||(x.a<y.a?-1:1)});
- const all=[...lt,...ab].filter(x=>tf==='all'||x.k===tf);
- return`<div class="head"><h1>${esc(t('nav_tenants'))}</h1></div><section class="panel"><div class="tabs">${[['all','all_t',lt.length+ab.length],['lt','lt_t',lt.length],['ab','ab_t',ab.length]].map(([k,l,n])=>`<button data-tf="${k}" class="${tf===k?'on':''}">${esc(t(l))} (${n})</button>`).join('')}</div>
- <div class="tw"><table class="stack"><thead><tr><th>${esc(t('name'))}</th><th>${esc(t('room'))}</th><th>${esc(t('type'))}</th><th>${esc(t('rate'))}</th><th>${esc(t('start'))}</th><th>${esc(t('end'))}</th><th>${esc(t('pay'))}</th><th>${esc(t('status'))}</th></tr></thead><tbody>
- ${all.map(x=>`<tr><td data-l="${esc(t('name'))}">${x.id?`<button class="link" style="border:0;background:none;color:var(--brand);font-weight:600;padding:0" data-res="${x.id}">${esc(x.name)}</button>`:esc(x.name)}</td><td data-l="${esc(t('room'))}">${esc(x.room)}</td><td data-l="${esc(t('type'))}"><span class="chip ${x.k==='ab'?'ab':'lt'}">${x.k==='ab'?'Airbnb':esc(t('longterm'))}</span></td><td class="n" data-l="${esc(t('rate'))}">${esc(x.rate)}</td><td class="n" data-l="${esc(t('start'))}">${esc(fd(x.a))}</td><td class="n" data-l="${esc(t('end'))}">${x.b?esc(fd(x.b)):'—'}</td><td data-l="${esc(t('pay'))}">${x.pay?`<span class="chip ${x.pay}">${esc(t(x.pay))}</span>`:'—'}</td><td data-l="${esc(t('status'))}"><span class="chip mute">${esc(t(x.st))}</span></td></tr>`).join('')}
- </tbody></table></div><p class="note">${esc(t('ten_note'))}</p></section>`};
-AFTER.tenants=()=>{$$('[data-tf]').forEach(b=>b.onclick=()=>{tf=b.dataset.tf;render()})};
-const todayOcc=rm=>{const l=S.longTerm.find(l=>l.roomId===rm.id&&l.start<=TODAY&&(!l.end||l.end>TODAY));if(l)return['lt_occ',l.name];const r=S.res.find(r=>r.roomId===rm.id&&r.status==='confirmed'&&r.in<=TODAY&&r.out>TODAY);if(r)return['ab_tonight',guestName(r)];return null};
-VIEWS.rooms=()=>`<div class="head"><h1>${esc(t('nav_rooms'))}</h1></div><p class="note" style="margin:-6px 0 14px">${esc(t('rooms_note'))}</p><div class="grid-rooms">${S.rooms.map(rm=>{const o=todayOcc(rm);const nx=S.res.filter(r=>r.roomId===rm.id&&r.status==='confirmed'&&r.in>TODAY).sort((a,b)=>a.in<b.in?-1:1)[0];
- return`<div class="rc"><h3>${esc(rm.no)}</h3><p>${esc(locName(rm.loc))}</p>${rm.airbnb?`<span class="chip ab">${esc(t('ab_room'))}</span>`:''}<p style="color:var(--ink);font-weight:600;margin-top:10px">${o?esc(t(o[0]))+' · '+esc(o[1]):esc(t('vacant'))}</p>${nx?`<p>${esc(t('next_guest'))}: ${esc(guestName(nx))}, ${esc(fd(nx.in))}</p>`:''}</div>`}).join('')}</div>`;
-VIEWS.dashboard=()=>{const occ=S.rooms.filter(todayOcc).length;const ab=S.rooms.filter(r=>{const o=todayOcc(r);return o&&o[0]==='ab_tonight'}).length;
- return`<div class="head"><h1>${esc(t('nav_dashboard'))}</h1></div><div class="kpis">${[['d_total',S.rooms.length],['d_occ',occ],['d_vac',S.rooms.length-occ],['d_ab',ab]].map(([k,v])=>`<div class="kpi"><span>${esc(t(k))}</span><b>${v}</b></div>`).join('')}</div><p class="note">${esc(t('d_note'))}</p>`};
-VIEWS.invoices=()=>`<div class="head"><h1>${esc(t('nav_invoices'))}</h1></div><section class="panel"><div class="ph"><h2>${esc(t('inv_month'))}</h2></div><div class="tw"><table><thead><tr><th>${esc(t('name'))}</th><th>${esc(t('room'))}</th><th>${esc(t('amount'))}</th><th>${esc(t('status'))}</th></tr></thead><tbody>${S.longTerm.filter(l=>!l.end||l.end>TODAY).map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(room(l.roomId).no)}</td><td class="n">${money(l.rent)}</td><td><span class="chip paid">${esc(t('paid'))}</span></td></tr>`).join('')}</tbody></table></div><p class="note">${esc(t('inv_note'))}</p></section>`;
-VIEWS.payments=()=>{const rows=[...S.longTerm.filter(l=>!l.end||l.end>TODAY).map(l=>({d:TODAY.slice(0,8)+'01',who:l.name,room:room(l.roomId).no,k:t('longterm'),a:l.rent})),...S.ledger.filter(l=>l.kind==='payment').map(l=>{const r=S.res.find(x=>x.id===l.resId);return{d:l.date,who:r?guestName(r):'',room:room(l.roomId).no,k:'Airbnb',a:l.amount}})].sort((a,b)=>a.d<b.d?1:-1);
- return`<div class="head"><h1>${esc(t('nav_payments'))}</h1></div><section class="panel"><div class="tw"><table><thead><tr><th>${esc(t('date'))}</th><th>${esc(t('from'))}</th><th>${esc(t('room'))}</th><th>${esc(t('type'))}</th><th>${esc(t('amount'))}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="n">${esc(fd(x.d))}</td><td>${esc(x.who)}</td><td>${esc(x.room)}</td><td><span class="chip ${x.k==='Airbnb'?'ab':'lt'}">${esc(x.k)}</span></td><td class="n">${money(x.a)}</td></tr>`).join('')}</tbody></table></div><p class="note">${esc(t('pay_note'))}</p></section>`};
-VIEWS.reports=()=>{const f=finance(fm.y,fm.m,'','');const ltR=S.longTerm.filter(l=>!l.end||l.end>TODAY).reduce((a,l)=>a+l.rent,0);
- return`<div class="head"><h1>${esc(t('rep_title'))}</h1><b>${MONF[lang][fm.m]} ${fm.y}</b></div><section class="panel"><div class="tw"><table><tbody>
- <tr><td>${esc(t('rep_lt'))}</td><td class="n" style="text-align:right">${money(ltR)}</td></tr><tr><td>${esc(t('rep_ab'))}</td><td class="n" style="text-align:right">${money(f.received)}</td></tr><tr><td>${esc(t('rep_exp'))}</td><td class="n" style="text-align:right">−${money(f.expenses)}</td></tr><tr><td><b>${esc(t('rep_tot'))}</b></td><td class="n" style="text-align:right"><b>${money(ltR+f.received-f.expenses)}</b></td></tr></tbody></table></div><p class="note">${esc(t('rep_note'))}</p></section>`};
-VIEWS.settings=()=>`<div class="head"><h1>${esc(t('nav_settings'))}</h1></div><p class="note">${esc(t('set_note'))}</p>`;
-
-/* ---------- global events ---------- */
+/* ---------- events ---------- */
 document.addEventListener('click',e=>{
- const a=e.target.closest('#side a');if(a){e.preventDefault();go(a.getAttribute('href').slice(1));try{history.replaceState(null,'','#'+route)}catch(x){}return}
- const rb=e.target.closest('[data-res]');if(rb&&!e.target.closest('.md')){resModal(rb.dataset.res);return}
- const cell=e.target.closest('.track .cell[data-room]');if(cell){const rm=room(cell.dataset.room);if(!rm.enabled)return;form.roomId=String(rm.id);form.in=cell.dataset.day;if(!form.out||form.out<=form.in)form.out=addDays(form.in,1);saveDraft();$('#f-room').value=form.roomId;$('#f-in').value=form.in;$('#f-out').value=form.out;$('#nights').innerHTML=nightsHTML(form);$('#addp').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('#f-guest').focus({preventScroll:true}),400);return}
+ const a=e.target.closest('.side nav a');if(a){e.preventDefault();go(a.getAttribute('href').slice(1));try{history.replaceState(null,'','#'+route)}catch(x){}return}
+ if(e.target.closest('.sheet'))return;
+ const sb=e.target.closest('[data-sid]');if(sb){resModal(sb.dataset.sid);return}
+ const eb=e.target.closest('[data-ev]');if(eb){evModal(eb.dataset.ev);return}
+ const cell=e.target.closest('.track .cell[data-room]');if(cell){const rm=room(cell.dataset.room);if(!rm.ab.open||rm.blocked)return;form.roomId=rm.id;form.in=cell.dataset.day;if(!form.out||form.out<=form.in)form.out=addDays(form.in,1);saveDraft();$('#f-room').value=form.roomId;$('#f-in').value=form.in;$('#f-out').value=form.out;$('#nights').innerHTML=nightsHTML(form);$('#addp').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('#f-guest').focus({preventScroll:true}),400);return}
  const tk=e.target.closest('[data-task]');if(tk){openTask=openTask===tk.dataset.task?null:tk.dataset.task;$('#tasks').innerHTML=tasksHTML();return}
- const cl=e.target.closest('[data-clean]');if(cl){const r=S.res.find(x=>x.id===cl.dataset.clean);r.cleaned=true;persist();$('#tasks').innerHTML=tasksHTML();toast(t('cleaned'));return}
- if(e.target.closest('#ham')){openNav();return}
- if(e.target.closest('#scrim')){closeNav();return}
- const lb=e.target.closest('#lang button');if(lb){lang=lb.dataset.l;store.set('dneth_lang',lang);formMsg=null;render();return}
+ const cl=e.target.closest('[data-clean]');if(cl){S.stays[cl.dataset.clean].cleaned=true;persist();$('#tasks').innerHTML=tasksHTML();toast(t('cleaned'));return}
+ if(e.target.closest('#ham')){document.body.classList.add('navopen');return}
+ if(e.target.closest('#scrim')){document.body.classList.remove('navopen');return}
+ const lb=e.target.closest('#lang button');if(lb){lang=lb.dataset.l;store.set('dneth_ab_lang',lang);formMsg=null;render();return}
  if(e.target.closest('#pvreset')){S=seed();persist();form={roomId:'',guest:'',total:'',in:'',out:''};saveDraft();formMsg=null;render();return}
 });
-document.addEventListener('change',e=>{if(e.target.id==='pvfail')failMode=e.target.checked});
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(NAV.includes(h))go(h)});
+document.addEventListener('change',e=>{if(e.target.id==='pvfail')failMode=e.target.checked;if(e.target.id==='locsel')setLoc(e.target.value)});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ROUTES.includes(h))go(h)});
 window.addEventListener('beforeunload',e=>{if(dirty()||modalDirty){saveDraft();e.preventDefault();e.returnValue=''}});
 render();
 }
