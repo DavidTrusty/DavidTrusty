@@ -17,6 +17,10 @@ export interface Config {
   /** Per-minute cap for credential-guessing surfaces (login, OTP, step-up, admin login). */
   strictRateLimitMax: number;
   runScheduler: boolean;
+  /** When true, /admin/v1 answers only callers on this machine (loopback). */
+  adminApiLocalOnly: boolean;
+  /** Only enable behind a reverse proxy you control; otherwise client IPs could be spoofed. */
+  trustProxy: boolean;
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -59,5 +63,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     rateLimitMax: Number(source.RATE_LIMIT_MAX ?? 240),
     strictRateLimitMax: Number(source.STRICT_RATE_LIMIT_MAX ?? (env === 'demo' ? 30 : 10)),
     runScheduler: source.RUN_SCHEDULER !== 'false',
+    adminApiLocalOnly: source.ADMIN_API_LOCAL_ONLY === 'true',
+    trustProxy: source.TRUST_PROXY === 'true',
   };
 }

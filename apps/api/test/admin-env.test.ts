@@ -202,3 +202,40 @@ describe('API hardening', () => {
   });
 });
 void CODES; void WEBHOOK_SECRET;
+
+describe('device-testing exposure controls', () => {
+  it('hides the admin API from other machines on the network when ADMIN_API_LOCAL_ONLY is on', async () => {
+    const h = await harness({ ADMIN_API_LOCAL_ONLY: 'true' });
+    try {
+      const body = JSON.stringify({ email: 'owner@test.local', password: 'Owner-Pass-123' });
+      const fromPhone = await h.app.inject({ method: 'POST', url: '/admin/v1/auth/login', remoteAddress: '192.168.1.50', headers: { 'content-type': 'application/json' }, payload: body });
+      expect(fromPhone.statusCode).toBe(404);
+      // A forged forwarding header must not help, because proxy headers are not trusted by default.
+      const spoofed = await h.app.inject({ method: 'POST', url: '/admin/v1/auth/login', remoteAddress: '192.168.1.50', headers: { 'content-type': 'application/json', 'x-forwarded-for': '127.0.0.1' }, payload: body });
+      expect(spoofed.statusCode).toBe(404);
+      const local = await h.app.inject({ method: 'POST', url: '/admin/v1/auth/login', remoteAddress: '127.0.0.1', headers: { 'content-type': 'application/json' }, payload: body });
+      expect(local.statusCode).toBe(200);
+      // The customer API stays reachable for the phone.
+      expect((await h.app.inject({ method: 'GET', url: '/v1/config', remoteAddress: '192.168.1.50' })).statusCode).toBe(200);
+    } finally {
+      await h.close();
+    }
+  });
+  it('seeds a demo traveller with a simulated Visa and a simulated Mastercard', async () => {
+    const h = await harness();
+    try {
+      const { seedDemo, DEMO_PASSCODE } = await import('../src/modules/seed');
+      await seedDemo(h.ctx);
+      const login = await h.api('POST', '/v1/auth/login', { body: { identifier: 'demo.tourist@example.com', passcode: DEMO_PASSCODE, device: { deviceId: 'device-demo-0001' } } });
+      expect(login.body.user).toMatchObject({ fullName: 'Alex Morgan', kycStatus: 'approved', isDemoAccount: true });
+      const cards = (await h.api('GET', '/v1/cards', { token: login.body.accessToken })).body.cards;
+      expect(cards.map((c: any) => c.network).sort()).toEqual(['mastercard', 'visa']);
+      expect(cards.filter((c: any) => c.isDefault)).toHaveLength(1);
+      const pays = (await h.api('GET', '/v1/payments', { token: login.body.accessToken })).body.payments;
+      expect(pays.length).toBeGreaterThanOrEqual(4);
+      expect(pays.every((p: any) => p.simulated === true)).toBe(true);
+    } finally {
+      await h.close();
+    }
+  });
+});

@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
@@ -30,6 +31,8 @@ export default function Scanner() {
   const [demoOpen, setDemoOpen] = useState(false);
   const [focused, setFocused] = useState(true);
   const [cameraFailed, setCameraFailed] = useState(false);
+  const [rejectedText, setRejectedText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   // Duplicate-scan prevention: the camera fires many times per second for the same code.
   const busy = useRef(false);
   const lastRejected = useRef<{ data: string; at: number } | null>(null);
@@ -62,6 +65,8 @@ export default function Scanner() {
     setError(null);
     const reject = (message: string) => {
       lastRejected.current = { data, at: Date.now() };
+      setRejectedText(data);
+      setCopied(false);
       haptic.warning();
       setError(message);
       busy.current = false;
@@ -155,6 +160,12 @@ export default function Scanner() {
           <View testID="scanner-error" style={{ backgroundColor: palette.white, borderRadius: radius.lg, padding: space.md, gap: 2 }} accessibilityRole="alert">
             <Text variant="callout" weight="semibold" style={{ color: palette.red600 }}>{t('scan.invalidTitle')}</Text>
             <Text variant="caption" style={{ color: palette.navy800 }}>{error}</Text>
+            {config?.environment === 'demo' && rejectedText ? (
+              <View style={{ marginTop: space.sm, gap: 4 }}>
+                <Button label={copied ? t('common.copied') : t('scan.copyScanned')} icon={copied ? 'check' : 'copy'} size="md" variant="secondary" testID="scanner-copy" onPress={() => void Clipboard.setStringAsync(rejectedText).then(() => setCopied(true))} />
+                <Text variant="caption" style={{ color: palette.gray600 }}>{t('scan.copyScannedHint')}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', gap: space.md }}>

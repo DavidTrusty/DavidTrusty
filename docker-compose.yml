@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: khgopay
       POSTGRES_PASSWORD: khgopay_dev
       POSTGRES_DB: khgopay_demo
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:${KHGOPAY_PG_PORT:-5432}:5432"]   # this computer only
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./tools/init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -48,7 +48,7 @@ services:
     environment:
       API_BASE_URL: http://api-demo:4000
       COOKIE_SECURE: "false"
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
 
 volumes:
   pgdata:

@@ -183,12 +183,14 @@ try {
   await waitFor('pay-result-succeeded', 20000);
   check('success screen shows after confirmed result', (await $('result-title').innerText()) === 'Payment successful');
   check('success screen is marked as simulated', (await $('result-simulated').innerText()).includes('SIMULATED'));
+  check('simulated success carries a DEMO stamp and a plain-language notice that the merchant was not paid', (await $('demo-stamp').count()) === 1 && (await $('demo-notice').innerText()).includes('merchant has NOT been paid') && (await $('success-tick').count()) === 1);
   await page.waitForTimeout(900);
   await shot('09-success');
   await tap('result-receipt');
   await waitFor('receipt-screen');
   check('receipt carries a demonstration watermark', (await $('receipt-watermark').innerText()).includes('DEMONSTRATION RECEIPT'));
   check('receipt shows reference, fee and total', /^KHG-/.test(await $('receipt-reference').innerText()) && (await $('receipt-total').innerText()) === 'A$75.20 AUD');
+  check('receipt carries the DEMO stamp and notice', (await $('demo-stamp').count()) === 1 && (await $('demo-notice').count()) === 1);
   const reference = await $('receipt-reference').innerText();
   await shot('10-receipt');
 
@@ -407,11 +409,12 @@ try {
   await tap('welcome-signin');
   await tap('signin-demo');
   await waitFor('demo-accounts-sheet');
+  check('main demo traveller is offered first', (await page.getByText('Alex Morgan').count()) > 0);
   await tap('demo-account-SG');
   currentPass = DEMO_PASS;
   await waitFor('home-screen');
   await page.waitForTimeout(1000);
-  check('demo customer from Singapore has history in SGD and their preferred language (Chinese)', (await text()).includes('SGD') && (await text()).includes('扫码付款'));
+  check('demo customer from Singapore has history in SGD and their preferred language (Chinese)', (await text()).includes('S$') && (await text()).includes('扫码付款'));
   for (const [name, w, h] of [['small-phone-320x568', 320, 568], ['foldable-open-717x512', 717, 512], ['foldable-cover-344x882', 344, 882], ['tablet-820x1180', 820, 1180], ['tablet-landscape-1180x820', 1180, 820]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(500);
@@ -423,6 +426,23 @@ try {
   await go('/(tabs)/cards', 'cards-screen');
   await page.waitForTimeout(600);
   check('card fits a narrow foldable cover screen', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+
+  // ---------------------------------------------------------------- server unreachable on first launch
+  {
+    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const p2 = await fresh.newPage();
+    await p2.route(`${API}/**`, (r) => r.abort('connectionrefused'));
+    await p2.goto(APP);
+    await p2.getByTestId('connection-help').waitFor({ timeout: 20000 });
+    const body = await p2.evaluate(() => document.body.innerText);
+    check('unreachable server shows connection help with the address being tried', body.includes('Can’t reach KH GoPay') && body.includes(':4000'));
+    await p2.screenshot({ path: join(shots, '26-connection-help.png') });
+    await p2.unroute(`${API}/**`);
+    await p2.getByTestId('connect-retry').click();
+    await p2.getByTestId('welcome-screen').waitFor({ timeout: 15000 });
+    check('retry recovers once the server is reachable', (await p2.getByTestId('connection-help').count()) === 0);
+    await fresh.close();
+  }
 
   check('no uncaught page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

@@ -13,31 +13,29 @@ International KHQR payment app for visitors to Cambodia: link a Visa/Mastercard,
 | `apps/admin` | Administration dashboard | Next.js 16 |
 | `packages/core` | Shared KHQR codec, money maths, contracts | TypeScript (no dependencies) |
 
-## Quick start (computer)
+## Quick start
 
-Requirements: Node 20.19+ (22 recommended), Docker (or a local PostgreSQL 16).
+Requirements: Node 20.19+ (22 recommended). Nothing else — the launcher runs its own private PostgreSQL.
 
 ```bash
 npm install
-docker compose up -d postgres            # or use your own PostgreSQL, see tools/init-databases.sql
-cp apps/api/.env.example apps/api/.env
-npm run api:migrate && npm run api:seed  # creates schema, rates, admin user, 6 demo customers
-npm run api:dev                          # API on http://localhost:4000
-npm run mobile:start                     # Expo dev server — scan the QR with your phone
-npm run admin:dev                        # dashboard on http://localhost:3000
+npm run demo                 # database + API + Expo; scan the QR with your phone
+npm run demo -- --admin      # also start the admin dashboard at http://127.0.0.1:3000
+npm run demo -- --docker     # use Docker for PostgreSQL instead of the built-in one
+npm run demo -- --reset      # wipe the demo database
 ```
 
-- Demo customers: open the app → *I already have an account* → *Explore with a demo account*.
-- Admin login: the `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `apps/api/.env` (change the default).
-- Phone setup, Expo Go vs development builds, TestFlight and APK: **`DEVICE_TESTING_GUIDE.md`**.
+**Testing on a phone? Read `START_HERE.md`** — it is the step-by-step guide.
+Demo traveller: *I already have an account → Explore with a demo account → Alex Morgan* (simulated Visa + Mastercard linked).
+Manual start (developers): `npm run api:migrate && npm run api:seed && npm run api:dev`, `npm run mobile:start`, `npm run admin:dev` with your own PostgreSQL and `apps/api/.env`.
 
 ## Tests
 
 ```bash
-npm test                                  # core (26) + API (69, needs PostgreSQL) + mobile unit (10)
+npm test                                  # core (31) + API (71, needs PostgreSQL) + mobile unit (10)
 npm test -w @khgopay/admin                # admin unit (23)
 npm run export:web -w @khgopay/mobile && node apps/mobile/e2e/serve.mjs &   # then:
-npm run e2e -w @khgopay/mobile            # 69 browser end-to-end checks (API must be running)
+npm run e2e -w @khgopay/mobile            # 74 browser end-to-end checks (API must be running)
 npm run e2e -w @khgopay/admin             # 100 browser checks (API + admin must be running)
 ```
 
@@ -45,4 +43,4 @@ What was and was not actually executed is recorded honestly in `TEST_REPORT.md`.
 
 ## Documentation map
 
-`CLAUDE.md` (working rules) · `PROJECT_HANDOVER.md` (state, decisions, next steps) · `ARCHITECTURE.md` · `BANKING_INTEGRATION.md` (what we need from banks) · `SECURITY.md` · `API_DOCUMENTATION.md` · `TEST_REPORT.md` · `DEVICE_TESTING_GUIDE.md` · `CHANGELOG.md` · `docs/BANKING_MEETING_DEMO.md` (demo script).
+`START_HERE.md` (run it on your phone) · `CLAUDE.md` (working rules) · `PROJECT_HANDOVER.md` (state, decisions, next steps) · `ARCHITECTURE.md` · `BANKING_INTEGRATION.md` (what we need from banks) · `SECURITY.md` · `API_DOCUMENTATION.md` · `TEST_REPORT.md` · `DEVICE_TESTING_GUIDE.md` · `CHANGELOG.md` · `docs/BANKING_MEETING_DEMO.md` (demo script).

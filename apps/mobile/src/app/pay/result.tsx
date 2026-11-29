@@ -4,36 +4,39 @@ import { Animated, Easing, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
 import { formatMoney } from '@khgopay/core';
+import { DemoNotice, DemoStamp } from '@/features/DemoStamp';
 import { STATUS_ICON, type PaymentStatus } from '@/features/format';
 import { resetPayFlow } from '@/features/payFlow';
 import { haptic } from '@/lib/haptics';
 import { useApi } from '@/lib/query';
-import { palette, radius, space, useTheme } from '@/theme';
+import { palette, space, useTheme } from '@/theme';
 import { Badge, Button, Card, Icon, KeyValue, Notice, Screen, Skeleton, Text } from '@/ui';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-
-/** Circle pops in, then the tick draws itself. */
+/**
+ * Circle springs in, a ring ripples out, then the tick pops. Only transform/opacity are animated so
+ * the native driver runs it at 60 fps on both platforms.
+ */
 function SuccessMark() {
   const scale = useRef(new Animated.Value(0)).current;
-  const draw = useRef(new Animated.Value(0)).current;
+  const tick = useRef(new Animated.Value(0)).current;
   const ring = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.sequence([
-      Animated.spring(scale, { toValue: 1, damping: 11, stiffness: 170, useNativeDriver: true }),
-      Animated.parallel([
-        Animated.timing(draw, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-        Animated.timing(ring, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      ]),
+    // Run together with short delays: waiting for a spring to fully settle makes the tick feel late.
+    Animated.parallel([
+      Animated.spring(scale, { toValue: 1, damping: 12, stiffness: 180, useNativeDriver: true }),
+      Animated.sequence([Animated.delay(180), Animated.spring(tick, { toValue: 1, damping: 10, stiffness: 240, useNativeDriver: true })]),
+      Animated.sequence([Animated.delay(180), Animated.timing(ring, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true })]),
     ]).start();
-  }, [scale, draw, ring]);
+  }, [scale, tick, ring]);
   return (
     <View style={{ width: 132, height: 132, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={{ position: 'absolute', width: 112, height: 112, borderRadius: 56, borderWidth: 2, borderColor: palette.green400, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }] }} />
       <Animated.View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: palette.green600, alignItems: 'center', justifyContent: 'center', transform: [{ scale }] }}>
-        <Svg width={56} height={56} viewBox="0 0 56 56">
-          <AnimatedPath d="M14 29l10 10 19-21" stroke={palette.white} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" strokeDasharray={48} strokeDashoffset={draw.interpolate({ inputRange: [0, 1], outputRange: [48, 0] })} />
-        </Svg>
+        <Animated.View testID="success-tick" style={{ opacity: tick, transform: [{ scale: tick.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
+          <Svg width={56} height={56} viewBox="0 0 56 56">
+            <Path d="M14 29l10 10 19-21" stroke={palette.white} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </Svg>
+        </Animated.View>
       </Animated.View>
     </View>
   );
@@ -82,9 +85,10 @@ export default function Result() {
         <Text variant="h1" align="center" testID="result-title" accessibilityRole="header" accessibilityLiveRegion="polite">{t(`result.${status}`)}</Text>
         <Text variant="display" tabular align="center" testID="result-amount">{formatMoney(p.transactionAmountMinor, p.transactionCurrency)}</Text>
         <Text variant="body" color="textMuted" align="center" style={{ maxWidth: 340 }}>{body}</Text>
-        {p.simulated ? <View style={{ backgroundColor: theme.color.warningSoft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 }} testID="result-simulated"><Text variant="caption" weight="bold" color="warning">{t('result.simulatedTag')}</Text></View> : null}
       </View>
-      <Card style={{ marginTop: space.xxl }}>
+      {p.simulated ? <DemoStamp /> : null}
+      {p.simulated ? <View style={{ marginTop: space.xl }} testID="result-simulated"><DemoNotice title={t('result.simulatedTag')} /></View> : null}
+      <Card style={{ marginTop: space.lg }}>
         <KeyValue label={t('receipt.reference')} value={p.reference} />
         <KeyValue label={t('pay.total')} value={p.charged ? formatMoney(p.totalChargeMinor, p.homeCurrency, { code: true }) : t('receipt.notCharged')} tone={p.charged ? 'text' : 'textMuted'} testID="result-total" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 }}>

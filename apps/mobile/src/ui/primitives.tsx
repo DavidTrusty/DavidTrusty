@@ -166,7 +166,7 @@ export function Row({ icon, title, subtitle, right, onPress, danger, testID, las
 }
 
 export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'violet';
-export function Badge({ label, tone = 'neutral', icon }: { label: string; tone?: Tone; icon?: IconName }) {
+export function Badge({ label, tone = 'neutral', icon, center }: { label: string; tone?: Tone; icon?: IconName; center?: boolean }) {
   const theme = useTheme();
   const map: Record<Tone, [string, keyof Theme['color']]> = {
     success: [theme.color.successSoft, 'success'], warning: [theme.color.warningSoft, 'warning'], danger: [theme.color.dangerSoft, 'danger'],
@@ -174,7 +174,7 @@ export function Badge({ label, tone = 'neutral', icon }: { label: string; tone?:
   };
   const [bg, fg] = map[tone];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: center ? 'center' : 'flex-start', backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill }}>
       {icon ? <Icon name={icon} size={11} color={fg} /> : null}
       <Text variant="caption" color={fg} weight="semibold" style={{ fontSize: 12 }}>{label}</Text>
     </View>

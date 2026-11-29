@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ConnectionHelp } from '@/features/ConnectionHelp';
 import { EnvBanner } from '@/features/EnvBanner';
 import { LockScreen } from '@/features/LockScreen';
 import { loadConfig, useConfig } from '@/features/config';
@@ -24,7 +25,7 @@ const LOCK_AFTER_MS = 60_000;
 function Shell() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { config } = useConfig();
+  const { config, reachable } = useConfig();
   const locked = useSession((s) => s.locked && s.status === 'signedIn');
   const bannerVisible = !!config && config.environment !== 'production';
   return (
@@ -39,6 +40,8 @@ function Shell() {
           <Stack.Screen name="pay/result" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack>
         {locked ? <LockScreen /> : null}
+        {/* Nothing works without the server, and the environment must be known before any screen is trusted. */}
+        {!config && reachable === false ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><ConnectionHelp /></View> : null}
       </SafeAreaInsetsContext.Provider>
     </View>
   );

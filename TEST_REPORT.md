@@ -6,10 +6,10 @@ Last full run: **2026-11-29**, Linux cloud container (Node 22.23, PostgreSQL 16.
 
 | Suite | Kind | Result | Command |
 |---|---|---|---|
-| `packages/core` | Automated unit | **26 / 26 passed** | `npm test -w @khgopay/core` |
-| `apps/api` | Automated integration (real PostgreSQL, real HTTP stack via inject) | **69 / 69 passed** | `npm test -w @khgopay/api` |
+| `packages/core` | Automated unit | **31 / 31 passed** | `npm test -w @khgopay/core` |
+| `apps/api` | Automated integration (real PostgreSQL, real HTTP stack via inject) | **71 / 71 passed** | `npm test -w @khgopay/api` |
 | `apps/mobile` unit | Automated unit (jest-expo) | **10 / 10 passed** | `npm test -w @khgopay/mobile` |
-| `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **69 / 69 checks passed** | `npm run e2e -w @khgopay/mobile` |
+| `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **74 / 74 checks passed** | `npm run e2e -w @khgopay/mobile` |
 | `apps/admin` unit | Automated unit | **23 / 23 passed** | `npm test -w @khgopay/admin` |
 | `apps/admin` e2e | Automated browser end-to-end vs. live demo API | **100 / 100 checks passed** | `npm run e2e -w @khgopay/admin` |
 | Typecheck | `tsc --noEmit` in all four workspaces | **0 errors** | `npm run typecheck` |
@@ -45,6 +45,13 @@ Last full run: **2026-11-29**, Linux cloud container (Node 22.23, PostgreSQL 16.
 | iOS / Android compatibility | **Not tested.** |
 | Poor network | Browser: connection dropped after the server processed a payment → uncertain state → safe retry. Client offline simulation exists in the lab. Real mobile-network conditions **not tested**. |
 | Admin dashboard | Browser: login, httpOnly cookie, env banner, every page, payment detail has ledger + timeline and no editable inputs, proxy refuses non-allow-listed paths. Write actions (refund, suspend, rate edit) and non-admin roles are covered at API level, not through the browser. Pages for KYC/alerts/tickets were seen only with seed data state. |
+
+## Phase 12 additions (same date)
+- Decoder tolerance tests: UTF-8 byte-counted lengths for Khmer names, unknown tags, tags out of order, missing point-of-initiation tag, amount spellings, lower-case checksum, stray whitespace/BOM. These are **anticipated** variations; no sample from a real bank has been tested yet.
+- Admin API hidden from other machines on the network (`ADMIN_API_LOCAL_ONLY`), including against a forged `X-Forwarded-For`.
+- Demo traveller seeded with a simulated Visa and Mastercard.
+- Browser: DEMO stamp + "merchant has NOT been paid" notice on success screen and receipt; connection-help screen when the server is unreachable, and recovery on retry.
+- `npm run demo` launcher: trial-run on Linux against an existing PostgreSQL (migrate, seed, API, Expo start). The built-in database was started successfully on Linux as a non-root user. **Not run on macOS or Windows.** The Expo QR hand-off to a phone was **not** exercised.
 
 ## Known test-environment caveats
 - The Expo **web** camera polyfill downloads its QR decoder (WebAssembly) from a public CDN; the test serves the identical file from `node_modules`. Native builds use the OS scanners.

@@ -33,7 +33,7 @@ export function PaymentRow({ p, onPress, last }: { p: PaymentItem; onPress: () =
         <Text variant="callout" weight="semibold" tabular color={muted ? 'textMuted' : 'text'} style={{ fontSize: 15, textDecorationLine: muted ? 'line-through' : 'none' }}>
           {formatMoney(p.transactionAmountMinor, p.transactionCurrency)}
         </Text>
-        <Text variant="caption" color="textFaint" tabular>≈ {formatMoney(p.totalChargeMinor, p.homeCurrency, { code: true })}</Text>
+        <Text variant="caption" color="textFaint" tabular>≈ {formatMoney(p.totalChargeMinor, p.homeCurrency)}</Text>
       </View>
     </Tap>
   );

@@ -1,5 +1,6 @@
 export const en = {
   common: {
+    demoStamp: 'DEMO',
     continue: 'Continue', cancel: 'Cancel', done: 'Done', back: 'Back', retry: 'Try again', close: 'Close', save: 'Save', seeAll: 'See all', skip: 'Skip', next: 'Next', confirm: 'Confirm', remove: 'Remove',
     loading: 'Loading…', offline: 'You appear to be offline. Check your connection and try again.', genericError: 'Something went wrong. Please try again.',
     simulated: 'Simulated', demo: 'Demo', today: 'Today', yesterday: 'Yesterday', copied: 'Copied', or: 'or', learnMore: 'Learn more',
@@ -13,6 +14,7 @@ export const en = {
     getStarted: 'Create account', signIn: 'I already have an account', tryDemo: 'Explore with a demo account',
   },
   auth: {
+    biometricExpoGo: 'Face ID can’t be used inside Expo Go. You’ll confirm with your passcode for now; Face ID works in the installed development build.',
     signInTitle: 'Welcome back', signInBody: 'Enter your email or mobile number and passcode.', identifier: 'Email or mobile number', identifierHint: 'Mobile numbers need a country code, e.g. +61 412 345 678',
     passcode: 'Passcode', signIn: 'Sign in', enterPasscode: 'Enter your 6-digit passcode', forgot: 'Forgot passcode? Contact support.',
     createTitle: 'Create your account', email: 'Email', mobile: 'Mobile', emailLabel: 'Email address', mobileLabel: 'Mobile number', countryCode: 'Country code', sendCode: 'Send verification code',
@@ -38,6 +40,7 @@ export const en = {
     verifyTitle: 'Verify your identity', verifyBody: 'Raise your payment limits by verifying your passport.', verifyPending: 'Identity verification in review',
   },
   scan: {
+    copyScanned: 'Copy scanned code', copyScannedHint: 'Send this text to the development team so the code can be supported.',
     title: 'Scan KHQR', hint: 'Point your camera at a KHQR code', torchOn: 'Turn flashlight on', torchOff: 'Turn flashlight off', gallery: 'Choose from photos', enterCode: 'Demo codes',
     permissionTitle: 'Allow camera access', permissionBody: 'KH GoPay needs your camera to scan KHQR payment codes. We never record or store video.', allow: 'Allow camera', openSettings: 'Open settings',
     permissionDenied: 'Camera access is turned off. Enable it in Settings, or choose a photo of the QR code instead.', checking: 'Checking code…', noQrInImage: 'We could not find a QR code in that photo.',
@@ -66,6 +69,7 @@ export const en = {
     minAmount: 'Enter an amount', selectCard: 'Select card',
   },
   result: {
+    demoNotice: 'Demonstration only. The merchant has NOT been paid. This screen is not proof of payment.',
     succeeded: 'Payment successful', pending: 'Payment pending', failed: 'Payment failed', declined: 'Payment declined', reversed: 'Payment reversed', refunded: 'Payment refunded',
     succeededBody: 'You paid {{name}}', pendingBody: 'We are waiting for confirmation from the bank. This can take a moment. You will not be charged twice.',
     failedBody: 'This payment did not go through. You have not been charged.', reversedBody: 'The merchant payment could not be completed. Any hold on your card has been released.', refundedBody: 'This payment was refunded to your card.',
@@ -119,6 +123,7 @@ export const en = {
     duplicateResult: 'Two requests sent → {{count}} payment created ({{ref}}). Second response was a replay: {{replayed}}.', testCards: 'Test cards', api: 'API server', apiHint: 'Leave empty to auto-detect your computer.', realQr: 'Scanning real KHQR codes',
     realQrBody: 'You can scan genuine Cambodian KHQR codes. The app decodes them and runs a complete simulated payment. The merchant receives no money.',
   },
+  connect: { title: 'Can’t reach KH GoPay', body: 'The app could not connect to the demo server on your computer. Check that the phone and computer are on the same Wi-Fi and that the server is running.', trying: 'Trying: {{url}}', address: 'Server address', addressHint: 'Shown in the terminal on your computer, e.g. http://192.168.1.20:4000', retry: 'Try again' },
   errors: {
     ALREADY_REGISTERED: 'An account already exists for this contact. Please sign in.', OTP_INVALID: 'That code is not correct.', OTP_EXPIRED: 'This code has expired. Request a new one.', WEAK_PASSCODE: 'Choose a passcode that is harder to guess.',
     INVALID_CREDENTIALS: 'Incorrect details. Please try again.', ACCOUNT_LOCKED: 'Too many incorrect attempts. Your account is locked for 15 minutes.', RATE_LIMITED: 'Too many attempts. Please wait a moment.',

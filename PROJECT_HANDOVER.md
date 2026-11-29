@@ -17,13 +17,13 @@ For the next Claude session or development team. Read with `CLAUDE.md` (rules) a
 | 9 Admin dashboard | Done |
 | 10 Provider adapters / sandbox integration | Interfaces + demo adapters done. **No real sandbox integration** — blocked on credentials. |
 | 11 Security testing and failure recovery | Automated tests done; no independent review |
-| 12 Device testing and meeting package | Guide, EAS config and demo script written; **device testing not performed** |
+| 12 Device testing and meeting package | Launcher (`npm run demo`), `START_HERE.md`, checklist, demo traveller and demo script ready; **device testing not yet performed — waiting on the owner's first run** |
 | 13 Official banking integration | Not started — blocked on authorisation |
 
 Test totals and the list of what was not executed: `TEST_REPORT.md`.
 
 ## Blocked on the owner
-1. **Run the app on your phones** (`DEVICE_TESTING_GUIDE.md`) and report scanner results for real KHQR codes — highest-value next step.
+1. **Run the app on your iPhone** (`START_HERE.md`, then the checklist in `DEVICE_TESTING_GUIDE.md`) and report scanner results for real KHQR codes — highest-value next step.
 2. **Expo account** (`eas init`), **Apple Developer** and **Google Play** accounts for builds.
 3. **Banking partners**: answers to `BANKING_INTEGRATION.md` §5; sandbox credentials and official docs.
 4. **Decisions**: final product name/brand and bundle ID (`com.khgopay.app` is a placeholder); fee and FX markup; licensing route; hosting region; SMS/e-mail provider for OTP; live FX rate source.
@@ -40,6 +40,9 @@ See the table in `ARCHITECTURE.md`. Additional ones:
 - **Web build** is a dev/test artefact only (insecure storage).
 
 ## Known issues and rough edges
+- Unknown whether the App Store version of Expo Go supports Expo SDK 58 at the time of testing; if not, a development build is required first.
+- `embedded-postgres` (built-in database) is a beta package and was only run on Linux; Docker is the fallback.
+- Byte-length TLV fallback relies on `TextDecoder` being present in the JS runtime; if absent it is skipped silently.
 - KHQR decoder is tolerant of tag order and unknown tags; real bank codes may reveal variants (e.g. extra tags, missing tag 99 on dynamic codes) — adjust `packages/core/src/khqr/decode.ts` and add each real sample (anonymised) as a test fixture.
 - `institutions.ts` bank-code table is small and indicative.
 - Payment timeline on the receipt shows internal state names in English.

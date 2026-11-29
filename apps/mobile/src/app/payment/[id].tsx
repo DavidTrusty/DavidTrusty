@@ -4,12 +4,13 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '@khgopay/core';
 import { useConfig } from '@/features/config';
+import { DemoNotice, DemoStamp } from '@/features/DemoStamp';
 import { STATUS_ICON, STATUS_TONE, bpsToPercent, formatDateTime, networkName, type PaymentStatus } from '@/features/format';
 import { exportReceiptPdf, shareReceiptText, type ReceiptLabels } from '@/features/receipt';
 import { errorMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { invalidate, useApi } from '@/lib/query';
-import { radius, space, useTheme } from '@/theme';
+import { space, useTheme } from '@/theme';
 import { Badge, Button, Card, Divider, Header, KeyValue, Notice, Screen, Section, SkeletonList, Text } from '@/ui';
 
 export default function Receipt() {
@@ -49,14 +50,11 @@ export default function Receipt() {
   return (
     <Screen testID="receipt-screen" onRefresh={refetch} refreshing={refreshing}>
       <Header title={t('receipt.title')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} />
-      {watermark ? (
-        <View testID="receipt-watermark" style={{ borderWidth: 1.5, borderColor: theme.color.warning, backgroundColor: theme.color.warningSoft, borderRadius: radius.md, padding: space.md, marginBottom: space.lg }}>
-          <Text variant="caption" weight="bold" color="warning" align="center">{watermark}</Text>
-        </View>
-      ) : null}
+      {watermark ? <View style={{ marginBottom: space.lg }} testID="receipt-watermark"><DemoNotice title={watermark} /></View> : null}
       <Card>
+        {p.simulated ? <DemoStamp size="sm" /> : null}
         <View style={{ alignItems: 'center', gap: space.xs, paddingBottom: space.md }}>
-          <Badge label={t(`status.${status}`)} tone={STATUS_TONE[status]} icon={STATUS_ICON[status]} />
+          <Badge center label={t(`status.${status}`)} tone={STATUS_TONE[status]} icon={STATUS_ICON[status]} />
           <Text variant="display" tabular testID="receipt-amount">{formatMoney(p.transactionAmountMinor, p.transactionCurrency)}</Text>
           <Text variant="h3" align="center">{p.recipient.name}</Text>
           <Text variant="caption" color="textMuted">{formatDateTime(p.createdAt)}</Text>

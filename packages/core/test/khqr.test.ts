@@ -164,6 +164,45 @@ describe('invalid QR rejection', () => {
   });
 });
 
+describe('tolerance for real-world generator differences', () => {
+  const reseal = (body: string) => body + crc16ccitt(body);
+  const byteLen = (v: string) => String(new TextEncoder().encode(v).length).padStart(2, '0');
+  it('decodes codes whose Khmer name length is counted in UTF-8 bytes', () => {
+    const name = 'ហាងកាហ្វេ សុខា';
+    const city = 'ភ្នំពេញ';
+    const body = '000201010211' + t('29', t('00', 'sokha_cafe@aclb') + t('01', '000123456')) + '52045814' + '5303116' + '5802KH' + `59${byteLen(name)}${name}` + `60${byteLen(city)}${city}` + '6304';
+    const r = decodeKhqr(reseal(body));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data).toMatchObject({ merchantName: name, merchantCity: city, currency: 'KHR', bakongAccountId: 'sokha_cafe@aclb', institutionName: 'ACLEDA Bank' });
+  });
+  it('still decodes the same name when lengths are counted in characters (NBC SDK behaviour)', () => {
+    const r = decodeKhqr(encodeKhqr({ accountType: 'individual', bakongAccountId: 'sokha_cafe@aclb', merchantName: 'ហាងកាហ្វេ សុខា', merchantCity: 'ភ្នំពេញ', currency: 'KHR' }));
+    expect(r.ok && r.data.merchantName).toBe('ហាងកាហ្វេ សុខា');
+  });
+  it('accepts unknown extra tags, a missing point-of-initiation tag and tags out of order', () => {
+    const body = '000201' + t('30', t('00', 'shop@wing') + t('01', '778899') + t('02', 'Wing Bank')) + '5303840' + '52045999' + t('59', 'Wing Shop') + '5802KH' + t('60', 'Battambang') + t('88', 'vendor-specific') + t('99', t('00', '1700000000000')) + '6304';
+    const r = decodeKhqr(reseal(body));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.data).toMatchObject({ pointOfInitiation: 'static', institutionName: 'Wing Bank', acquiringBank: 'Wing Bank', merchantId: '778899', expiresAt: null });
+      expect(r.data.unrecognisedTags).toEqual([{ tag: '88', value: 'vendor-specific' }]);
+    }
+  });
+  it('accepts common amount spellings and surrounding whitespace', () => {
+    const make = (amt: string, cur: string) => reseal('000201010212' + t('29', t('00', 'a@abaa')) + '52045999' + `5303${cur}` + t('54', amt) + '5802KH' + t('59', 'Shop') + '6304');
+    expect((decodeKhqr(make('1.5', '840')) as any).data.amountMinor).toBe(150);
+    expect((decodeKhqr(make('12.500', '840')) as any).data.amountMinor).toBe(1250);
+    expect((decodeKhqr(make('10000.00', '116')) as any).data.amountMinor).toBe(10000);
+    expect((decodeKhqr(make('0.00', '840')) as any).data.amountMinor).toBeNull();
+    expect((decodeKhqr(`\uFEFF ${make('3', '840')}\n`) as any).data.amountMinor).toBe(300);
+    expect(decodeKhqr(make('3', '840').toLowerCase().replace('shop', 'Shop')).ok).toBe(false); // body changed → checksum must fail
+  });
+  it('accepts a lower-case checksum', () => {
+    const qr = DEMO_KHQR_CODES[0]!.payload;
+    expect(decodeKhqr(qr.slice(0, -4) + qr.slice(-4).toLowerCase()).ok).toBe(true);
+  });
+});
+
 describe('TLV', () => {
   it('parses nested structures', () => {
     const f = parseTlv('000201' + t('29', t('00', 'a@demo')));

@@ -25,7 +25,7 @@ export async function buildApp(config: Config, opts: { db?: Db; logger?: boolean
 
   const app = Fastify({
     logger: opts.logger === false ? false : { level: 'info', redact: { paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-khgopay-signature"]'], censor: '[REDACTED]' } },
-    trustProxy: true,
+    trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,
     genReqId: () => crypto.randomUUID(),
   });
@@ -60,6 +60,13 @@ export async function buildApp(config: Config, opts: { db?: Db; logger?: boolean
     return reply.code(500).send({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.', requestId: req.id } });
   });
   app.setNotFoundHandler((req, reply) => reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Not found.', requestId: req.id } }));
+
+  // Device-testing safety: keep the administration API off the local network entirely.
+  if (config.adminApiLocalOnly) {
+    app.addHook('onRequest', async (req) => {
+      if (req.url.startsWith('/admin/') && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip)) throw new AppError(404, 'NOT_FOUND', 'Not found.');
+    });
+  }
 
   app.get('/health', async () => ({ status: 'ok', environment: config.env, simulated: config.simulated, time: new Date().toISOString() }));
 

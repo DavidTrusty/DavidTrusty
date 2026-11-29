@@ -17,6 +17,7 @@ Read `PROJECT_HANDOVER.md` first for current state. This file holds the rules th
 ## Commands
 ```bash
 npm install                         # root (npm workspaces)
+npm run demo                        # one command: DB + API + Expo (see START_HERE.md)
 npm run api:migrate && npm run api:seed && npm run api:dev
 npm run mobile:start                # Expo
 npm run admin:dev

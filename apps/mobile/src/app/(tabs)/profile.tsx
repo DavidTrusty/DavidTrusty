@@ -78,11 +78,11 @@ export default function Profile() {
         </View>
         <Text variant="h2" testID="profile-name">{user.fullName}</Text>
         <Text variant="callout" color="textMuted">{user.email ?? user.phone}</Text>
-        <Badge label={t(`profile.kyc.${user.kycStatus}`)} tone={kycTone[user.kycStatus]} icon="shield" />
+        <Badge center label={t(`profile.kyc.${user.kycStatus}`)} tone={kycTone[user.kycStatus]} icon="shield" />
       </View>
       {error ? <View style={{ marginTop: space.lg }}><Notice tone="danger" body={error} /></View> : null}
 
-      <Section title={t('profile.identity')}>
+      <Section title={t('profile.limits')}>
         <Card padded={false} style={{ paddingHorizontal: space.lg }}>
           <Row icon="shield" title={t('profile.identity')} subtitle={t(`profile.kyc.${user.kycStatus}`)} onPress={() => router.push('/kyc')} testID="profile-kyc" />
           <Row icon="trending-up" title={t('profile.limits')} last
@@ -93,7 +93,7 @@ export default function Profile() {
 
       <Section title={t('profile.security')}>
         <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-          <Row icon="smile" title={t('profile.biometrics')} subtitle={support && !support.enrolled ? t('auth.biometricUnavailable') : undefined}
+          <Row icon="smile" title={t('profile.biometrics')} subtitle={support && !support.enrolled ? (support.reason === 'expo_go_ios' ? t('auth.biometricExpoGo') : t('auth.biometricUnavailable')) : undefined}
             right={<Switch value={bioOn} disabled={!support?.enrolled} onValueChange={(v) => void toggleBio(v)} trackColor={{ true: theme.color.accent }} testID="profile-bio-switch" accessibilityLabel={t('profile.biometrics')} />} />
           <Row icon="smartphone" title={t('profile.devices')} onPress={() => router.push('/devices')} testID="profile-devices" last />
         </Card>

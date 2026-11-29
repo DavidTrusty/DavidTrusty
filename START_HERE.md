@@ -1,0 +1,103 @@
+# Start here — KH GoPay on your iPhone
+
+Goal: the app running on your iPhone, talking to a demo server on your own computer, in about 15 minutes.
+
+**Honest status:** this has been tested in a desktop browser only. It has **not** yet been run on any iPhone or Android phone, and the launcher's built-in database has only been run on Linux. You are the first device tester — if a step fails, send the exact message you see.
+
+Everything is **DEMO MODE**: no real money can move, no merchant is paid, and no real card can be entered.
+
+---
+
+## Step 1 — Install two things on your computer (once)
+
+1. **Node.js 22 (LTS)** from https://nodejs.org — accept the defaults.
+2. Unzip the project (or `git clone` it) to a simple folder, e.g. `Documents/kh-gopay`.
+
+Check: open **Terminal** (Mac) or **PowerShell** (Windows) and run `node -v`. It should print `v22…` (v20.19 or newer is fine).
+
+## Step 2 — Install Expo Go on your iPhone (once)
+
+App Store → search **Expo Go** → install. Open it once and allow **Local Network** access if asked.
+
+## Step 3 — Download the project's dependencies (once, ~3–5 minutes)
+
+In the terminal, go to the project folder and run:
+
+```bash
+cd Documents/kh-gopay
+npm install
+```
+
+Warnings are normal. It is finished when the prompt returns without the word `ERR!`.
+
+## Step 4 — Start everything with one command
+
+```bash
+npm run demo
+```
+
+This creates a private demo database, loads demo customers, starts the server and shows a **QR code**. The first run takes a minute or two. Leave this window open while you test; **Ctrl + C** stops everything.
+
+- Windows: when the firewall asks about Node.js, tick **Private networks** and click **Allow**.
+- Mac: if asked whether Terminal/Node may find devices on your local network, click **Allow**.
+
+## Step 5 — Connect the phone
+
+1. Put the iPhone on the **same Wi-Fi** as the computer (not mobile data, no VPN on either device).
+2. **Connection check:** the terminal prints an address like `http://192.168.1.20:4000/health`. Type it into **Safari on the iPhone**. You should see a line beginning `{"status":"ok","environment":"demo"`.
+   If Safari cannot open it, stop here and see *If something goes wrong* — the app will not work until this does.
+3. Open the iPhone **Camera**, point it at the QR code in the terminal, tap the yellow **Open in Expo Go** banner.
+4. Wait for the bundle to load (up to a minute the first time). You should see an amber strip **"Demo mode — no real money moves"** and the first onboarding slide, *Pay like a local.*
+
+## Step 6 — Be a tourist
+
+1. Swipe through the four slides → **I already have an account** → **Explore with a demo account** → **Alex Morgan**.
+   Alex is an Australian visitor with a simulated **Visa debit** and a simulated **Mastercard credit** already linked. (Passcode if asked: `246810`.)
+2. Tap the blue **Scan** button → allow the camera.
+3. Point at a KHQR code. Two options:
+   - **A real one** — any ABA, ACLEDA, Wing, Canadia, FTB or Bakong KHQR sticker or screen.
+   - **A demo one** — on the computer open `apps/mobile/e2e/screenshots/12-lab-demo-qr.png`, or in the app: *Profile → Testing laboratory → Demonstration KHQR codes*.
+4. Check the recipient name, enter an amount if asked, **Review payment**, look at the rate, fee and total, **Confirm and pay**, enter passcode `246810`.
+5. You should get the animated success screen with a **DEMO** stamp, then **View receipt**.
+
+To experience first-time sign-up instead, choose **Create account** on the first screen; the verification code is displayed on screen because no SMS is sent in demo mode.
+
+**Real KHQR codes:** the app reads and decodes them for real, then runs a *simulated* payment. The merchant receives **nothing** — never tell a shopkeeper they have been paid. Real recipients are always labelled *"Recipient not verified"* because no bank is connected.
+
+**If a real code is rejected:** the error box shows a **Copy scanned code** button. Tap it and send me the text together with the error message — that is exactly what is needed to add support for that bank's format. (The text contains the merchant's name and account ID, so only share codes you are comfortable sharing.)
+
+## Face ID
+
+Face ID **cannot work inside Expo Go** on iPhone (an Apple/Expo limitation), so you will confirm payments with the passcode for now. Face ID and the real app icon need a *development build* — a later step, described in `DEVICE_TESTING_GUIDE.md` §2. It requires a paid Apple Developer account.
+
+---
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Expo Go says the project uses an **incompatible / unsupported SDK version** | Update Expo Go in the App Store. If it still refuses, tell me the exact message — this project uses Expo SDK 58 and we will switch to a development build. |
+| Safari cannot open the `/health` address | Same Wi-Fi? VPN off? Firewall allowed Node (Step 4)? Hotel/café/office Wi-Fi often blocks device-to-device traffic: turn on the iPhone's **Personal Hotspot**, connect the computer to it, stop (`Ctrl + C`) and run `npm run demo` again. |
+| App opens but shows **"Can't reach KH GoPay"** | Type the address from the terminal (e.g. `http://192.168.1.20:4000`) into *Server address* on that screen and tap **Try again**. |
+| The terminal printed the wrong address (several networks) | Run with the right one: Mac `KHGOPAY_LAN_IP=192.168.1.20 npm run demo` · Windows PowerShell `$env:KHGOPAY_LAN_IP="192.168.1.20"; npm run demo`. Find it under Wi-Fi settings on the computer. |
+| "The built-in database is not available on this computer" or a database error | Install Docker Desktop, start it, then `npm run demo -- --docker`. Send me the error text as well. |
+| "Port 4000 is already in use" | A previous run is still open — close that terminal window, then try again. |
+| Camera shows black / no permission prompt | iPhone *Settings → Expo Go → Camera* → on. |
+| Stuck on a white screen, or changes don't appear | Shake the phone → **Reload**. Or stop and run `npm run demo -- --clear`. |
+| You want a clean slate | `npm run demo -- --reset` wipes the demo database and reloads the demo customers. |
+
+## What is and is not exposed on your network
+
+| | Reachable from |
+|---|---|
+| Database | This computer only (127.0.0.1) |
+| Admin dashboard (`npm run demo -- --admin`, then http://127.0.0.1:3000) | This computer only |
+| Admin API | This computer only (refused for other devices) |
+| App API (port 4000) and Expo (port 8081) | Devices on the same Wi-Fi — needed by the phone |
+| The internet | Nothing. Do not use tunnels (ngrok, `--tunnel`) or router port-forwarding. |
+
+The phone ↔ computer link is plain HTTP on your local network, which is normal for development but not encrypted. Use your home Wi-Fi or your own hotspot, not shared public Wi-Fi. Only fictional demo data travels over it.
+
+## After it works
+
+Work through the checklist in `DEVICE_TESTING_GUIDE.md` §4 and tell me what you find — especially which real KHQR codes scan correctly and which do not.

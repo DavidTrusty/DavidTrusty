@@ -7,6 +7,7 @@
  * cryptographic proof from this device rather than trusting the app's word that "biometrics passed".
  */
 import { ed25519 } from '@noble/curves/ed25519.js';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Platform } from 'react-native';
@@ -20,10 +21,14 @@ export interface BiometricSupport {
   available: boolean;
   enrolled: boolean;
   kind: 'face' | 'fingerprint' | 'iris' | 'none';
+  /** Why biometrics are unavailable, when we know. */
+  reason?: 'expo_go_ios';
 }
 
 export async function biometricSupport(): Promise<BiometricSupport> {
   if (Platform.OS === 'web') return { available: false, enrolled: false, kind: 'none' };
+  // Face ID needs a usage description that Expo Go does not carry, so it only works in our own build.
+  if (Platform.OS === 'ios' && Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return { available: true, enrolled: false, kind: 'face', reason: 'expo_go_ios' };
   try {
     const [hardware, enrolled, types] = await Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync(), LocalAuthentication.supportedAuthenticationTypesAsync()]);
     const kind = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION) ? 'face' : types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT) ? 'fingerprint' : types.includes(LocalAuthentication.AuthenticationType.IRIS) ? 'iris' : 'none';

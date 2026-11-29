@@ -2,6 +2,7 @@ import type { Dictionary } from './en';
 
 export const zh: Dictionary = {
   common: {
+    demoStamp: '演示',
     continue: '继续', cancel: '取消', done: '完成', back: '返回', retry: '重试', close: '关闭', save: '保存', seeAll: '查看全部', skip: '跳过', next: '下一步', confirm: '确认', remove: '移除',
     loading: '加载中…', offline: '您似乎处于离线状态，请检查网络后重试。', genericError: '出了点问题，请重试。',
     simulated: '模拟', demo: '演示', today: '今天', yesterday: '昨天', copied: '已复制', or: '或', learnMore: '了解更多',
@@ -15,6 +16,7 @@ export const zh: Dictionary = {
     getStarted: '创建账户', signIn: '我已有账户', tryDemo: '使用演示账户体验',
   },
   auth: {
+    biometricExpoGo: '在 Expo Go 中无法使用面容 ID。目前请使用密码确认；安装开发版后即可使用面容 ID。',
     signInTitle: '欢迎回来', signInBody: '请输入您的邮箱或手机号以及密码。', identifier: '邮箱或手机号', identifierHint: '手机号需包含国家区号，例如 +86 138 0013 8000',
     passcode: '密码', signIn: '登录', enterPasscode: '请输入 6 位数字密码', forgot: '忘记密码？请联系客服。',
     createTitle: '创建账户', email: '邮箱', mobile: '手机', emailLabel: '邮箱地址', mobileLabel: '手机号码', countryCode: '国家区号', sendCode: '发送验证码',
@@ -40,6 +42,7 @@ export const zh: Dictionary = {
     verifyTitle: '验证您的身份', verifyBody: '验证护照后可提高付款限额。', verifyPending: '身份验证审核中',
   },
   scan: {
+    copyScanned: '复制扫描到的内容', copyScannedHint: '请将此文本发送给开发团队，以便支持该二维码。',
     title: '扫描 KHQR', hint: '将摄像头对准 KHQR 码', torchOn: '打开手电筒', torchOff: '关闭手电筒', gallery: '从相册选择', enterCode: '演示码',
     permissionTitle: '允许使用相机', permissionBody: 'KH GoPay 需要使用相机扫描 KHQR 付款码。我们不会录制或保存视频。', allow: '允许使用相机', openSettings: '打开设置',
     permissionDenied: '相机权限已关闭。请在设置中开启，或选择一张二维码照片。', checking: '正在检查二维码…', noQrInImage: '在该照片中未找到二维码。',
@@ -68,6 +71,7 @@ export const zh: Dictionary = {
     minAmount: '请输入金额', selectCard: '选择银行卡',
   },
   result: {
+    demoNotice: '仅为演示。商家并未收到款项。此页面不能作为付款凭证。',
     succeeded: '付款成功', pending: '付款处理中', failed: '付款失败', declined: '付款被拒绝', reversed: '付款已撤销', refunded: '付款已退款',
     succeededBody: '您已向 {{name}} 付款', pendingBody: '我们正在等待银行确认，可能需要一点时间。您不会被重复扣款。',
     failedBody: '这笔付款未成功。您没有被扣款。', reversedBody: '商家付款未能完成。您卡上的预授权已解除。', refundedBody: '这笔付款已退回到您的卡。',
@@ -121,6 +125,7 @@ export const zh: Dictionary = {
     duplicateResult: '发送了两次请求 → 生成 {{count}} 笔付款（{{ref}}）。第二次响应为重放：{{replayed}}。', testCards: '测试卡', api: 'API 服务器', apiHint: '留空则自动检测您的电脑。', realQr: '扫描真实 KHQR 码',
     realQrBody: '您可以扫描真实的柬埔寨 KHQR 码。应用会解码并完成一次完整的模拟付款。商家不会收到任何款项。',
   },
+  connect: { title: '无法连接 KH GoPay', body: '应用无法连接到您电脑上的演示服务器。请确认手机和电脑连接同一 Wi-Fi，并且服务器正在运行。', trying: '正在尝试：{{url}}', address: '服务器地址', addressHint: '显示在电脑的终端中，例如 http://192.168.1.20:4000', retry: '重试' },
   errors: {
     ALREADY_REGISTERED: '该联系方式已注册，请直接登录。', OTP_INVALID: '验证码不正确。', OTP_EXPIRED: '验证码已过期，请重新获取。', WEAK_PASSCODE: '请选择更难猜到的密码。',
     INVALID_CREDENTIALS: '信息有误，请重试。', ACCOUNT_LOCKED: '错误次数过多，您的账户已锁定 15 分钟。', RATE_LIMITED: '尝试次数过多，请稍候。',

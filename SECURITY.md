@@ -25,6 +25,9 @@ This document describes controls that **exist in the code today** and what is **
 
 Production activation phrase (documented deliberately, it is a tripwire not a secret): `PRODUCTION_OWNER_APPROVAL=I-THE-OWNER-APPROVE-REAL-MONEY-PAYMENTS`, plus `PRODUCTION_ENABLED=true`, `PRODUCTION_SECURITY_REVIEW_REF`, `PRODUCTION_REGULATORY_APPROVAL_REF` — and even then the API refuses to start until production adapters are written.
 
+## Local device testing (Phase 12)
+`npm run demo` binds the database and admin dashboard to 127.0.0.1, sets `ADMIN_API_LOCAL_ONLY=true` (admin routes return 404 to any non-loopback caller; `X-Forwarded-For` is ignored unless `TRUST_PROXY=true`), generates a random webhook secret and admin password into the git-ignored `apps/api/.env`, and exposes only the customer API (4000) and Expo (8081) to the local network. Traffic between phone and computer is unencrypted HTTP: acceptable for fictional demo data on a private network, not for anything else. The testing-laboratory routes are part of the customer API in demo mode and are therefore reachable from the same Wi-Fi (they require a signed-in demo user, except the list of demo accounts and their shared demo passcode).
+
 ## Known gaps before any real payment (not exhaustive)
 
 - **TLS**: the dev API is plain HTTP on the LAN. Production needs TLS 1.2+ at a load balancer; consider certificate pinning in the app.

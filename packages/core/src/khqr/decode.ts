@@ -1,6 +1,6 @@
 import { crc16ccitt } from './crc16';
 import { institutionFromAccountId } from './institutions';
-import { parseTlv, toMap, TlvError, type TlvField } from './tlv';
+import { parseTlv, parseTlvBytes, toMap, TlvError, type TlvField } from './tlv';
 import type { DecodedKhqr, KhqrDecodeResult, KhqrError, KhqrErrorCode } from './types';
 
 const fail = (code: KhqrErrorCode, message: string): { ok: false; error: KhqrError } => ({
@@ -26,7 +26,35 @@ export function verifyCrc(payload: string): { valid: boolean; expected: string |
   return { valid: actual === expected, expected, actual };
 }
 
-function parseAmount(value: string, currency: 'USD' | 'KHR'): number | null | 'invalid' {
+const NON_ASCII = /[^\x00-\x7F]/;
+/** A top-level parse is plausible when it ends with the CRC tag and has the mandatory currency tag. */
+const plausible = (fields: TlvField[]) => fields.at(-1)?.tag === '63' && fields.some((f) => f.tag === '53');
+
+/** Parse with character lengths (NBC SDK behaviour); fall back to byte lengths for non-ASCII payloads. */
+function parseEither(value: string, check?: (f: TlvField[]) => boolean): TlvField[] {
+  let first: TlvField[] | null = null;
+  let error: unknown = null;
+  try {
+    first = parseTlv(value);
+    if (!check || check(first)) return first;
+  } catch (e) {
+    error = e;
+  }
+  if (NON_ASCII.test(value)) {
+    try {
+      const alt = parseTlvBytes(value);
+      if (!check || check(alt)) return alt;
+    } catch {
+      // fall through to the original outcome
+    }
+  }
+  if (first) return first;
+  throw error;
+}
+
+function parseAmount(raw: string, currency: 'USD' | 'KHR'): number | null | 'invalid' {
+  // Real-world generators emit "1.5", "1.50", "10000.00" and occasionally extra trailing zeros.
+  const value = raw.trim().replace(/(\.\d{2})0+$/, '$1');
   if (!/^\d{1,13}(\.\d{1,2})?$/.test(value) && !/^\d{1,13}\.$/.test(value)) return 'invalid';
   const [whole = '0', frac = ''] = value.split('.');
   if (currency === 'KHR') {
@@ -44,7 +72,8 @@ function parseAmount(value: string, currency: 'USD' | 'KHR'): number | null | 'i
  * Never throws: every failure is returned as a typed error.
  */
 export function decodeKhqr(input: string, options: DecodeOptions = {}): KhqrDecodeResult {
-  const payload = (input ?? '').trim();
+  // Strip whitespace, zero-width characters and a BOM that scanners or copy/paste sometimes add.
+  const payload = (input ?? '').replace(/^[\s\uFEFF\u200B]+|[\s\uFEFF\u200B]+$/g, '');
   if (!payload) return fail('EMPTY', 'The QR code is empty.');
   if (!payload.startsWith('0002')) return fail('NOT_EMV_QR', 'This is not a payment QR code.');
 
@@ -54,7 +83,7 @@ export function decodeKhqr(input: string, options: DecodeOptions = {}): KhqrDeco
 
   let fields: TlvField[];
   try {
-    fields = parseTlv(payload);
+    fields = parseEither(payload, plausible);
   } catch (e) {
     return fail('MALFORMED_TLV', e instanceof TlvError ? e.message : 'The QR code is malformed.');
   }
@@ -71,7 +100,7 @@ export function decodeKhqr(input: string, options: DecodeOptions = {}): KhqrDeco
   const accountType = merchant ? 'merchant' : 'individual';
   let account: Map<string, string>;
   try {
-    account = toMap(parseTlv((merchant ?? individual)!));
+    account = toMap(parseEither((merchant ?? individual)!));
   } catch {
     return fail('MALFORMED_TLV', 'The account information in this QR code is malformed.');
   }
@@ -111,7 +140,7 @@ export function decodeKhqr(input: string, options: DecodeOptions = {}): KhqrDeco
   let additional = new Map<string, string>();
   if (top.get('62')) {
     try {
-      additional = toMap(parseTlv(top.get('62')!));
+      additional = toMap(parseEither(top.get('62')!));
     } catch {
       warnings.push('Additional data (tag 62) is malformed and was ignored.');
     }
@@ -119,7 +148,7 @@ export function decodeKhqr(input: string, options: DecodeOptions = {}): KhqrDeco
   let alt: DecodedKhqr['alternateLanguage'] = null;
   if (top.get('64')) {
     try {
-      const m = toMap(parseTlv(top.get('64')!));
+      const m = toMap(parseEither(top.get('64')!));
       alt = { language: m.get('00') ?? null, merchantName: m.get('01') ?? null, merchantCity: m.get('02') ?? null };
     } catch {
       warnings.push('Alternate-language data (tag 64) is malformed and was ignored.');

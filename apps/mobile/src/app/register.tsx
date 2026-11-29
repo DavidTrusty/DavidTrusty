@@ -183,7 +183,7 @@ export default function Register() {
               <Icon name={bio?.kind === 'fingerprint' ? 'aperture' : 'smile'} size={44} color="accentText" />
             </View>
             <Text variant="h1" align="center">{t('auth.biometricTitle')}</Text>
-            <Text variant="body" color="textMuted" align="center">{bio?.enrolled ? (bio.kind === 'face' ? t('auth.biometricBodyFace') : t('auth.biometricBodyFinger')) : t('auth.biometricUnavailable')}</Text>
+            <Text variant="body" color="textMuted" align="center">{bio?.enrolled ? (bio.kind === 'face' ? t('auth.biometricBodyFace') : t('auth.biometricBodyFinger')) : bio?.reason === 'expo_go_ios' ? t('auth.biometricExpoGo') : t('auth.biometricUnavailable')}</Text>
             <View style={{ alignSelf: 'stretch', gap: space.sm, marginTop: space.lg }}>
               {bio?.enrolled ? <Button label={t('auth.enableBiometric')} loading={busy} onPress={enableBio} testID="register-enable-bio" /> : null}
               <Button label={bio?.enrolled ? t('auth.notNow') : t('common.continue')} variant={bio?.enrolled ? 'ghost' : 'primary'} onPress={() => router.replace('/(tabs)')} testID="register-finish" />

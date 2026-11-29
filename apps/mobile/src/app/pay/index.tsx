@@ -103,7 +103,7 @@ export default function PayAmount() {
           <Text variant="amount" tabular testID="pay-amount-display" color={amountMinor > 0 ? 'text' : 'textFaint'} adjustsFontSizeToFit numberOfLines={1}>
             {fixed ? formatMoney(amountMinor, d.currency) : `${CURRENCIES[d.currency].symbol}${text || '0'}`}
           </Text>
-          <Badge label={`${CURRENCIES[d.currency].flag} ${d.currency}`} tone="neutral" />
+          <Badge center label={`${CURRENCIES[d.currency].flag} ${d.currency}`} tone="neutral" />
         </View>
         {!fixed ? <AmountPad value={text} onChange={setText} decimals={CURRENCIES[d.currency].decimals} /> : null}
         {error ? <Notice tone="danger" body={error} /> : null}

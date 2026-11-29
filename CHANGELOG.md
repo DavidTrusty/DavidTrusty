@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0 — 2026-11-29 (Phase 12 preparation: physical-device testing)
+
+### Added
+- `npm run demo` one-command launcher with a built-in private PostgreSQL (Docker optional) and `START_HERE.md` step-by-step iPhone guide.
+- Demo traveller "Alex Morgan" with simulated Visa debit and Mastercard credit.
+- Connection-help screen when the phone cannot reach the server (shows the address tried, lets you enter one).
+- "Copy scanned code" on rejected scans (demo mode) to report real KHQR formats that fail.
+- Red DEMO stamp and "merchant has NOT been paid — not proof of payment" notice on every simulated result and receipt.
+- `ADMIN_API_LOCAL_ONLY` (admin API answers this computer only); proxy headers no longer trusted by default; Docker ports for database and dashboard bound to 127.0.0.1.
+- iOS local-network permission strings and local-only cleartext exception for development builds.
+
+### Changed
+- KHQR decoder accepts lengths counted in UTF-8 bytes (fallback), amount spellings such as `12.500`, and stray whitespace/BOM around the payload.
+- Success animation reworked (native-driver transforms only; the tick previously failed to appear).
+- Face ID is reported as unavailable inside Expo Go on iPhone with an explanation, instead of failing silently.
+- Visual polish: review header, key/value wrapping, centred badges, shorter amounts in lists, single merged demonstration notice.
+
 ## 0.1.0 — 2026-11-29 (sandbox build, Phases 1–9 and 11; 10 and 12 partially)
 
 ### Added

@@ -2,29 +2,11 @@
 
 How to run KH GoPay on your own iPhone and Android phone. **None of these steps has been executed yet** — the app has only been tested in a browser (see `TEST_REPORT.md`). Expect to find and report issues the first time.
 
-## 0. One-time setup on your computer
+## 0–1. Fastest route: Expo Go
 
-1. Install **Node 22** and **Docker Desktop**; clone the repository.
-2. In the repository folder:
-   ```bash
-   npm install
-   docker compose up -d postgres
-   cp apps/api/.env.example apps/api/.env      # then change SEED_ADMIN_PASSWORD
-   npm run api:migrate && npm run api:seed
-   npm run api:dev                              # leave running (port 4000)
-   ```
-3. In a second terminal: `npm run mobile:start` (leave running). A QR code appears.
-4. Phone and computer must be on the **same Wi-Fi**. Allow Node through the computer's firewall (ports 8081 and 4000).
-   The app finds the API automatically at `http://<your computer's IP>:4000`. If it cannot, open *Profile → Testing laboratory → API server* in the app and type that address (or set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env`). On guest/office Wi-Fi that isolates devices, use your phone's hotspot or `npx expo start --tunnel` plus a tunnel for port 4000.
+Follow **`START_HERE.md`** — one command (`npm run demo`) starts the database, server and Expo, and it walks through connecting the iPhone step by step. Android is the same except you scan the QR from inside the Expo Go app.
 
-## 1. Fastest preview — Expo Go
-
-1. Install **Expo Go** from the App Store / Google Play. It must support **SDK 58**.
-2. iPhone: open the Camera app, point at the terminal QR, tap the banner. Android: open Expo Go → *Scan QR code*.
-3. The app loads. Choose *I already have an account → Explore with a demo account*, or create an account (the verification code is shown on screen in demo mode).
-
-Works in Expo Go: all screens, KHQR camera scanning, torch, gallery import, payments, receipts, languages.
-**Limits of Expo Go:** Face ID does not work on iPhone inside Expo Go (the passcode is used instead); the app icon/name/splash are Expo's. For those you need a development build.
+**Limits of Expo Go:** Face ID does not work on iPhone inside Expo Go (the app says so and uses the passcode); the app icon, name and splash screen are Expo's. For those you need a development build.
 
 ## 2. Full functionality — development build (EAS)
 
@@ -41,14 +23,14 @@ eas init                       # creates the project and writes the projectId in
 ```bash
 eas build --profile development --platform android
 ```
-When it finishes, open the build link on your phone, download the `.apk`, allow "install unknown apps", install. Then run `npx expo start --dev-client` on the computer and open the app.
+When it finishes, open the build link on your phone, download the `.apk`, allow "install unknown apps", install. Then run `npm run demo -- --dev-client` on the computer and open the app. Debug development builds allow plain-HTTP connections to your computer; the `preview` release APK does not, so it needs an https API address.
 
 **iPhone:**
 ```bash
 eas device:create              # register your iPhone (opens a link to install a profile)
 eas build --profile development --platform ios
 ```
-Install from the build link, enable *Settings → Privacy & Security → Developer Mode*, then `npx expo start --dev-client`.
+Install from the build link, enable *Settings → Privacy & Security → Developer Mode*, then `npm run demo -- --dev-client`. The iOS build permits plain HTTP to local-network addresses only.
 
 ## 3. Shareable test builds (no computer needed afterwards)
 
@@ -73,19 +55,27 @@ Tick each item on **both** platforms and note the device model and OS version.
 - [ ] Close and reopen the app → lock screen → biometrics or passcode unlocks.
 - [ ] Leave the app in the background for more than a minute → it locks.
 
+**First launch**
+- [ ] Amber "Demo mode" strip is visible on every screen and does not overlap the clock/notch.
+- [ ] With the computer's server stopped, opening the app shows "Can't reach KH GoPay" with the address it tried; starting the server and tapping *Try again* recovers.
+- [ ] Demo account "Alex Morgan" shows one Visa and one Mastercard under *Cards*; switching the default works.
+
 **Scanner (most important)**
 - [ ] First open asks for camera permission with a clear explanation. Deny → helpful message + *Open settings*.
-- [ ] Scan a demo code: on a second screen open *Testing laboratory → Demonstration KHQR codes → tap one*, or print `apps/mobile/e2e/screenshots/12-lab-demo-qr.png`.
+- [ ] Scan a demo code: on a second screen open *Testing laboratory → Demonstration KHQR codes → tap one*, or display/print `apps/mobile/e2e/screenshots/12-lab-demo-qr.png`.
 - [ ] **Scan real KHQR codes** (ABA, ACLEDA, Wing, Canadia, FTB, Bakong; static and dynamic; USD and KHR; printed stickers and phone screens). For each: name, bank, currency, amount shown correctly? Recipient is labelled **"not verified"**? Note any code that fails with its error message, and photograph it for debugging.
 - [ ] Autofocus on small/far/angled codes; glare; low light with the torch on.
 - [ ] *Choose from photos* with a screenshot of a KHQR.
+- [ ] When a real code is rejected, *Copy scanned code* copies the text; paste it into a note and send it with the error message.
 - [ ] A non-payment QR (a URL) and a damaged code are rejected with a clear message, without repeated buzzing.
 
 **Payment**
 - [ ] Static code: enter amount (riel has no decimals). Dynamic code: amount locked.
 - [ ] Review screen: rate, timestamp, markup, fee and total are readable; countdown runs.
 - [ ] Confirm with Face ID / fingerprint; cancel it and use the passcode instead.
-- [ ] Success animation and haptic feel right. Receipt shows the DEMONSTRATION watermark.
+- [ ] Success animation (circle, ripple, tick) is smooth and the haptic feels right.
+- [ ] Success screen and receipt both show the red **DEMO** stamp and the notice "The merchant has NOT been paid"; a screenshot of either could not be mistaken for a real payment.
+- [ ] Pay once with the Visa and once with the Mastercard (change card on the amount screen).
 - [ ] *Export PDF* and *Share* open the system sheet; the PDF has the watermark and Khmer text renders.
 - [ ] In the laboratory, try each scenario (insufficient funds, declined, bank timeout, failed KHQR transfer, delayed confirmation, automatic reversal) and the duplicate test.
 - [ ] Turn on airplane mode on the review screen, confirm → "couldn't confirm" message → turn network on → *Check payment status*.
@@ -104,3 +94,11 @@ Install [Maestro](https://maestro.mobile.dev), start an emulator or connect a ph
 
 ## 6. Reporting problems
 Record: phone model, OS version, Expo Go or development build, steps, what you expected, a screenshot. For scanner issues include a photo of the code (cover the merchant name if you prefer).
+
+## 7. Results log (fill in as you test)
+
+| Date | Device + OS | Expo Go / dev build | Area | Result | Notes |
+|---|---|---|---|---|---|
+| | | | | pass / fail | |
+
+For each real KHQR code: bank, static or dynamic, USD or KHR, printed or on a screen, decoded correctly (yes/no), error message if any.
