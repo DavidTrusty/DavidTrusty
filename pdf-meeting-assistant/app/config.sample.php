@@ -84,6 +84,14 @@ return [
     // Maximum PDF size accepted by the reader (MB). PDFs never leave the tablet.
     'max_pdf_mb' => 150,
 
+    // Optional: Google Docs / Drive import (v1.3). Leave empty to hide the in-app
+    // Drive picker (users can still download a Google Doc as .docx/PDF and open it).
+    // Create an OAuth client (Web) + API key in Google Cloud Console, enable the
+    // Google Picker API and Google Drive API, and add this site's https origin.
+    'google_client_id' => '',
+    'google_api_key'   => '',
+    'google_app_id'    => '',   // Google Cloud project number
+
     // Where runtime data (password hash, counters) is stored. Must be
     // writable by PHP and NOT inside the public web folder.
     'storage_dir' => dirname(__DIR__) . '/storage',

@@ -5,7 +5,7 @@ const { webkit, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.2.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.3.html');
 const URL_ = process.argv[2] || 'file://' + FILE;
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 const SHOTS = path.join(__dirname, 'screenshots');
@@ -130,7 +130,7 @@ async function twoFingers(page, a0, a1, b0, b1) {
         return 'ok';
       });
       await step('Scanned PDF → region image path, simulated answer explains', async () => {
-        await page.click('#btn-new'); await page.click('#dialog-ok');
+        if (await page.isVisible('#btn-new')) { await page.click('#btn-new'); await page.click('#dialog-ok'); }
         await page.setInputFiles('#file-input', path.join(FIX, 'khmer-scanned.pdf'));
         await page.waitForFunction(() => document.querySelector('.page canvas.pdf'), null, { timeout: 30000 });
         await scrollTo(page, 430, 0.3);

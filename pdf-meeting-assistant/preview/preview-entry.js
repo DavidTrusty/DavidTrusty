@@ -1,7 +1,7 @@
 // PREVIEW ONLY — entry point of the standalone, single-file preview.
 // Runs PDF.js on the main thread (no separate worker file is needed, so it
 // works from a single HTML file), disables the service worker, then starts
-// the unmodified v1.1.0 application code.
+// the unmodified application code (v1.3.0).
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
 import { overrideStrings } from '../public/assets/js/i18n.js';
@@ -24,6 +24,18 @@ overrideStrings('km', {
 });
 overrideStrings('en', { modeAi: 'AI search · simulated', aiAnswerTag: '⚠️ SIMULATED answer — not from Claude', resultsAi: '{n} results · simulated AI search', sendToClaude: 'Show simulation', err_preview_unavailable: 'AI reading of scanned pages is not available in the preview (needs Claude).' });
 
+// Notes export (Word/TXT): the claude.ai artifact viewer ignores plain download links,
+// so the preview hands files to the viewer's "downloads" capability when it is there.
+// Returns false (→ normal download link) when opened as a local file.
+globalThis.__masSaveFile = async (blob, filename) => {
+  const c = globalThis.claude;
+  if (!c || typeof c.use !== 'function') return false;
+  const dl = await c.use('downloads');
+  if (!dl) return false;
+  await dl.save({ filename, data: blob });   // rejects if the viewer declines
+  return true;
+};
+
 try {
   if (navigator.serviceWorker) {
     Object.defineProperty(navigator.serviceWorker, 'register', { value: () => Promise.reject(new Error('preview')), configurable: true });
@@ -43,9 +55,9 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.2.0។ ការបញ្ចូល PDF ការគូស ការស្វែងរកពាក្យគន្លឹះ មាតិកា ការរុករក និងប៊ូតុងត្រឡប់ ដំណើរការពិតប្រាកដ។</p>
+    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.3.0។ ការបើកឯកសារ (PDF, Word, រូបថត…) ការគូសដោយម្រាមដៃ ឬប៊ិច ប៊ិចកត់ត្រា កំណត់ត្រាកិច្ចប្រជុំ ការស្វែងរកពាក្យគន្លឹះ មាតិកា និងការរុករក ដំណើរការពិតប្រាកដ។</p>
     <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីទូរស័ព្ទនេះទេ។</p>
-    <p class="en">Test version of v1.2.0. Upload, drawing, keyword search, table of contents, navigation and Back are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
+    <p class="en">Test version of v1.3.0. Opening documents (PDF, Word, photos…), finger/pen drawing, Note Pen, meeting notes, keyword search, outline and navigation are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);

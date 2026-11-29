@@ -2,6 +2,7 @@
 // memory caps for large documents. All rendering happens on the tablet.
 
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.js';
+import { buildTextModel, buildDomTextModel, emptyTextModel } from './textmodel.js';
 
 const PDFJS_BASE = new URL('../vendor/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.js';
@@ -37,7 +38,64 @@ export class Viewer extends EventTarget {
   }
 
   get dpr() { return Math.min(window.devicePixelRatio || 1, IOS ? 2.5 : 3); }
-  get pageCount() { return this.pdf ? this.pdf.numPages : 0; }
+  get pageCount() { return this.pages.length; }
+
+  /**
+   * Open a non-PDF document (v1.3): {type:'html', pages:[{el,w,h}], cleanup} for Word/ODT/RTF/TXT/DOC
+   * or {type:'image', pages:[{bitmap,w,h}]} for photographs and scans.
+   */
+  openPages(src) {
+    this.close();
+    this.docId++;
+    this.kind = src.type;
+    this.source = src;
+    this.pagesEl.textContent = '';
+    this.pages = [];
+    const frag = document.createDocumentFragment();
+    src.pages.forEach((sp, i) => {
+      const el = document.createElement('div');
+      el.className = 'page' + (src.type === 'html' ? ' page-is-html' : '');
+      el.dataset.index = String(i);
+      const label = document.createElement('div');
+      label.className = 'page-label';
+      label.textContent = String(i + 1);
+      el.appendChild(label);
+      let html = null;
+      if (src.type === 'html') {
+        html = document.createElement('div');
+        html.className = 'page-html';
+        html.style.width = sp.w + 'px';
+        html.style.height = sp.h + 'px';
+        html.appendChild(sp.el);
+        el.appendChild(html);
+      }
+      const ink = document.createElement('canvas');
+      ink.className = 'ink';
+      ink.width = 0; ink.height = 0;
+      el.appendChild(ink);
+      frag.appendChild(el);
+      this.pages.push({ index: i, wPts: sp.w, hPts: sp.h, el, canvas: null, ink, label, renderedScale: 0, task: null, near: false, proxy: null, sized: true, html, bitmap: sp.bitmap || null });
+    });
+    this.pagesEl.appendChild(frag);
+    this.fitMode = 'width';
+    this.scale = this._fitScale('width');
+    this._layout();
+    this.viewerEl.scrollTop = 0;
+    this.viewerEl.scrollLeft = 0;
+    this._setupObserver();
+    this._emit('scalechange');
+    this._onScroll();
+  }
+
+  /** Text model of a page (same structure for PDF, HTML and image pages). */
+  async getTextModel(index) {
+    const p = this.pages[index];
+    if (!p) return null;
+    if (this.kind === 'html') return buildDomTextModel(p.html, p.el, p.wPts, p.hPts);
+    if (this.kind === 'image') return emptyTextModel(p.wPts, p.hPts);
+    const page = await this.getPage(index);
+    return buildTextModel(await page.getTextContent(), page.getViewport({ scale: 1 }), pdfjsLib.Util.transform);
+  }
 
   async open(data, password) {
     this.close();
@@ -58,6 +116,7 @@ export class Viewer extends EventTarget {
     const pdf = await task.promise;
     if (myDoc !== this.docId) { pdf.destroy(); return null; }
     this.pdf = pdf;
+    this.kind = 'pdf';
     const first = await pdf.getPage(1);
     const vp = first.getViewport({ scale: 1 });
     this.pagesEl.textContent = '';
@@ -104,6 +163,12 @@ export class Viewer extends EventTarget {
     if (this._loadingTask) { try { this._loadingTask.destroy(); } catch (_) { /* ignore */ } this._loadingTask = null; }
     if (this.pdf) { try { this.pdf.destroy(); } catch (_) { /* ignore */ } }
     this.pdf = null;
+    if (this.source) {
+      for (const sp of this.source.pages || []) if (sp.bitmap && sp.bitmap.close) sp.bitmap.close();
+      if (this.source.cleanup) this.source.cleanup();
+    }
+    this.source = null;
+    this.kind = null;
     this.currentPage = 0;
   }
 
@@ -153,6 +218,7 @@ export class Viewer extends EventTarget {
   _layoutPage(p) {
     p.el.style.width = Math.floor(p.wPts * this.scale) + 'px';
     p.el.style.height = Math.floor(p.hPts * this.scale) + 'px';
+    if (p.html) p.html.style.transform = `scale(${this.scale})`;
   }
 
   _layout() {
@@ -364,7 +430,15 @@ export class Viewer extends EventTarget {
   }
 
   async _pump() {
-    if (this._renderBusy || !this.pdf) return;
+    if (this._renderBusy || !this.pages.length) return;
+    if (this.kind === 'html') {
+      // HTML pages are live DOM: nothing to rasterise, only ink layers to (re)draw.
+      for (const p of this.pages) {
+        if (p.near && Math.abs(p.renderedScale - this.scale) > 1e-6) { p.renderedScale = this.scale; this._emit('rendered', { index: p.index }); }
+        else if (!p.near && p.ink.width) { p.ink.width = 0; p.ink.height = 0; p.renderedScale = 0; }
+      }
+      return;
+    }
     const nearIdx = this.pages.filter((p) => p.near).map((p) => p.index);
     // Free memory for pages far from view.
     if (nearIdx.length) {
@@ -391,6 +465,7 @@ export class Viewer extends EventTarget {
 
   async _renderPage(p, doc) {
     const scale = this.scale;
+    if (this.kind === 'image') return this._renderImagePage(p, doc, scale);
     const page = await this.getPage(p.index);
     if (doc !== this.docId || !p.near) return;
     let outScale = scale * this.dpr;
@@ -419,6 +494,25 @@ export class Viewer extends EventTarget {
     this._emit('rendered', { index: p.index });
   }
 
+  _renderImagePage(p, doc, scale) {
+    let k = scale * this.dpr;
+    const px = p.wPts * k * p.hPts * k;
+    if (px > MAX_CANVAS_PIXELS) k *= Math.sqrt(MAX_CANVAS_PIXELS / px);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'pdf';
+    canvas.width = Math.max(1, Math.floor(p.wPts * k));
+    canvas.height = Math.max(1, Math.floor(p.hPts * k));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(p.bitmap, 0, 0, canvas.width, canvas.height);
+    if (doc !== this.docId) { canvas.width = 0; return; }
+    if (p.canvas) { p.canvas.width = 0; p.canvas.height = 0; p.canvas.remove(); }
+    p.el.insertBefore(canvas, p.ink);
+    p.canvas = canvas;
+    p.renderedScale = scale;
+    this._emit('rendered', { index: p.index });
+  }
+
   _unrender(p) {
     if (p.task) { try { p.task.cancel(); } catch (_) { /* ignore */ } p.task = null; }
     if (p.canvas) { p.canvas.width = 0; p.canvas.height = 0; p.canvas.remove(); p.canvas = null; }
@@ -429,8 +523,23 @@ export class Viewer extends EventTarget {
 
   /** Render a region of a page to a JPEG data (base64) for the AI. */
   async renderRegion(index, nrect, { maxSide = 1400, minWidth = 700, targetPtScale = 2.6, quality = 0.85 } = {}) {
-    const page = await this.getPage(index);
     const p = this.pages[index];
+    if (this.kind === 'html') return null; // text is exact for Word/ODT/RTF/TXT pages: no image needed
+    if (this.kind === 'image') {
+      const bw = p.bitmap.width, bh = p.bitmap.height;
+      const sx = nrect.x0 * bw, sy = nrect.y0 * bh, sw = Math.max(4, (nrect.x1 - nrect.x0) * bw), sh = Math.max(4, (nrect.y1 - nrect.y0) * bh);
+      let k = Math.min(1.6, maxSide / Math.max(sw, sh));
+      if (sw * sh * k * k > 1_150_000) k = Math.sqrt(1_150_000 / (sw * sh));
+      const c = document.createElement('canvas');
+      c.width = Math.max(8, Math.round(sw * k)); c.height = Math.max(8, Math.round(sh * k));
+      const cx = c.getContext('2d', { alpha: false });
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+      cx.drawImage(p.bitmap, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const url = c.toDataURL('image/jpeg', quality);
+      c.width = c.height = 0;
+      return url.slice(url.indexOf(',') + 1);
+    }
+    const page = await this.getPage(index);
     const x0 = nrect.x0 * p.wPts, y0 = nrect.y0 * p.hPts;
     const w = Math.max(4, (nrect.x1 - nrect.x0) * p.wPts), h = Math.max(4, (nrect.y1 - nrect.y0) * p.hPts);
     let s = targetPtScale;

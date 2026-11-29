@@ -9,6 +9,10 @@ import { askStream, postJson, getJson, setCsrf, ApiError } from './ai.js';
 import { Panel } from './panel.js';
 import { Indexer } from './indexer.js';
 import { Nav } from './nav.js';
+import { Annotations } from './annotations.js';
+import { Notes } from './notes.js';
+import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
+import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,7 +26,7 @@ const settings = {
   lang: store.get('lang', 'km'),
   theme: store.get('theme', 'light'),
   size: store.get('size', 'm'),
-  finger: store.get('finger2', 'auto'),
+  finger: ({ on: 'finger', off: 'stylus' })[store.get('finger3', store.get('finger2', 'auto'))] || store.get('finger3', store.get('finger2', 'auto')),
   panelW: store.get('panelW', null),   // default depends on device (see applySettingsUI)
   panelH: store.get('panelH', 38),
   collapsed: store.get('collapsed', false),
@@ -51,10 +55,11 @@ const panel = new Panel($('cards'), $('panel-hint'), {
   onCancel: (card) => cancelCard(card),
   onShow: (card) => showSelection(card.id),
   onRemove: (card) => removeSelection(card.id),
+  onNote: (card) => addCardToNotes(card),
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
-let indexer = null, nav = null;
+let indexer = null, nav = null, annotations = null, notes = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -176,7 +181,7 @@ function showLock(message, disabled = false) {
   if (state.doc) {
     const mins = (state.session && state.session.wipeLockedAfterMinutes) || 60;
     const remaining = mins * 60_000 - (Date.now() - state.lockedAt);
-    state.wipeTimer = setTimeout(() => clearDocument(), Math.max(0, remaining));
+    state.wipeTimer = setTimeout(() => { clearDocument(); if (notes) notes.wipeSession(); }, Math.max(0, remaining));
   }
   if (!disabled) setTimeout(() => $('lock-password').focus(), 100);
 }
@@ -254,17 +259,49 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ------------------------------------------------------------------ document
-async function openFile(file) {
-  if (!file) return;
+const IMAGE_KINDS = new Set(['image', 'heic']);
+const KIND_LABEL = { pdf: 'PDF', docx: 'Word', doc: 'Word (.doc)', odt: 'ODT', rtf: 'RTF', txt: 'TXT', image: '', heic: 'HEIC' };
+
+/** Open one document, or several photographs as one multi-page document. */
+async function openFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
   const maxMb = (state.session && state.session.maxPdfMb) || 150;
-  if (file.size > maxMb * 1024 * 1024) { await dialog({ title: t('openFailed'), html: `<p>${t('tooBig', { mb: num(maxMb) })}</p>`, cancel: null }); return; }
-  const buf = await file.arrayBuffer();
-  const head = new Uint8Array(buf, 0, Math.min(1024, buf.byteLength));
-  const headStr = String.fromCharCode(...head);
-  if (!headStr.includes('%PDF-')) { await dialog({ title: t('openFailed'), html: `<p>${t('notPdf')}</p>`, cancel: null }); return; }
+  const total = files.reduce((a, f) => a + f.size, 0);
+  if (total > maxMb * 1024 * 1024) { await dialog({ title: t('openFailed'), html: `<p>${t('tooBig', { mb: num(maxMb) })}</p>`, cancel: null }); return; }
+  const kinds = await Promise.all(files.map((f) => detect(f)));
+  if (kinds.every((k) => IMAGE_KINDS.has(k))) {
+    if (files.length === 1) return openImages([{ file: files[0], rotate: 0 }]);
+    return arrangeImages(files.map((f) => ({ file: f, rotate: 0 })));
+  }
+  const i = kinds.findIndex((k) => !IMAGE_KINDS.has(k));
+  if (files.length > 1) toast(t('oneDocAtATime'));
+  return openDocument(files[i], kinds[i]);
+}
+
+async function openDocument(file, kind) {
+  if (kind === 'unknown' || kind === 'zip') { await dialog({ title: t('openFailed'), html: `<p>${t('unsupportedFormat')}</p>`, cancel: null }); return; }
   clearDocument();
   $('empty').hidden = true;
   $('loading-doc').hidden = false;
+  $('loading-text').textContent = t('preparingDoc', { kind: KIND_LABEL[kind] || '' });
+  try {
+    const src = await prepareDocument(file, kind);
+    if (src.type === 'pdf') return openPdf(file, src.data);
+    viewer.openPages(src);
+    state.doc = { name: file.name, title: file.name.replace(/\.[^.]+$/, ''), docId: viewer.docId, kind };
+    $('loading-doc').hidden = true;
+    afterOpen();
+    if (src.note === 'doc_text_only') toast(t('docTextOnly'), 6000);
+  } catch (err) {
+    $('loading-doc').hidden = true;
+    clearDocument();
+    const key = { doc_encrypted: 'docEncrypted', doc_not_word: 'unsupportedFormat' }[err && err.message] || 'openFailedFormat';
+    await dialog({ title: t('openFailed'), html: `<p>${t(key)}</p>`, cancel: null });
+  }
+}
+
+async function openPdf(file, buf) {
   let password;
   for (;;) {
     try {
@@ -272,12 +309,10 @@ async function openFile(file) {
       const pdf = await viewer.open(new Uint8Array(buf.slice(0)), password);
       if (!pdf) return;
       let title = file.name.replace(/\.pdf$/i, '');
-      try { const md = await pdf.getMetadata(); if (md && md.info && md.info.Title && md.info.Title.trim().length > 3) title = md.info.Title.trim(); } catch (_) { /* ignore */ }
-      state.doc = { name: file.name, title, docId: viewer.docId };
+      try { const md = await pdf.getMetadata(); const mt = md && md.info && md.info.Title ? String(md.info.Title).replace(/^Microsoft (Word|PowerPoint) - /, '').trim() : ''; if (mt.length > 3 && !/^(untitled|document\d*|doc\d*|ឯកសារ)(\.\w+)?$/i.test(mt)) title = mt; } catch (_) { /* ignore */ }
+      state.doc = { name: file.name, title, docId: viewer.docId, kind: 'pdf' };
       $('loading-doc').hidden = true;
-      updatePageIndicator();
-      updateModeUI(true);
-      nav.onDocument(); // starts local indexing in the background
+      afterOpen();
       return;
     } catch (err) {
       if (err && err.name === 'PasswordException') {
@@ -296,13 +331,91 @@ async function openFile(file) {
   }
 }
 
+async function openImages(items) {
+  clearDocument();
+  $('empty').hidden = true;
+  $('loading-doc').hidden = false;
+  try {
+    const pages = [];
+    for (let k = 0; k < items.length; k++) {
+      $('loading-text').textContent = t('preparingImages', { d: num(k + 1), n: num(items.length) });
+      pages.push(await prepareImage(items[k].file, items[k].rotate));
+    }
+    viewer.openPages({ type: 'image', pages });
+    const name = items.length === 1 ? items[0].file.name : t('photoDocName', { n: num(items.length) });
+    state.doc = { name, title: name.replace(/\.[^.]+$/, ''), docId: viewer.docId, kind: 'image' };
+    $('loading-doc').hidden = true;
+    afterOpen();
+  } catch (err) {
+    $('loading-doc').hidden = true;
+    clearDocument();
+    await dialog({ title: t('openFailed'), html: `<p>${t('imageFailed')}</p>`, cancel: null });
+  }
+}
+
+function afterOpen() {
+  updatePageIndicator();
+  updateModeUI(true);
+  nav.onDocument(); // starts local indexing in the background
+}
+
+// ---- arrange several photographs into one document
+let arrangeItems = [];
+async function arrangeImages(items) {
+  arrangeItems = items;
+  $('arrange').hidden = false;
+  await renderArrange();
+}
+async function renderArrange() {
+  const list = $('arrange-list');
+  list.innerHTML = '';
+  $('arrange-open').textContent = t('arrangeOpen', { n: num(arrangeItems.length) });
+  $('arrange-open').disabled = !arrangeItems.length;
+  for (const [k, it] of arrangeItems.entries()) {
+    const li = document.createElement('li');
+    li.className = 'arr-item';
+    li.innerHTML = `<span class="arr-num">${num(k + 1)}</span><img class="arr-thumb" alt=""><span class="arr-name"></span>
+      <span class="arr-btns"><button type="button" data-a="up" aria-label="Up">▲</button><button type="button" data-a="down" aria-label="Down">▼</button><button type="button" data-a="rot" aria-label="Rotate">⟳</button><button type="button" data-a="del" aria-label="Remove">✕</button></span>`;
+    li.querySelector('.arr-name').textContent = it.file.name;
+    li.dataset.k = String(k);
+    list.appendChild(li);
+    thumbnail(it.file, it.rotate).then((u) => { li.querySelector('.arr-thumb').src = u; }).catch(() => {});
+  }
+}
+$('arrange-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const k = +b.closest('li').dataset.k;
+  const a = b.dataset.a;
+  if (a === 'up' && k > 0) [arrangeItems[k - 1], arrangeItems[k]] = [arrangeItems[k], arrangeItems[k - 1]];
+  if (a === 'down' && k < arrangeItems.length - 1) [arrangeItems[k + 1], arrangeItems[k]] = [arrangeItems[k], arrangeItems[k + 1]];
+  if (a === 'rot') arrangeItems[k].rotate = (arrangeItems[k].rotate + 90) % 360;
+  if (a === 'del') arrangeItems.splice(k, 1);
+  renderArrange();
+});
+$('arrange-add').addEventListener('click', () => $('image-add').click());
+$('image-add').addEventListener('change', (e) => { for (const f of e.target.files) arrangeItems.push({ file: f, rotate: 0 }); e.target.value = ''; renderArrange(); });
+$('arrange-close').addEventListener('click', () => { $('arrange').hidden = true; arrangeItems = []; });
+$('arrange-open').addEventListener('click', () => { $('arrange').hidden = true; const it = arrangeItems; arrangeItems = []; openImages(it); });
+
+// ---- quiet status message (no sound, auto-hides)
+function toast(msg, ms = 3200) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; }, ms);
+}
+
 function clearDocument() {
   for (const r of state.requests.values()) r.abort();
   state.requests.clear();
   state.queued = null;
   input.cancelPending();
   if (nav) nav.reset();
+  if (annotations) annotations.clear();
   viewer.close();
+  $('loading-text').textContent = t('openingDoc');
   state.models.clear();
   state.selections = [];
   state.doc = null;
@@ -319,10 +432,9 @@ function getModel(index) {
     const docId = viewer.docId;
     const p = (async () => {
       try {
-        const page = await viewer.getPage(index);
-        const tc = await page.getTextContent();
+        const model = await viewer.getTextModel(index);
         if (docId !== viewer.docId) return null;
-        return buildTextModel(tc, page.getViewport({ scale: 1 }), pdfjsLib.Util.transform);
+        return model;
       } catch (_) { return null; }
     })();
     state.models.set(index, p);
@@ -396,9 +508,11 @@ async function buildPayload(selection, model) {
   const { page } = selection;
   const images = [];
   try {
-    images.push({ role: 'selection', data: await viewer.renderRegion(page, selection.regionN) });
+    const crop = await viewer.renderRegion(page, selection.regionN);
+    if (crop) images.push({ role: 'selection', data: crop });
     if (!selection.reliable) {
-      images.push({ role: 'page', data: await viewer.renderRegion(page, { x0: 0, y0: 0, x1: 1, y1: 1 }, { maxSide: 1300, minWidth: 0, targetPtScale: 1.7, quality: 0.72 }) });
+      const full = await viewer.renderRegion(page, { x0: 0, y0: 0, x1: 1, y1: 1 }, { maxSide: 1300, minWidth: 0, targetPtScale: 1.7, quality: 0.72 });
+      if (full) images.push({ role: 'page', data: full });
     }
   } catch (_) { /* rendering failed; send text only */ }
   const context = selection.reliable && model ? await buildContext(selection, model) : {};
@@ -575,17 +689,20 @@ nav = new Nav({
 // ------------------------------------------------------------------ toolbar
 $('btn-upload').addEventListener('click', () => $('file-input').click());
 $('empty-upload').addEventListener('click', () => $('file-input').click());
-$('file-input').addEventListener('change', (e) => openFile(e.target.files && e.target.files[0]));
+$('file-input').accept = ACCEPT;
+$('file-input').addEventListener('change', (e) => { const f = e.target.files; openFiles(f); });
 $('viewer').addEventListener('dragover', (e) => e.preventDefault());
-$('viewer').addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) openFile(f); });
+$('viewer').addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files && e.dataTransfer.files.length) openFiles(e.dataTransfer.files); });
 
 function updateModeUI(flash) {
   const pen = input.mode === 'pen';
   $('btn-pen').setAttribute('aria-pressed', String(pen));
-  $('btn-scroll').setAttribute('aria-pressed', String(!pen));
+  $('btn-note').setAttribute('aria-pressed', String(input.mode === 'note'));
+  $('btn-scroll').setAttribute('aria-pressed', String(input.mode === 'scroll'));
+  $('note-palette').hidden = input.mode !== 'note' || !state.doc;
   input.setMode(input.mode);
   const pill = $('mode-pill');
-  pill.textContent = pen ? (input.fingerDraw ? t('modePenFinger') : t('modePen')) : t('modeScroll');
+  pill.textContent = input.mode === 'note' ? t('modeNote') : (pen ? (input.fingerDraw ? t('modePenFinger') : t('modePen')) : t('modeScroll'));
   $('empty-finger-hint').hidden = !input.fingerDraw;
   if (flash && state.doc) {
     pill.classList.add('show');
@@ -593,8 +710,116 @@ function updateModeUI(flash) {
     pill._t = setTimeout(() => pill.classList.remove('show'), 1600);
   }
 }
-$('btn-pen').addEventListener('click', () => { input.mode = 'pen'; updateModeUI(true); });
-$('btn-scroll').addEventListener('click', () => { input.mode = 'scroll'; input.cancelPending(); updateModeUI(true); });
+$('btn-pen').addEventListener('click', () => { input.setMode('pen'); updateModeUI(true); });
+$('btn-note').addEventListener('click', () => { input.setMode('note'); updateModeUI(true); });
+$('btn-scroll').addEventListener('click', () => { input.setMode('scroll'); input.cancelPending(); updateModeUI(true); });
+
+// ------------------------------------------------------------------ Note Pen (handwritten annotations, no AI)
+annotations = new Annotations();
+input.annotationsProvider = (page) => annotations.forPage(page);
+annotations.addEventListener('change', (e) => e.detail.pages.forEach((pg) => input.redrawPage(pg)));
+input.addEventListener('annotation', (e) => annotations.add(e.detail.page, e.detail.pts, e.detail.style));
+input.addEventListener('erase', (e) => {
+  const p = viewer.pages[e.detail.page];
+  annotations.erase(e.detail.page, e.detail.pts, p ? p.hPts / p.wPts : 1.414);
+});
+const NP_SIZES = [0.0022, 0.0035, 0.006];
+function updatePalette() {
+  const st = input.noteStyle;
+  document.querySelector('#np-color .np-dot').style.background = st.color;
+  const sz = document.querySelector('#np-size .np-size');
+  const k = Math.max(0, NP_SIZES.indexOf(st.width));
+  sz.style.width = sz.style.height = [6, 10, 15][k] + 'px';
+  sz.style.background = st.color;
+  $('np-hl').setAttribute('aria-pressed', String(st.highlighter));
+  $('np-eraser').setAttribute('aria-pressed', String(st.eraser));
+  $('np-undo').disabled = !annotations.undoStack.length;
+  $('np-redo').disabled = !annotations.redoStack.length;
+}
+annotations.addEventListener('change', updatePalette);
+$('np-color').addEventListener('click', () => { $('np-swatches').hidden = !$('np-swatches').hidden; });
+$('np-swatches').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-c]');
+  if (!b) return;
+  input.noteStyle = { ...input.noteStyle, color: b.dataset.c, eraser: false };
+  $('np-swatches').hidden = true;
+  updatePalette();
+});
+$('np-size').addEventListener('click', () => {
+  const k = NP_SIZES.indexOf(input.noteStyle.width);
+  input.noteStyle = { ...input.noteStyle, width: NP_SIZES[(k + 1) % NP_SIZES.length], eraser: false };
+  updatePalette();
+});
+$('np-hl').addEventListener('click', () => {
+  const hl = !input.noteStyle.highlighter;
+  input.noteStyle = { ...input.noteStyle, highlighter: hl, eraser: false, color: hl && input.noteStyle.color === '#14284b' ? '#f9a825' : input.noteStyle.color };
+  updatePalette();
+});
+$('np-eraser').addEventListener('click', () => { input.noteStyle = { ...input.noteStyle, eraser: !input.noteStyle.eraser }; updatePalette(); });
+$('np-undo').addEventListener('click', () => annotations.undo());
+$('np-redo').addEventListener('click', () => annotations.redo());
+document.querySelectorAll('#np-swatches button').forEach((b) => { b.style.background = b.dataset.c; });
+updatePalette();
+
+// ------------------------------------------------------------------ Meeting notes + panel layout
+notes = new Notes({ dialog, toast });
+function setPanelTab(tab) {
+  settings.panelTab = tab;
+  store.set('panelTab', tab);
+  $('tab-answers').setAttribute('aria-selected', String(tab === 'answers'));
+  $('tab-notes').setAttribute('aria-selected', String(tab === 'notes'));
+  $('cards').hidden = tab !== 'answers';
+  $('notes').hidden = tab !== 'notes';
+  $('offline-bar').classList.toggle('in-notes', tab === 'notes');
+  if (settings.collapsed) { settings.collapsed = false; store.set('collapsed', false); applySettingsUI(); }
+}
+/** layout: 'split' (document + panel) | 'doc' (full-screen document) | 'panel' (full-screen panel). */
+function setLayout(layout) {
+  settings.layout = layout;
+  store.set('layout', layout);
+  settings.collapsed = layout === 'doc';
+  store.set('collapsed', settings.collapsed);
+  $('workspace').classList.toggle('layout-panel', layout === 'panel');
+  $('panel-expand').setAttribute('aria-pressed', String(layout === 'panel'));
+  applySettingsUI();
+}
+$('tab-answers').addEventListener('click', () => { setPanelTab('answers'); if (settings.layout === 'doc') setLayout('split'); });
+$('tab-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); });
+$('panel-expand').addEventListener('click', () => setLayout(settings.layout === 'panel' ? 'split' : 'panel'));
+setPanelTab(store.get('panelTab', 'answers'));
+setLayout(store.get('layout', 'split') === 'panel' ? 'split' : store.get('layout', 'split'));
+
+/** Add an answer card (passage + AI answer) to the meeting notes with its reference. */
+function addCardToNotes(card) {
+  const sel = card.sel || {};
+  const ref = sel.kind === 'overview'
+    ? `${t('docOverview')} · ${state.doc ? state.doc.title : ''}`
+    : `${t('page')} ${num(sel.page + 1)}${sel.heading ? ' · ' + sel.heading : ''}${state.doc ? ' · ' + state.doc.title : ''}`;
+  const md = card.brief + (card.detail ? '\n\n' + card.detail : '');
+  const answerHtml = renderMarkdown(md).replace(/<h3>/g, '<p><b>').replace(/<\/h3>/g, '</b></p>').replace(/ class="[^"]*"/g, '');
+  notes.addPassage({ ref, quote: sel.kind === 'overview' ? '' : (sel.text || ''), answerHtml });
+  toast(t('addedToNotes'));
+}
+
+// ------------------------------------------------------------------ Google Docs / Drive
+$('btn-gdocs').addEventListener('click', async () => {
+  const g = state.session && state.session.google;
+  if (g && g.clientId) {
+    try {
+      const { pickFromDrive } = await import('./gdrive.js');
+      $('loading-doc').hidden = false;
+      $('loading-text').textContent = t('gdriveLoading');
+      const file = await pickFromDrive(g);
+      $('loading-doc').hidden = true;
+      if (file) openFiles([file]);
+    } catch (err) {
+      $('loading-doc').hidden = true;
+      await dialog({ title: t('googleDocs'), html: `<p>${t('gdriveFailed')}</p>${t('gdocsHelp')}`, cancel: null });
+    }
+    return;
+  }
+  await dialog({ title: t('googleDocs'), html: t('gdocsHelp'), cancel: null });
+});
 
 $('btn-undo').addEventListener('click', () => {
   if (input.pending.length || input.stroke) { input.cancelPending(); return; }
@@ -658,7 +883,7 @@ $('btn-page').addEventListener('click', async () => {
 });
 
 // ------------------------------------------------------------------ panel sizing
-$('panel-toggle').addEventListener('click', () => { settings.collapsed = !settings.collapsed; store.set('collapsed', settings.collapsed); applySettingsUI(); });
+$('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ? 'split' : 'doc'));
 (() => {
   const sp = $('splitter');
   let drag = null;
@@ -695,7 +920,7 @@ for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-siz
     const b = e.target.closest('button[data-v]');
     if (!b) return;
     settings[key] = b.dataset.v;
-    store.set(key === 'finger' ? 'finger2' : key, settings[key]);
+    store.set(key === 'finger' ? 'finger3' : key, settings[key]);
     applySettingsUI();
   });
 }
@@ -712,6 +937,7 @@ $('set-zoom').addEventListener('click', (e) => {
 $('btn-logout').addEventListener('click', async () => {
   $('settings').hidden = true;
   clearDocument();
+  notes.wipeSession();
   try { await postJson('api/logout.php', {}); } catch (_) { /* ignore */ }
   state.session = null;
   await refreshSession();
@@ -728,13 +954,13 @@ updateOnline();
 
 // Keyboard (for desktop testing / external keyboards)
 window.addEventListener('keydown', (e) => {
-  if (state.locked || e.target.tagName === 'INPUT') return;
+  if (state.locked || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('btn-undo').click(); }
   if (e.key === 'Escape') { input.cancelPending(); if (nav.isOpen) nav.close(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'f') { e.preventDefault(); nav.open('results'); }
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes };
 
 boot();

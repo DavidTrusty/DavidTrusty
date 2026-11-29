@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # TEST-ONLY: exercises the PHP API against the local mock Anthropic server.
 set -u
+PW=${PW:-meeting-pass-2026}
 BASE=${BASE:-http://127.0.0.1:8099}
 J=$(mktemp)
 j() { python3 -c "import json,sys;print(json.load(sys.stdin).get('$1',''))"; }

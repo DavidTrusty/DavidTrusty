@@ -2,7 +2,7 @@
 // on WebKit with the iPhone 15 profile, loaded from a local file.
 const { webkit, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.2.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.3.html');
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 const SHOTS = path.join(__dirname, 'screenshots');
 let fails = 0, n = 0;
@@ -84,7 +84,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   });
   await step('Scanned PDF: AI reading says it is unavailable in preview (no fake text)', async () => {
     await page.click('#nav-close');
-    await page.click('#btn-new'); await page.click('#dialog-ok');
+    if (await page.isVisible('#btn-new')) { await page.click('#btn-new'); await page.click('#dialog-ok'); }
     await page.setInputFiles('#file-input', path.join(FIX, 'khmer-scanned.pdf'));
     await page.waitForFunction(() => window.__mas.indexer.complete, null, { timeout: 60000 });
     await openNav('results');

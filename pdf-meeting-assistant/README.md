@@ -38,8 +38,8 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **Vertical line / bracket** beside text → every line in that vertical range, expanded to whole paragraphs.
 - Strokes drawn within **0.65 s** of each other count as one gesture. A tap is ignored.
 - Coordinates are stored in PDF page units, so zoom, scrolling, rotation and screen density don't affect accuracy.
-- **Tablet with stylus: pen draws, fingers navigate.** One finger scrolls (with inertia) and two fingers pinch-zoom. Palm contacts and touches right after pen activity are ignored. In **អូសទំព័រ** (Scroll) mode the pen scrolls too.
-- **iPhone / phones: finger drawing.** In ប៊ិច AI mode one finger draws and two fingers scroll or zoom. In Scroll mode fingers navigate normally. This is automatic (Settings → គូសដោយម្រាមដៃ: Auto / On / Off) and turns itself off if a stylus is used, so the Android S Pen experience is unchanged.
+- **Three modes (v1.3):** **ប៊ិច AI** (AI Pen) — one finger *or* the S Pen draws a circle / underline / vertical line and the answer starts automatically; two fingers scroll and pinch-zoom. **ប៊ិចកត់ត្រា** (Note Pen) — free handwriting, highlighter and eraser, never calls AI. **អូសទំព័រ** (Scroll) — fingers and pen only navigate.
+- **Palm rejection:** touches are ignored while the S Pen is on or hovering over the screen and for 0.6 s after it lifts; large contacts are ignored for 10 s after pen use. Finger drawing is never switched off permanently. Settings → *Finger input*: Automatic / Finger drawing / Stylus only.
 - **iOS Safari:** page pinch-zoom blocked (the PDF zooms, not the UI), notch and home-indicator safe areas, compact phone toolbar, tighter canvas-memory limits on iOS, Apple home-screen icon, splash screens and an "Add to Home Screen" hint.
 - Khmer text that extracts badly (common with Khmer PDFs: legacy Limon fonts, missing ToUnicode maps, scans) is detected automatically. The app then sends the image of the marked region plus the whole page image, and Claude reads the Khmer directly from the image. It does not rely on OCR.
 
@@ -48,6 +48,11 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **Search drawer** (magnifier in the toolbar): **ពាក្យគន្លឹះ · ក្នុងឧបករណ៍** (on-device keyword/phrase/question search, never uses the network) or **ស្វែងរកដោយ AI · Claude** (consent first; only the query plus ≤ 12 short passages are sent; Claude cannot invent page/article numbers).
 - **មាតិកា** (auto table of contents), **ប្រវត្តិ** (session history), **Back** button, blue result highlight, AI Pen on any result.
 - **សេចក្តីសង្ខេបឯកសារ** (consent + cost estimate; capped outline only; states its limitations) and optional **AI reading of scanned pages** to make them searchable.
+
+### Documents, notes and annotations (v1.3)
+- Opens **PDF, Word (.docx, .doc), ODT, RTF, TXT, JPEG, PNG, WebP, HEIC/HEIF** and **several photos as one document**. Everything is converted inside the browser (docx-preview, JSZip, SheetJS CFB, libheif WebAssembly); nothing is uploaded for conversion. Google Docs: download as .docx/PDF, or the optional Drive picker if configured.
+- **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
+- Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
 ### Claude integration
 - Official Anthropic PHP SDK (`anthropic-ai/sdk`), streaming, model **`claude-opus-5-5`** with adaptive thinking at `low` effort for quick answers (`medium` for ពន្យល់បន្ថែម). The model is set in `app/config.php`; Sonnet 5.5 and Haiku 5.5 are cheaper options.

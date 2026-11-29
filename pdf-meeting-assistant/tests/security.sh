@@ -50,6 +50,7 @@ for u in /app/config.sample.php /storage/auth.json /_boot.php; do
   code=$(curl -s -o /dev/null -w '%{http_code}' $B$u); [ "$code" = "403" -o "$code" = "404" ] && ok "blocked $u ($code)" || ko "blocked $u" "$code"
 done
 curl -sI $B/ | grep -qi "content-security-policy: default-src 'self'" && ok "CSP header on app page" || ko "CSP" "missing"
+curl -sI $B/ | grep -i "content-security-policy" | grep -qi "script-src 'self';" && ! curl -sI $B/ | grep -i "content-security-policy" | grep -qiE "unsafe-eval|script-src[^;]*unsafe-inline|googleapis" && ok "CSP: scripts only from the app (no inline/eval; Google hosts absent when Drive import is not configured)" || ko "CSP scripts" "too permissive"
 curl -sI $B/api/session.php | grep -qi "cache-control: no-store" && ok "API responses not cacheable" || ko "cache" "missing"
 curl -s -c $S/j3 $B/api/session.php >/dev/null; grep -q "#HttpOnly_" $S/j3 && ok "session cookie HttpOnly" || ko "httponly" "$(tail -1 $S/j3)"
 

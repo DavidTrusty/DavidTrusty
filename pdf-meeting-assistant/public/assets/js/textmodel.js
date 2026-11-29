@@ -219,3 +219,61 @@ export function headingBefore(model, lineIndex) {
   }
   return { article, chapter };
 }
+
+/** Text model for a page with no text (photographs / scans). */
+export function emptyTextModel(W, H) {
+  return { items: [], lines: [], paras: [], fullText: '', reliable: false, reason: 'no_text', khmerRatio: 0, wPts: W, hPts: H };
+}
+
+/**
+ * Text model for an HTML page (Word / ODT / RTF / TXT), measured from the live
+ * layout: exact Unicode text with on-screen geometry, in page units.
+ * @param contentEl the page's HTML content (scaled with CSS transform)
+ * @param pageEl    the page box (its on-screen rect = W×H page units)
+ */
+export function buildDomTextModel(contentEl, pageEl, W, H) {
+  const pr = pageEl.getBoundingClientRect();
+  const kx = W / (pr.width || 1), ky = H / (pr.height || 1);
+  const items = [];
+  const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const push = (str, r0) => {
+    const t = str.replace(/\s+/g, ' ');
+    if (!t.trim()) return;
+    const x0 = (r0.left - pr.left) * kx, x1 = (r0.right - pr.left) * kx;
+    const y0 = (r0.top - pr.top) * ky, y1 = (r0.bottom - pr.top) * ky;
+    const h = (y1 - y0) / 1.27;
+    items.push({ str: t, x0, x1, y0, y1, h, cy: (y0 + y1) / 2, eol: false });
+  };
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = node.nodeValue;
+    if (!text || !text.trim()) continue;
+    const pe = node.parentElement;
+    if (!pe || pe.closest('style, script')) continue;
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+    if (!rects.length) continue;
+    if (rects.length === 1) { push(text, rects[0]); continue; }
+    // The node wraps over several lines: split it at line changes (per character).
+    let start = 0, cur = null;
+    for (let i = 0; i < text.length; i++) {
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const r = range.getClientRects()[0];
+      if (!r || r.width === 0) continue;
+      if (cur && Math.abs(r.top - cur.top) > Math.min(r.height, cur.bottom - cur.top) * 0.5 && r.left < cur.right) {
+        push(text.slice(start, i), cur);
+        start = i;
+        cur = null;
+      }
+      cur = cur ? { left: Math.min(cur.left, r.left), right: Math.max(cur.right, r.right), top: Math.min(cur.top, r.top), bottom: Math.max(cur.bottom, r.bottom) } : { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }
+    if (cur) push(text.slice(start), cur);
+  }
+  const lines = groupLines(items);
+  const paras = groupParagraphs(lines);
+  const fullText = paras.map((p) => p.text).join('\n\n');
+  const quality = assessQuality(fullText, items.length);
+  return { items, lines, paras, fullText, ...quality, wPts: W, hPts: H };
+}

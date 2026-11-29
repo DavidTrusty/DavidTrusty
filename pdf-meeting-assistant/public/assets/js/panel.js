@@ -81,6 +81,7 @@ export class Panel {
       <div class="card-body" hidden></div>
       <div class="card-foot" hidden>
         <button class="more-btn" data-a="more" type="button">${esc(t('explainMore'))}</button>
+        <button class="more-btn note-btn" data-a="note" type="button">${svg('i-notes')} ${esc(t('toNotes'))}</button>
         <span class="card-meta"></span>
       </div>`;
     el.querySelector('.card-quote').textContent = sel.text ? sel.text : t('selectedImage');
@@ -106,6 +107,7 @@ export class Panel {
       else if (a === 'cancel') this.h.onCancel(card);
       else if (a === 'show') this.h.onShow(card);
       else if (a === 'remove') this.h.onRemove(card);
+      else if (a === 'note' && this.h.onNote) this.h.onNote(card);
     });
     this.root.insertBefore(el, this.root.firstChild === this.hint ? this.hint.nextSibling : this.root.firstChild);
     this.root.scrollTop = 0;

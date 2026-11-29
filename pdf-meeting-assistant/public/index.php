@@ -47,6 +47,13 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 8.5l3 3M14 20h6"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+  <symbol id="i-answers" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M5 18h14M8 21h8"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="M9 15l-3 3v2h6l2-2M9 15l7.5-7.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L12 18M9 15l3 3"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.2 3.8l4 4a1.8 1.8 0 0 1 0 2.5L11 19.5H6.5l-2.7-2.7a1.8 1.8 0 0 1 0-2.5L13.7 3.8a1.8 1.8 0 0 1 2.5 0zM9 9l6 6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 7l-5 5 5 5M5 12h10a4 4 0 0 1 4 4v1"/></symbol>
   <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.8M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></symbol>
@@ -71,12 +78,13 @@ $v = rawurlencode(APP_VERSION);
     <button class="tb tb-search" id="btn-search" type="button" aria-expanded="false" aria-controls="nav"><svg><use href="#i-search"/></svg><span data-i18n="searchShort">ស្វែងរក…</span></button>
     <div class="tb-sep"></div>
     <button class="tb tb-mode" id="btn-pen" type="button" aria-pressed="true"><svg><use href="#i-pen"/></svg><span data-i18n="aiPen">ប៊ិច AI</span></button>
+    <button class="tb tb-mode tb-note" id="btn-note" type="button" aria-pressed="false"><svg><use href="#i-note"/></svg><span data-i18n="notePen">ប៊ិចកត់ត្រា</span></button>
     <button class="tb tb-mode" id="btn-scroll" type="button" aria-pressed="false"><svg><use href="#i-hand"/></svg><span data-i18n="scroll">អូសទំព័រ</span></button>
     <div class="tb-sep"></div>
-    <button class="tb" id="btn-erase" type="button"><svg><use href="#i-erase"/></svg><span data-i18n="erase">លុប</span></button>
-    <button class="tb" id="btn-undo" type="button"><svg><use href="#i-undo"/></svg><span data-i18n="undo">ត្រឡប់ក្រោយ</span></button>
+    <button class="tb" id="btn-erase" type="button" title="លុប" aria-label="លុប"><svg><use href="#i-erase"/></svg><span data-i18n="erase">លុប</span></button>
+    <button class="tb" id="btn-undo" type="button" title="ត្រឡប់ក្រោយ" aria-label="ត្រឡប់ក្រោយ"><svg><use href="#i-undo"/></svg><span data-i18n="undo">ត្រឡប់ក្រោយ</span></button>
     <div class="tb-zoom-wrap">
-      <button class="tb" id="btn-zoom" type="button" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-zoom"/></svg><span data-i18n="zoom">ពង្រីក</span></button>
+      <button class="tb" id="btn-zoom" type="button" title="ពង្រីក" aria-label="ពង្រីក" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-zoom"/></svg><span data-i18n="zoom">ពង្រីក</span></button>
       <div class="popover" id="zoom-pop" hidden>
         <button class="pop-btn" id="zoom-out" type="button" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button>
         <span class="zoom-val" id="zoom-val">100%</span>
@@ -85,7 +93,7 @@ $v = rawurlencode(APP_VERSION);
         <button class="pop-text" id="zoom-fitp" type="button" data-i18n="fitPage">ពេញទំព័រ</button>
       </div>
     </div>
-    <button class="tb" id="btn-new" type="button"><svg><use href="#i-new"/></svg><span data-i18n="newDoc">ឯកសារថ្មី</span></button>
+    <button class="tb" id="btn-new" type="button" title="ឯកសារថ្មី" aria-label="ឯកសារថ្មី"><svg><use href="#i-new"/></svg><span data-i18n="newDoc">ឯកសារថ្មី</span></button>
     <div class="tb-spacer"></div>
     <button class="tb-page" id="btn-page" type="button" aria-label="Go to page"><span id="page-ind">– / –</span></button>
     <div class="index-bar" id="index-bar" hidden><span></span></div>
@@ -95,19 +103,32 @@ $v = rawurlencode(APP_VERSION);
   <div class="workspace" id="workspace">
     <section class="viewer" id="viewer" aria-label="PDF document">
       <div class="mode-pill" id="mode-pill" aria-live="polite"></div>
+      <div class="note-palette" id="note-palette" hidden role="toolbar" aria-label="Note pen">
+        <button type="button" class="np-btn np-color" id="np-color" aria-label="Colour"><span class="np-dot"></span></button>
+        <button type="button" class="np-btn" id="np-size" aria-label="Thickness"><span class="np-size"></span></button>
+        <button type="button" class="np-btn" id="np-hl" aria-pressed="false" aria-label="Highlighter"><svg><use href="#i-highlighter"/></svg></button>
+        <button type="button" class="np-btn" id="np-eraser" aria-pressed="false" aria-label="Eraser"><svg><use href="#i-eraser"/></svg></button>
+        <button type="button" class="np-btn" id="np-undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+        <button type="button" class="np-btn" id="np-redo" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+        <div class="np-swatches" id="np-swatches" hidden>
+          <button type="button" data-c="#14284b" aria-label="Navy"></button><button type="button" data-c="#c62828" aria-label="Red"></button><button type="button" data-c="#1565c0" aria-label="Blue"></button><button type="button" data-c="#2e7d32" aria-label="Green"></button><button type="button" data-c="#111111" aria-label="Black"></button><button type="button" data-c="#f9a825" aria-label="Yellow"></button>
+        </div>
+      </div>
       <div class="pages" id="pages"></div>
       <div class="empty" id="empty">
         <div class="empty-card">
           <svg class="empty-ico"><use href="#i-new"/></svg>
-          <h2 data-i18n="emptyTitle">បញ្ចូលឯកសារ PDF ដើម្បីចាប់ផ្តើម</h2>
+          <h2 data-i18n="emptyTitle">បញ្ចូលឯកសារ ដើម្បីចាប់ផ្តើម</h2>
           <p data-i18n="emptyHelp">បន្ទាប់មក ប្រើប៊ិចគូសរង្វង់ ឬគូសបន្ទាត់លើអត្ថបទ ដើម្បីទទួលបានសេចក្តីសង្ខេប និងអត្ថន័យ។</p>
           <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+          <p class="empty-formats" data-i18n="formats">PDF · Word (.docx, .doc) · ODT · RTF · TXT · រូបថត (JPG, PNG, HEIC, WebP)</p>
+          <button class="link-btn" id="btn-gdocs" type="button" data-i18n="googleDocs">បើកពី Google Docs / Drive</button>
           <p class="empty-note" id="empty-finger-hint" hidden data-i18n="fingerHint">គូសដោយម្រាមដៃមួយ · អូស ឬពង្រីកដោយម្រាមដៃពីរ</p>
           <p class="empty-note ios-note" id="ios-install" hidden data-i18n="installIos">ដំឡើងលើ iPhone៖ ចុចប៊ូតុង ចែករំលែក (Share) រួចជ្រើស «Add to Home Screen»។</p>
         </div>
       </div>
       <button class="back-pill" id="back-pill" type="button" hidden><svg><use href="#i-back"/></svg><span></span></button>
-      <div class="loading-doc" id="loading-doc" hidden><span class="spinner"></span><span data-i18n="openingDoc">កំពុងបើកឯកសារ…</span></div>
+      <div class="loading-doc" id="loading-doc" hidden><span class="spinner"></span><span id="loading-text" data-i18n="openingDoc">កំពុងបើកឯកសារ…</span></div>
     </section>
 
     <aside class="nav-drawer" id="nav" hidden aria-label="Search and navigation">
@@ -142,10 +163,34 @@ $v = rawurlencode(APP_VERSION);
     <aside class="panel" id="panel" aria-label="AI answers">
       <div class="panel-head">
         <button class="panel-toggle" id="panel-toggle" type="button" aria-label="Collapse panel"><svg><use href="#i-chev"/></svg></button>
-        <h2 data-i18n="answers">ចម្លើយ AI</h2>
+        <div class="panel-tabs" role="tablist">
+          <button type="button" role="tab" id="tab-answers" aria-selected="true"><svg><use href="#i-answers"/></svg><span data-i18n="answers">ចម្លើយ AI</span></button>
+          <button type="button" role="tab" id="tab-notes" aria-selected="false"><svg><use href="#i-notes"/></svg><span data-i18n="notesTab">កំណត់ត្រា</span></button>
+        </div>
         <span class="panel-status" id="panel-status"></span>
+        <button class="panel-toggle" id="panel-expand" type="button" aria-label="Full screen"><svg><use href="#i-expand"/></svg></button>
       </div>
       <div class="offline-bar" id="offline-bar" hidden><svg><use href="#i-wifi-off"/></svg><span data-i18n="offline">គ្មានអ៊ីនធឺណិត — ចម្លើយ AI ត្រូវការអ៊ីនធឺណិត</span></div>
+      <div class="notes" id="notes" hidden>
+        <div class="notes-tools" id="notes-tools" role="toolbar">
+          <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+          <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+          <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
+          <button type="button" data-cmd="insertUnorderedList" aria-label="Bullets">•≡</button>
+          <button type="button" data-cmd="insertOrderedList" aria-label="Numbering">1.≡</button>
+          <button type="button" data-cmd="undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+          <button type="button" data-cmd="redo" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+        </div>
+        <div class="notes-editor" id="notes-editor" contenteditable="true" spellcheck="false" lang="km" role="textbox" aria-multiline="true" data-i18n-placeholder="notesPlaceholder"></div>
+        <div class="notes-actions" id="notes-tools2">
+          <button type="button" class="pop-text" data-cmd="export-docx">Word (.docx)</button>
+          <button type="button" class="pop-text" data-cmd="export-txt">TXT</button>
+          <button type="button" class="pop-text" data-cmd="copy" data-i18n="notesCopy">ចម្លង</button>
+          <button type="button" class="pop-text" data-cmd="save" data-i18n="notesSave">រក្សាទុកក្នុងឧបករណ៍</button>
+          <button type="button" class="pop-text danger" data-cmd="clear" data-i18n="notesClear">សម្អាត</button>
+        </div>
+        <div class="notes-foot"><span id="notes-status"></span><button type="button" class="link-btn" id="notes-forget" data-cmd="forget" hidden data-i18n="notesForget">លុបពីឧបករណ៍</button></div>
+      </div>
       <div class="cards" id="cards">
         <div class="panel-hint" id="panel-hint">
           <p data-i18n="hint1">គូសរង្វង់ជុំវិញអត្ថបទ</p>
@@ -158,7 +203,7 @@ $v = rawurlencode(APP_VERSION);
   </div>
 </div>
 
-<input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+<input type="file" id="file-input" multiple hidden>
 
 <!-- Settings sheet -->
 <div class="sheet-backdrop" id="settings" hidden>
@@ -173,8 +218,8 @@ $v = rawurlencode(APP_VERSION);
       <div class="seg" id="set-theme"><button type="button" data-v="light" data-i18n="light">ភ្លឺ</button><button type="button" data-v="dark" data-i18n="dark">ងងឹត</button><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button></div></div>
     <div class="set-row"><span data-i18n="answerSize">ទំហំអក្សរចម្លើយ</span>
       <div class="seg" id="set-size"><button type="button" data-v="m">A</button><button type="button" data-v="l">A+</button><button type="button" data-v="xl">A++</button></div></div>
-    <div class="set-row"><span><span data-i18n="fingerDraw">គូសដោយម្រាមដៃ</span><small data-i18n="fingerDrawHelp">ប្រើពេលគ្មានប៊ិច (អូសទំព័រដោយម្រាមដៃពីរ)</small></span>
-      <div class="seg" id="set-finger"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="on" data-i18n="on">បើក</button><button type="button" data-v="off" data-i18n="off">បិទ</button></div></div>
+    <div class="set-row"><span><span data-i18n="inputSetting">ការគូស</span><small data-i18n="inputHelp">ម្រាមដៃមួយគូស · ម្រាមដៃពីរអូស/ពង្រីក</small></span>
+      <div class="seg seg-wrap" id="set-finger"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="finger" data-i18n="inputFinger">គូសដោយម្រាមដៃ</button><button type="button" data-v="stylus" data-i18n="inputStylus">ប៊ិចតែប៉ុណ្ណោះ</button></div></div>
     <div class="set-row set-zoom"><span data-i18n="zoom">ពង្រីក</span>
       <div class="seg" id="set-zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fitw" data-i18n="fitWidth">ពេញទទឹង</button><button type="button" data-z="in" aria-label="Zoom in">+</button></div></div>
     <div class="set-note" id="usage-note"></div>
@@ -189,6 +234,22 @@ $v = rawurlencode(APP_VERSION);
     <p class="version muted">v<?= htmlspecialchars(APP_VERSION) ?></p>
   </div>
 </div>
+
+<!-- Arrange photographs into one document -->
+<div class="sheet-backdrop" id="arrange" hidden>
+  <div class="sheet arrange-sheet" role="dialog" aria-modal="true" aria-labelledby="arrange-title">
+    <div class="sheet-head"><h2 id="arrange-title" data-i18n="arrangeTitle">រៀបចំរូបថតជាឯកសារ</h2>
+      <button class="icon-btn" id="arrange-close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <p class="muted" data-i18n="arrangeHelp">រៀបលំដាប់ទំព័រ បង្វិល ឬដករូបចេញ មុនពេលបើក។</p>
+    <ol class="arrange-list" id="arrange-list"></ol>
+    <div class="sheet-actions">
+      <button class="btn-secondary" id="arrange-add" type="button" data-i18n="arrangeAdd">បន្ថែមរូបថត</button>
+      <button class="btn-primary" id="arrange-open" type="button"></button>
+    </div>
+  </div>
+</div>
+<input type="file" id="image-add" accept="image/*,.heic,.heif" multiple hidden>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <!-- Generic dialog -->
 <div class="sheet-backdrop" id="dialog" hidden>

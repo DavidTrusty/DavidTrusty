@@ -49,8 +49,9 @@ async function login(page) {
   if (await page.isVisible('#dialog:not([hidden])')) await page.click('#dialog-ok');
 }
 async function openPdf(page, file) {
+  const prev = await page.evaluate(() => (window.__mas && window.__mas.state.doc ? window.__mas.state.doc.docId : null));
   await page.setInputFiles('#file-input', path.join(FIX, file));
-  await page.waitForFunction(() => window.__mas && window.__mas.state.doc && document.querySelector('.page canvas.pdf'), null, { timeout: 30000 });
+  await page.waitForFunction((prev) => window.__mas && window.__mas.state.doc && window.__mas.state.doc.docId !== prev && document.querySelector('.page canvas.pdf'), prev, { timeout: 30000 });
 }
 async function lines(page, index) {
   return page.evaluate(async (i) => {
@@ -251,9 +252,9 @@ const noHScroll = (page, sel) => page.evaluate((s) => { const e = document.query
     return `scrolled ${Math.round(t1 - t0)} px`;
   });
 
-  await step('Finger drawing can be switched off in Settings (then fingers navigate)', async () => {
+  await step('Finger drawing can be switched off in Settings (Stylus only) (then fingers navigate)', async () => {
     await page.click('#btn-settings');
-    await page.click('#set-finger button[data-v="off"]');
+    await page.click('#set-finger button[data-v="stylus"]');
     await page.screenshot({ path: path.join(SHOTS, 'iphone-05-settings.png') });
     await page.click('#settings-close');
     await page.evaluate(() => { document.getElementById('viewer').scrollTop = 0; });
@@ -270,8 +271,8 @@ const noHScroll = (page, sel) => page.evaluate((s) => { const e = document.query
   });
 
   await step('Scanned PDF on iPhone → image fallback (WebKit canvas crop)', async () => {
-    await page.click('#btn-new');
-    await page.click('#dialog-ok');
+    if (await page.isVisible('#btn-new')) { await page.click('#btn-new');
+    await page.click('#dialog-ok'); }
     await openPdf(page, 'khmer-scanned.pdf');
     await scrollToPt(page, 0, 430, 0.3);
     await finger(page, await toClient(page, 0, linePts(110, 430, 470, 432)));
@@ -283,8 +284,8 @@ const noHScroll = (page, sel) => page.evaluate((s) => { const e = document.query
   });
 
   await step('Long 121-page PDF on iPhone: lazy rendering within iOS canvas limits', async () => {
-    await page.click('#btn-new');
-    await page.click('#dialog-ok');
+    if (await page.isVisible('#btn-new')) { await page.click('#btn-new');
+    await page.click('#dialog-ok'); }
     const t0 = Date.now();
     await openPdf(page, 'khmer-long.pdf');
     const ms = Date.now() - t0;

@@ -22,6 +22,11 @@ const POINTER = PHONE ? 'touch' : 'pen';
 
 const results = [];
 let fails = 0;
+async function openNew(page, file) {
+  const prev = await page.evaluate(() => (window.__mas && window.__mas.state.doc ? window.__mas.state.doc.docId : null));
+  await page.setInputFiles('#file-input', path.join(FIX, file));
+  await page.waitForFunction((prev) => window.__mas && window.__mas.state.doc && window.__mas.state.doc.docId !== prev && window.__mas.viewer.pages.length, prev, { timeout: 30000 });
+}
 async function step(name, fn) {
   try { const i = await fn(); results.push({ name, ok: true, info: i || '' }); console.log(`PASS  ${name}${i ? '  — ' + i : ''}`); }
   catch (e) { fails++; results.push({ name, ok: false, info: e.message.split('\n')[0] }); console.log(`FAIL  ${name}  — ${e.message.split('\n')[0]}`); }
@@ -245,8 +250,8 @@ async function draw(page, pts) {
 
   await step('Scanned PDF: unreadable pages reported; AI reading (consent + cost) makes them searchable', async () => {
     await closeNav();
-    await page.click('#btn-new'); await page.click('#dialog-ok');
-    await page.setInputFiles('#file-input', path.join(FIX, 'khmer-scanned.pdf'));
+    if (await page.isVisible('#btn-new')) { await page.click('#btn-new'); await page.click('#dialog-ok'); }
+    await openNew(page, 'khmer-scanned.pdf');
     await page.waitForFunction(() => window.__mas.indexer.complete, null, { timeout: 60000 });
     await openNav('results');
     const st = await page.textContent('#index-status');
@@ -270,8 +275,8 @@ async function draw(page, pts) {
 
   await step('Garbled-text PDF: pages flagged unreadable (not falsely searchable)', async () => {
     await closeNav();
-    await page.click('#btn-new'); await page.click('#dialog-ok');
-    await page.setInputFiles('#file-input', path.join(FIX, 'khmer-draft-subdecree.pdf'));
+    if (await page.isVisible('#btn-new')) { await page.click('#btn-new'); await page.click('#dialog-ok'); }
+    await openNew(page, 'khmer-draft-subdecree.pdf');
     await page.waitForFunction(() => window.__mas.indexer.complete, null, { timeout: 60000 });
     const st = await page.evaluate(() => window.__mas.indexer.unreadablePages().length);
     assert(st === 2, 'unreadable ' + st);
@@ -280,7 +285,7 @@ async function draw(page, pts) {
 
   await step('New document clears index, results, history, highlight and Back', async () => {
     await closeNav();
-    await page.click('#btn-new'); await page.click('#dialog-ok');
+    if (await page.isVisible('#btn-new')) { await page.click('#btn-new'); await page.click('#dialog-ok'); }
     const st = await page.evaluate(() => ({ h: window.__mas.nav.history.length, r: window.__mas.nav.lastResults, b: window.__mas.nav.backStack.length, hl: window.__mas.input.searchHighlight, p: window.__mas.indexer.idx.paras.size }));
     assert(st.h === 0 && !st.r && st.b === 0 && !st.hl && st.p === 0, JSON.stringify(st));
     return 'all cleared';
@@ -288,7 +293,7 @@ async function draw(page, pts) {
 
   await step('Toolbar fits; drawer layout on this device', async () => {
     const fit = await page.evaluate(() => { const e = document.querySelector('.toolbar'); return e.scrollWidth <= e.clientWidth + 1; });
-    await page.setInputFiles('#file-input', path.join(FIX, 'khmer-textlayer.pdf'));
+    await openNew(page, 'khmer-textlayer.pdf');
     await page.waitForFunction(() => window.__mas.indexer.complete, null, { timeout: 60000 });
     await search('ឯកសារ');
     await page.waitForSelector('.res');

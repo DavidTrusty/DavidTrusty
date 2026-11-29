@@ -1,11 +1,12 @@
 # Standalone UX preview (testing only)
 
-`dist/meeting-assistant-preview-v1.2.html` (v1.2) is ONE self-contained file (about 1.9 MB) with the real v1.1.0
-app code, PDF.js (running on the main thread, no worker file), CSS, Khmer fonts and icons inlined.
+`dist/meeting-assistant-preview-v1.3.html` (v1.3) is ONE self-contained file (about 3.7 MB) with the real v1.3.0
+app code, the document libraries (docx-preview, JSZip, CFB, libheif for HEIC — the HEIC worker is created from an inlined Blob), PDF.js (running on the main thread, no worker file), CSS, Khmer fonts and icons inlined.
 
 - Real: Khmer UI, PDF upload and rendering, finger/pen drawing, circle / underline / vertical line,
   paragraph selection, zoom, scroll, answer panel, ពន្យល់បន្ថែម, undo, erase, settings.
-- Real in v1.2: background indexing, local keyword/phrase/question search, table of contents, result highlight, Back button, history.
+- Real in v1.3: opening Word (.docx/.doc), ODT, RTF, TXT, JPEG/PNG/WebP/HEIC and several photos as one document; one-finger drawing on Android and iPhone; Note Pen (handwriting, highlighter, eraser); meeting notes with Word/TXT export (inside the claude.ai viewer the export asks to save through the viewer's download prompt).
+- Real since v1.2: background indexing, local keyword/phrase/question search, table of contents, result highlight, Back button, history.
 - Simulated: AI answers, AI search ranking (small built-in synonym list), document overview; AI reading of scanned pages is not available. Simulated AI answers are generated locally from the selected text (`mock-ai.js`) and are labelled
   "ចម្លើយសាកល្បង (SIMULATED)". There is no server, no password, and no Claude API. Nothing leaves the device.
 - Not included: sign-in, lock and spend limits (server features), offline install (no service worker).

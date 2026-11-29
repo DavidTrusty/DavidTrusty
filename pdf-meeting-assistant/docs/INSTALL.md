@@ -97,12 +97,21 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 4. Launch it from the home-screen icon. It opens full screen like a native app, with a navy splash screen.
 5. Recommended Android settings: keep Chrome updated. For the S Pen, nothing special is needed: the pen draws in **ប៊ិច AI** mode and fingers scroll and zoom.
 
-**iPhone / iPad:** open the address in **Safari** → Share (□↑) → **Add to Home Screen**. On phones, one finger draws in ប៊ិច AI mode and two fingers scroll or zoom (Settings → គូសដោយម្រាមដៃ). See [IPHONE-TEST-GUIDE.md](IPHONE-TEST-GUIDE.md).
+**iPhone / iPad:** open the address in **Safari** → Share (□↑) → **Add to Home Screen**. One finger (or the S Pen) draws in ប៊ិច AI mode and two fingers scroll or zoom, on phones and tablets (Settings → Finger input: Automatic / Finger drawing / Stylus only). See [IPHONE-TEST-GUIDE.md](IPHONE-TEST-GUIDE.md).
 
-**Daily use:** **បញ្ចូលឯកសារ** → pick the PDF (Files, Downloads, Drive, Telegram downloads…) → circle, underline or draw a vertical line with the pen → the answer appears on the right (bottom in portrait). Tap **ពន្យល់បន្ថែម** for more detail. Use **ត្រឡប់ក្រោយ** to undo a wrong selection, **លុប** to erase marks, and **ឯកសារថ្មី** to clear everything before the next meeting.
+**Daily use:** **បញ្ចូលឯកសារ** → pick the PDF, Word file or photos (Files, Downloads, Drive, Telegram downloads…) → circle, underline or draw a vertical line with the pen → the answer appears on the right (bottom in portrait). Tap **ពន្យល់បន្ថែម** for more detail. Use **ត្រឡប់ក្រោយ** to undo a wrong selection, **លុប** to erase marks, and **ឯកសារថ្មី** to clear everything before the next meeting.
+
+## 7a. Document types, Google Docs and hosting compatibility (v1.3)
+
+- **No extra server software is needed.** Word/ODT/RTF/TXT/image/HEIC conversion runs entirely in the tablet's or phone's browser, from files inside this package (`public/assets/vendor/doclibs`, `public/assets/vendor/heic`). GoDaddy shared hosting only serves these static files; no LibreOffice, ImageMagick, Composer extension or PHP module is required, and documents are never uploaded to the server or a conversion website.
+- The HEIC decoder (libheif, LGPL-3.0, licence file included) is a 1.25 MB file loaded only when an iPhone photo is opened. `.wasm`/`.js` files are served by Apache's defaults; no `.htaccess` change is needed.
+- **Google Docs** — simplest and fully private: in Google Docs choose *File → Download → Microsoft Word (.docx)* (or PDF) and open the downloaded file in the app; no public sharing link is needed.
+  Optional in-app Drive picker: create a Google Cloud project, enable *Google Drive API* and *Google Picker API*, create an *OAuth client ID (Web)* with your subdomain as authorised JavaScript origin and an *API key* restricted to that origin, then fill `google_client_id`, `google_api_key`, `google_app_id` (project number) in `app/config.php`. The app requests only the `drive.file` scope (access to the file the user picks), exports Google Docs as .docx directly to the device and revokes the token afterwards. The Content-Security-Policy allows Google's script hosts only when these values are set. *This picker could not be tested without your Google credentials — test it once before relying on it.*
+- **Legacy .doc** files open as text only (no tables/images/formatting). For full fidelity, save as .docx or PDF.
 
 ## 8. Privacy and data retention (please read before production use)
 
+- Documents (PDF, Word, photos), handwritten annotations and meeting notes never leave the tablet. Notes are kept only for the browser session unless you allow saving them on the device.
 - PDFs never leave the tablet. They are not cached by the service worker and are wiped when you open a new document, sign out, close the app, or after 60 minutes locked.
 - Content sent to Claude (the marked text, a crop of that area, about 2 pages of surrounding text, and the page image for scanned pages) **is processed externally by Anthropic**. Only use documents that are authorised for external AI processing.
 - **Do not assume zero data retention.** Check your organisation's data-retention terms and settings in the Claude Console, or ask Anthropic, before using the app with sensitive documents. Zero-data-retention arrangements exist but must be agreed with Anthropic.

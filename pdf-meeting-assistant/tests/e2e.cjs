@@ -50,8 +50,9 @@ async function login(page) {
 }
 async function openPdf(page, file) {
   const t0 = Date.now();
+  const prev = await page.evaluate(() => (window.__mas && window.__mas.state.doc ? window.__mas.state.doc.docId : null));
   await page.setInputFiles('#file-input', path.join(FIX, file));
-  await page.waitForFunction(() => window.__mas && window.__mas.state.doc && document.querySelector('.page canvas.pdf'));
+  await page.waitForFunction((prev) => window.__mas && window.__mas.state.doc && window.__mas.state.doc.docId !== prev && document.querySelector('.page canvas.pdf'), prev);
   return Date.now() - t0;
 }
 async function modelLines(page, index) {
@@ -281,12 +282,14 @@ function paraBox(model, startIdx) {
     return `zoom ${await page.evaluate(() => window.__mas.viewer.zoomPercent)}% after fit; selection ok`;
   });
 
-  await step('Finger drag scrolls and never triggers an AI request', async () => {
+  await step('Finger drag scrolls with the "Stylus only" setting and never triggers an AI request', async () => {
     const before = mockRequests().length;
+    await page.click('#btn-settings'); await page.click('#set-finger button[data-v="stylus"]'); await page.click('#settings-close');
     const top0 = await page.evaluate(() => document.getElementById('viewer').scrollTop);
     await draw(page, linePts(600, 900, 600, 400, 12), { type: 'touch', id: 21, width: 12 });
     await page.waitForTimeout(1200);
     const top1 = await page.evaluate(() => document.getElementById('viewer').scrollTop);
+    await page.click('#btn-settings'); await page.click('#set-finger button[data-v="auto"]'); await page.click('#settings-close');
     assert(top1 > top0 + 200, `scrolled (${top0} → ${top1})`);
     assert(mockRequests().length === before, 'no request');
     return `scrolled ${Math.round(top1 - top0)} px`;
@@ -501,7 +504,7 @@ function paraBox(model, startIdx) {
     return 'selection visible above answer panel';
   });
 
-  await step('Android phone: finger drawing auto-on, switches off once a stylus is used; tablet stays pen-only', async () => {
+  await step('Android phone (v1.3 Automatic): finger draws, pen draws, finger draws again after pen use', async () => {
     const c2 = await browser.newContext({ ...devices['Pixel 7'] });
     await c2.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
     const p2 = await c2.newPage();
@@ -509,11 +512,13 @@ function paraBox(model, startIdx) {
     await openPdf(p2, 'khmer-textlayer.pdf');
     const before = await p2.evaluate(() => window.__mas.input.fingerDraw);
     await draw(p2, [[100, 300], [101, 301]], { type: 'pen', id: 77 });
+    const during = await p2.evaluate(() => window.__mas.input.fingerDraw);
+    await p2.waitForTimeout(800);
     const after = await p2.evaluate(() => window.__mas.input.fingerDraw);
     await c2.close();
     const tablet = await page.evaluate(() => window.__mas ? window.__mas.input.fingerDraw : null);
-    assert(before === true && after === false, `phone ${before} → ${after}`);
-    return `phone: ${before} → ${after} after pen; tablet fingerDraw=${tablet}`;
+    assert(before === true && during === false && after === true && tablet === true, `phone ${before}/${during}/${after}, tablet ${tablet}`);
+    return `finger draw before pen=${before}, right after pen=${during} (palm guard), 0.8 s later=${after}; tablet=${tablet}`;
   });
 
   assert(true);

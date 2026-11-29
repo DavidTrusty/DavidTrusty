@@ -1,41 +1,57 @@
-// Pointer input: stylus drawing (AI Pen), finger pan with inertia, two-finger
-// pinch-zoom, palm rejection, multi-stroke grouping, and ink rendering.
+// Pointer input: drawing with finger or stylus (AI Pen and Note Pen modes),
+// finger pan with inertia, two-finger pinch-zoom, palm rejection,
+// multi-stroke grouping, and ink / annotation rendering.
+//
+// Input settings (v1.3):
+//   'auto'   — one finger draws and the stylus draws; while a stylus is being
+//              used (or hovering), touches are treated as a resting palm.
+//              Finger drawing comes back by itself a moment after the stylus
+//              stops — it is never switched off permanently.
+//   'finger' — one finger always draws (stylus too).
+//   'stylus' — only the stylus draws; fingers scroll and zoom.
+// In every setting two fingers scroll and pinch-zoom, and Scroll mode never draws.
 
 const COMPLETE_DELAY_MS = 650;    // wait after pen-up for more strokes
-const PALM_GRACE_MS = 600;        // ignore touches this long after pen activity
-const PALM_MAX_CONTACT = 38;      // CSS px; bigger touch contacts are palms
+const INTERACTIVE = 'button, a, input, label, select, textarea, .empty-card';
+const PALM_GRACE_MS = 600;        // ignore touches this long after stylus activity
+const PEN_RECENT_MS = 10_000;     // "a stylus is in use" window for contact-size palm checks
+const PALM_MAX_CONTACT = 64;      // CSS px; only used while a stylus is in use (Samsung fingers report up to ~50px)
 
 export function isIOS() {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
-/** Phone-sized touch device (iPhone / Android phone), not a tablet. */
+/** Phone-sized touch device (layout only — never used to decide whether fingers draw). */
 export function detectPhone() {
   if (/iPhone|iPod/.test(navigator.userAgent)) return true;
-  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  return !!coarse && Math.min(screen.width, screen.height) < 600;
+  const touch = (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(any-pointer: coarse)').matches);
+  return !!touch && Math.min(screen.width, screen.height) < 600;
 }
+
+export const DRAW_MODES = ['pen', 'note'];
 
 export class InputController extends EventTarget {
   constructor(viewer) {
     super();
     this.viewer = viewer;
     this.el = viewer.viewerEl;
-    this.mode = 'pen';            // 'pen' | 'scroll'
-    this.fingerSetting = 'auto';  // 'auto' | 'on' | 'off'
+    this.mode = 'pen';            // 'pen' (AI Pen) | 'note' (Note Pen) | 'scroll'
+    this.fingerSetting = 'auto';  // 'auto' | 'finger' | 'stylus'
     this.isPhone = detectPhone();
     this.enabled = true;
-    this.touches = new Map();     // pointerId -> {x,y,t}
-    this.stroke = null;           // active stroke {page, pts:[{nx,ny}], pointerId}
-    this.pending = [];            // strokes waiting for the completion timer
+    this.touches = new Map();     // pointerId -> {x,y}
+    this.stroke = null;           // active stroke {page, pts:[{nx,ny}], pointerId, kind}
+    this.pending = [];            // AI-pen strokes waiting for the completion timer
     this.pendingPage = -1;
     this.timer = 0;
-    this.lastPenTime = 0;
+    this.lastPenTime = -1e9;
     this.penSeen = false;
     this.pan = null;
     this.inertia = 0;
     this.pinch = null;
     this.selectionsProvider = () => [];
+    this.annotationsProvider = () => [];   // Note-pen strokes for a page
+    this.noteStyle = { color: '#14284b', width: 0.0035, highlighter: false, eraser: false };
     this.searchHighlight = null;   // {page, rectsN} from a tapped search result
 
     const el = this.el;
@@ -45,9 +61,11 @@ export class InputController extends EventTarget {
     el.addEventListener('pointercancel', (e) => this._up(e, true));
     el.addEventListener('lostpointercapture', (e) => { if (this.stroke && this.stroke.pointerId === e.pointerId) this._up(e); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    // Belt and braces: stop the browser from scrolling/zooming natively while drawing.
-    el.addEventListener('touchstart', (e) => { if (this.stroke || e.touches.length > 1) e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    // Stop the browser from scrolling/zooming natively (Android Chrome, Samsung Internet, iOS Safari).
+    // Taps on controls inside the document area (Back, empty-screen upload…) must stay clicks.
+    const onControl = (e) => !!(e.target && e.target.closest && e.target.closest(INTERACTIVE));
+    el.addEventListener('touchstart', (e) => { if (onControl(e) && !this.stroke && e.touches.length === 1) return; if (this.stroke || e.touches.length > 1 || this._drawMode()) e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchmove', (e) => { if (onControl(e) && !this.stroke) return; e.preventDefault(); }, { passive: false });
     // iOS Safari ignores user-scalable=no; stop its native page pinch-zoom.
     for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
     el.addEventListener('wheel', (e) => {
@@ -57,47 +75,51 @@ export class InputController extends EventTarget {
     viewer.addEventListener('rendered', (e) => this.redrawPage(e.detail.index));
   }
 
-  /**
-   * Finger drawing in AI Pen mode. 'auto' enables it on phones (iPhone,
-   * Android phones) until a stylus is used; tablets keep the original
-   * behaviour (pen draws, fingers navigate).
-   */
+  _drawMode() { return DRAW_MODES.includes(this.mode); }
+
+  /** Does a single finger draw right now (in a drawing mode)? */
   get fingerDraw() {
-    if (this.fingerSetting === 'on') return true;
-    if (this.fingerSetting === 'off') return false;
-    return this.isPhone && !this.penSeen;
+    if (this.fingerSetting === 'stylus') return false;
+    if (this.fingerSetting === 'finger') return true;
+    // auto: fingers draw unless a stylus is being used this very moment.
+    return !this._penActive();
   }
 
-  setMode(mode) { this.mode = mode; this.el.classList.toggle('mode-pen', mode === 'pen'); }
+  _penActive() { return (this.stroke && this.stroke.pointerType === 'pen') || performance.now() - this.lastPenTime < PALM_GRACE_MS; }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.el.classList.toggle('mode-pen', mode === 'pen');
+    this.el.classList.toggle('mode-note', mode === 'note');
+    if (mode !== 'pen') this.cancelPending();
+  }
 
   // ------------------------------------------------------------ routing
   _isDrawPointer(e) {
-    if (this.mode !== 'pen' || !this.enabled || !this.viewer.pages.length) return false;
+    if (!this._drawMode() || !this.enabled || !this.viewer.pages.length) return false;
     if (e.pointerType === 'pen') return true;
     if (e.pointerType === 'mouse') return e.button === 0;
-    if (e.pointerType === 'touch') {
-      if (!this.fingerDraw || this.touches.size !== 0) return false;
-      // Phones have no palm on the screen; fingers report large contact sizes on iOS.
-      return this.isPhone ? performance.now() - this.lastPenTime > PALM_GRACE_MS : !this._looksLikePalm(e);
+    if (e.pointerType === 'touch') return this.fingerDraw && this.touches.size === 0 && !this._looksLikePalm(e);
+    return false;
+  }
+
+  /** Palm rejection: only while a stylus is (or was just) in use. */
+  _looksLikePalm(e) {
+    if (this._penActive()) return true;
+    if (performance.now() - this.lastPenTime < PEN_RECENT_MS) {
+      if ((e.width || 0) > PALM_MAX_CONTACT || (e.height || 0) > PALM_MAX_CONTACT) return true;
     }
     return false;
   }
 
-  _looksLikePalm(e) {
-    if ((e.width || 0) > PALM_MAX_CONTACT || (e.height || 0) > PALM_MAX_CONTACT) return true;
-    if (this.stroke && this.stroke.pointerType === 'pen') return true;
-    return performance.now() - this.lastPenTime < PALM_GRACE_MS;
-  }
-
   _down(e) {
     // Buttons inside the document area (Back, the empty-screen upload button) get their tap.
-    if (e.target && e.target.closest && e.target.closest('button, a, input, label, .empty-card')) return;
+    if (e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;
     this._stopInertia();
     if (e.pointerType === 'pen') { this.penSeen = true; this.lastPenTime = performance.now(); }
     if (this.stroke) {
       // A second finger while finger-drawing → it was a pan/pinch, not a stroke.
       if (e.pointerType === 'touch' && this.stroke.pointerType === 'touch') {
-        // Keep the first finger as a navigation pointer so the pair becomes a pinch/pan.
         const first = this.stroke;
         this._discardStroke();
         this.touches.set(first.pointerId, { x: first.lastX, y: first.lastY });
@@ -107,19 +129,21 @@ export class InputController extends EventTarget {
     }
     if (this._isDrawPointer(e)) {
       e.preventDefault();
-      // Palm resting first then pen: stop the palm's pan.
-      if (e.pointerType === 'pen') { this.pan = null; this.touches.clear(); }
+      // Palm resting first then stylus: stop the palm's pan.
+      if (e.pointerType === 'pen') { this.pan = null; this.touches.clear(); if (this.pinch) { this.pinch = null; this.viewer.endPinch(); } }
       const hit = this.viewer.pageAt(e.clientX, e.clientY, false);
       if (!hit) return;
-      if (this.pending.length && hit.index !== this.pendingPage) this._flush();
-      clearTimeout(this.timer);
+      const kind = this.mode === 'note' ? (this.noteStyle.eraser ? 'erase' : 'note') : 'ai';
+      if (kind === 'ai' && this.pending.length && hit.index !== this.pendingPage) this._flush();
+      if (kind === 'ai') clearTimeout(this.timer);
       try { this.el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-      this.stroke = { page: hit.index, pts: [{ nx: hit.nx, ny: hit.ny }], pointerId: e.pointerId, pointerType: e.pointerType, lastX: e.clientX, lastY: e.clientY, t0: performance.now() };
-      this.dispatchEvent(new CustomEvent('strokestart'));
+      this.stroke = { page: hit.index, pts: [{ nx: hit.nx, ny: hit.ny }], pointerId: e.pointerId, pointerType: e.pointerType, lastX: e.clientX, lastY: e.clientY, t0: performance.now(), kind, style: { ...this.noteStyle } };
+      this.dispatchEvent(new CustomEvent('strokestart', { detail: { kind } }));
       return;
     }
     // Navigation pointers.
-    if (e.pointerType === 'touch' && this.penSeen && this._looksLikePalm(e)) return; // palm rejection (stylus devices)
+    if (e.pointerType === 'touch' && this._looksLikePalm(e)) return; // resting palm while using the stylus
+    if (e.pointerType === 'pen' && this._drawMode()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { this.el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
@@ -134,6 +158,7 @@ export class InputController extends EventTarget {
   }
 
   _move(e) {
+    if (e.pointerType === 'pen') this.lastPenTime = performance.now(); // includes S Pen hover
     if (this.stroke && e.pointerId === this.stroke.pointerId) {
       e.preventDefault();
       if (e.pointerType === 'pen') this.lastPenTime = performance.now();
@@ -171,6 +196,11 @@ export class InputController extends EventTarget {
       const s = this.stroke;
       this.stroke = null;
       if (cancelled && s.pts.length < 3) { this.redrawPage(s.page); return; }
+      if (s.kind === 'note' || s.kind === 'erase') {
+        this.dispatchEvent(new CustomEvent(s.kind === 'note' ? 'annotation' : 'erase', { detail: { page: s.page, pts: s.pts, style: s.style } }));
+        this.redrawPage(s.page);
+        return;
+      }
       this.pending.push({ page: s.page, pts: s.pts });
       this.pendingPage = s.page;
       clearTimeout(this.timer);
@@ -269,14 +299,38 @@ export class InputController extends EventTarget {
   }
 
   _drawLiveSegment(page) {
+    const st = this.stroke;
+    if (st.kind === 'note' && st.style.highlighter) {
+      // Highlighter is translucent: redraw the page once per frame so overlaps stay even.
+      if (!this._hlFrame) this._hlFrame = requestAnimationFrame(() => { this._hlFrame = 0; this.redrawPage(st.page); });
+      return;
+    }
     const { ctx, W, H } = this._ensureInk(page);
-    const pts = this.stroke.pts;
+    const pts = st.pts;
     if (pts.length < 2) return;
-    this._strokeStyle(ctx, W, false);
+    if (st.kind === 'note') this._noteStyle(ctx, W, st.style);
+    else if (st.kind === 'erase') this._eraserStyle(ctx, W);
+    else this._strokeStyle(ctx, W, false);
     const n = pts.length;
     // Draw the newest segments only (cheap, smooth on low-end tablets).
     const from = Math.max(0, n - 6);
     this._path(ctx, pts.slice(from), W, H);
+  }
+
+  _noteStyle(ctx, W, style) {
+    ctx.globalAlpha = style.highlighter ? 0.35 : 1;
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = Math.max(1.2, style.width * W * (style.highlighter ? 4 : 1));
+    ctx.lineCap = style.highlighter ? 'butt' : 'round';
+    ctx.lineJoin = 'round';
+  }
+
+  _eraserStyle(ctx, W) {
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = '#9aa6ba';
+    ctx.lineWidth = Math.max(8, W / 60);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
   }
 
   redrawAll() { this.viewer.pages.forEach((p) => { if (p.canvas || p.near) this.redrawPage(p.index); }); }
@@ -287,6 +341,10 @@ export class InputController extends EventTarget {
     if (!page.near && !page.canvas) { page.ink.width = 0; page.ink.height = 0; return; }
     const { ctx, W, H } = this._ensureInk(page);
     ctx.clearRect(0, 0, W, H);
+    // Handwritten annotations (Note Pen) sit under the AI-pen marks.
+    for (const a of this.annotationsProvider(index)) { this._noteStyle(ctx, W, a.style); this._path(ctx, a.pts, W, H); }
+    if (this.stroke && this.stroke.page === index && this.stroke.kind === 'note') { this._noteStyle(ctx, W, this.stroke.style); this._path(ctx, this.stroke.pts, W, H); }
+    ctx.globalAlpha = 1;
     const sels = this.selectionsProvider().filter((s) => s.page === index);
     for (const s of sels) {
       // Highlight detected text.
@@ -323,6 +381,7 @@ export class InputController extends EventTarget {
     // Strokes still waiting for the completion interval.
     this._strokeStyle(ctx, W, false);
     for (const st of this.pending) if (st.page === index) this._path(ctx, st.pts, W, H);
-    if (this.stroke && this.stroke.page === index) this._path(ctx, this.stroke.pts, W, H);
+    if (this.stroke && this.stroke.page === index && this.stroke.kind === 'ai') this._path(ctx, this.stroke.pts, W, H);
+    if (this.stroke && this.stroke.page === index && this.stroke.kind === 'erase') { this._eraserStyle(ctx, W); this._path(ctx, this.stroke.pts, W, H); ctx.globalAlpha = 1; }
   }
 }

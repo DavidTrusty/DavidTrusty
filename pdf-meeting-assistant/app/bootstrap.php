@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Included by every PHP entry point in public/.
  */
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 define('APP_DIR', __DIR__);
 
 ini_set('display_errors', '0');
@@ -115,7 +115,15 @@ function send_security_headers(bool $html = false): void
         header('Strict-Transport-Security: max-age=31536000');
     }
     if ($html) {
-        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        // style-src 'unsafe-inline' is needed to render Word documents faithfully (document styles and
+        // inline formatting); scripts stay restricted to this site. Google hosts are added only when the
+        // optional Google Drive import is configured.
+        $g = (string) (app_config()['google_client_id'] ?? '') !== '';
+        $gs = $g ? ' https://apis.google.com https://accounts.google.com' : '';
+        $gc = $g ? ' https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com https://content.googleapis.com' : '';
+        $gf = $g ? " frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com;" : '';
+        $gi = $g ? ' https://*.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com' : '';
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'$gs; style-src 'self' 'unsafe-inline'" . ($g ? ' https://accounts.google.com' : '') . "; img-src 'self' data: blob:$gi; font-src 'self' data: blob:; connect-src 'self'$gc; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none';$gf");
     } else {
         header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
     }

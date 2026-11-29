@@ -16,5 +16,6 @@ json_out([
     'maxPdfMb' => (int) $cfg['max_pdf_mb'],
     'version' => APP_VERSION,
     'usage' => $authed ? Limits::summary() : null,
+    'google' => ($authed && $cfg['google_client_id'] !== '') ? ['clientId' => (string) $cfg['google_client_id'], 'apiKey' => (string) $cfg['google_api_key'], 'appId' => (string) $cfg['google_app_id']] : null,
     'aiPricing' => $authed ? ($cfg['pricing'][(string) $cfg['model']] ?? null) : null,
 ]);
