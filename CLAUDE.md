@@ -31,5 +31,6 @@ API tests need PostgreSQL with database `khgopay_test` (`TEST_DATABASE_URL` over
 - `react`/`react-dom` are pinned to the same version across mobile and admin.
 - Mobile: all UI through `src/ui` primitives and `src/theme` tokens; every user-facing string goes in `src/i18n/en.ts` **and** `km.ts` + `zh.ts` (typecheck enforces parity). Give interactive elements a `testID`.
 - API: validate every input with zod via `parse()`; every state change through `PaymentEngine.transition`; audit sensitive actions with `audit()`.
+- The database must be UTF-8 (Khmer, Chinese, "៛"). Never work around an encoding error by stripping characters; fix the database (`assertUtf8`, launcher `initdbFlags`).
 - New provider = implement the interfaces in `apps/api/src/providers/types.ts`; do not put provider logic in the engine.
 - Keep the docs listed in `README.md` current in the same change; add a `CHANGELOG.md` entry.

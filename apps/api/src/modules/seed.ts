@@ -29,37 +29,66 @@ export async function seedBase(ctx: Ctx): Promise<void> {
   }
 }
 
-/** Demo customers with linked test cards and a short simulated history. Demo mode only. */
-export async function seedDemo(ctx: Ctx): Promise<{ created: number }> {
+/**
+ * Demo customers with linked test cards and a short simulated history. Demo mode only.
+ *
+ * Restartable: every step first checks what already exists, so if a run is interrupted (power loss,
+ * Ctrl+C, an error) the next run continues from where it stopped and never creates duplicates.
+ */
+export async function seedDemo(ctx: Ctx): Promise<{ created: number; completed: number }> {
   if (ctx.config.env !== 'demo') throw new Error('Demo data can only be seeded in demo mode');
   const { db, engine, providers } = ctx;
   const codes = buildDemoKhqrCodes();
-  const passcodeHash = await hashSecret(DEMO_PASSCODE);
+  let passcodeHash: string | null = null;
   let created = 0;
+  let completed = 0;
+  const addCard = async (userId: string, token: string) => {
+    const existing = await one<{ id: string }>(db, 'SELECT id FROM cards WHERE user_id = $1 AND provider_token = $2 AND removed_at IS NULL', [userId, token]);
+    if (existing) return existing.id;
+    const d = (await providers.tokenisation.describeToken(token))!;
+    const hasDefault = await one(db, 'SELECT 1 FROM cards WHERE user_id = $1 AND is_default AND removed_at IS NULL', [userId]);
+    const row = await one<{ id: string }>(db, 'INSERT INTO cards (user_id, provider, provider_token, network, funding, last4, exp_month, exp_year, issuer_country, is_default) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id', [userId, providers.tokenisation.name, token, d.network, d.funding, d.last4, d.expMonth, d.expYear, d.issuerCountry, !hasDefault]);
+    return row!.id;
+  };
   for (const [i, a] of DEMO_ACCOUNTS.entries()) {
-    if (await one(db, 'SELECT 1 FROM users WHERE email = $1', [a.email])) continue;
-    const u = await one<{ id: string }>(db, "INSERT INTO users (email, full_name, nationality, language, home_currency, passcode_hash, kyc_status, is_demo_account) VALUES ($1,$2,$3,$4,$5,$6,$7,true) RETURNING id", [a.email, a.fullName, a.nationality, a.language, a.homeCurrency, passcodeHash, i === 3 ? 'not_started' : 'approved']);
-    const d = (await providers.tokenisation.describeToken(a.card))!;
-    const card = await one<{ id: string }>(db, "INSERT INTO cards (user_id, provider, provider_token, network, funding, last4, exp_month, exp_year, issuer_country, is_default) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true) RETURNING id", [u!.id, providers.tokenisation.name, a.card, d.network, d.funding, d.last4, d.expMonth, d.expYear, d.issuerCountry]);
-    for (const token of a.extraCards ?? []) {
-      const x = (await providers.tokenisation.describeToken(token))!;
-      await db.query("INSERT INTO cards (user_id, provider, provider_token, network, funding, last4, exp_month, exp_year, issuer_country) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [u!.id, providers.tokenisation.name, token, x.network, x.funding, x.last4, x.expMonth, x.expYear, x.issuerCountry]);
+    let u = await one<{ id: string }>(db, 'SELECT id FROM users WHERE email = $1', [a.email]);
+    if (!u) {
+      passcodeHash ??= await hashSecret(DEMO_PASSCODE);
+      u = await one<{ id: string }>(db, "INSERT INTO users (email, full_name, nationality, language, home_currency, passcode_hash, kyc_status, is_demo_account) VALUES ($1,$2,$3,$4,$5,$6,$7,true) ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id", [a.email, a.fullName, a.nationality, a.language, a.homeCurrency, passcodeHash, i === 3 ? 'not_started' : 'approved']);
+      created++;
     }
+    const cardId = await addCard(u!.id, a.card);
+    for (const token of a.extraCards ?? []) await addCard(u!.id, token);
     const plan: { code: number; amount?: number; scenario?: LabScenario }[] = [
       { code: 0, amount: 450 + i * 35 },
       { code: 3 },
       { code: 1, amount: 18000 + i * 1500 },
       { code: 4, scenario: i === 2 ? 'insufficient_funds' : i === 4 ? 'khqr_transfer_failed' : undefined },
     ];
+    let didWork = false;
     for (const [n, step] of plan.entries()) {
-      if (step.scenario) await db.query('INSERT INTO lab_overrides (user_id, scenario) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET scenario = EXCLUDED.scenario', [u!.id, step.scenario]);
-      const quote = await createQuote(ctx, { id: u!.id, homeCurrency: a.homeCurrency }, { qrPayload: codes[step.code]!.payload, amountMinor: step.amount, cardId: card!.id });
-      const { payment } = await engine.create({ userId: u!.id, kycStatus: 'approved', quoteId: quote.id, idempotencyKey: `seed-${u!.id}-${n}`, authMethod: 'seed', confirmDuplicate: true });
-      await engine.advance(payment.id, 'seed');
-      await db.query('DELETE FROM lab_overrides WHERE user_id = $1', [u!.id]);
+      const key = `seed-${u!.id}-${n}`;
+      const existing = await one<{ id: string; status: string }>(db, 'SELECT id, status FROM payments WHERE user_id = $1 AND idempotency_key = $2', [u!.id, key]);
+      if (existing) {
+        // A payment left mid-flight by an interrupted run is driven to its end state; finished ones are left alone.
+        if (existing.status === 'pending') {
+          await engine.advance(existing.id, 'seed');
+          didWork = true;
+        }
+        continue;
+      }
+      didWork = true;
+      try {
+        if (step.scenario) await db.query('INSERT INTO lab_overrides (user_id, scenario) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET scenario = EXCLUDED.scenario', [u!.id, step.scenario]);
+        const quote = await createQuote(ctx, { id: u!.id, homeCurrency: a.homeCurrency }, { qrPayload: codes[step.code]!.payload, amountMinor: step.amount, cardId });
+        const { payment } = await engine.create({ userId: u!.id, kycStatus: 'approved', quoteId: quote.id, idempotencyKey: key, authMethod: 'seed', confirmDuplicate: true });
+        await engine.advance(payment.id, 'seed');
+      } finally {
+        await db.query('DELETE FROM lab_overrides WHERE user_id = $1', [u!.id]);
+      }
     }
-    created++;
+    if (didWork) completed++;
   }
   void createSession;
-  return { created };
+  return { created, completed };
 }

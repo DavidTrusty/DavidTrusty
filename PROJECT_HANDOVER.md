@@ -41,7 +41,9 @@ See the table in `ARCHITECTURE.md`. Additional ones:
 
 ## Known issues and rough edges
 - Unknown whether the App Store version of Expo Go supports Expo SDK 58 at the time of testing; if not, a development build is required first.
-- `embedded-postgres` (built-in database) is a beta package and was only run on Linux; Docker is the fallback.
+- `embedded-postgres` (built-in database) is a beta package. Run on Linux by the developer; on Windows 11 the owner's run reached migration before an encoding fault (fixed in 0.2.1, fix not yet re-run on Windows). macOS not run. Docker is the fallback.
+- Demo database files live outside the repo (`%LOCALAPPDATA%\kh-gopay`, `~/Library/Application Support/kh-gopay`, `~/.local/share/kh-gopay`); override with `KHGOPAY_DATA_DIR`.
+- Any PostgreSQL used must be UTF-8; `assertUtf8` in `apps/api/src/lib/db.ts` enforces it.
 - Byte-length TLV fallback relies on `TextDecoder` being present in the JS runtime; if absent it is skipped silently.
 - KHQR decoder is tolerant of tag order and unknown tags; real bank codes may reveal variants (e.g. extra tags, missing tag 99 on dynamic codes) — adjust `packages/core/src/khqr/decode.ts` and add each real sample (anonymised) as a test fixture.
 - `institutions.ts` bank-code table is small and indicative.

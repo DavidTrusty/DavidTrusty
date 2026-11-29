@@ -8,6 +8,6 @@ await seedBase(ctx);
 console.log('Seeded exchange rates, default fees/limits and the first administrator.');
 if (config.env === 'demo') {
   const r = await seedDemo(ctx);
-  console.log(`Seeded ${r.created} demo customer(s) with simulated history.`);
+  console.log(r.completed ? `Demo data ready: ${r.created} new demo customer(s), ${r.completed} customer(s) had history added or completed.` : 'Demo data already complete.');
 }
 await close();

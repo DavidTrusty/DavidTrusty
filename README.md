@@ -22,7 +22,7 @@ npm install
 npm run demo                 # database + API + Expo; scan the QR with your phone
 npm run demo -- --admin      # also start the admin dashboard at http://127.0.0.1:3000
 npm run demo -- --docker     # use Docker for PostgreSQL instead of the built-in one
-npm run demo -- --reset      # wipe the demo database
+npm run demo -- --reset      # fresh demo database (old one kept as a backup folder)
 ```
 
 **Testing on a phone? Read `START_HERE.md`** — it is the step-by-step guide.
@@ -32,7 +32,7 @@ Manual start (developers): `npm run api:migrate && npm run api:seed && npm run a
 ## Tests
 
 ```bash
-npm test                                  # core (31) + API (71, needs PostgreSQL) + mobile unit (10)
+npm test                                  # core (31) + API (74, needs a UTF-8 PostgreSQL) + mobile unit (10)
 npm test -w @khgopay/admin                # admin unit (23)
 npm run export:web -w @khgopay/mobile && node apps/mobile/e2e/serve.mjs &   # then:
 npm run e2e -w @khgopay/mobile            # 74 browser end-to-end checks (API must be running)

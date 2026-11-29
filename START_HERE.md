@@ -2,7 +2,7 @@
 
 Goal: the app running on your iPhone, talking to a demo server on your own computer, in about 15 minutes.
 
-**Honest status:** this has been tested in a desktop browser only. It has **not** yet been run on any iPhone or Android phone, and the launcher's built-in database has only been run on Linux. You are the first device tester — if a step fails, send the exact message you see.
+**Honest status:** the app has been tested in a desktop browser only; it has **not** yet been run on any iPhone or Android phone. The launcher has been run on Linux (Node 22 and 26). On Windows 11 it has been run by the owner as far as database creation and migration; the Windows text-encoding fault found there is fixed, but the fix has only been verified by reproducing the same fault on Linux. If a step fails, send the exact message you see.
 
 Everything is **DEMO MODE**: no real money can move, no merchant is paid, and no real card can be entered.
 
@@ -10,10 +10,28 @@ Everything is **DEMO MODE**: no real money can move, no merchant is paid, and no
 
 ## Step 1 — Install two things on your computer (once)
 
-1. **Node.js 22 (LTS)** from https://nodejs.org — accept the defaults.
-2. Unzip the project (or `git clone` it) to a simple folder, e.g. `Documents/kh-gopay`.
+1. **Node.js** from https://nodejs.org — version 22 (LTS) or 26; anything from 20.19 up is accepted.
+2. Unzip the project to a simple folder **that is not inside OneDrive, iCloud Drive or Dropbox**. On Windows use `C:\kh-gopay`; on a Mac use a folder in your home directory such as `~/kh-gopay`. (A synced Desktop/Documents folder makes installs slow and can lock files while the app is running.)
 
-Check: open **Terminal** (Mac) or **PowerShell** (Windows) and run `node -v`. It should print `v22…` (v20.19 or newer is fine).
+Check: open **Terminal** (Mac) or **Command Prompt** (Windows) and run `node -v`.
+
+### Windows 11 — exact commands
+
+1. Right-click the ZIP → **Extract All…** → type `C:\` as the destination → **Extract**. You now have `C:\kh-gopay`.
+2. Press **Start**, type `cmd`, press **Enter**. In the black window type each line and press Enter:
+   ```bat
+   cd /d C:\kh-gopay
+   npm install
+   npm run demo
+   ```
+3. When Windows Defender Firewall asks about **Node.js JavaScript Runtime**, tick **Private networks** and click **Allow access**.
+
+Things you will see that are normal on Windows:
+- `npm warn install-scripts … not yet covered by allowScripts` — harmless, see *About the npm warnings* below.
+- `[kh-gopay] Database encoding: server UTF8, client UTF8 — Khmer and Chinese text supported.` — this line confirms the fix.
+- `Demo data ready: 7 new demo customer(s)…` on the first run, `Demo data already complete.` afterwards.
+
+You can delete the old copy at `OneDrive\Desktop\kh-gopay` once the new one works.
 
 ## Step 2 — Install Expo Go on your iPhone (once)
 
@@ -24,7 +42,7 @@ App Store → search **Expo Go** → install. Open it once and allow **Local Net
 In the terminal, go to the project folder and run:
 
 ```bash
-cd Documents/kh-gopay
+cd ~/kh-gopay        # Windows: cd /d C:\kh-gopay
 npm install
 ```
 
@@ -80,11 +98,26 @@ Face ID **cannot work inside Expo Go** on iPhone (an Apple/Expo limitation), so 
 | Safari cannot open the `/health` address | Same Wi-Fi? VPN off? Firewall allowed Node (Step 4)? Hotel/café/office Wi-Fi often blocks device-to-device traffic: turn on the iPhone's **Personal Hotspot**, connect the computer to it, stop (`Ctrl + C`) and run `npm run demo` again. |
 | App opens but shows **"Can't reach KH GoPay"** | Type the address from the terminal (e.g. `http://192.168.1.20:4000`) into *Server address* on that screen and tap **Try again**. |
 | The terminal printed the wrong address (several networks) | Run with the right one: Mac `KHGOPAY_LAN_IP=192.168.1.20 npm run demo` · Windows PowerShell `$env:KHGOPAY_LAN_IP="192.168.1.20"; npm run demo`. Find it under Wi-Fi settings on the computer. |
+| `Loading the demo data failed` | Run `npm run demo` again — loading continues from where it stopped and never duplicates anything. If it fails twice, send me the message. |
+| A message that the database was **moved (not deleted)** because of its encoding | Expected once if a database from the earlier version exists. A new UTF-8 one is created automatically; nothing for you to do. |
 | "The built-in database is not available on this computer" or a database error | Install Docker Desktop, start it, then `npm run demo -- --docker`. Send me the error text as well. |
 | "Port 4000 is already in use" | A previous run is still open — close that terminal window, then try again. |
 | Camera shows black / no permission prompt | iPhone *Settings → Expo Go → Camera* → on. |
 | Stuck on a white screen, or changes don't appear | Shake the phone → **Reload**. Or stop and run `npm run demo -- --clear`. |
-| You want a clean slate | `npm run demo -- --reset` wipes the demo database and reloads the demo customers. |
+| You want a clean slate | `npm run demo -- --reset` starts a fresh demo database. The previous one is renamed to a `pgdata-backup-…` folder next to it, not deleted. |
+
+## Where the demo database lives
+
+Outside the project folder, so file-sync tools cannot touch it: Windows `%LOCALAPPDATA%\kh-gopay\pgdata` (paste `%LOCALAPPDATA%\kh-gopay` into File Explorer's address bar), Mac `~/Library/Application Support/kh-gopay/pgdata`, Linux `~/.local/share/kh-gopay/pgdata`. It holds only generated demo data. Backup folders named `pgdata-backup-…` in the same place can be deleted whenever you like.
+
+## About the npm warnings
+
+Newer npm versions do not run packages' install scripts until you approve them, and print `npm warn install-scripts`. The three named packages work without their scripts here:
+- `@embedded-postgres/windows-x64` — the script recreates file links used on Mac/Linux; your log shows the database started without it.
+- `esbuild` — the script is an optional speed-up; the server already ran (migrations use it).
+- `@parcel/watcher` — used only by the developer test runner, not by the app.
+
+You do not need to run `npm install-scripts approve`. The `DEP0190` warning from the previous version is gone (the launcher no longer starts tools through the Windows shell).
 
 ## What is and is not exposed on your network
 

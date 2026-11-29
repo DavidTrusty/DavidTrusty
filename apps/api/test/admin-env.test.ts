@@ -239,3 +239,88 @@ describe('device-testing exposure controls', () => {
     }
   });
 });
+
+describe('Unicode and Windows compatibility', () => {
+  it('refuses a database that is not UTF-8 with an actionable message (the Windows WIN1252 case)', async () => {
+    const pg = (await import('pg')).default;
+    const { migrate, createPool: pool } = await import('../src/lib/db');
+    const adminClient = new pg.Client({ connectionString: TEST_DB });
+    await adminClient.connect();
+    await adminClient.query('DROP DATABASE IF EXISTS khgopay_test_win1252');
+    await adminClient.query("CREATE DATABASE khgopay_test_win1252 ENCODING 'WIN1252' TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C'");
+    const db = pool(TEST_DB.replace(/\/[^/]+$/, '/khgopay_test_win1252'));
+    try {
+      await expect(migrate(db, 'demo')).rejects.toThrow(/"WIN1252" encoding.*requires UTF8/);
+      // Nothing was created in the wrong database.
+      expect((await db.query("SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'")).rows[0].n).toBe(0);
+    } finally {
+      await db.end();
+      await adminClient.query('DROP DATABASE IF EXISTS khgopay_test_win1252');
+      await adminClient.end();
+    }
+  });
+
+  it('stores and returns Khmer, Chinese, emoji and the riel sign end to end', async () => {
+    const { encodeKhqr } = await import('@khgopay/core');
+    const h = await harness();
+    try {
+      const enc = (await h.ctx.db.query('SHOW server_encoding')).rows[0].server_encoding;
+      const cli = (await h.ctx.db.query('SHOW client_encoding')).rows[0].client_encoding;
+      expect([enc, cli]).toEqual(['UTF8', 'UTF8']);
+      const u = await registerUser(h, { homeCurrency: 'CNY' });
+      await h.api('PATCH', '/v1/me', { token: u.token, body: { fullName: '陈伟 សុខា 🌏', language: 'km' } });
+      expect((await h.api('GET', '/v1/me', { token: u.token })).body.user.fullName).toBe('陈伟 សុខា 🌏');
+      const card = await linkCard(h, u);
+      const name = 'ហាងកាហ្វេ សុខា';
+      const qr = encodeKhqr({ accountType: 'individual', bakongAccountId: 'sokha_cafe@demo', merchantName: name, merchantCity: 'ភ្នំពេញ', currency: 'KHR', purposeOfTransaction: '咖啡 ☕' });
+      const q = await h.api('POST', '/v1/quotes', { token: u.token, body: { qrPayload: qr, amountMinor: 12000, cardId: card } });
+      expect(q.body.quote.recipient).toMatchObject({ name, city: 'ភ្នំពេញ' });
+      const { stepUp } = await import('./helpers');
+      const pay = await h.api('POST', '/v1/payments', { token: u.token, headers: { 'idempotency-key': `unicode-${Date.now()}-abcdef` }, body: { quoteId: q.body.quote.id, stepUpToken: await stepUp(h, u) } });
+      expect(pay.body.payment).toMatchObject({ status: 'succeeded', purpose: '咖啡 ☕' });
+      expect(pay.body.payment.recipient.name).toBe(name);
+      // This is the exact value that failed on Windows: a notification containing "៛".
+      const notes = (await h.api('GET', '/v1/notifications', { token: u.token })).body.notifications;
+      expect(notes[0].body).toBe(`៛12,000 paid to ${name}.`);
+      expect((await h.api('GET', `/v1/payments?q=${encodeURIComponent('កាហ្វេ')}`, { token: u.token })).body.payments).toHaveLength(1);
+      const t = await h.api('POST', '/v1/support/tickets', { token: u.token, body: { category: 'other', subject: '问题 សំណួរ', message: '商家没有收到款项。អ្នកលក់មិនបានទទួលប្រាក់។' } });
+      expect(t.status).toBe(200);
+      expect((await h.api('GET', '/v1/support/tickets', { token: u.token })).body.tickets[0].messages[0].body).toContain('អ្នកលក់មិនបានទទួលប្រាក់');
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('resumes interrupted demo seeding without duplicates', async () => {
+    const h = await harness();
+    try {
+      const { seedDemo, DEMO_ACCOUNTS } = await import('../src/modules/seed');
+      // Interrupt the first run part-way through, the way the Windows failure did.
+      const original = h.ctx.engine.advance.bind(h.ctx.engine);
+      let calls = 0;
+      h.ctx.engine.advance = async (...a: Parameters<typeof original>) => {
+        if (++calls === 6) throw new Error('simulated crash during seeding');
+        return original(...a);
+      };
+      await expect(seedDemo(h.ctx)).rejects.toThrow('simulated crash');
+      h.ctx.engine.advance = original;
+      const partial = (await h.ctx.db.query('SELECT COUNT(*)::int AS n FROM payments')).rows[0].n;
+      expect(partial).toBeLessThan(DEMO_ACCOUNTS.length * 4);
+
+      const second = await seedDemo(h.ctx);
+      expect(second.completed).toBeGreaterThan(0);
+      const third = await seedDemo(h.ctx);
+      expect(third).toEqual({ created: 0, completed: 0 });
+
+      const c = (await h.ctx.db.query(`SELECT (SELECT COUNT(*)::int FROM users WHERE is_demo_account) AS users, (SELECT COUNT(*)::int FROM payments) AS payments,
+        (SELECT COUNT(*)::int FROM payments WHERE status = 'pending') AS pending, (SELECT COUNT(*)::int FROM cards) AS cards, (SELECT COUNT(*)::int FROM lab_overrides) AS overrides,
+        (SELECT COUNT(*)::int FROM (SELECT user_id FROM cards WHERE is_default GROUP BY user_id HAVING COUNT(*) = 1) x) AS users_with_one_default`)).rows[0];
+      expect(c).toEqual({ users: DEMO_ACCOUNTS.length, payments: DEMO_ACCOUNTS.length * 4, pending: 0, cards: DEMO_ACCOUNTS.length + 1, overrides: 0, users_with_one_default: DEMO_ACCOUNTS.length });
+      const summary: any = await h.ctx.engine.reconcile('test', 0);
+      expect(summary.unbalancedLedgerGroups).toBe(0);
+      expect(summary.paymentsWithLedgerMismatch).toEqual([]);
+    } finally {
+      await h.close();
+    }
+  });
+});

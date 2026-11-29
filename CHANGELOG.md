@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1 — 2026-11-29 (Windows compatibility)
+
+### Fixed
+- **Windows: demo data failed to load with PostgreSQL error 22P05.** The built-in database was created in the Windows code page (WIN1252), which cannot store the riel sign "៛", Khmer or Chinese. The launcher now initialises the cluster with `--encoding=UTF8 --locale=C` and creates the database with `ENCODING 'UTF8'`.
+- Launcher no longer starts tools through `cmd.exe`/npx (removes Node's DEP0190 warning and quoting risks); it runs them with the current Node binary.
+- Launcher stops the database cleanly before exiting on an error.
+
+### Added
+- Encoding guard: migrations and API start-up check `server_encoding` and `client_encoding` and refuse a non-UTF-8 database with an actionable message. Connections request `client_encoding=UTF8` explicitly.
+- Automatic recovery: an existing non-UTF-8 demo database is moved to a `pgdata-backup-<encoding>-<time>` folder (never deleted) and a correct one is created. `--reset` now also keeps a backup.
+- Demo database files moved out of the project folder (`%LOCALAPPDATA%\kh-gopay` on Windows) so OneDrive/iCloud/Dropbox cannot lock or corrupt them.
+- Restartable seeding: interrupted demo-data loading resumes without duplicates.
+- Tests: non-UTF-8 database refusal; Khmer/Chinese/emoji/"៛" round trip through profile, quotes, payments, notifications, search and support; interrupted-seed recovery.
+
 ## 0.2.0 — 2026-11-29 (Phase 12 preparation: physical-device testing)
 
 ### Added

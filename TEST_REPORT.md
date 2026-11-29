@@ -7,7 +7,7 @@ Last full run: **2026-11-29**, Linux cloud container (Node 22.23, PostgreSQL 16.
 | Suite | Kind | Result | Command |
 |---|---|---|---|
 | `packages/core` | Automated unit | **31 / 31 passed** | `npm test -w @khgopay/core` |
-| `apps/api` | Automated integration (real PostgreSQL, real HTTP stack via inject) | **71 / 71 passed** | `npm test -w @khgopay/api` |
+| `apps/api` | Automated integration (real PostgreSQL, real HTTP stack via inject) | **74 / 74 passed** | `npm test -w @khgopay/api` |
 | `apps/mobile` unit | Automated unit (jest-expo) | **10 / 10 passed** | `npm test -w @khgopay/mobile` |
 | `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **74 / 74 checks passed** | `npm run e2e -w @khgopay/mobile` |
 | `apps/admin` unit | Automated unit | **23 / 23 passed** | `npm test -w @khgopay/admin` |
@@ -52,6 +52,12 @@ Last full run: **2026-11-29**, Linux cloud container (Node 22.23, PostgreSQL 16.
 - Demo traveller seeded with a simulated Visa and Mastercard.
 - Browser: DEMO stamp + "merchant has NOT been paid" notice on success screen and receipt; connection-help screen when the server is unreachable, and recovery on retry.
 - `npm run demo` launcher: trial-run on Linux against an existing PostgreSQL (migrate, seed, API, Expo start). The built-in database was started successfully on Linux as a non-root user. **Not run on macOS or Windows.** The Expo QR hand-off to a phone was **not** exercised.
+
+## Windows compatibility fix (0.2.1)
+- **Fault reproduced on Linux** by creating a WIN1252 database: seeding failed with the same error (22P05, parameter $4, the "៛" in a notification).
+- **Launcher recovery verified on Linux**: a WIN1252 built-in cluster (created to mirror the Windows state) was detected, moved to a backup folder and replaced by a UTF-8 one; migration and seeding then completed (28 payments), a second seed run reported "already complete", and the "៛" notification was read back intact. Server and client encoding both reported UTF8.
+- **Node 26.13.1 (Linux)**: core 31/31, API 74/74, mobile unit 10/10, Expo web export, and a launcher trial run (migrate, seed, API, Metro start) all succeeded. Node 22 remains the primary test version.
+- **Windows itself: NOT RUN by the developer.** No Windows machine was available. The owner's Windows 11 / Node 26.13.1 run of the previous version got through install, database creation and migration before hitting the encoding fault; everything after that point on Windows (seeding, API start, Expo, phone connection) is still unverified.
 
 ## Known test-environment caveats
 - The Expo **web** camera polyfill downloads its QR decoder (WebAssembly) from a public CDN; the test serves the identical file from `node_modules`. Native builds use the OS scanners.

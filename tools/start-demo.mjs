@@ -5,7 +5,7 @@
  *   npm run demo            start database + API + Expo (scan the QR with your phone)
  *   npm run demo -- --admin also start the admin dashboard (this computer only)
  *   npm run demo -- --docker use Docker for PostgreSQL instead of the built-in database
- *   npm run demo -- --reset  wipe the demo database first
+ *   npm run demo -- --reset  start with a fresh demo database (the old one is kept as a backup folder)
  *
  * Network exposure, by design:
  *   - PostgreSQL: 127.0.0.1 only.            - Admin dashboard: 127.0.0.1 only.
@@ -15,9 +15,10 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createConnection } from 'node:net';
-import { networkInterfaces } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,16 +26,36 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const stateDir = join(root, '.khgopay');
 const args = new Set(process.argv.slice(2));
 const win = process.platform === 'win32';
-const npx = win ? 'npx.cmd' : 'npx';
+const require = createRequire(import.meta.url);
+// Run tools with this same Node binary instead of through npx/cmd.exe: no shell, no quoting issues on Windows.
+const bin = (pkg, rel) => join(dirname(require.resolve(`${pkg}/package.json`)), rel);
+const TSX = bin('tsx', 'dist/cli.mjs');
+const EXPO = bin('expo', 'bin/cli');
+/**
+ * The database files live OUTSIDE the project folder. Project folders are often inside OneDrive /
+ * iCloud / Dropbox, and file-sync tools lock and corrupt live database files.
+ */
+const dataRoot = process.env.KHGOPAY_DATA_DIR
+  ?? (win ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'kh-gopay')
+    : process.platform === 'darwin' ? join(homedir(), 'Library', 'Application Support', 'kh-gopay')
+      : join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'kh-gopay'));
 const PG_PORT = Number(process.env.KHGOPAY_PG_PORT ?? 54329);
 const API_PORT = 4000;
 const say = (m) => console.log(`\x1b[36m[kh-gopay]\x1b[0m ${m}`);
-const fail = (m) => { console.error(`\x1b[31m[kh-gopay] ${m}\x1b[0m`); process.exit(1); };
+/** Stop the built-in database cleanly before exiting, so nothing is left half-written. */
+const fail = async (m) => {
+  console.error(`\x1b[31m[kh-gopay] ${m}\x1b[0m`);
+  for (const c of children) { try { c.kill(); } catch { /* already gone */ } }
+  if (embedded) await embedded.stop().catch(() => undefined);
+  process.exit(1);
+};
 const children = [];
 let embedded = null;
 
-if (Number(process.versions.node.split('.')[0]) < 20) fail(`Node 20.19 or newer is required (you have ${process.versions.node}). Install Node 22 from https://nodejs.org`);
-if (!existsSync(join(root, 'node_modules', 'expo'))) fail('Dependencies are not installed. Run:  npm install');
+const nodeMajor = Number(process.versions.node.split('.')[0]);
+if (nodeMajor < 20) await fail(`Node 20.19 or newer is required (you have ${process.versions.node}). Install Node 22 from https://nodejs.org`);
+if (nodeMajor > 26) say(`Note: you are on Node ${process.versions.node}. KH GoPay is tested on Node 22 and 26. If something misbehaves, install Node 22 LTS from https://nodejs.org and run "npm install" again.`);
+if (!existsSync(join(root, 'node_modules', 'expo'))) await fail('Dependencies are not installed. Run:  npm install');
 mkdirSync(stateDir, { recursive: true });
 
 const portOpen = (port, host = '127.0.0.1') => new Promise((res) => {
@@ -45,7 +66,7 @@ const portOpen = (port, host = '127.0.0.1') => new Promise((res) => {
 });
 const waitPort = async (port, seconds, what) => {
   for (let i = 0; i < seconds * 2; i++) { if (await portOpen(port)) return; await new Promise((r) => setTimeout(r, 500)); }
-  fail(`${what} did not start within ${seconds}s. See ${stateDir}`);
+  await fail(`${what} did not start within ${seconds}s. See ${stateDir}`);
 };
 /** Private (RFC 1918) IPv4 addresses of this computer, best candidate first. */
 function lanAddresses() {
@@ -76,33 +97,88 @@ const dbUrl = new URL(env.DATABASE_URL);
 const dbPort = Number(dbUrl.port || 5432);
 
 // ------------------------------------------------------------------ database
+const dbName = dbUrl.pathname.slice(1);
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+
+/** Read the encodings that matter. Everything must be UTF-8 for Khmer (incl. the ៛ sign) and Chinese. */
+async function readEncodings(client) {
+  const server = (await client.query('SHOW server_encoding')).rows[0].server_encoding;
+  const clientEnc = (await client.query('SHOW client_encoding')).rows[0].client_encoding;
+  const dbs = (await client.query("SELECT datname, pg_encoding_to_char(encoding) AS enc FROM pg_database WHERE datname NOT IN ('template0')")).rows;
+  return { server, client: clientEnc, databases: dbs };
+}
+const isUtf8 = (e) => /^utf-?8$/i.test(e ?? '');
+
+async function startEmbedded(EmbeddedPostgres, dataDir) {
+  const fresh = !existsSync(join(dataDir, 'PG_VERSION'));
+  say(`${fresh ? 'Creating' : 'Starting'} the built-in demo database (127.0.0.1:${dbPort}, this computer only)…`);
+  say(`Database files: ${dataDir}`);
+  embedded = new EmbeddedPostgres({
+    databaseDir: dataDir, user: dbUrl.username, password: dbUrl.password, port: dbPort, persistent: true,
+    // Without these, Windows creates the cluster in the system code page (e.g. WIN1252), which cannot store Khmer or Chinese.
+    initdbFlags: ['--encoding=UTF8', '--locale=C'],
+    onLog: () => {}, onError: () => {},
+  });
+  if (fresh) await embedded.initialise();
+  await embedded.start();
+  const client = embedded.getPgClient();
+  await client.connect();
+  try {
+    const enc = await readEncodings(client);
+    const exists = enc.databases.find((d) => d.datname === dbName);
+    const bad = !isUtf8(enc.server) || (exists && !isUtf8(exists.enc));
+    if (bad) return { ok: false, enc, found: exists?.enc ?? enc.server };
+    if (!exists) await client.query(`CREATE DATABASE ${client.escapeIdentifier(dbName)} ENCODING 'UTF8' TEMPLATE template0`);
+    return { ok: true, enc };
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 async function startDatabase() {
   if (await portOpen(dbPort)) return say(`Using the PostgreSQL already running on 127.0.0.1:${dbPort}.`);
   if (args.has('--docker')) {
     say('Starting PostgreSQL in Docker…');
     const r = spawnSync('docker', ['compose', 'up', '-d', '--wait', 'postgres'], { cwd: root, stdio: 'inherit', env: { ...process.env, KHGOPAY_PG_PORT: String(dbPort) } });
-    if (r.status !== 0) fail('Docker could not start PostgreSQL. Is Docker Desktop running?');
+    if (r.status !== 0) await fail('Docker could not start PostgreSQL. Is Docker Desktop running?');
     return;
   }
   let EmbeddedPostgres;
-  try { ({ default: EmbeddedPostgres } = await import('embedded-postgres')); } catch { fail('The built-in database is not available on this computer. Install Docker Desktop and run:  npm run demo -- --docker'); }
-  const dataDir = join(stateDir, 'pgdata');
-  if (args.has('--reset')) rmSync(dataDir, { recursive: true, force: true });
-  const fresh = !existsSync(join(dataDir, 'PG_VERSION'));
-  say(`${fresh ? 'Creating' : 'Starting'} the built-in demo database (127.0.0.1:${dbPort}, this computer only)…`);
-  embedded = new EmbeddedPostgres({ databaseDir: dataDir, user: dbUrl.username, password: dbUrl.password, port: dbPort, persistent: true, onLog: () => {}, onError: () => {} });
-  if (fresh) await embedded.initialise();
-  await embedded.start();
-  if (fresh) await embedded.createDatabase(dbUrl.pathname.slice(1));
+  try { ({ default: EmbeddedPostgres } = await import('embedded-postgres')); } catch { await fail('The built-in database is not available on this computer. Install Docker Desktop and run:  npm run demo -- --docker'); }
+  mkdirSync(dataRoot, { recursive: true });
+  const dataDir = join(dataRoot, 'pgdata');
+  const legacy = join(stateDir, 'pgdata');
+  if (existsSync(legacy)) say(`An older database folder inside the project is no longer used: ${legacy}\n           You can delete the ".khgopay" folder whenever you like.`);
+  if (args.has('--reset') && existsSync(dataDir)) {
+    const backup = join(dataRoot, `pgdata-backup-${stamp()}`);
+    renameSync(dataDir, backup);
+    say(`--reset: previous demo database kept as a backup at ${backup}`);
+  }
+  let result = await startEmbedded(EmbeddedPostgres, dataDir);
+  if (!result.ok) {
+    // A database created before this fix (e.g. WIN1252 on Windows). It only ever held generated demo
+    // data, but we never delete it: it is moved aside and a correct UTF-8 database is created.
+    await embedded.stop().catch(() => undefined);
+    embedded = null;
+    const backup = join(dataRoot, `pgdata-backup-${String(result.found).toLowerCase()}-${stamp()}`);
+    renameSync(dataDir, backup);
+    say(`The existing demo database used the "${result.found}" encoding, which cannot store Khmer or Chinese text.`);
+    say(`It was moved (not deleted) to: ${backup}`);
+    say('Creating a new UTF-8 demo database…');
+    result = await startEmbedded(EmbeddedPostgres, dataDir);
+    if (!result.ok) await fail(`Could not create a UTF-8 database (got "${result.found}"). Please send this message to the developer, or use Docker: npm run demo -- --docker`);
+  }
+  say(`Database encoding: server ${result.enc.server}, client ${result.enc.client} — Khmer and Chinese text supported.`);
 }
 
 const run = (cmd, cmdArgs, opts = {}) => new Promise((res) => {
-  const p = spawn(cmd, cmdArgs, { cwd: root, stdio: 'inherit', shell: win, ...opts });
+  const p = spawn(cmd, cmdArgs, { cwd: root, stdio: 'inherit', ...opts });
+  p.on('error', (e) => { console.error(`[kh-gopay] could not start ${cmd}: ${e.message}`); res(1); });
   p.on('exit', (code) => res(code ?? 1));
 });
 const background = (name, cmd, cmdArgs, opts = {}) => {
   const log = openSync(join(stateDir, `${name}.log`), 'w');
-  const p = spawn(cmd, cmdArgs, { cwd: root, stdio: ['ignore', log, log], shell: win, ...opts });
+  const p = spawn(cmd, cmdArgs, { cwd: root, stdio: ['ignore', log, log], ...opts });
   children.push(p);
   p.on('exit', (code) => { if (!shuttingDown) { console.error(`\n[kh-gopay] ${name} stopped unexpectedly (code ${code}). See .khgopay/${name}.log`); void shutdown(1); } });
   return p;
@@ -122,14 +198,14 @@ process.on('SIGTERM', () => void shutdown(0));
 await startDatabase();
 if (args.has('--db-only')) { say('Database is running. Press Ctrl+C to stop.'); await new Promise(() => {}); }
 const apiDir = join(root, 'apps', 'api');
-if (await run(npx, ['tsx', '--env-file=.env', 'src/cli/migrate.ts'], { cwd: apiDir }) !== 0) fail('Database migration failed.');
-if (await run(npx, ['tsx', '--env-file=.env', 'src/cli/seed.ts'], { cwd: apiDir }) !== 0) fail('Seeding failed.');
+if (await run(process.execPath, [TSX, '--env-file=.env', 'src/cli/migrate.ts'], { cwd: apiDir }) !== 0) await fail('Database migration failed.');
+if (await run(process.execPath, [TSX, '--env-file=.env', 'src/cli/seed.ts'], { cwd: apiDir }) !== 0) await fail('Loading the demo data failed. It is safe to run "npm run demo" again: it continues where it stopped.');
 
-if (await portOpen(API_PORT)) fail(`Port ${API_PORT} is already in use. Stop the other program (or a previous run) and try again.`);
-background('api', npx, ['tsx', '--env-file=.env', 'src/server.ts'], { cwd: apiDir });
+if (await portOpen(API_PORT)) await fail(`Port ${API_PORT} is already in use. Stop the other program (or a previous run) and try again.`);
+background('api', process.execPath, [TSX, '--env-file=.env', 'src/server.ts'], { cwd: apiDir });
 await waitPort(API_PORT, 40, 'The API');
 if (args.has('--admin')) {
-  background('admin', npx, ['next', 'dev', '-p', '3000', '-H', '127.0.0.1'], { cwd: join(root, 'apps', 'admin'), env: { ...process.env, API_BASE_URL: `http://127.0.0.1:${API_PORT}` } });
+  background('admin', process.execPath, [bin('next', 'dist/bin/next'), 'dev', '-p', '3000', '-H', '127.0.0.1'], { cwd: join(root, 'apps', 'admin'), env: { ...process.env, API_BASE_URL: `http://127.0.0.1:${API_PORT}` } });
   say('Admin dashboard: http://127.0.0.1:3000 (this computer only)');
 }
 
@@ -151,5 +227,5 @@ ${lan.length > 1 ? ` Other addresses of this computer: ${lan.slice(1).map((a) =>
 ────────────────────────────────────────────────────────────────────────
 `);
 const expoEnv = { ...process.env, ...(ip ? { EXPO_PUBLIC_API_URL: `http://${ip}:${API_PORT}`, REACT_NATIVE_PACKAGER_HOSTNAME: ip } : {}) };
-const code = await run(npx, ['expo', 'start', '--lan', ...(args.has('--dev-client') ? ['--dev-client'] : ['--go']), ...(args.has('--clear') ? ['--clear'] : [])], { cwd: join(root, 'apps', 'mobile'), env: expoEnv });
+const code = await run(process.execPath, [EXPO, 'start', '--lan', ...(args.has('--dev-client') ? ['--dev-client'] : ['--go']), ...(args.has('--clear') ? ['--clear'] : [])], { cwd: join(root, 'apps', 'mobile'), env: expoEnv });
 await shutdown(code);
