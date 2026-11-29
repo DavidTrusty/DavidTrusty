@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Platform-neutral domain logic shared by the mobile app, API and admin dashboard: KHQR codec, money maths, API contracts.",
+  "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
