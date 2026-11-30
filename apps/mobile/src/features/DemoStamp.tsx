@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { palette, radius, space, useTheme } from '@/theme';
 import { Icon, Text } from '@/ui';
 
-/** Rotated outline stamp laid over anything that could be screenshotted as "proof" of a payment. */
+/**
+ * Rotated "DEMO" stamp on anything that could be screenshotted as "proof" of a payment.
+ * 'lg' sits at the top-right of a result screen; 'sm' sits inside a receipt card.
+ */
 export function DemoStamp({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
-  const { t } = useTranslation();
   const big = size === 'lg';
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="demo-stamp"
-      style={{ position: 'absolute', alignSelf: 'center', top: big ? 196 : '16%', transform: [{ rotate: '-16deg' }], borderWidth: big ? 4 : 3, borderColor: palette.red600, borderRadius: radius.md, paddingHorizontal: big ? 18 : 12, paddingVertical: big ? 4 : 2, opacity: 0.14 }}>
-      <Text weight="bold" style={{ color: palette.red600, fontSize: big ? 58 : 34, lineHeight: big ? 76 : 46, letterSpacing: 4 }}>{t('common.demoStamp')}</Text>
+      style={{ position: 'absolute', right: big ? 4 : space.lg, top: big ? 22 : space.lg, transform: [{ rotate: '12deg' }], borderWidth: 2.5, borderColor: palette.red, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 1, opacity: 0.5 }}>
+      <Text weight="heavy" style={{ color: palette.red, fontSize: big ? 20 : 16, lineHeight: big ? 28 : 22, letterSpacing: 4 }}>DEMO</Text>
     </View>
   );
 }
@@ -20,11 +22,11 @@ export function DemoNotice({ title }: { title?: string }) {
   const theme = useTheme();
   const { t } = useTranslation();
   return (
-    <View testID="demo-notice" accessibilityRole="alert" style={{ flexDirection: 'row', gap: space.md, borderWidth: 1.5, borderColor: theme.color.warning, backgroundColor: theme.color.warningSoft, borderRadius: radius.lg, padding: space.md, alignItems: 'center' }}>
+    <View testID="demo-notice" accessibilityRole="alert" style={{ flexDirection: 'row', gap: space.md, borderWidth: 1, borderColor: theme.color.warningLine, backgroundColor: theme.color.warningSoft, borderRadius: radius.lg, padding: space.md, alignItems: 'center' }}>
       <Icon name="alert-triangle" size={18} color="warning" />
       <View style={{ flex: 1 }}>
-        {title ? <Text variant="caption" weight="bold" color="warning" style={{ letterSpacing: 0.4 }}>{title}</Text> : null}
-        <Text variant="callout" weight={title ? 'medium' : 'semibold'} color="warning">{t('result.demoNotice')}</Text>
+        {title ? <Text variant="caption" weight="heavy" color="warning" style={{ letterSpacing: 0.4 }}>{title}</Text> : null}
+        <Text variant="caption" weight={title ? 'medium' : 'semibold'} color="warning">{t('result.demoNotice')}</Text>
       </View>
     </View>
   );

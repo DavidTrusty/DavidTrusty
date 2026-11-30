@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
-import { MAX_CONTENT_WIDTH, elevation, palette, useTheme } from '@/theme';
+import { MAX_CONTENT_WIDTH, useTheme } from '@/theme';
 import { Icon, Tap, Text, type IconName } from '@/ui';
 
-const ICONS: Record<string, IconName> = { index: 'home', activity: 'list', cards: 'credit-card', profile: 'user' };
+const ROUTES = ['index', 'rates', 'activity', 'profile'] as const;
+const ICONS: Record<(typeof ROUTES)[number], IconName> = { index: 'home', rates: 'repeat', activity: 'list', profile: 'user' };
+export const TAB_BAR_HEIGHT = 64;
 
-const ROUTES = ['index', 'activity', 'cards', 'profile'] as const;
-
-/** Custom tab bar: four destinations around a raised, unmistakable Scan button. */
+/** Five destinations; Scan sits in the middle as a raised obsidian disc with a lime icon. */
 function TabBar() {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -24,9 +24,9 @@ function TabBar() {
     return (
       <Tap key={name} testID={`tab-${name}`} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label}
         onPress={() => { if (!focused) router.navigate(name === 'index' ? '/(tabs)' : `/(tabs)/${name}`); }}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 10, minHeight: 56 }}>
-        <Icon name={ICONS[name] ?? 'circle'} size={22} color={focused ? 'accentText' : 'textFaint'} />
-        <Text variant="caption" weight={focused ? 'semibold' : 'medium'} color={focused ? 'accentText' : 'textFaint'} style={{ fontSize: 11 }} numberOfLines={1}>{label}</Text>
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 9, minHeight: TAB_BAR_HEIGHT }}>
+        <Icon name={ICONS[name]} size={22} color={focused ? 'text' : 'textFaint'} />
+        <Text variant="caption" weight={focused ? 'bold' : 'semibold'} color={focused ? 'text' : 'textFaint'} style={{ fontSize: 11 }} numberOfLines={1}>{label}</Text>
       </Tap>
     );
   };
@@ -37,10 +37,10 @@ function TabBar() {
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Tap testID="tab-scan" accessibilityRole="button" accessibilityLabel={t('home.scanToPay')} hapticOnPress={false}
             onPress={() => { haptic.light(); router.push('/scanner'); }}
-            style={[{ width: 64, height: 64, borderRadius: 32, marginTop: -22, backgroundColor: palette.blue500, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: theme.color.surface }, elevation(theme.dark)]}>
-            <Icon name="maximize" size={26} color="onAccent" />
+            style={{ width: 68, height: 68, borderRadius: 34, marginTop: -26, backgroundColor: theme.dark ? theme.color.lime : '#101319', alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: theme.color.bg, shadowColor: '#101319', shadowOpacity: theme.dark ? 0 : 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
+            <Icon name="maximize" size={27} color={theme.dark ? 'onLime' : 'lime'} />
           </Tap>
-          <Text variant="caption" weight="semibold" color="accentText" style={{ fontSize: 11, marginTop: 2 }}>{t('tabs.scan')}</Text>
+          <Text variant="caption" weight="bold" style={{ fontSize: 11, marginTop: 1 }}>{t('tabs.scan')}</Text>
         </View>
         {ROUTES.slice(2).map(item)}
       </View>
@@ -52,10 +52,10 @@ export default function TabsLayout() {
   const status = useSession((s) => s.status);
   if (status !== 'signedIn') return <Redirect href="/welcome" />;
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={() => <TabBar />}>
+    <Tabs screenOptions={{ headerShown: false, animation: 'shift' }} tabBar={() => <TabBar />}>
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="rates" />
       <Tabs.Screen name="activity" />
-      <Tabs.Screen name="cards" />
       <Tabs.Screen name="profile" />
     </Tabs>
   );

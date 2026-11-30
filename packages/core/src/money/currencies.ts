@@ -1,5 +1,5 @@
 export const TRANSACTION_CURRENCIES = ['USD', 'KHR'] as const;
-export const HOME_CURRENCIES = ['AUD', 'NZD', 'SGD', 'EUR', 'GBP', 'USD', 'JPY', 'KRW', 'CNY', 'CAD', 'THB', 'MYR', 'VND'] as const;
+export const HOME_CURRENCIES = ['AUD', 'NZD', 'SGD', 'EUR', 'GBP', 'USD', 'JPY', 'KRW', 'CNY', 'CAD', 'THB', 'MYR', 'VND', 'IDR', 'LAK', 'HKD', 'TWD', 'INR'] as const;
 export type TransactionCurrency = (typeof TRANSACTION_CURRENCIES)[number];
 export type HomeCurrency = (typeof HOME_CURRENCIES)[number];
 export type CurrencyCode = HomeCurrency | TransactionCurrency;
@@ -28,7 +28,20 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyInfo> = {
   THB: { code: 'THB', name: 'Thai Baht', symbol: '฿', decimals: 2, flag: '🇹🇭' },
   MYR: { code: 'MYR', name: 'Malaysian Ringgit', symbol: 'RM', decimals: 2, flag: '🇲🇾' },
   VND: { code: 'VND', name: 'Vietnamese Dong', symbol: '₫', decimals: 0, flag: '🇻🇳' },
+  // ISO 4217 minor units. IDR, LAK and TWD have 2 officially even though cash rarely uses them.
+  IDR: { code: 'IDR', name: 'Indonesian Rupiah', symbol: 'Rp', decimals: 2, flag: '🇮🇩' },
+  LAK: { code: 'LAK', name: 'Lao Kip', symbol: '₭', decimals: 2, flag: '🇱🇦' },
+  HKD: { code: 'HKD', name: 'Hong Kong Dollar', symbol: 'HK$', decimals: 2, flag: '🇭🇰' },
+  TWD: { code: 'TWD', name: 'New Taiwan Dollar', symbol: 'NT$', decimals: 2, flag: '🇹🇼' },
+  INR: { code: 'INR', name: 'Indian Rupee', symbol: '₹', decimals: 2, flag: '🇮🇳' },
 };
 
 export const isCurrency = (c: string): c is CurrencyCode => c in CURRENCIES;
 export const isHomeCurrency = (c: string): c is HomeCurrency => (HOME_CURRENCIES as readonly string[]).includes(c);
+
+/**
+ * Featured currencies on the Rates screen: Cambodia's ten largest inbound tourism markets as given
+ * by the owner for Jan–Sep 2026 (VN, CN, US, FR, GB, ID, AU, JP, KR, TH). This is only the default —
+ * the live list is the admin-editable `rates` setting, so it can follow changing markets.
+ */
+export const DEFAULT_FEATURED_CURRENCIES: HomeCurrency[] = ['VND', 'CNY', 'USD', 'EUR', 'GBP', 'IDR', 'AUD', 'JPY', 'KRW', 'THB'];

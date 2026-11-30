@@ -267,7 +267,7 @@ export class PaymentEngine {
       refunded: [`Payment refunded${tag}`, `${formatMoney(q.total_minor, q.home_currency)} has been refunded to your card.`],
     };
     const m = messages[p.status];
-    if (m) await notify(this.db, p.user_id, `payment.${p.status}`, m[0], m[1].trim(), { paymentId: id });
+    if (m) await notify(this.db, p.user_id, `payment.${p.status}`, m[0], m[1].trim(), { paymentId: id, status: p.status, simulated: p.simulated, amount: amount, merchant: q.recipient_name, total: formatMoney(q.total_minor, q.home_currency) });
     if (p.status === 'declined') {
       const n = await one<{ n: number }>(this.db, "SELECT COUNT(*)::int AS n FROM payments WHERE user_id = $1 AND status = 'declined' AND created_at > now() - interval '15 minutes'", [p.user_id]);
       if ((n?.n ?? 0) >= 3) await raiseAlert(this.db, { userId: p.user_id, paymentId: id, type: 'repeated_declines', severity: 'medium', detail: { declinesIn15Min: n?.n } });

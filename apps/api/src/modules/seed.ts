@@ -2,7 +2,7 @@ import { buildDemoKhqrCodes, type LabScenario } from '@khgopay/core';
 import type { Ctx } from '../context';
 import { hashSecret } from '../lib/crypto';
 import { one } from '../lib/db';
-import { DEFAULT_FEES, DEFAULT_LIMITS } from '../lib/settings';
+import { DEFAULT_FEES, DEFAULT_LIMITS, DEFAULT_RATE_SETTINGS } from '../lib/settings';
 import { createSession } from './auth';
 import { createQuote } from './quotes';
 import { seedRates } from './rates';
@@ -23,7 +23,7 @@ export const DEMO_ACCOUNTS: readonly { email: string; fullName: string; national
 export async function seedBase(ctx: Ctx): Promise<void> {
   const { db, config } = ctx;
   await seedRates(db);
-  await db.query("INSERT INTO settings (key, value, updated_by) VALUES ('fees', $1, 'seed'), ('limits', $2, 'seed') ON CONFLICT (key) DO NOTHING", [JSON.stringify(DEFAULT_FEES), JSON.stringify(DEFAULT_LIMITS)]);
+  await db.query("INSERT INTO settings (key, value, updated_by) VALUES ('fees', $1, 'seed'), ('limits', $2, 'seed'), ('rates', $3, 'seed') ON CONFLICT (key) DO NOTHING", [JSON.stringify(DEFAULT_FEES), JSON.stringify(DEFAULT_LIMITS), JSON.stringify(DEFAULT_RATE_SETTINGS)]);
   if (config.seedAdmin.password && !(await one(db, 'SELECT 1 FROM admin_users WHERE email = $1', [config.seedAdmin.email]))) {
     await db.query("INSERT INTO admin_users (email, name, role, password_hash) VALUES ($1, 'Owner', 'admin', $2)", [config.seedAdmin.email, await hashSecret(config.seedAdmin.password)]);
   }

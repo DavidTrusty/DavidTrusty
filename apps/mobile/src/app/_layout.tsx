@@ -1,4 +1,4 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 import { NotoSansKhmer_400Regular, NotoSansKhmer_500Medium, NotoSansKhmer_600SemiBold, NotoSansKhmer_700Bold } from '@expo-google-fonts/noto-sans-khmer';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConnectionHelp } from '@/features/ConnectionHelp';
-import { EnvBanner } from '@/features/EnvBanner';
+import { ENV_BANNER_HEIGHT, EnvBanner } from '@/features/EnvBanner';
 import { LockScreen } from '@/features/LockScreen';
 import { loadConfig, useConfig } from '@/features/config';
 import '@/i18n';
@@ -30,25 +30,26 @@ function Shell() {
   const bannerVisible = !!config && config.environment !== 'production';
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.bg }}>
-      <StatusBar style={bannerVisible ? 'dark' : theme.dark ? 'light' : 'dark'} />
-      <EnvBanner />
-      {/* The banner already covers the status-bar inset, so screens below start at 0. */}
-      <SafeAreaInsetsContext.Provider value={{ ...insets, top: bannerVisible ? 0 : insets.top }}>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      {/* Screens reserve room for the floating environment pill below the status bar. */}
+      <SafeAreaInsetsContext.Provider value={{ ...insets, top: insets.top + (bannerVisible ? ENV_BANNER_HEIGHT : 0) }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.color.bg }, animation: 'slide_from_right' }}>
           <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="add-card" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="pay/index" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="pay/result" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack>
         {locked ? <LockScreen /> : null}
         {/* Nothing works without the server, and the environment must be known before any screen is trusted. */}
         {!config && reachable === false ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><ConnectionHelp /></View> : null}
       </SafeAreaInsetsContext.Provider>
+      <EnvBanner />
     </View>
   );
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, NotoSansKhmer_400Regular, NotoSansKhmer_500Medium, NotoSansKhmer_600SemiBold, NotoSansKhmer_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold, NotoSansKhmer_400Regular, NotoSansKhmer_500Medium, NotoSansKhmer_600SemiBold, NotoSansKhmer_700Bold });
   const hydrated = useSettings((s) => s.hydrated);
   const language = useSettings((s) => s.language);
   const status = useSession((s) => s.status);

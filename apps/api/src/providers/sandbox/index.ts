@@ -28,8 +28,9 @@ export function sandboxRegistry(config: Config): ProviderRegistry {
     recipients: { name: s.khqrProvider || 'unassigned', verify: nc('Recipient verification') },
     khqr: { name: s.khqrProvider || 'unassigned', initiate: nc('KHQR payment initiation'), getStatus: nc('KHQR payment status') },
     webhooks: new Map(),
+    rates: { name: 'unassigned', kind: 'live', fetchLatest: nc('Exchange rates') },
     health: () =>
-      ['Card tokenisation', 'Card authorisation & capture', 'Recipient verification', 'KHQR payment initiation', 'Webhooks'].map((capability) => ({
+      ['Card tokenisation', 'Card authorisation & capture', 'Recipient verification', 'KHQR payment initiation', 'Webhooks', 'Exchange rates'].map((capability) => ({
         capability,
         provider: 'unassigned',
         mode: 'sandbox' as const,

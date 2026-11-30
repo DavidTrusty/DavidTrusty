@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.0 — 2026-11-30 ("Atelier" redesign + simplified payments)
+
+Restore point before this release: commit `9f939c7` (GitHub branch `claude/kh-gopay-payment-app-tgq8ci`).
+
+### Design
+- New design system "Atelier" (approved concept A): pearl white, obsidian ink, one electric-lime accent, midnight-blue secondary; Manrope typography with Noto Sans Khmer and the system CJK font; light and dark themes with a short cross-fade when switching.
+- Every mobile screen restyled through shared tokens and components (`src/theme`, `src/ui`): new Button/Badge/Notice/Row/Toggle/Segmented/AnimatedValue/Initials components, Wallet-style card stack, swipeable card carousel, boarding-pass receipt, new app icon and splash.
+- Motion: springy press feedback, card carousel scale/fade, rolling totals, interactive sheets, success animation (lime disc, ripple, tick). Every animation respects the OS "Reduce motion" setting.
+
+### Simpler payments
+- Five tabs: Home · Rates · Scan (largest) · Activity · Profile. Cards moved to Home ("Manage") and Profile.
+- Home: greeting, swipeable cards (the card you settle on becomes your preferred card, remembered on the server), Scan to Pay, two quick rates, recent payments. Tips, identity check and developer tools moved to Profile.
+- **Scan → Amount + Confirm (one screen) → Face ID / passcode → Result.** The amount is priced live by the server as you type; the button shows the real total ("Pay A$75.20"); rate, fee and card total are always visible, technical details are behind "Details". Quote expiry is handled silently (re-priced; if the total changed you are asked to check it again).
+- Result: animated check, amount, merchant, date and time, "Payment simulated" in demo, Share receipt · Save PDF · Done.
+
+### Rates tab (new)
+- USD / KHR base switch, calculator with swap, search, favourites, featured markets (Cambodia's top-10 visitor markets for Jan–Sep 2026 as given by the owner — admin-configurable), home currency first, update time, pull to refresh, offline copy with a warning, stale-rate warnings.
+- New currencies: IDR, LAK, HKD, TWD, INR (ISO 4217 precision), with fixed demo rates.
+- Payments refuse to use a non-demo rate older than `maxAgeHours` (default 24) — `RATES_STALE`. Fixed, labelled demo rates are exempt because they never claim to be live.
+- `RateProvider` interface added so a banking partner's official rates can plug in later.
+
+### Receipts (PDF)
+- Receipt documents are rendered **by the server** from the payment record (`GET /v1/payments/:id/receipt`) in English, Khmer or Chinese, A4 or compact (80 mm). The app turns them into a real PDF file named `KH-GoPay-DEMO-<ref>.pdf` and shares the file through the system share sheet (Telegram, WhatsApp, Messenger, Mail, AirDrop, Files), saves it (Android folder picker / iOS "Save to Files") or prints it.
+- Demonstration receipts carry a rotated DEMONSTRATION watermark on every page and state that the merchant has not been paid. No customer name, contact or identity data; card shown as network + last four only.
+
+### Other
+- Card billing currency (optional, per card): if set, the card is charged in it; otherwise the display currency is assumed and the app says so.
+- Payment notifications include structured data and are shown in the app's language.
+- Database migration `002_cards_billing_currency.sql` (additive only — no reset, existing accounts kept).
+
+
 ## 0.2.1 — 2026-11-29 (Windows compatibility)
 
 ### Fixed

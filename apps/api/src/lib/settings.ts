@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURED_CURRENCIES, HOME_CURRENCIES } from '@khgopay/core';
 import { z } from 'zod';
 import { one, type Queryable } from './db';
 
@@ -19,6 +20,18 @@ export const LimitSettings = z.object({
   velocityWindowMinutes: z.number().int().min(1).max(1440),
   duplicateWindowSeconds: z.number().int().min(0).max(3600),
 });
+export const RateSettings = z.object({
+  /** Currencies shown first on the Rates screen (ordered). Configurable as tourism markets change. */
+  featured: z.array(z.enum(HOME_CURRENCIES)).min(1).max(20),
+  /** A non-fixed rate older than this cannot be used to price a payment. */
+  maxAgeHours: z.number().int().min(1).max(168),
+});
+export type RateSettings = z.infer<typeof RateSettings>;
+export const DEFAULT_RATE_SETTINGS: RateSettings = { featured: DEFAULT_FEATURED_CURRENCIES, maxAgeHours: 24 };
+export async function getRateSettings(q: Queryable): Promise<RateSettings> {
+  const row = await one<{ value: unknown }>(q, "SELECT value FROM settings WHERE key = 'rates'");
+  return row ? RateSettings.parse(row.value) : DEFAULT_RATE_SETTINGS;
+}
 export type FeeSettings = z.infer<typeof FeeSettings>;
 export type LimitSettings = z.infer<typeof LimitSettings>;
 
@@ -41,7 +54,7 @@ export async function getLimits(q: Queryable): Promise<LimitSettings> {
   const row = await one<{ value: unknown }>(q, "SELECT value FROM settings WHERE key = 'limits'");
   return row ? LimitSettings.parse(row.value) : DEFAULT_LIMITS;
 }
-export async function putSetting(q: Queryable, key: 'fees' | 'limits', value: unknown, updatedBy: string): Promise<void> {
+export async function putSetting(q: Queryable, key: 'fees' | 'limits' | 'rates', value: unknown, updatedBy: string): Promise<void> {
   await q.query(
     'INSERT INTO settings (key, value, updated_by) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()',
     [key, JSON.stringify(value), updatedBy],

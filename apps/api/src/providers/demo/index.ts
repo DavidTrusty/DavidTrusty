@@ -162,12 +162,14 @@ export function demoRegistry(db: Db, webhookSecret: string): ProviderRegistry {
     recipients: demoRecipients(),
     khqr: demoKhqr(db),
     webhooks: new Map([[verifier.provider, verifier]]),
+    rates: { name: 'demo-fixed-rates', kind: 'fixed', fetchLatest: async () => [] },
     health: () => [
       { capability: 'Card tokenisation', provider: 'demo-tokeniser', mode: 'simulated', status: 'operational', note: 'Accepts published test cards only.' },
       { capability: 'Card authorisation & capture', provider: 'demo-card-processor', mode: 'simulated', status: 'operational', note: 'No issuer is contacted.' },
       { capability: 'Recipient verification', provider: 'demo-recipient-check', mode: 'simulated', status: 'operational', note: 'Real KHQR recipients are always reported as unverified.' },
       { capability: 'KHQR payment initiation', provider: 'demo-khqr-settlement', mode: 'simulated', status: 'operational', note: 'No transfer is sent. Merchants receive no money.' },
       { capability: 'Webhooks', provider: 'demo', mode: 'simulated', status: 'operational', note: 'HMAC-SHA256 signed, replay-protected.' },
+      { capability: 'Exchange rates', provider: 'demo-fixed-rates', mode: 'simulated', status: 'operational', note: 'Fixed reference rates, labelled as demo. Not live.' },
     ],
   };
 }

@@ -19,9 +19,9 @@ function Illustration({ index, active }: { index: number; active: boolean }) {
       Animated.timing(float, { toValue: 0, duration: 1800, useNativeDriver: true }),
     ])).start();
   }
-  const ink = theme.dark ? palette.white : palette.navy800;
-  const blue = palette.blue500;
-  const soft = theme.color.accentSoft;
+  const ink = theme.dark ? palette.white : palette.obsidian;
+  const blue = theme.dark ? palette.lime : palette.midnight;
+  const soft = palette.lime;
   const art = [
     // 1 — phone scanning a QR at a stall
     <>
@@ -37,7 +37,7 @@ function Illustration({ index, active }: { index: number; active: boolean }) {
     </>,
     // 3 — card linked to QR
     <>
-      <Rect x={28} y={60} width={110} height={70} rx={12} fill={palette.navy800} />
+      <Rect x={28} y={60} width={110} height={70} rx={12} fill={palette.obsidian} />
       <Rect x={40} y={76} width={22} height={16} rx={3} fill="#D9C27A" />
       <Path d="M40 112h52" stroke={palette.white} strokeWidth={4} strokeLinecap="round" />
       <Rect x={128} y={96} width={66} height={66} rx={12} fill={theme.color.surface} stroke={ink} strokeWidth={4} />

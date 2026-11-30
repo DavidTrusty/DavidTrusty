@@ -4,6 +4,8 @@ Base URL (dev): `http://localhost:4000`. JSON only. Every response carries `x-kh
 
 - **Auth:** `Authorization: Bearer <accessToken>` (customers) or admin token (admin routes). Tokens are opaque.
 - **Errors:** `{ "error": { "code": "STRING_CODE", "message": "human text", "details": …, "requestId": "…" } }` with 400 validation, 401 auth, 403 role, 404, 409 conflict, 413, 422 business rule, 423 locked, 429 rate limit, 503 provider not configured.
+- **Currencies:** transactions in USD and KHR; display/billing currencies AUD NZD SGD EUR GBP USD JPY KRW CNY CAD THB MYR VND IDR LAK HKD TWD INR.
+- **Rate errors:** `RATES_STALE` (503) when a non-demo rate is older than `maxAgeHours`; `RATES_UNAVAILABLE` (503) when a currency has no rate.
 - **Money:** integer minor units (`…Minor`). USD/AUD/EUR… have 2 decimals; KHR/JPY/KRW/VND have 0. Rates are decimal strings.
 - **Unknown fields are rejected** on money-related endpoints (`.strict()`).
 - Source of truth: `apps/api/src/modules/*.ts` (zod schemas). `(demo)` = exists only when `APP_ENV=demo`.
@@ -37,6 +39,8 @@ Base URL (dev): `http://localhost:4000`. JSON only. Every response carries `x-kh
 | POST | `/v1/cards/:id/default` · DELETE `/v1/cards/:id` | |
 | GET | `/v1/cards/test-cards` (demo) | published sandbox test cards |
 | GET | `/v1/rates?home=AUD` | indicative USD and KHR pairs with source and timestamp |
+| GET | `/v1/rates/table?base=USD\|KHR` | every supported currency per 1 base unit: `{base, asOf, maxAgeHours, featured[], fixed, stale, note, currencies[{code,name,symbol,flag,decimals,rate,inverse,asOf,source,fixed,stale}]}` |
+| PATCH | `/v1/cards/:id` | `{billingCurrency?: <home currency>\|null, nickname?: string\|null}` — preferences only; anything else → 400 |
 | GET | `/v1/kyc` · POST `/v1/kyc/start` · `/v1/kyc/steps {step: passport\|selfie}` · `/v1/kyc/submit` | simulated; no images accepted |
 
 ## KHQR and payments
@@ -48,6 +52,7 @@ Base URL (dev): `http://localhost:4000`. JSON only. Every response carries `x-kh
 | GET | `/v1/payments` | filters `status, currency, q, from, to, minUsdMinor, maxUsdMinor, limit, before` |
 | GET | `/v1/payments/:id` | `{payment, timeline[]}` — poll while `status = pending` |
 | GET | `/v1/payments/summary?period=daily\|weekly\|monthly` | spending analytics |
+| GET | `/v1/payments/:id/receipt?lang=en\|km\|zh&layout=a4\|compact` | `{html, filename}` — receipt document rendered on the server from the payment record; the app prints it to PDF. Payer only (others → 404). |
 
 `payment.status`: `pending | succeeded | failed | declined | reversed | refunded`. `payment.charged` is true only for succeeded/refunded. `payment.simulated` is true in demo.
 
@@ -76,7 +81,7 @@ Scenarios: `success, insufficient_funds, card_declined, bank_timeout, khqr_trans
 | GET | `/tickets` · POST `/tickets/:id/reply {message, status?}` | all · support, admin |
 | GET | `/system` · `/reconciliation` · POST `/reconciliation/run` | all · all · compliance, admin |
 | GET | `/rates` · PUT `/rates/:currency {rate}` | all · admin |
-| GET | `/settings` · PUT `/settings/fees` · `/settings/limits` | all · admin |
+| GET | `/settings` · PUT `/settings/fees` · `/settings/limits` · `/settings/rates` (`{featured: string[], maxAgeHours}`) | all · admin |
 | GET | `/audit-logs?action` | compliance, admin |
 
 There is intentionally no endpoint to edit ledger entries, change amounts, or set a payment's status.

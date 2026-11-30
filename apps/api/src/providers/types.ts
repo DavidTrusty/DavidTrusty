@@ -84,6 +84,18 @@ export interface WebhookVerifier {
   parse(body: unknown): ProviderEvent | null;
 }
 
+/**
+ * Exchange-rate source. Demo uses fixed, clearly labelled reference rates kept in `fx_rates`.
+ * A banking partner's official transaction-rate feed will implement `fetchLatest` and be stored the
+ * same way (append-only), so pricing code does not change.
+ */
+export interface RateProvider {
+  readonly name: string;
+  readonly kind: 'fixed' | 'live';
+  /** Units of each currency per 1 USD. Fixed providers return nothing (rates are seeded). */
+  fetchLatest(): Promise<{ currency: string; rate: string; asOf: Date }[]>;
+}
+
 export interface ProviderHealth {
   capability: string;
   provider: string;
@@ -98,6 +110,7 @@ export interface ProviderRegistry {
   recipients: RecipientVerificationProvider;
   khqr: KhqrPaymentProvider;
   webhooks: Map<string, WebhookVerifier>;
+  rates: RateProvider;
   health(): ProviderHealth[];
 }
 

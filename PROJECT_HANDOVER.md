@@ -39,7 +39,16 @@ See the table in `ARCHITECTURE.md`. Additional ones:
 - **Home shows no balance** — card-funded model.
 - **Web build** is a dev/test artefact only (insecure storage).
 
+## 0.3.0 summary (2026-11-30)
+Approved design concept A ("Atelier") implemented across the whole mobile app together with the simplified flow (Scan → one pay screen → result), the Rates tab, server-rendered PDF receipts and per-card billing currency. Restore point before it: commit `9f939c7`. Concept boards: `docs/design/concept-*.png`.
+
 ## Known issues and rough edges
+- 0.3.0 has not been run on a phone yet (0.2.x ran on the owner's iPhone).
+- Notifications created before 0.3.0 stay in English; new payment notifications are shown in the app's language.
+- Shared-element transitions not implemented (Expo Go reliability); native stack transitions used.
+- No live exchange-rate provider is connected; fixed demo rates only (clearly labelled). Admin-entered manual rates expire after `maxAgeHours`.
+- The tourism-market ranking used for the featured currency list came from the owner's brief and was not independently verified.
+- A git tag for the checkpoint could not be pushed (GitHub proxy refuses tag pushes from this environment); use commit `9f939c7`.
 - Unknown whether the App Store version of Expo Go supports Expo SDK 58 at the time of testing; if not, a development build is required first.
 - `embedded-postgres` (built-in database) is a beta package. Run on Linux by the developer; on Windows 11 the owner's run reached migration before an encoding fault (fixed in 0.2.1, fix not yet re-run on Windows). macOS not run. Docker is the fallback.
 - Demo database files live outside the repo (`%LOCALAPPDATA%\kh-gopay`, `~/Library/Application Support/kh-gopay`, `~/.local/share/kh-gopay`); override with `KHGOPAY_DATA_DIR`.

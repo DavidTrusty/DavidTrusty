@@ -60,6 +60,18 @@ Tick each item on **both** platforms and note the device model and OS version.
 - [ ] With the computer's server stopped, opening the app shows "Can't reach KH GoPay" with the address it tried; starting the server and tapping *Try again* recovers.
 - [ ] Demo account "Alex Morgan" shows one Visa and one Mastercard under *Cards*; switching the default works.
 
+**0.3.0 redesign — new things to check**
+- [ ] Five tabs at the bottom: Home, Rates, Scan (big, middle), Activity, Profile. Scan is easy to hit with a thumb.
+- [ ] Home: swipe between the Visa and Mastercard; the card you stop on shows "PREFERRED" and is still preferred after closing and reopening the app.
+- [ ] Rates: switch USD/KHR, type an amount, swap, search "yen", star a currency (still starred after reopening), pull to refresh, then turn on airplane mode and reopen Rates — the saved-rates warning appears.
+- [ ] Pay: after scanning, one screen shows amount, rate, fee and card total; the button says "Pay A$…" with the exact total; typing a riel amount updates the total within a second.
+- [ ] Result: check animation plays smoothly; "Payment simulated" badge, DEMO stamp, warning visible.
+- [ ] **Share receipt** → share sheet offers your apps; send the PDF to yourself in Telegram / WhatsApp / Messenger / Mail; open it — watermark visible, Khmer text correct (try with the app in Khmer).
+- [ ] **Save PDF** → iPhone: "Save to Files" works; Android: pick Downloads, file appears as `KH-GoPay-DEMO-KHG-….pdf`.
+- [ ] Receipt screen → **Print** opens the system print dialog; "Compact" layout gives a narrow receipt.
+- [ ] Profile → Appearance → Dark: smooth fade, everything readable. With iOS *Settings → Accessibility → Motion → Reduce Motion* on, animations stop but everything still works.
+- [ ] Profile → Cards → Billing currency: set USD on a card; paying a USD QR with it shows no exchange rate.
+
 **Scanner (most important)**
 - [ ] First open asks for camera permission with a clear explanation. Deny → helpful message + *Open settings*.
 - [ ] Scan a demo code: on a second screen open *Testing laboratory → Demonstration KHQR codes → tap one*, or display/print `apps/mobile/e2e/screenshots/12-lab-demo-qr.png`.

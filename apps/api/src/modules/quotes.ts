@@ -4,7 +4,7 @@ import { sha256 } from '../lib/crypto';
 import { one, type Queryable } from '../lib/db';
 import { badRequest, notFound, unprocessable } from '../lib/errors';
 import { getFees } from '../lib/settings';
-import { crossRate, latestRates } from './rates';
+import { crossRate, ratesForPricing } from './rates';
 
 export const QUOTE_TTL_SECONDS = 180;
 
@@ -82,10 +82,12 @@ export async function createQuote(ctx: Ctx, user: { id: string; homeCurrency: st
   const now = new Date();
   if (card.exp_year < now.getUTCFullYear() || (card.exp_year === now.getUTCFullYear() && card.exp_month < now.getUTCMonth() + 1)) throw unprocessable('CARD_EXPIRED', 'This card has expired. Please use another card.');
 
-  const home = user.homeCurrency;
+  // The card is charged in its billing currency when the customer has told us what it is;
+  // otherwise in their chosen display currency (and the UI says that this is an assumption).
+  const home = card.billing_currency ?? user.homeCurrency;
   if (!isHomeCurrency(home)) throw badRequest('UNSUPPORTED_HOME_CURRENCY', 'Unsupported home currency.');
   const fees = await getFees(ctx.db);
-  const rates = await latestRates(ctx.db);
+  const rates = await ratesForPricing(ctx.db, [qr.currency, home, 'USD']);
   const mid = crossRate(rates, qr.currency, home);
   const sameCurrency = qr.currency === home;
   const markupBps = sameCurrency ? 0 : fees.fxMarkupBps;

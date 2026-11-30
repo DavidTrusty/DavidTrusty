@@ -2,7 +2,7 @@
   "expo": {
     "name": "KH GoPay",
     "slug": "kh-gopay",
-    "version": "0.1.0",
+    "version": "0.3.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "khgopay",
@@ -24,7 +24,7 @@
     "android": {
       "package": "com.khgopay.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0B1F3A",
+        "backgroundColor": "#101319",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -48,9 +48,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0B1F3A",
+          "backgroundColor": "#101319",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 104,
+          "dark": {
+            "backgroundColor": "#0B0E14",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       [

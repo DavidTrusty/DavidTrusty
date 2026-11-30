@@ -70,13 +70,13 @@ This creates a private demo database, loads demo customers, starts the server an
 ## Step 6 — Be a tourist
 
 1. Swipe through the four slides → **I already have an account** → **Explore with a demo account** → **Alex Morgan**.
-   Alex is an Australian visitor with a simulated **Visa debit** and a simulated **Mastercard credit** already linked. (Passcode if asked: `246810`.)
+   Alex is an Australian visitor with a simulated **Visa debit** and a simulated **Mastercard credit** already linked. Swipe between them on the home screen. (Passcode if asked: `246810`.)
 2. Tap the blue **Scan** button → allow the camera.
 3. Point at a KHQR code. Two options:
    - **A real one** — any ABA, ACLEDA, Wing, Canadia, FTB or Bakong KHQR sticker or screen.
    - **A demo one** — on the computer open `apps/mobile/e2e/screenshots/12-lab-demo-qr.png`, or in the app: *Profile → Testing laboratory → Demonstration KHQR codes*.
-4. Check the recipient name, enter an amount if asked, **Review payment**, look at the rate, fee and total, **Confirm and pay**, enter passcode `246810`.
-5. You should get the animated success screen with a **DEMO** stamp, then **View receipt**.
+4. Check the recipient name, enter an amount if asked — the total updates as you type — then tap **Pay A$…** and enter passcode `246810`.
+5. You should get the animated success screen with a **DEMO** stamp. Try **Share receipt** (sends a real PDF) and **Save PDF**.
 
 To experience first-time sign-up instead, choose **Create account** on the first screen; the verification code is displayed on screen because no SMS is sent in demo mode.
 
@@ -105,6 +105,28 @@ Face ID **cannot work inside Expo Go** on iPhone (an Apple/Expo limitation), so 
 | Camera shows black / no permission prompt | iPhone *Settings → Expo Go → Camera* → on. |
 | Stuck on a white screen, or changes don't appear | Shake the phone → **Reload**. Or stop and run `npm run demo -- --clear`. |
 | You want a clean slate | `npm run demo -- --reset` starts a fresh demo database. The previous one is renamed to a `pgdata-backup-…` folder next to it, not deleted. |
+
+## Updating to a new version (keeps your accounts and payments)
+
+Your demo database lives outside the project folder (see below), so replacing the project folder never touches it.
+
+**Windows 11** — in Command Prompt:
+1. Stop the app if it is running: click the terminal window and press **Ctrl + C**.
+2. Rename the old folder as a backup: `ren C:\kh-gopay kh-gopay-old`
+3. Unzip the new version to `C:\` so that you have `C:\kh-gopay` again.
+4. If you changed the admin password, copy your settings file across: `copy C:\kh-gopay-old\apps\api\.env C:\kh-gopay\apps\api\.env`
+5. Then:
+   ```bat
+   cd /d C:\kh-gopay
+   npm install
+   npm run demo
+   ```
+6. You should see `Applied: 002_cards_billing_currency.sql` the first time (a small, additive database change) and `Demo data already complete.` Your existing logins and payments are all still there.
+7. In Expo Go on the iPhone: shake the phone → **Reload** (or close Expo Go and scan the QR code again).
+
+Do **not** use `npm run demo -- --reset` when updating — that starts a fresh database (the old one is kept as a backup folder, but your test accounts would not be in the new one).
+
+If you use GitHub instead of ZIP files: `git pull` in `C:\kh-gopay`, then steps 5–7.
 
 ## Where the demo database lives
 

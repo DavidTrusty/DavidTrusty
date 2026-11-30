@@ -1,18 +1,18 @@
 /** Cards, identity verification, support, notifications, rates and public configuration. */
 import type { FastifyInstance } from 'fastify';
-import { DEMO_TEST_CARDS, isHomeCurrency, type CurrencyCode } from '@khgopay/core';
+import { DEMO_TEST_CARDS, HOME_CURRENCIES, isHomeCurrency, type CurrencyCode } from '@khgopay/core';
 import { z } from 'zod';
 import { parse, requireUser, type Ctx } from '../context';
 import { audit, notify } from '../lib/audit';
 import { many, one, tx } from '../lib/db';
 import { badRequest, conflict, notFound, unprocessable } from '../lib/errors';
 import { getFees, getLimits } from '../lib/settings';
-import { indicativeRates } from './rates';
+import { indicativeRates, ratesTable } from './rates';
 
 const MAX_CARDS = 5;
 export const cardDto = (c: any) => ({
   id: c.id, network: c.network, funding: c.funding, last4: c.last4, expMonth: c.exp_month, expYear: c.exp_year, issuerCountry: c.issuer_country,
-  nickname: c.nickname, verificationStatus: c.verification_status, isDefault: c.is_default, createdAt: c.created_at,
+  nickname: c.nickname, billingCurrency: c.billing_currency ?? null, verificationStatus: c.verification_status, isDefault: c.is_default, createdAt: c.created_at,
 });
 
 export function accountRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -36,6 +36,12 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx) {
     const { home } = parse(z.object({ home: z.string().optional() }), req.query);
     const h = home && isHomeCurrency(home) ? home : (user.homeCurrency as CurrencyCode);
     return indicativeRates(db, h);
+  });
+
+  app.get('/v1/rates/table', async (req) => {
+    await requireUser(ctx, req);
+    const { base } = parse(z.object({ base: z.enum(['USD', 'KHR']).default('USD') }), req.query);
+    return ratesTable(db, base);
   });
 
   // ------------------------------------------------------------------ cards
@@ -77,6 +83,21 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx) {
       const row = await one(c, 'UPDATE cards SET is_default = true WHERE id = $1 RETURNING *', [id]);
       return { card: cardDto(row) };
     });
+  });
+
+  /** Non-sensitive card preferences only. Card data itself can never be changed here. */
+  app.patch('/v1/cards/:id', async (req) => {
+    const user = await requireUser(ctx, req);
+    const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
+    const body = parse(z.object({ billingCurrency: z.enum(HOME_CURRENCIES).nullable().optional(), nickname: z.string().trim().max(30).nullable().optional() }).strict(), req.body);
+    const sets: string[] = [];
+    const vals: unknown[] = [id, user.id];
+    if (body.billingCurrency !== undefined) { vals.push(body.billingCurrency); sets.push(`billing_currency = $${vals.length}`); }
+    if (body.nickname !== undefined) { vals.push(body.nickname || null); sets.push(`nickname = $${vals.length}`); }
+    if (!sets.length) throw badRequest('NOTHING_TO_UPDATE', 'Nothing to update.');
+    const row = await one(db, `UPDATE cards SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2 AND removed_at IS NULL RETURNING *`, vals);
+    if (!row) throw notFound('Card');
+    return { card: cardDto(row) };
   });
 
   app.delete('/v1/cards/:id', async (req) => {

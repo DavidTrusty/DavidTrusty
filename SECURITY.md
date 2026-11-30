@@ -21,6 +21,8 @@ This document describes controls that **exist in the code today** and what is **
 | Logging | Authorization headers and sensitive keys redacted; card-number patterns scrubbed; audit log for sensitive actions | `lib/redact.ts`, `lib/audit.ts` |
 | Admin | Separate credentials and sessions; RBAC (viewer/support/compliance/admin); token kept in httpOnly SameSite=Strict cookie behind a path allow-listed proxy; contact details masked; no ledger/status editing endpoints | `modules/admin.ts`, `apps/admin` |
 | Environments | Database stamped per environment; lab routes 404 outside demo; production gated ×4 and has no adapters | `config.ts`, `lib/db.ts` |
+| Receipts | Rendered server-side from stored records, payer-only access, merchant-controlled text HTML-escaped, no customer name/contact/identity data, card masked; demo receipts watermarked on every page | `modules/receipts.ts` |
+| Rates | Payments refuse stale non-demo rates (`RATES_STALE`); offline cached rates on the phone are display-only | `modules/rates.ts` |
 | KYC | Simulated: no passport or selfie image is uploaded or stored; API has no field for one | `modules/account.ts` |
 
 Production activation phrase (documented deliberately, it is a tripwire not a secret): `PRODUCTION_OWNER_APPROVAL=I-THE-OWNER-APPROVE-REAL-MONEY-PAYMENTS`, plus `PRODUCTION_ENABLED=true`, `PRODUCTION_SECURITY_REVIEW_REF`, `PRODUCTION_REGULATORY_APPROVAL_REF` — and even then the API refuses to start until production adapters are written.

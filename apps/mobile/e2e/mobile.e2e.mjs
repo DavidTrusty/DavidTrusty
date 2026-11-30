@@ -132,9 +132,7 @@ try {
   await shot('04-home-empty');
 
   // ---------------------------------------------------------------- link a card
-  await tap('tab-cards');
-  await waitFor('cards-screen');
-  await tap('cards-add');
+  await tap('home-link-card');
   await waitFor('add-card-screen');
   // a Luhn-valid number that is NOT a published test card must be refused on the device
   await $('add-card-pan').fill('4539578763621486');
@@ -150,30 +148,55 @@ try {
   const cardRequests = [];
   page.on('request', (r) => { if (r.url().endsWith('/v1/cards') && r.method() === 'POST') cardRequests.push(r.postData() ?? ''); });
   await tap('add-card-submit');
-  await waitFor('card-4242');
-  check('card is linked and displayed', true);
+  await waitFor('carousel-card-4242');
+  check('card is linked and shown on home', true);
   check('only a token is sent to the API — never the card number or CVC', cardRequests.length === 1 && !/4242424242424242|"cvc"|"cvv"|"pan"/.test(cardRequests[0]) && cardRequests[0].includes('tok_demo_visa_debit'), cardRequests[0]);
+  // a second card, then manage cards: stack, preferred card, billing currency
+  await tap('home-cards');
+  await waitFor('cards-screen');
+  await tap('cards-add');
+  await waitFor('add-card-screen');
+  await tap('add-card-choose-test');
+  await tap('test-card-4444');
+  await tap('add-card-submit');
+  await waitFor('cards-screen');
+  await waitFor('card-4444');
+  await page.waitForTimeout(600);
   await shot('06-cards');
+  check('cards screen shows both cards with the first as preferred', (await text()).includes('Preferred for payments') && (await $('card-4444').count()) === 1);
+  await tap('card-billing-currency');
+  await tap('currency-AUD');
+  await page.getByText('AUD', { exact: true }).first().waitFor({ timeout: 8000 });
+  check('billing currency can be set per card', (await $('card-billing-currency').innerText()).includes('AUD'));
+  await go('/(tabs)', 'home-screen');
+  await page.waitForTimeout(800);
+  check('home carousel shows both cards', (await $('carousel-card-4242').count()) === 1 && (await $('carousel-card-4444').count()) === 1);
+  await shot('06b-home-cards');
 
   // ---------------------------------------------------------------- camera scan → pay → receipt
   await tap('tab-scan');
-  await waitFor('pay-amount-screen', 25000);
+  await waitFor('scanner-paying-with', 15000).catch(() => undefined);
+  await page.waitForTimeout(400);
+  await shot('07a-scanner');
+  await waitFor('pay-screen', 25000);
   check('camera decoded the KHQR from the (fake) video feed', (await $('recipient-name').innerText()) === 'DEMO Angkor Hotel');
   check('dynamic KHQR amount is fixed by the code', (await $('pay-amount-display').innerText()) === '$48.50');
   check('recipient is labelled as a demonstration recipient, not verified', (await $('recipient-verification-demo_recipient').count()) === 1);
   await tap('recipient-details-toggle');
   check('decoded QR details are shown', ['demo_hotel@demo', 'Siem Reap', 'INV-2048'].every(async (s) => (await text()).includes(s)) && (await text()).includes('INV-2048'));
-  await shot('07-pay-recipient');
-  await tap('pay-review');
-  await waitFor('pay-review-screen');
+  await tap('recipient-details-toggle');
+  await waitFor('review-total');
+  await page.waitForTimeout(500);
+  await shot('08-pay');
+  check('one screen shows rate, fee and card total without extra steps', (await $('review-rate').innerText()) === 'US$1 = A$1.5276' && (await $('review-fee').innerText()) === 'A$1.11' && /Service fee 1\.5%/.test(await text()));
+  check('card total is shown', (await $('review-total').innerText()) === 'A$75.20 AUD', await $('review-total').innerText());
+  check('the pay button shows the actual total', (await $('pay-confirm').innerText()).includes('Pay A$75.20'), await $('pay-confirm').innerText());
+  check('simulation is stated next to the pay button', (await $('pay-simulated-note').innerText()).includes('merchant not paid'));
+  await tap('pay-details-toggle');
+  await waitFor('pay-details');
   const review = await text();
-  check('review shows merchant amount', (await $('review-amount').innerText()) === '$48.50');
-  check('review shows exchange rate with timestamp', (await $('review-rate').innerText()).includes('1 USD = 1.5276 AUD') && /Rate as of/.test(review));
-  check('review shows the FX markup', /Exchange-rate markup \(0\.5%\)/.test(review));
-  check('review shows the service fee', (await $('review-fee').innerText()).includes('A$1.11') && /Service fee \(1\.5%\)/.test(review));
-  check('review shows the total charged', (await $('review-total').innerText()) === 'A$75.20 AUD', await $('review-total').innerText());
-  check('review warns the payment is simulated and issuer fees may differ', /simulated payment/.test(review) && /your bank may apply its own conversion/.test(review));
-  await shot('08-review');
+  check('details show merchant amount, mid rate, markup, rate time and issuer note', (await $('review-amount').innerText()) === '$48.50 USD' && /Exchange-rate markup \(0\.5%\)/.test(review) && /Rate as of/.test(review) && /your bank may apply its own conversion/.test(review));
+  await shot('08b-pay-details');
   await tap('pay-confirm');
   await waitFor('pay-passcode-sheet');
   await keys('pay', '000001'); // wrong passcode
@@ -181,8 +204,9 @@ try {
   check('wrong passcode does not authorise a payment', (await $('pay-result-succeeded').count()) === 0);
   await keys('pay', PASS);
   await waitFor('pay-result-succeeded', 20000);
-  check('success screen shows after confirmed result', (await $('result-title').innerText()) === 'Payment successful');
-  check('success screen is marked as simulated', (await $('result-simulated').innerText()).includes('SIMULATED'));
+  check('success screen shows merchant and amount after confirmed result', (await $('result-title').innerText()) === 'DEMO Angkor Hotel' && (await $('result-amount').innerText()) === '$48.50');
+  check('success is labelled "Payment simulated"', (await text()).includes('PAYMENT SIMULATED') && (await $('result-simulated').innerText()).includes('merchant has NOT been paid'));
+  check('result offers Share receipt, Save PDF and Done', (await $('result-share').count()) === 1 && (await $('result-save').count()) === 1 && (await $('result-home').innerText()).includes('Done'));
   check('simulated success carries a DEMO stamp and a plain-language notice that the merchant was not paid', (await $('demo-stamp').count()) === 1 && (await $('demo-notice').innerText()).includes('merchant has NOT been paid') && (await $('success-tick').count()) === 1);
   await page.waitForTimeout(900);
   await shot('09-success');
@@ -202,13 +226,15 @@ try {
   await page.waitForTimeout(500);
   await shot('12-lab-demo-qr');
   await tap('lab-pay-code');
-  await waitFor('pay-amount-screen');
+  await waitFor('pay-screen');
+  check('pay button is disabled until an amount is entered', (await $('pay-confirm').innerText()).includes('Enter an amount'));
   for (const k of ['2', '0', '0', '0', '0']) await tap(`amount-key-${k}`);
   check('KHR amount entry has no decimal key', (await $('amount-key-.').count()) === 0);
-  check('amount display shows riel', (await $('pay-amount-display').innerText()) === '៛20000');
-  await tap('pay-review');
-  await waitFor('pay-review-screen');
-  check('KHR quote converts to AUD', (await $('review-amount').innerText()) === '៛20,000' && (await $('review-total').innerText()).endsWith('AUD'));
+  check('typed riel amount is grouped for reading', (await $('pay-amount-display').innerText()) === '៛20,000');
+  await page.getByText('Pay A$7.56').first().waitFor({ timeout: 10000 });
+  await shot('12b-pay-static');
+  check('KHR amount is priced live in AUD while typing', (await $('review-total').innerText()) === 'A$7.56 AUD' && (await $('pay-confirm').innerText()).includes('Pay A$7.56'));
+  check('riel rate reads the natural way round (A$1 ≈ ៛2,684)', (await $('review-rate').innerText()) === 'A$1 ≈ ៛2,684', await $('review-rate').innerText());
   await tap('pay-confirm');
   await keys('pay', PASS);
   await waitFor('pay-result-succeeded', 20000);
@@ -224,10 +250,9 @@ try {
   const payDemo = async (codeId, amountKeys) => {
     await tap(`lab-code-${codeId}`);
     await tap('lab-pay-code');
-    await waitFor('pay-amount-screen');
+    await waitFor('pay-screen');
     if (amountKeys) for (const k of amountKeys) await tap(`amount-key-${k}`);
-    await tap('pay-review');
-    await waitFor('pay-review-screen');
+    await page.waitForFunction(() => /Pay A\$/.test(document.querySelector('[data-testid="pay-confirm"]')?.textContent ?? ''), null, { timeout: 10000 });
     await tap('pay-confirm');
     await keys('pay', PASS);
   };
@@ -247,7 +272,7 @@ try {
   await scenario('delayed_confirmation');
   await payDemo('static-usd-cafe', ['5', '.', '4', '0']);
   await waitFor('pay-result-pending', 20000);
-  check('delayed confirmation shows PENDING, never premature success', (await $('result-title').innerText()) === 'Payment pending');
+  check('delayed confirmation shows PENDING, never premature success', (await $('result-title').innerText()) === 'Payment pending' && (await $('success-tick').count()) === 0);
   await shot('15-pending');
   await waitFor('pay-result-succeeded', 30000);
   check('pending payment becomes successful after the signed webhook', true);
@@ -266,10 +291,9 @@ try {
   await scenario('success');
   await tap('lab-code-static-usd-cafe');
   await tap('lab-pay-code');
-  await waitFor('pay-amount-screen');
+  await waitFor('pay-screen');
   for (const k of ['9', '.', '9', '9']) await tap(`amount-key-${k}`);
-  await tap('pay-review');
-  await waitFor('pay-review-screen');
+  await page.waitForFunction(() => /Pay A\$/.test(document.querySelector('[data-testid="pay-confirm"]')?.textContent ?? ''), null, { timeout: 10000 });
   await tap('pay-confirm');
   // Drop the connection for the payment request only, AFTER the server has processed it.
   let dropped = 0;
@@ -327,6 +351,53 @@ try {
   await waitFor('support-ticket');
   check('support ticket is created', (await text()).includes('Request sent'));
 
+  // ---------------------------------------------------------------- Rates tab
+  await go('/(tabs)', 'home-screen');
+  await tap('tab-rates');
+  await waitFor('rates-screen');
+  await page.waitForFunction(() => /A\$3\.71/.test(document.querySelector('[data-testid="rates-result"]')?.textContent ?? ''), null, { timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot('27-rates');
+  check('calculator converts riel to the home currency by default (៛10,000 → A$3.71)', (await $('rates-result').innerText()) === 'A$3.71');
+  check('rates are labelled as fixed demo rates with an update time', (await text()).includes('Fixed demo rates') && /Updated/.test(await $('rates-updated').innerText()));
+  check('home currency is listed first, then top visitor currencies', (await text()).toLowerCase().indexOf('your currency') < (await text()).toLowerCase().indexOf('top visitor currencies') && (await $('rate-row-VND').count()) === 1 && (await $('rate-row-IDR').count()) === 1 && (await $('rate-row-LAK').count()) === 1);
+  await $('rates-amount').fill('20000');
+  await page.waitForTimeout(500);
+  check('calculator updates as you type (៛20,000 → A$7.41)', (await $('rates-result').innerText()) === 'A$7.41');
+  await tap('rates-swap');
+  await page.waitForTimeout(500);
+  check('swap reverses the conversion (A$20,000 → ៛53,947,368)', (await $('rates-result').innerText()) === '៛53,947,368', await $('rates-result').innerText());
+  await tap('rates-to');
+  await tap('rates-pick-JPY');
+  await page.waitForTimeout(400);
+  check('any supported currency can be chosen (A$20,000 → ¥1,992,105)', (await $('rates-result').innerText()) === '¥1,992,105', await $('rates-result').innerText());
+  await tap('rate-fav-VND');
+  await page.waitForTimeout(300);
+  check('favourites are added and listed', /favourites/i.test(await text()));
+  await $('rates-search').fill('yen');
+  await page.waitForTimeout(300);
+  check('search finds currencies by name', (await $('rate-row-JPY').count()) === 1 && (await $('rate-row-VND').count()) === 0);
+  await $('rates-search').fill('');
+  await tap('rates-base-KHR');
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="rate-row-USD"]'), null, { timeout: 10000 });
+  check('base can switch to KHR', (await $('rate-row-USD').getAttribute('aria-label')).includes('1 USD = 4100 KHR'), await $('rate-row-USD').getAttribute('aria-label'));
+  // offline: rates come from the phone's saved copy, clearly marked
+  await page.route('**/v1/rates/table**', (r) => r.abort('internetdisconnected'));
+  await tap('rates-base-USD');
+  await waitFor('rates-offline', 10000);
+  check('offline shows saved rates with a warning', (await $('rate-row-KHR').count()) === 1);
+  await shot('28-rates-offline');
+  await page.unroute('**/v1/rates/table**');
+  // stale: the server says the rates are out of date
+  await page.route('**/v1/rates/table**', async (r) => { const res = await r.fetch(); const j = await res.json(); j.stale = true; j.currencies[0].stale = true; await r.fulfill({ response: res, json: j }); });
+  await tap('rates-base-KHR');
+  await waitFor('rates-stale', 10000);
+  check('stale rates are flagged', (await text()).includes('out of date'));
+  await page.unroute('**/v1/rates/table**');
+  await go('/(tabs)/rates', 'rates-screen');
+  await page.waitForTimeout(400);
+  check('favourites are remembered', /favourites/i.test(await text()));
+
   // ---------------------------------------------------------------- insights, KYC, notifications
   await go('/insights', 'insights-total');
   check('insights show a spending total', /A\$\d/.test(await $('insights-total').innerText()));
@@ -345,7 +416,7 @@ try {
   await page.getByText('Identity verified').waitFor({ timeout: 8000 });
   check('KYC approval is reflected', true);
   await go('/notifications', 'notifications-screen');
-  check('notifications list payment updates', (await text()).includes('Payment successful (simulated)'));
+  check('notifications list payment updates in the app language', (await text()).includes('Payment simulated') && (await text()).includes('$48.50 · DEMO Angkor Hotel'));
 
   // ---------------------------------------------------------------- languages (Khmer + Chinese) and dark mode
   await go('/(tabs)/profile', 'profile-screen');
@@ -377,7 +448,7 @@ try {
   await tap('tab-index');
   await page.waitForTimeout(600);
   await shot('24-home-dark');
-  check('dark mode applies a dark background', await page.evaluate(() => { const el = document.querySelector('[data-testid="home-screen"]'); return getComputedStyle(el).backgroundColor === 'rgb(5, 13, 26)'; }));
+  check('dark mode applies a dark background', await page.evaluate(() => { const el = document.querySelector('[data-testid="home-screen"]'); return getComputedStyle(el).backgroundColor === 'rgb(11, 14, 20)'; }));
   await tap('tab-profile');
   await tap('appearance-light');
 
@@ -423,7 +494,7 @@ try {
     await shot(`30-${name}`);
   }
   await page.setViewportSize({ width: 344, height: 882 });
-  await go('/(tabs)/cards', 'cards-screen');
+  await go('/cards', 'cards-screen');
   await page.waitForTimeout(600);
   check('card fits a narrow foldable cover screen', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 

@@ -12,7 +12,7 @@ import { newToken, sha256, verifySecret, hashSecret } from '../lib/crypto';
 import { many, one, tx } from '../lib/db';
 import { AppError, badRequest, notFound, unauthorized } from '../lib/errors';
 import { maskEmail, maskPhone } from '../lib/redact';
-import { FeeSettings, LimitSettings, getFees, getLimits, putSetting } from '../lib/settings';
+import { FeeSettings, LimitSettings, RateSettings, getFees, getLimits, getRateSettings, putSetting } from '../lib/settings';
 import { PAYMENT_SELECT, loadPayment, paymentDto } from './payments';
 import { latestRates } from './rates';
 
@@ -253,13 +253,13 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/admin/v1/settings', async (req) => {
     await requireAdmin(ctx, req, ALL);
-    return { fees: await getFees(db), limits: await getLimits(db) };
+    return { fees: await getFees(db), limits: await getLimits(db), rates: await getRateSettings(db) };
   });
   app.put('/admin/v1/settings/:key', async (req) => {
     const admin = await requireAdmin(ctx, req, ['admin']);
-    const { key } = parse(z.object({ key: z.enum(['fees', 'limits']) }), req.params);
-    const value = parse(key === 'fees' ? FeeSettings.strict() : LimitSettings.strict(), req.body);
-    const before = key === 'fees' ? await getFees(db) : await getLimits(db);
+    const { key } = parse(z.object({ key: z.enum(['fees', 'limits', 'rates']) }), req.params);
+    const value = parse(key === 'fees' ? FeeSettings.strict() : key === 'limits' ? LimitSettings.strict() : RateSettings.strict(), req.body);
+    const before = key === 'fees' ? await getFees(db) : key === 'limits' ? await getLimits(db) : await getRateSettings(db);
     await putSetting(db, key, value, admin.email);
     await audit(db, { actorType: 'admin', actorId: admin.id, action: `settings.${key}.updated`, targetType: 'settings', targetId: key, ip: req.ip, detail: { before, after: value } });
     return { [key]: value };

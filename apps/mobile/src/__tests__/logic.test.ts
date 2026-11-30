@@ -1,6 +1,6 @@
 import { DEMO_TEST_CARDS } from '@khgopay/core';
 import { bpsToPercent, initials } from '@/features/format';
-import { receiptHtml, type ReceiptLabels } from '@/features/receipt';
+import { convertText, prettyRate, type RatesTableDto } from '@/features/ratesCache';
 import { demoTokeniser, formatExpiry, formatPan, validExpiry } from '@/features/tokenizer';
 import { en } from '@/i18n/en';
 import { km } from '@/i18n/km';
@@ -50,23 +50,22 @@ describe('demo card tokeniser', () => {
   });
 });
 
-describe('receipts', () => {
-  const labels: ReceiptLabels = { title: 'Receipt', watermark: 'DEMONSTRATION RECEIPT — NOT A REAL PAYMENT', reference: 'Reference', dateTime: 'Date', paidTo: 'Paid to', account: 'Account', bank: 'Bank', amount: 'Amount', rate: 'Rate', converted: 'Estimated', fee: 'Fee', total: 'Total', card: 'Card', status: 'Status', statusValue: 'Successful', footer: 'Indicative.', notCharged: 'Not charged' };
-  const payment = { reference: 'KHG-AAAAA-BBBBB', createdAt: '2026-11-29T10:00:00Z', recipient: { name: '<script>alert(1)</script> សុខា', city: 'Phnom Penh', bakongAccountId: 'x@demo', institution: 'Demo Bank' }, transactionAmountMinor: 4850, transactionCurrency: 'USD', homeCurrency: 'AUD', customerRate: '1.5276', rateTimestamp: '2026-11-29T09:00:00Z', convertedAmountMinor: 7409, serviceFeeMinor: 111, totalChargeMinor: 7520, charged: true, card: { network: 'visa', last4: '4242' } };
-  it('watermarks simulated receipts and shows every fee', () => {
-    const html = receiptHtml(payment, labels);
-    expect(html.match(/DEMONSTRATION RECEIPT/g)!.length).toBeGreaterThanOrEqual(2);
-    for (const s of ['KHG-AAAAA-BBBBB', '$48.50 USD', 'A$74.09 AUD', 'A$1.11 AUD', 'A$75.20 AUD', 'Visa •••• 4242', 'សុខា']) expect(html).toContain(s);
+describe('rates calculator', () => {
+  const row = (code: string, rate: string, decimals: number) => ({ code, name: code, symbol: '', flag: '', decimals, rate, inverse: '1', asOf: '', source: 'x', fixed: true, stale: false });
+  const table = { base: 'USD', asOf: '', maxAgeHours: 24, featured: [], fixed: true, stale: false, note: '', currencies: [row('KHR', '4100', 0), row('AUD', '1.52', 2), row('JPY', '151.4', 0), row('VND', '25350', 0)] } as unknown as RatesTableDto;
+  it('converts through the base with exact minor units', () => {
+    expect(convertText(table, '10', 'USD', 'AUD')).toBe(1520);
+    expect(convertText(table, '20000', 'KHR', 'AUD')).toBe(741); // 20000 / 4100 × 1.52 = 7.4146 → A$7.41
+    expect(convertText(table, '1', 'AUD', 'KHR')).toBe(2697);
+    expect(convertText(table, '1000', 'JPY', 'VND')).toBe(167437);
+    expect(convertText(table, '1.5', 'KHR', 'USD')).toBeNull(); // riel has no decimals
+    expect(convertText(table, '5', 'USD', 'EUR' as any)).toBeNull(); // unknown currency
   });
-  it('escapes merchant-controlled text from the QR code', () => {
-    const html = receiptHtml(payment, labels);
-    expect(html).not.toContain('<script>alert(1)</script>');
-    expect(html).toContain('&lt;script&gt;');
-  });
-  it('never shows a charge for unsuccessful payments', () => {
-    const html = receiptHtml({ ...payment, charged: false }, { ...labels, statusValue: 'Declined' });
-    expect(html).toContain('Not charged');
-    expect(html).not.toContain('A$75.20');
+  it('formats rates for reading', () => {
+    expect(prettyRate('25350')).toBe('25,350');
+    expect(prettyRate('151.4')).toBe('151.4');
+    expect(prettyRate('1.5276')).toBe('1.5276');
+    expect(prettyRate('0.0002439024')).toBe('0.0002439');
   });
 });
 

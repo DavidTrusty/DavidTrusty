@@ -1,25 +1,29 @@
 # Test report
 
-Last full run: **2026-11-29**, Linux cloud container (Node 22.23, PostgreSQL 16.15, headless Chromium). Every number below is from a run that actually executed in that environment.
+Last full run: **2026-11-30**, Linux cloud container (Node 22.23, PostgreSQL 16, headless Chromium), version 0.3.0. Every number below is from a run that actually executed in that environment.
 
 ## Summary
 
 | Suite | Kind | Result | Command |
 |---|---|---|---|
 | `packages/core` | Automated unit | **31 / 31 passed** | `npm test -w @khgopay/core` |
-| `apps/api` | Automated integration (real PostgreSQL, real HTTP stack via inject) | **74 / 74 passed** | `npm test -w @khgopay/api` |
-| `apps/mobile` unit | Automated unit (jest-expo) | **10 / 10 passed** | `npm test -w @khgopay/mobile` |
-| `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **74 / 74 checks passed** | `npm run e2e -w @khgopay/mobile` |
-| `apps/admin` unit | Automated unit | **23 / 23 passed** | `npm test -w @khgopay/admin` |
-| `apps/admin` e2e | Automated browser end-to-end vs. live demo API | **100 / 100 checks passed** | `npm run e2e -w @khgopay/admin` |
-| Typecheck | `tsc --noEmit` in all four workspaces | **0 errors** | `npm run typecheck` |
-| iOS simulator | Emulator | **NOT RUN** — no macOS/Xcode available | — |
-| Android emulator | Emulator | **NOT RUN** — no emulator available | — |
-| Maestro device flow | Emulator / device | **NOT RUN** — written only (`apps/mobile/.maestro/`) | `maestro test …` |
-| Physical iPhone / Android | Physical device | **NOT RUN** — requires the owner's devices | `DEVICE_TESTING_GUIDE.md` |
-| Native builds (EAS) | Build | **NOT RUN** — requires the owner's Expo/Apple/Google accounts | — |
+| `apps/api` | Automated integration (real PostgreSQL) | **99 / 99 passed** (25 new: rates table, stale rates, all 18 display currencies, card billing currency, receipts) | `npm test -w @khgopay/api` |
+| `apps/mobile` unit | Automated unit (jest-expo) | **9 / 9 passed** | `npm test -w @khgopay/mobile` |
+| `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **91 / 91 checks passed** | `npm run e2e -w @khgopay/mobile` |
+| `apps/mobile` gallery | Screenshots of the main screens: en light iPhone, km light iPhone, zh dark iPhone, en light 320 px, en dark tablet | **5 / 5 variants captured and reviewed** | `node apps/mobile/e2e/gallery.mjs` |
+| Receipt PDFs | Server receipt → real PDF (Chromium print) → `pdftotext` | **6 / 6 passed** (en/km/zh × A4/compact) | `node apps/api/scripts/receipt-pdf-check.mjs` |
+| `apps/admin` | Unit + browser e2e | **23 / 23** and **100 / 100 passed** | `npm test -w @khgopay/admin`, `npm run e2e -w @khgopay/admin` |
+| Typecheck | `tsc --noEmit` in all workspaces | **0 errors** | `npm run typecheck` |
+| Upgrade without reset | Existing demo database migrated to 0.3.0 | **passed** — `002_cards_billing_currency.sql` applied, demo data untouched, new currencies' rates added | `npm run demo` (or `api:migrate` + `api:seed`) |
+| Physical iPhone (owner) | Physical device | **0.2.x ran on the owner's iPhone** (owner's report). **0.3.0 NOT yet tested on any phone.** | `START_HERE.md` |
+| Android phone / emulator, iOS simulator | Device / emulator | **NOT RUN** | — |
 
-**Consequence:** the app's logic, API, payment engine and screens are tested, but **nothing has yet been verified on iOS or Android**. Native camera scanning, torch, gallery import, Face ID / fingerprint, haptics, Keychain/Keystore storage, PDF export/share sheets, safe areas and performance on real hardware are unverified. Scanning of **physical** Cambodian KHQR codes is unverified (decoding is verified against the official NBC SDK's output and against a QR fed through a simulated camera).
+### Not verified (needs a phone)
+- Native share sheet with the PDF into Telegram, WhatsApp, Messenger, Mail, AirDrop; iOS "Save to Files"; Android folder picker; AirPrint / Android printing. PDF **content** is verified; **delivery to apps is not**.
+- Whether iOS/Android print engines render the embedded Khmer font in the PDF exactly like Chromium did.
+- Face ID / fingerprint, haptics, card carousel swipe feel, 60 fps animations, reduced-motion behaviour, camera scanning with the redesigned overlay.
+- Expo Go loading the new packages (`@expo-google-fonts/manrope`, `@react-native-async-storage/async-storage`, `expo-file-system` at SDK-58 versions — all are in Expo Go per `bundledNativeModules.json`, but not loaded on a phone yet).
+- Shared-element transitions were **not implemented** (Reanimated's shared transitions are not reliable in Expo Go); screens use native stack transitions instead.
 
 ## Requirement → evidence
 

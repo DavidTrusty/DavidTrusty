@@ -5,6 +5,7 @@ import { many, one, type Queryable } from '../lib/db';
 import { badRequest, notFound, unauthorized } from '../lib/errors';
 import { consumeStepUp } from './auth';
 import { createQuote, decodeAndVerify, qrSummary } from './quotes';
+import { renderReceiptHtml } from './receipts';
 
 const SELECT = `
   SELECT p.*, q.recipient_name, q.recipient_city, q.recipient_account, q.recipient_institution, q.recipient_verification, q.category,
@@ -160,6 +161,15 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
       categories: categories.map((c: any) => ({ category: c.category, currency: c.currency, totalMinor: c.total_minor, count: c.count })),
       note: 'Only successful payments are included. Amounts are grouped by the currency charged at the time.',
     };
+  });
+
+  /** Receipt document rendered from authoritative records; the app converts it to a PDF file. */
+  app.get('/v1/payments/:id/receipt', async (req) => {
+    const user = await requireUser(ctx, req);
+    const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
+    const q = parse(z.object({ lang: z.enum(['en', 'km', 'zh']).default('en'), layout: z.enum(['a4', 'compact']).default('a4') }), req.query);
+    const row = await loadPayment(db, id, user.id);
+    return renderReceiptHtml(row, { lang: q.lang, layout: q.layout });
   });
 
   app.get('/v1/payments/:id', async (req) => {

@@ -8,7 +8,7 @@ import { invalidate, useApi } from '@/lib/query';
 import { radius, space, useTheme } from '@/theme';
 import { Card, EmptyState, Header, Icon, Screen, SkeletonList, Tap, Text, type IconName } from '@/ui';
 
-interface Note { id: string; type: string; title: string; body: string; read: boolean; createdAt: string; data: { paymentId?: string } }
+interface Note { id: string; type: string; title: string; body: string; read: boolean; createdAt: string; data: { paymentId?: string; status?: string; simulated?: boolean; amount?: string; merchant?: string } }
 
 export default function Notifications() {
   const theme = useTheme();
@@ -18,6 +18,12 @@ export default function Notifications() {
     const timer = setTimeout(() => void api('POST', '/v1/notifications/read').then(() => invalidate('/v1/notifications')).catch(() => undefined), 1500);
     return () => clearTimeout(timer);
   }, []);
+  /** Payment notifications carry structured data, so they can be shown in the app's language. */
+  const localise = (n: Note) => {
+    if (!n.type.startsWith('payment.') || !n.data?.amount || !n.data.status) return { title: n.title, body: n.body };
+    const title = n.data.status === 'succeeded' && n.data.simulated ? t('result.simulated') : t(`result.${n.data.status}`, { defaultValue: n.title });
+    return { title, body: `${n.data.amount} · ${n.data.merchant ?? ''}` };
+  };
   const icon = (type: string): IconName => (type.includes('succeeded') ? 'check-circle' : type.startsWith('payment') ? 'alert-circle' : type.startsWith('kyc') ? 'shield' : 'message-circle');
   return (
     <Screen testID="notifications-screen" onRefresh={refetch} refreshing={refreshing}>
@@ -31,9 +37,9 @@ export default function Notifications() {
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     {!n.read ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.color.accent }} /> : null}
-                    <Text variant="callout" weight="semibold" style={{ flex: 1 }}>{n.title}</Text>
+                    <Text variant="callout" weight="semibold" style={{ flex: 1 }}>{localise(n).title}</Text>
                   </View>
-                  <Text variant="caption" color="textMuted">{n.body}</Text>
+                  <Text variant="caption" color="textMuted">{localise(n).body}</Text>
                   <Text variant="caption" color="textFaint" style={{ marginTop: 2 }}>{formatDateTime(n.createdAt)}</Text>
                 </View>
               </Card>

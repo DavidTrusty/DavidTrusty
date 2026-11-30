@@ -46,6 +46,15 @@ Customer-facing statuses: pending, succeeded, failed, declined, reversed, refund
 
 **Open design point for banks:** authorise-then-settle-then-capture assumes the card processor supports pre-authorisation and the KHQR leg confirms quickly. If the partner only supports single-message purchase, the flow becomes purchase → settle → refund-on-failure; the adapters and state machine allow this but it changes customer experience and must be agreed.
 
+## Pricing, rates and receipts (0.3.0)
+- **One-screen payment:** the app re-requests `POST /v1/quotes` (debounced) as the amount changes; only the latest response is shown; `Pay` sends only `quoteId`. If a quote is about to expire it is re-priced before Face ID / passcode, and if the total changed the customer is asked to look again.
+- **Charge currency:** `card.billing_currency` if the customer set it, else their display currency.
+- **Rates:** `fx_rates` (append-only by convention) holds units per 1 USD. `ratesForPricing` refuses non-fixed rates older than `settings.rates.maxAgeHours`; fixed demo rates (`source = "KH GoPay deterministic sandbox rates"`) are exempt and always labelled. `RateProvider` (providers/types.ts) is the plug-in point for an official feed. The Rates tab uses `GET /v1/rates/table` (mid-market, indicative) and caches the last table on the phone for offline reference only.
+- **Receipts:** `modules/receipts.ts` renders HTML from the joined payment/quote/card row (Khmer font embedded, CJK from the OS, Cambodia time). The app prints it to PDF with expo-print and shares the file. Receipts never include customer identity data.
+
+## Mobile design system ("Atelier")
+Tokens in `apps/mobile/src/theme/tokens.ts` (colours for light/dark, spacing, radii, type scale, motion); components in `apps/mobile/src/ui`. Lime is a fill colour only (behind obsidian text). `useReducedMotion()` gates every animation. Navigation: five tabs (Home, Rates, Scan, Activity, Profile) with a custom tab bar; Cards, KYC, Insights, Support, Lab are stack screens.
+
 ## Ledger
 Double-entry, append-only, per currency. Capture: DR `card_scheme_receivable`; CR `customer_funds_clearing`, `fx_markup_revenue`, `service_fee_revenue` (home currency). Settlement: DR `merchant_settlement_clearing`, CR `khqr_settlement_payable` (transaction currency). Refund posts reversing entries plus `merchant_refund_receivable`. FX position between the two currencies is not yet modelled — it depends on who performs conversion (partner decision).
 

@@ -1,41 +1,43 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Path } from 'react-native-svg';
 import { formatMoney } from '@khgopay/core';
 import { DemoNotice, DemoStamp } from '@/features/DemoStamp';
-import { STATUS_ICON, type PaymentStatus } from '@/features/format';
+import { STATUS_ICON, formatDateTime, type PaymentStatus } from '@/features/format';
 import { resetPayFlow } from '@/features/payFlow';
+import { saveReceipt, shareReceipt } from '@/features/receipt';
+import { errorMessage } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useApi } from '@/lib/query';
-import { palette, space, useTheme } from '@/theme';
-import { Badge, Button, Card, Icon, KeyValue, Notice, Screen, Skeleton, Text } from '@/ui';
+import { useSettings } from '@/lib/settings';
+import { palette, radius, space, useReducedMotion, useTheme } from '@/theme';
+import { Badge, Button, Card, Icon, KeyValue, Notice, Screen, Skeleton, Tap, Text } from '@/ui';
 
 /**
- * Circle springs in, a ring ripples out, then the tick pops. Only transform/opacity are animated so
- * the native driver runs it at 60 fps on both platforms.
+ * Lime disc springs in, a soft ring ripples out, the tick pops. Transform/opacity only (native
+ * driver, 60 fps). With reduced motion the final state is shown immediately.
  */
 function SuccessMark() {
-  const scale = useRef(new Animated.Value(0)).current;
-  const tick = useRef(new Animated.Value(0)).current;
-  const ring = useRef(new Animated.Value(0)).current;
+  const reduced = useReducedMotion();
+  const scale = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const tick = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const ring = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    // Run together with short delays: waiting for a spring to fully settle makes the tick feel late.
+    if (reduced) return;
     Animated.parallel([
       Animated.spring(scale, { toValue: 1, damping: 12, stiffness: 180, useNativeDriver: true }),
-      Animated.sequence([Animated.delay(180), Animated.spring(tick, { toValue: 1, damping: 10, stiffness: 240, useNativeDriver: true })]),
-      Animated.sequence([Animated.delay(180), Animated.timing(ring, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true })]),
+      Animated.sequence([Animated.delay(170), Animated.spring(tick, { toValue: 1, damping: 9, stiffness: 240, useNativeDriver: true })]),
+      Animated.sequence([Animated.delay(170), Animated.timing(ring, { toValue: 1, duration: 800, easing: Easing.out(Easing.quad), useNativeDriver: true })]),
     ]).start();
-  }, [scale, tick, ring]);
+  }, [scale, tick, ring, reduced]);
   return (
-    <View style={{ width: 132, height: 132, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={{ position: 'absolute', width: 112, height: 112, borderRadius: 56, borderWidth: 2, borderColor: palette.green400, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }] }} />
-      <Animated.View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: palette.green600, alignItems: 'center', justifyContent: 'center', transform: [{ scale }] }}>
-        <Animated.View testID="success-tick" style={{ opacity: tick, transform: [{ scale: tick.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
-          <Svg width={56} height={56} viewBox="0 0 56 56">
-            <Path d="M14 29l10 10 19-21" stroke={palette.white} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          </Svg>
+    <View style={{ width: 150, height: 150, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: palette.lime, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.55] }) }] }} />
+      <Animated.View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center', transform: [{ scale }] }}>
+        <Animated.View testID="success-tick" style={{ opacity: tick, transform: [{ scale: tick.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
+          <Svg width={60} height={60} viewBox="0 0 56 56"><Path d="M14 29l10 10 19-21" stroke={palette.obsidian} strokeWidth={5.5} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
         </Animated.View>
       </Animated.View>
     </View>
@@ -45,12 +47,16 @@ function SuccessMark() {
 export default function Result() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const narrow = useWindowDimensions().width < 360;
+  const lang = useSettings((s) => s.language);
   const { id } = useLocalSearchParams<{ id: string }>();
   // The server is the only source of truth for the outcome. Pending payments are polled.
   const { data, refetch } = useApi<{ payment: any }>(id ? `/v1/payments/${id}` : null, { pollMs: 2500 });
   const p = data?.payment;
   const status = p?.status as PaymentStatus | undefined;
   const announced = useRef<string | null>(null);
+  const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!status || announced.current === status) return;
@@ -61,42 +67,61 @@ export default function Result() {
   }, [status]);
 
   const done = () => { resetPayFlow(); router.dismissAll(); router.replace('/(tabs)'); };
+  const act = async (kind: 'share' | 'save') => {
+    setBusy(kind);
+    setError(null);
+    try { await (kind === 'share' ? shareReceipt(p.id, lang) : saveReceipt(p.id, lang)); } catch (e) { setError(e instanceof Error && !(e as any).code ? e.message : errorMessage(e)); } finally { setBusy(null); }
+  };
+
   if (!p || !status) {
-    return <Screen scroll={false} testID="pay-result-loading"><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg }}><Skeleton width={104} height={104} radius={52} /><Text variant="callout" color="textMuted">{t('result.checking')}</Text></View></Screen>;
+    return <Screen scroll={false} testID="pay-result-loading"><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg }}><Skeleton width={120} height={120} radius={60} /><Text variant="callout" color="textMuted">{t('result.checking')}</Text></View></Screen>;
   }
-  const tone = status === 'succeeded' ? theme.color.success : status === 'pending' ? theme.color.warning : status === 'refunded' ? theme.color.violet : theme.color.danger;
-  const soft = status === 'succeeded' ? theme.color.successSoft : status === 'pending' ? theme.color.warningSoft : status === 'refunded' ? theme.color.violetSoft : theme.color.dangerSoft;
-  const body = status === 'succeeded' ? t('result.succeededBody', { name: p.recipient.name }) : status === 'pending' ? t('result.pendingBody') : status === 'declined' ? (p.declineReason ? t(`decline.${p.declineReason}`) : t('result.failedBody')) : status === 'reversed' ? t('result.reversedBody') : status === 'refunded' ? t('result.refundedBody') : p.failureMessage ?? t('result.failedBody');
+  const ok = status === 'succeeded';
+  const title = ok && p.simulated ? t('result.simulated') : t(`result.${status}`);
+  const tone = status === 'pending' ? theme.color.warning : status === 'refunded' ? theme.color.violet : theme.color.danger;
+  const soft = status === 'pending' ? theme.color.warningSoft : status === 'refunded' ? theme.color.violetSoft : theme.color.dangerSoft;
+  const body = ok ? p.recipient.name : status === 'pending' ? t('result.pendingBody') : status === 'declined' ? (p.declineReason ? t(`decline.${p.declineReason}`) : t('result.failedBody')) : status === 'reversed' ? t('result.reversedBody') : status === 'refunded' ? t('result.refundedBody') : p.failureMessage ?? t('result.failedBody');
 
   return (
     <Screen testID={`pay-result-${status}`} footer={
       <View style={{ gap: space.sm }}>
-        <Button label={t('result.viewReceipt')} icon="file-text" variant={status === 'succeeded' ? 'primary' : 'secondary'} onPress={() => { resetPayFlow(); router.replace(`/payment/${p.id}`); }} testID="result-receipt" />
+        {ok || status === 'refunded' ? (
+          <View style={{ flexDirection: narrow ? 'column' : 'row', gap: space.sm }}>
+            <View style={narrow ? undefined : { flex: 1 }}><Button label={t('result.shareReceipt')} icon="share" variant="outline" size="md" loading={busy === 'share'} onPress={() => void act('share')} testID="result-share" /></View>
+            <View style={narrow ? undefined : { flex: 1 }}><Button label={t('result.savePdf')} icon="download" variant="outline" size="md" loading={busy === 'save'} onPress={() => void act('save')} testID="result-save" /></View>
+          </View>
+        ) : null}
         {status === 'pending' ? <Button label={t('result.refreshStatus')} icon="refresh-cw" variant="secondary" onPress={refetch} testID="result-refresh" /> : null}
-        <Button label={t('result.backHome')} variant="ghost" onPress={done} testID="result-home" />
+        <Button label={t('result.done')} onPress={done} testID="result-home" />
       </View>
     }>
-      <View style={{ alignItems: 'center', paddingTop: space.huge, gap: space.md }}>
-        {status === 'succeeded' ? <SuccessMark /> : (
-          <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: soft, alignItems: 'center', justifyContent: 'center', marginVertical: 14 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: tone, alignItems: 'center', justifyContent: 'center' }}><Icon name={STATUS_ICON[status]} size={30} color="onAccent" /></View>
+      <View style={{ alignItems: 'center', paddingTop: space.xl, gap: space.sm }}>
+        {ok ? <SuccessMark /> : (
+          <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: soft, alignItems: 'center', justifyContent: 'center', marginVertical: 15 }}>
+            <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: tone, alignItems: 'center', justifyContent: 'center' }}><Icon name={STATUS_ICON[status]} size={32} color="onBrand" /></View>
           </View>
         )}
-        <Text variant="h1" align="center" testID="result-title" accessibilityRole="header" accessibilityLiveRegion="polite">{t(`result.${status}`)}</Text>
-        <Text variant="display" tabular align="center" testID="result-amount">{formatMoney(p.transactionAmountMinor, p.transactionCurrency)}</Text>
-        <Text variant="body" color="textMuted" align="center" style={{ maxWidth: 340 }}>{body}</Text>
+        <View style={{ marginTop: space.sm }}>
+          <Badge center strong label={title.toUpperCase()} tone={ok ? (p.simulated ? 'warning' : 'success') : status === 'pending' ? 'warning' : status === 'refunded' ? 'violet' : 'danger'} />
+        </View>
+        <Text variant="hero" tabular align="center" testID="result-amount" adjustsFontSizeToFit numberOfLines={1}>{formatMoney(p.transactionAmountMinor, p.transactionCurrency)}</Text>
+        <Text variant="h3" align="center" testID="result-title" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ maxWidth: 340 }}>{ok ? p.recipient.name : t(`result.${status}`)}</Text>
+        {!ok ? <Text variant="callout" color="textMuted" align="center" style={{ maxWidth: 340 }}>{body}</Text> : null}
+        <Text variant="caption" color="textMuted">{formatDateTime(p.createdAt)}</Text>
       </View>
       {p.simulated ? <DemoStamp /> : null}
-      {p.simulated ? <View style={{ marginTop: space.xl }} testID="result-simulated"><DemoNotice title={t('result.simulatedTag')} /></View> : null}
-      <Card style={{ marginTop: space.lg }}>
+
+      <Card style={{ marginTop: space.xl, paddingVertical: space.xs }}>
+        <KeyValue label={t('pay.cardTotal')} value={p.charged ? `${formatMoney(p.totalChargeMinor, p.homeCurrency, { code: true })}` : t('receipt.notCharged')} tone={p.charged ? 'text' : 'textMuted'} testID="result-total" />
         <KeyValue label={t('receipt.reference')} value={p.reference} />
-        <KeyValue label={t('pay.total')} value={p.charged ? formatMoney(p.totalChargeMinor, p.homeCurrency, { code: true }) : t('receipt.notCharged')} tone={p.charged ? 'text' : 'textMuted'} testID="result-total" />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 }}>
-          <Text variant="callout" color="textMuted">{t('activity.status')}</Text>
-          <Badge label={t(`status.${status}`)} tone={status === 'succeeded' ? 'success' : status === 'pending' ? 'warning' : status === 'refunded' ? 'violet' : 'danger'} />
-        </View>
       </Card>
-      {status === 'pending' ? <View style={{ marginTop: space.lg }}><Notice tone="info" body={t('result.pendingBody')} /></View> : null}
+      {p.simulated ? <View style={{ marginTop: space.md }} testID="result-simulated"><DemoNotice /></View> : null}
+      {status === 'pending' ? <View style={{ marginTop: space.md }}><Notice tone="info" body={t('result.pendingBody')} /></View> : null}
+      {error ? <View style={{ marginTop: space.md }}><Notice tone="danger" body={error} /></View> : null}
+      <Tap onPress={() => { resetPayFlow(); router.replace(`/payment/${p.id}`); }} testID="result-receipt" style={{ alignSelf: 'center', marginTop: space.lg, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text variant="caption" weight="bold" color="accentText">{t('result.viewReceipt')}</Text><Icon name="chevron-right" size={15} color="accentText" />
+      </Tap>
+      <View style={{ height: radius.sm }} />
     </Screen>
   );
 }

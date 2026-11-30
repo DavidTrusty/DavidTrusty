@@ -25,17 +25,17 @@ npm run demo -- --docker     # use Docker for PostgreSQL instead of the built-in
 npm run demo -- --reset      # fresh demo database (old one kept as a backup folder)
 ```
 
-**Testing on a phone? Read `START_HERE.md`** — it is the step-by-step guide.
+**Testing on a phone? Read `START_HERE.md`** (it also explains how to update without losing your demo data) — it is the step-by-step guide.
 Demo traveller: *I already have an account → Explore with a demo account → Alex Morgan* (simulated Visa + Mastercard linked).
 Manual start (developers): `npm run api:migrate && npm run api:seed && npm run api:dev`, `npm run mobile:start`, `npm run admin:dev` with your own PostgreSQL and `apps/api/.env`.
 
 ## Tests
 
 ```bash
-npm test                                  # core (31) + API (74, needs a UTF-8 PostgreSQL) + mobile unit (10)
+npm test                                  # core (31) + API (99, needs a UTF-8 PostgreSQL) + mobile unit (9)
 npm test -w @khgopay/admin                # admin unit (23)
 npm run export:web -w @khgopay/mobile && node apps/mobile/e2e/serve.mjs &   # then:
-npm run e2e -w @khgopay/mobile            # 74 browser end-to-end checks (API must be running)
+npm run e2e -w @khgopay/mobile            # 91 browser end-to-end checks (API must be running)
 npm run e2e -w @khgopay/admin             # 100 browser checks (API + admin must be running)
 ```
 
