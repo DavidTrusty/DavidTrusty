@@ -9,10 +9,13 @@ import { Icon, Text } from '@/ui';
  */
 export function DemoStamp({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
   const big = size === 'lg';
+  // On dark surfaces (dark mode, the black canopy band) the deep red would vanish: use the light red.
+  const dark = useTheme().dark;
+  const red = dark ? '#FF8A80' : palette.red;
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="demo-stamp"
-      style={{ position: 'absolute', right: big ? 4 : space.lg, top: big ? 22 : space.lg, transform: [{ rotate: '12deg' }], borderWidth: 2.5, borderColor: palette.red, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 1, opacity: 0.5 }}>
-      <Text weight="heavy" style={{ color: palette.red, fontSize: big ? 20 : 16, lineHeight: big ? 28 : 22, letterSpacing: 4 }}>DEMO</Text>
+      style={{ position: 'absolute', right: big ? 4 : space.lg, top: big ? 22 : space.lg, transform: [{ rotate: '12deg' }], borderWidth: 2.5, borderColor: red, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 1, opacity: dark ? 0.85 : 0.5 }}>
+      <Text weight="heavy" style={{ color: red, fontSize: big ? 20 : 16, lineHeight: big ? 28 : 22, letterSpacing: 4 }}>DEMO</Text>
     </View>
   );
 }

@@ -12,7 +12,7 @@ import { api, refreshUser, signOut, useSession } from '@/lib/api';
 import { biometricSupport, disableBiometrics, enrolBiometrics, isBiometricEnabled, passcodeStepUp, type BiometricSupport } from '@/lib/biometrics';
 import { invalidate } from '@/lib/query';
 import { updateSettings, useSettings } from '@/lib/settings';
-import { space, useTheme } from '@/theme';
+import { canopyTheme, space, useTheme } from '@/theme';
 import { Badge, Button, Card, Icon, Notice, PasscodePad, Row, Screen, Section, Segmented, Sheet, Tap, Text, Toggle } from '@/ui';
 
 let patchQueue: Promise<void> = Promise.resolve();
@@ -74,9 +74,9 @@ export default function Profile() {
   const cur = isCurrency(user.homeCurrency) ? CURRENCIES[user.homeCurrency] : null;
 
   return (
-    <Screen testID="profile-screen">
+    <Screen testID="profile-screen" canopy={
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingTop: space.xl }}>
-        <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: theme.color.brand, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: canopyTheme(theme.dark).color.brand, alignItems: 'center', justifyContent: 'center' }}>
           <Text variant="h2" color="onBrand">{initials(user.fullName)}</Text>
         </View>
         <View style={{ flex: 1, gap: 4 }}>
@@ -85,6 +85,7 @@ export default function Profile() {
           <Badge label={t(`profile.kyc.${user.kycStatus}`)} tone={kycTone[user.kycStatus]} icon="shield" />
         </View>
       </View>
+    }>
       {error ? <View style={{ marginTop: space.lg }}><Notice tone="danger" body={error} /></View> : null}
       {!verified ? (
         <Tap onPress={() => router.push('/kyc')} testID="home-kyc" style={{ marginTop: space.lg }}>

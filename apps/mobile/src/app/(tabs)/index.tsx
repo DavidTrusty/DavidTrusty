@@ -37,6 +37,48 @@ function ratePreview(home: CurrencyCode, pairs: RatePair[]): [string, string][] 
   ];
 }
 
+/** Greeting and the swipeable cards, on the black canopy band (rendered with the canopy theme). */
+function HomeTop({ greeting, name, unread, loading, list, contentWidth, preferredId, onSelect, simulated }: {
+  greeting: string; name: string; unread: boolean; loading: boolean; list: CardRow[]; contentWidth: number; preferredId: string | null; onSelect: (c: CardRow) => void; simulated?: boolean;
+}) {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const labels = useCardLabels();
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="callout" color="textMuted">{greeting}</Text>
+          <Text variant="display" numberOfLines={1} testID="home-greeting-name">{name.split(' ')[0] ?? ''}</Text>
+        </View>
+        <IconButton name="bell" label={t('notifications.title')} badge={unread} onPress={() => router.push('/notifications')} testID="home-notifications" />
+        <Tap onPress={() => router.push('/(tabs)/profile')} accessibilityLabel={t('tabs.profile')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.color.brand, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="caption" weight="bold" color="onBrand">{initials(name || '•')}</Text>
+        </Tap>
+      </View>
+
+      {/* Payment card — the funding source. There is deliberately no wallet balance. */}
+      <View style={{ marginTop: space.xl }}>
+        {loading ? <Skeleton height={Math.round(contentWidth * 0.6)} radius={radius.xl} /> : list.length ? (
+          <CardCarousel cards={list} width={contentWidth} selectedId={preferredId} onSelect={onSelect} labels={labels} simulated={simulated} />
+        ) : (
+          <Tap onPress={() => router.push('/add-card')} testID="home-link-card" accessibilityRole="button"
+            style={{ height: Math.round(contentWidth * 0.6), borderRadius: radius.xl, borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.color.border, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={22} color="onAccent" /></View>
+            <Text variant="bodyStrong">{t('home.noCard')}</Text>
+          </Tap>
+        )}
+        {list.length ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm }}>
+            <Text variant="caption" color="textFaint">{list.length > 1 ? t('home.swipeHint') : ''}</Text>
+            <Tap onPress={() => router.push('/cards')} testID="home-cards" hitSlop={10}><Text variant="caption" weight="bold" color="accentText">{t('home.manage')}</Text></Tap>
+          </View>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
 export default function Home() {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -47,7 +89,6 @@ export default function Home() {
   const payments = useApi<{ payments: PaymentItem[] }>('/v1/payments?limit=5');
   const rates = useApi<{ home: CurrencyCode; pairs: RatePair[] }>('/v1/rates');
   const notes = useApi<{ unread: number }>('/v1/notifications');
-  const labels = useCardLabels();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('home.morning') : hour < 18 ? t('home.afternoon') : t('home.evening');
   const contentWidth = Math.min(width, MAX_CONTENT_WIDTH) - space.xl * 2;
@@ -63,40 +104,12 @@ export default function Home() {
   const demoRates = rates.data?.pairs[0]?.source.includes('sandbox');
 
   return (
-    <Screen testID="home-screen" onRefresh={refresh} refreshing={payments.refreshing}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="callout" color="textMuted">{greeting}</Text>
-          <Text variant="display" numberOfLines={1} testID="home-greeting-name">{user?.fullName.split(' ')[0] ?? ''}</Text>
-        </View>
-        <IconButton name="bell" label={t('notifications.title')} badge={(notes.data?.unread ?? 0) > 0} onPress={() => router.push('/notifications')} testID="home-notifications" />
-        <Tap onPress={() => router.push('/(tabs)/profile')} accessibilityLabel={t('tabs.profile')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.color.brand, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="caption" weight="bold" color="onBrand">{initials(user?.fullName ?? '•')}</Text>
-        </Tap>
-      </View>
-
-      {/* Payment card — the funding source. There is deliberately no wallet balance. */}
-      <View style={{ marginTop: space.xl }}>
-        {cards.loading ? <Skeleton height={Math.round(contentWidth * 0.6)} radius={radius.xl} /> : list.length ? (
-          <CardCarousel cards={list} width={contentWidth} selectedId={preferred?.id ?? null} onSelect={select} labels={labels} simulated={config?.simulated} />
-        ) : (
-          <Tap onPress={() => router.push('/add-card')} testID="home-link-card" accessibilityRole="button"
-            style={{ height: Math.round(contentWidth * 0.6), borderRadius: radius.xl, borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.color.border, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
-            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={22} color="onAccent" /></View>
-            <Text variant="bodyStrong">{t('home.noCard')}</Text>
-          </Tap>
-        )}
-        {list.length ? (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm }}>
-            <Text variant="caption" color="textFaint">{list.length > 1 ? t('home.swipeHint') : ''}</Text>
-            <Tap onPress={() => router.push('/cards')} testID="home-cards" hitSlop={10}><Text variant="caption" weight="bold" color="accentText">{t('home.manage')}</Text></Tap>
-          </View>
-        ) : null}
-      </View>
-
+    <Screen testID="home-screen" onRefresh={refresh} refreshing={payments.refreshing} canopy={<HomeTop
+      greeting={greeting} name={user?.fullName ?? ''} unread={(notes.data?.unread ?? 0) > 0} loading={cards.loading} list={list} contentWidth={contentWidth}
+      preferredId={preferred?.id ?? null} onSelect={select} simulated={config?.simulated} />}>
       {/* The one primary action. */}
       <Tap testID="home-scan" hapticOnPress={false} onPress={() => { haptic.light(); router.push('/scanner'); }} accessibilityRole="button" accessibilityLabel={t('home.scanToPay')}
-        style={{ marginTop: space.lg, backgroundColor: theme.color.accent, borderRadius: radius.xl, paddingHorizontal: space.xl, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        style={{ marginTop: space.md, backgroundColor: theme.color.accent, borderRadius: radius.xl, paddingHorizontal: space.xl, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: theme.dark ? theme.color.onLime : theme.color.lime, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="maximize" size={24} color={theme.dark ? 'lime' : 'onLime'} />
         </View>

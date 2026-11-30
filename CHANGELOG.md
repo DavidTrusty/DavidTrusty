@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 — 2026-11-30 (background colour: "Obsidian with lime horizon")
+
+Approved background option 5 (board: `docs/design/background-option-5.png`). Mobile app only; no API or database change.
+- Hero screens (Home, Rates, Activity, Profile, Pay, Payment result) now open with a near-black band (`#0E1117`) that runs behind the status bar and environment pill, with rounded bottom corners, a thin lime edge and a soft lime glow. Everything below the band stays pearl.
+- Content inside the band uses a dark sub-theme (`canopyTheme`, `ThemeScope`, `ui/Canopy.tsx`; `Screen` takes `canopy` and `canopyOverlap`). The Visa card face becomes graphite on the band, avatars and recipient initials become lime discs, and the first card under the band on Pay and Result straddles its edge.
+- In dark mode the band is one step lighter (`#161B26`) than the page.
+- The status bar switches to light icons while a band screen is focused.
+- The DEMO stamp uses a lighter red at higher opacity on dark backgrounds so it stays clearly visible. The demo pill, "Payment simulated" badge and demo notice are unchanged.
+- Other stack screens (cards, receipt, notifications, settings pages) keep the plain pearl background.
+
 ## 0.3.0 — 2026-11-30 ("Atelier" redesign + simplified payments)
 
 Restore point before this release: commit `9f939c7` (GitHub branch `claude/kh-gopay-payment-app-tgq8ci`).

@@ -7,7 +7,7 @@ import { formatDateTime } from '@/features/format';
 import { convertText, loadFavourites, loadRates, prettyRate, saveFavourites, saveRates, type RateRowDto, type RatesTableDto } from '@/features/ratesCache';
 import { api, useSession } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
-import { fonts, radius, space, useTheme } from '@/theme';
+import { canopyTheme, fonts, radius, space, useTheme } from '@/theme';
 import { Card, Field, Icon, Notice, Screen, Section, Segmented, Sheet, SkeletonList, Tap, Text, AnimatedValue } from '@/ui';
 
 type Base = 'USD' | 'KHR';
@@ -71,49 +71,52 @@ export default function Rates() {
   }, [rows, q, favs, home, table?.featured, t]);
 
   const pickable = useMemo(() => [table?.base, ...rows.map((r) => r.code)].filter((c): c is CurrencyCode => !!c && isCurrency(c)), [table?.base, rows]);
+  const ct = canopyTheme(theme.dark);
   const fromInfo = CURRENCIES[from];
   const toInfo = CURRENCIES[to];
 
   return (
-    <Screen testID="rates-screen" onRefresh={() => void load(true)} refreshing={refreshing}>
-      <View style={{ paddingTop: space.lg, paddingBottom: space.md, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="display" accessibilityRole="header">{t('rates.title')}</Text>
-          {table ? <Text variant="caption" color="textMuted" testID="rates-updated">{t('rates.updated', { time: formatDateTime(table.asOf) })}</Text> : null}
+    <Screen testID="rates-screen" onRefresh={() => void load(true)} refreshing={refreshing} canopy={
+      <>
+        <View style={{ paddingTop: space.lg, paddingBottom: space.md, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="display" accessibilityRole="header">{t('rates.title')}</Text>
+            {table ? <Text variant="caption" color="textMuted" testID="rates-updated">{t('rates.updated', { time: formatDateTime(table.asOf) })}</Text> : null}
+          </View>
+          <View style={{ width: 132 }}><Segmented testID="rates-base" value={base} onChange={(b) => { setLoading(!table); setBase(b); }} options={[{ value: 'USD', label: 'USD' }, { value: 'KHR', label: 'KHR' }]} /></View>
         </View>
-        <View style={{ width: 132 }}><Segmented testID="rates-base" value={base} onChange={(b) => { setLoading(!table); setBase(b); }} options={[{ value: 'USD', label: 'USD' }, { value: 'KHR', label: 'KHR' }]} /></View>
-      </View>
 
-      {offlineSince ? <View style={{ marginBottom: space.md }} testID="rates-offline"><Notice tone="warning" icon="wifi-off" body={t('rates.offline', { time: formatDateTime(offlineSince) })} /></View> : null}
-      {table?.stale ? <View style={{ marginBottom: space.md }} testID="rates-stale"><Notice tone="danger" body={t('rates.stale')} /></View> : null}
+        {offlineSince ? <View style={{ marginBottom: space.md }} testID="rates-offline"><Notice tone="warning" icon="wifi-off" body={t('rates.offline', { time: formatDateTime(offlineSince) })} /></View> : null}
+        {table?.stale ? <View style={{ marginBottom: space.md }} testID="rates-stale"><Notice tone="danger" body={t('rates.stale')} /></View> : null}
 
-      {/* Calculator */}
-      <Card style={{ padding: 0 }} testID="rates-calculator">
-        <View style={{ padding: space.lg, gap: space.xs }}>
-          <Tap onPress={() => setPicker('from')} testID="rates-from" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
-            <Text variant="callout" weight="bold">{fromInfo.flag}  {from}</Text><Icon name="chevron-down" size={16} color="textMuted" />
+        {/* Calculator */}
+        <Card style={{ padding: 0 }} testID="rates-calculator">
+          <View style={{ padding: space.lg, gap: space.xs }}>
+            <Tap onPress={() => setPicker('from')} testID="rates-from" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
+              <Text variant="callout" weight="bold">{fromInfo.flag}  {from}</Text><Icon name="chevron-down" size={16} color="textMuted" />
+            </Tap>
+            <TextInput
+              testID="rates-amount" accessibilityLabel={`${t('rates.convert')} ${from}`} value={amount} keyboardType={fromInfo.decimals ? 'decimal-pad' : 'number-pad'}
+              onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))} selectionColor={ct.color.text}
+              style={{ fontFamily: fonts.latin.heavy, fontSize: 34, color: ct.color.text, paddingVertical: 2, letterSpacing: -1, outlineStyle: 'none' } as any}
+            />
+          </View>
+          <View style={{ height: 1, backgroundColor: ct.color.border }} />
+          <Tap testID="rates-swap" accessibilityLabel={t('rates.swap')} onPress={() => { haptic.light(); setFrom(to); setTo(from); }}
+            style={{ position: 'absolute', right: space.lg, top: '50%', marginTop: -22, width: 44, height: 44, borderRadius: 22, backgroundColor: ct.color.accent, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
+            <Icon name="repeat" size={18} color="onAccent" />
           </Tap>
-          <TextInput
-            testID="rates-amount" accessibilityLabel={`${t('rates.convert')} ${from}`} value={amount} keyboardType={fromInfo.decimals ? 'decimal-pad' : 'number-pad'}
-            onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))} selectionColor={theme.color.text}
-            style={{ fontFamily: fonts.latin.heavy, fontSize: 34, color: theme.color.text, paddingVertical: 2, letterSpacing: -1, outlineStyle: 'none' } as any}
-          />
-        </View>
-        <View style={{ height: 1, backgroundColor: theme.color.border }} />
-        <Tap testID="rates-swap" accessibilityLabel={t('rates.swap')} onPress={() => { haptic.light(); setFrom(to); setTo(from); }}
-          style={{ position: 'absolute', right: space.lg, top: '50%', marginTop: -22, width: 44, height: 44, borderRadius: 22, backgroundColor: theme.color.accent, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
-          <Icon name="repeat" size={18} color="onAccent" />
-        </Tap>
-        <View style={{ padding: space.lg, gap: space.xs }}>
-          <Tap onPress={() => setPicker('to')} testID="rates-to" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
-            <Text variant="callout" weight="bold">{toInfo.flag}  {to}</Text><Icon name="chevron-down" size={16} color="textMuted" />
-          </Tap>
-          <AnimatedValue variant="display" testID="rates-result">{result === null ? '—' : formatMoney(result, to)}</AnimatedValue>
-        </View>
-      </Card>
-      <Text variant="caption" color="textFaint" style={{ marginTop: space.sm }}>{table?.fixed ? t('rates.demo') : t('rates.indicative')}</Text>
-
-      <View style={{ marginTop: space.xl }}>
+          <View style={{ padding: space.lg, gap: space.xs }}>
+            <Tap onPress={() => setPicker('to')} testID="rates-to" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
+              <Text variant="callout" weight="bold">{toInfo.flag}  {to}</Text><Icon name="chevron-down" size={16} color="textMuted" />
+            </Tap>
+            <AnimatedValue variant="display" testID="rates-result">{result === null ? '—' : formatMoney(result, to)}</AnimatedValue>
+          </View>
+        </Card>
+        <Text variant="caption" color="textFaint" style={{ marginTop: space.sm }}>{table?.fixed ? t('rates.demo') : t('rates.indicative')}</Text>
+      </>
+    }>
+      <View style={{ marginTop: space.md }}>
         <Field label={t('rates.search')} value={q} onChangeText={setQ} autoCorrect={false} autoCapitalize="characters" testID="rates-search" left={<Icon name="search" size={18} color="textFaint" />} />
       </View>
 

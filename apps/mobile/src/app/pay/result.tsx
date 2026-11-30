@@ -94,8 +94,8 @@ export default function Result() {
         {status === 'pending' ? <Button label={t('result.refreshStatus')} icon="refresh-cw" variant="secondary" onPress={refetch} testID="result-refresh" /> : null}
         <Button label={t('result.done')} onPress={done} testID="result-home" />
       </View>
-    }>
-      <View style={{ alignItems: 'center', paddingTop: space.xl, gap: space.sm }}>
+    } canopyOverlap={30} canopy={
+      <View style={{ alignItems: 'center', paddingTop: space.lg, gap: space.sm }}>
         {ok ? <SuccessMark /> : (
           <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: soft, alignItems: 'center', justifyContent: 'center', marginVertical: 15 }}>
             <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: tone, alignItems: 'center', justifyContent: 'center' }}><Icon name={STATUS_ICON[status]} size={32} color="onBrand" /></View>
@@ -108,10 +108,10 @@ export default function Result() {
         <Text variant="h3" align="center" testID="result-title" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ maxWidth: 340 }}>{ok ? p.recipient.name : t(`result.${status}`)}</Text>
         {!ok ? <Text variant="callout" color="textMuted" align="center" style={{ maxWidth: 340 }}>{body}</Text> : null}
         <Text variant="caption" color="textMuted">{formatDateTime(p.createdAt)}</Text>
+        {p.simulated ? <DemoStamp /> : null}
       </View>
-      {p.simulated ? <DemoStamp /> : null}
-
-      <Card style={{ marginTop: space.xl, paddingVertical: space.xs }}>
+    }>
+      <Card style={{ paddingVertical: space.xs }}>
         <KeyValue label={t('pay.cardTotal')} value={p.charged ? `${formatMoney(p.totalChargeMinor, p.homeCurrency, { code: true })}` : t('receipt.notCharged')} tone={p.charged ? 'text' : 'textMuted'} testID="result-total" />
         <KeyValue label={t('receipt.reference')} value={p.reference} />
       </Card>

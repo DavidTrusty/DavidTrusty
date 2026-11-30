@@ -50,21 +50,23 @@ export default function Activity() {
   }, [data]);
 
   return (
-    <Screen testID="activity-screen" onRefresh={refetch} refreshing={refreshing}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md, marginBottom: space.md }}>
-        <Text variant="h1" accessibilityRole="header">{t('activity.title')}</Text>
-        <IconButton name="pie-chart" label={t('activity.insights')} onPress={() => router.push('/insights')} testID="activity-insights" />
-      </View>
-      <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
-          <Field label={t('activity.search')} value={q} onChangeText={setQ} autoCorrect={false} autoCapitalize="none" testID="activity-search" left={<Icon name="search" size={18} color="textFaint" />} />
+    <Screen testID="activity-screen" onRefresh={refetch} refreshing={refreshing} canopy={
+      <>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md, marginBottom: space.md }}>
+          <Text variant="h1" accessibilityRole="header">{t('activity.title')}</Text>
+          <IconButton name="pie-chart" label={t('activity.insights')} onPress={() => router.push('/insights')} testID="activity-insights" />
         </View>
-        <View style={{ marginBottom: 5 }}>
-          <IconButton name="sliders" label={t('activity.filters')} badge={active > 0} onPress={() => { setDraft(filters); setOpen(true); }} testID="activity-filters" />
+        <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
+            <Field label={t('activity.search')} value={q} onChangeText={setQ} autoCorrect={false} autoCapitalize="none" testID="activity-search" left={<Icon name="search" size={18} color="textFaint" />} />
+          </View>
+          <View style={{ marginBottom: 5 }}>
+            <IconButton name="sliders" label={t('activity.filters')} badge={active > 0} onPress={() => { setDraft(filters); setOpen(true); }} testID="activity-filters" />
+          </View>
         </View>
-      </View>
-
-      <View style={{ marginTop: space.lg, gap: space.lg }}>
+      </>
+    }>
+      <View style={{ marginTop: space.md, gap: space.lg }}>
         {loading ? <Card><SkeletonList rows={5} /></Card> : error && !data ? <Notice tone="danger" body={t('common.offline')} /> : groups.length === 0 ? (
           <EmptyState icon="search" title={t('activity.emptyTitle')} body={t('activity.emptyBody')} action={active ? t('activity.clear') : undefined} onAction={() => setFilters(EMPTY)} />
         ) : groups.map(([day, items]) => (

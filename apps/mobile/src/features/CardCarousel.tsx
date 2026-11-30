@@ -70,7 +70,7 @@ export function CardCarousel<T extends CardLike & { id: string }>({ cards, width
       </Animated.ScrollView>
       {cards.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: space.md }} accessibilityLabel={`Card ${index + 1} of ${cards.length}`}>
-          {cards.map((c, i) => <View key={c.id} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? theme.color.text : theme.color.border }} />)}
+          {cards.map((c, i) => <View key={c.id} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? (theme.canopy ? theme.color.lime : theme.color.text) : theme.color.border }} />)}
         </View>
       ) : null}
     </View>

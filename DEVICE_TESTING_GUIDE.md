@@ -60,6 +60,12 @@ Tick each item on **both** platforms and note the device model and OS version.
 - [ ] With the computer's server stopped, opening the app shows "Can't reach KH GoPay" with the address it tried; starting the server and tapping *Try again* recovers.
 - [ ] Demo account "Alex Morgan" shows one Visa and one Mastercard under *Cards*; switching the default works.
 
+**0.3.1 background — check on the phone**
+- [ ] Home, Rates, Activity, Profile, Pay and the result screen start with a black band reaching up behind the clock and battery, with a thin lime line along its bottom.
+- [ ] The clock/battery icons are white over the band and turn dark again on plain screens (Cards, receipt, notifications).
+- [ ] Pull down on Home or Rates: no white gap appears above the band.
+- [ ] The amber "Demo mode" pill, the DEMO stamp and "Payment simulated" are all easy to read on the black.
+
 **0.3.0 redesign — new things to check**
 - [ ] Five tabs at the bottom: Home, Rates, Scan (big, middle), Activity, Profile. Scan is easy to hit with a thumb.
 - [ ] Home: swipe between the Visa and Mastercard; the card you stop on shows "PREFERRED" and is still preferred after closing and reopening the app.

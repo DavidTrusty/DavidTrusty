@@ -53,7 +53,7 @@ Customer-facing statuses: pending, succeeded, failed, declined, reversed, refund
 - **Receipts:** `modules/receipts.ts` renders HTML from the joined payment/quote/card row (Khmer font embedded, CJK from the OS, Cambodia time). The app prints it to PDF with expo-print and shares the file. Receipts never include customer identity data.
 
 ## Mobile design system ("Atelier")
-Tokens in `apps/mobile/src/theme/tokens.ts` (colours for light/dark, spacing, radii, type scale, motion); components in `apps/mobile/src/ui`. Lime is a fill colour only (behind obsidian text). `useReducedMotion()` gates every animation. Navigation: five tabs (Home, Rates, Scan, Activity, Profile) with a custom tab bar; Cards, KYC, Insights, Support, Lab are stack screens.
+Tokens in `apps/mobile/src/theme/tokens.ts` (colours for light/dark, spacing, radii, type scale, motion); components in `apps/mobile/src/ui`. Lime is a fill colour only (behind obsidian text). `useReducedMotion()` gates every animation. Hero screens put their top content in a black "canopy" band (`Screen canopy={…}`, `ui/Canopy.tsx`) rendered with `canopyTheme()` through `ThemeScope`. Navigation: five tabs (Home, Rates, Scan, Activity, Profile) with a custom tab bar; Cards, KYC, Insights, Support, Lab are stack screens.
 
 ## Ledger
 Double-entry, append-only, per currency. Capture: DR `card_scheme_receivable`; CR `customer_funds_clearing`, `fx_markup_revenue`, `service_fee_revenue` (home currency). Settlement: DR `merchant_settlement_clearing`, CR `khqr_settlement_payable` (transaction currency). Refund posts reversing entries plus `merchant_refund_receivable`. FX position between the two currencies is not yet modelled — it depends on who performs conversion (partner decision).

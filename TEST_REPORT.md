@@ -1,6 +1,6 @@
 # Test report
 
-Last full run: **2026-11-30**, Linux cloud container (Node 22.23, PostgreSQL 16, headless Chromium), version 0.3.0. Every number below is from a run that actually executed in that environment.
+Last full run: **2026-11-30**, Linux cloud container (Node 22.23, PostgreSQL 16, headless Chromium), version 0.3.1 for the mobile rows (black canopy band; API, core and admin unchanged since 0.3.0). Every number below is from a run that actually executed in that environment.
 
 ## Summary
 

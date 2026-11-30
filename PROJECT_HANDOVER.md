@@ -39,6 +39,9 @@ See the table in `ARCHITECTURE.md`. Additional ones:
 - **Home shows no balance** — card-funded model.
 - **Web build** is a dev/test artefact only (insecure storage).
 
+## 0.3.1 (2026-11-30)
+Background option 5 "Obsidian with lime horizon" applied to the hero screens (see CHANGELOG). Not yet seen on a phone.
+
 ## 0.3.0 summary (2026-11-30)
 Approved design concept A ("Atelier") implemented across the whole mobile app together with the simplified flow (Scan → one pay screen → result), the Rates tab, server-rendered PDF receipts and per-card billing currency. Restore point before it: commit `9f939c7`. Concept boards: `docs/design/concept-*.png`.
 

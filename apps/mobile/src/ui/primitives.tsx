@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { ActivityIndicator, Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, View, type PressableProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { haptic } from '@/lib/haptics';
-import { MAX_CONTENT_WIDTH, elevation, motion, radius, space, useReducedMotion, useTheme, type Theme } from '@/theme';
+import { MAX_CONTENT_WIDTH, canopyBand, elevation, motion, radius, space, useReducedMotion, useTheme, type Theme } from '@/theme';
+import { CanopyBand, CanopyStatusBar } from './Canopy';
 import { Text } from './Text';
 
 export type IconName = ComponentProps<typeof Feather>['name'];
@@ -12,25 +13,40 @@ export function Icon({ name, size = 20, color = 'text' }: { name: IconName; size
   return <Feather name={name} size={size} color={theme.color[color]} />;
 }
 
-/** Screen scaffold: safe areas, max content width for tablets/foldables, optional scroll + pull-to-refresh. */
-export function Screen({ children, scroll = true, edges = ['top'], padded = true, refreshing, onRefresh, footer, testID, bg = 'bg', bottomInset = 0 }: {
-  children: ReactNode; scroll?: boolean; edges?: Edge[]; padded?: boolean; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode; testID?: string; bg?: keyof Theme['color']; bottomInset?: number;
+/**
+ * Screen scaffold: safe areas, max content width for tablets/foldables, optional scroll + pull-to-refresh.
+ * `canopy` puts that content in the black band at the top (see `CanopyBand`); the strip behind the
+ * status bar and environment pill takes the band colour so the band reads as running to the top edge.
+ */
+export function Screen({ children, scroll = true, edges = ['top'], padded = true, refreshing, onRefresh, footer, testID, bg = 'bg', bottomInset = 0, canopy, canopyOverlap = 0 }: {
+  children: ReactNode; scroll?: boolean; edges?: Edge[]; padded?: boolean; refreshing?: boolean; onRefresh?: () => void; footer?: ReactNode; testID?: string; bg?: keyof Theme['color']; bottomInset?: number; canopy?: ReactNode; canopyOverlap?: number;
 }) {
   const theme = useTheme();
   // Insets come from context (not the native SafeAreaView) so the environment banner can own the top inset.
   const insets = useSafeAreaInsets();
   const inner: StyleProp<ViewStyle> = { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', paddingHorizontal: padded ? space.xl : 0 };
+  const top = edges.includes('top') ? insets.top : 0;
+  const band = canopy ? canopyBand(theme.dark) : undefined;
+  const body = canopy ? (
+    <>
+      <CanopyBand overlap={canopyOverlap}>{canopy}</CanopyBand>
+      <View style={[inner, { marginTop: canopyOverlap ? -canopyOverlap : space.sm }, scroll ? null : { flex: 1 }]}>{children}</View>
+    </>
+  ) : children;
   return (
-    <View style={{ flex: 1, backgroundColor: theme.color[bg], paddingTop: edges.includes('top') ? insets.top : 0, paddingLeft: insets.left, paddingRight: insets.right }} testID={testID}>
+    <View style={{ flex: 1, backgroundColor: theme.color[bg], paddingTop: top, paddingLeft: insets.left, paddingRight: insets.right }} testID={testID}>
+      {band ? <><CanopyStatusBar /><View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, backgroundColor: band }} /></> : null}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[inner, { paddingBottom: space.huge + bottomInset, flexGrow: 1 }]}
+          contentContainerStyle={canopy ? { paddingBottom: space.huge + bottomInset, flexGrow: 1 } : [inner, { paddingBottom: space.huge + bottomInset, flexGrow: 1 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={theme.color.textMuted} /> : undefined}
+          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={canopy ? '#C9CED8' : theme.color.textMuted} /> : undefined}
         >
-          {children}
+          {body}
         </ScrollView>
+      ) : canopy ? (
+        <View style={{ flex: 1 }}>{body}</View>
       ) : (
         <View style={[inner, { flex: 1 }]}>{children}</View>
       )}

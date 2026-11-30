@@ -29,7 +29,7 @@ API tests need PostgreSQL with database `khgopay_test` (`TEST_DATABASE_URL` over
 ## Conventions
 - Expo SDK 58: APIs change every release. Check `node_modules/<pkg>/build/*.d.ts` or the versioned docs before using an Expo API; install Expo packages at the versions in `node_modules/expo/bundledNativeModules.json`.
 - `react`/`react-dom` are pinned to the same version across mobile and admin.
-- Design system "Atelier" (0.3.0): pearl/obsidian/lime/midnight. Lime only as a fill behind obsidian. Respect `useReducedMotion()`. Section titles use the `overline` variant (rendered uppercase).
+- Design system "Atelier" (0.3.0): pearl/obsidian/lime/midnight. Lime only as a fill behind obsidian. Respect `useReducedMotion()`. Section titles use the `overline` variant (rendered uppercase). Hero screens use the black canopy band (`Screen canopy`); style band content from `useTheme()` inside the band, not the page theme.
 - Receipts are rendered by the API (`modules/receipts.ts`); the app must not build receipt content from client values.
 - Mobile: all UI through `src/ui` primitives and `src/theme` tokens; every user-facing string goes in `src/i18n/en.ts` **and** `km.ts` + `zh.ts` (typecheck enforces parity). Give interactive elements a `testID`.
 - API: validate every input with zod via `parse()`; every state change through `PaymentEngine.transition`; audit sensitive actions with `audit()`.

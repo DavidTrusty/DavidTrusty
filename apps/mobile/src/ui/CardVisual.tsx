@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { palette, radius, space } from '@/theme';
+import { palette, radius, space, useTheme } from '@/theme';
 import { Text } from './Text';
 
 export interface CardLike {
@@ -34,7 +34,9 @@ const FACES = {
 
 /** Digital card: flat obsidian or midnight face, one fine lime ring, chip, masked number. */
 export function CardVisual({ card, width = 340, labels, simulated }: { card: CardLike; width?: number; labels: { debit: string; credit: string; expires: string; default: string; test: string }; simulated?: boolean }) {
-  const face = FACES[card.network];
+  const theme = useTheme();
+  // On the black canopy band the obsidian face would disappear: lift it to graphite.
+  const face = theme.canopy && card.network === 'visa' ? { ...FACES.visa, bg: palette.graphiteCard } : FACES[card.network];
   const h = Math.round(width * 0.6);
   const small = width < 280;
   return (

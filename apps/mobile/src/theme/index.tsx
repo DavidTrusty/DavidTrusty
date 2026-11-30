@@ -40,4 +40,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 export const useTheme = () => useContext(ThemeContext);
+/** Renders children with a different theme (used for the dark canopy band on light screens). */
+export function ThemeScope({ theme, children }: { theme: Theme; children: ReactNode }) {
+  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+}
 export * from './tokens';

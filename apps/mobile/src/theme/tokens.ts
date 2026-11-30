@@ -9,6 +9,9 @@
 export const palette = {
   obsidian: '#101319',
   obsidian2: '#0B0E14',
+  /** Canopy band behind the top of the hero screens (background option 5). */
+  ink: '#0E1117',
+  graphiteCard: '#232A38',
   graphite: '#1C2230',
   midnight: '#253C64',
   midnightSoft: '#EAF0FB',
@@ -42,6 +45,8 @@ export const palette = {
 
 export interface Theme {
   dark: boolean;
+  /** True inside the black canopy band at the top of hero screens. */
+  canopy?: boolean;
   color: {
     bg: string;
     surface: string;
@@ -185,3 +190,35 @@ export const MAX_CONTENT_WIDTH = 560;
 export const elevation = (dark: boolean) =>
   dark ? {} : { shadowColor: '#101319', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 };
 export const motion = { fast: 140, base: 220, slow: 380 } as const;
+
+/**
+ * "Obsidian with lime horizon" (background option 5): hero screens open with a near-black band that
+ * runs behind the status bar, finished with a thin lime edge and a soft lime glow. Everything inside
+ * the band uses this dark sub-theme; everything below stays on the normal page colour. In dark mode
+ * the band is one step lighter than the page so it still reads as a separate layer.
+ */
+export const canopyBand = (dark: boolean) => (dark ? '#161B26' : palette.ink);
+const canopyThemes = new Map<boolean, Theme>();
+export function canopyTheme(dark: boolean): Theme {
+  let t = canopyThemes.get(dark);
+  if (!t) {
+    t = {
+      dark: true,
+      canopy: true,
+      color: {
+        ...darkTheme.color,
+        bg: canopyBand(dark),
+        surface: palette.graphiteCard,
+        elevated: palette.graphiteCard,
+        surfaceAlt: '#2A3242',
+        border: '#323A4B',
+        // Avatars and recipient initials become lime discs with obsidian letters on the band.
+        brand: palette.lime,
+        onBrand: palette.obsidian,
+        skeleton: '#262D3B',
+      },
+    };
+    canopyThemes.set(dark, t);
+  }
+  return t;
+}

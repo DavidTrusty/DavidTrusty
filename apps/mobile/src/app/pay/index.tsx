@@ -243,20 +243,23 @@ export default function Pay() {
         )}
         {bio && !uncertain ? <Button label={t('pay.usePasscode')} variant="ghost" size="md" disabled={!ready} onPress={() => { setCode(''); setPassError(null); pendingDuplicate.current = false; setPassOpen(true); }} /> : null}
       </View>
-    }>
-      <Header title={t('pay.title')} onBack={() => router.back()} />
-      <View style={{ gap: space.lg }}>
-        <RecipientCard />
-
-        <View style={{ alignItems: 'center', paddingTop: space.sm }}>
-          <Text variant="caption" weight="semibold" color="textMuted">{t('pay.merchantGets')} · {d.currency}</Text>
-          <Text variant="hero" tabular testID="pay-amount-display" color={amountMinor > 0 ? 'text' : 'textFaint'} adjustsFontSizeToFit numberOfLines={1}>
-            {fixed ? formatMoney(amountMinor, d.currency) : `${CURRENCIES[d.currency].symbol}${groupTyped(text)}`}
-          </Text>
-          {fixed ? <Text variant="caption" color="textFaint">{t('pay.amountFixed')}</Text> : null}
-          {quoteError ? <Text variant="caption" color="danger" align="center" testID="pay-quote-error" style={{ marginTop: space.xs }}>{quoteError}</Text> : null}
+    } canopyOverlap={fixed && !uncertain && !error && !notice ? 30 : 0} canopy={
+      <>
+        <Header title={t('pay.title')} onBack={() => router.back()} />
+        <View style={{ gap: space.lg }}>
+          <RecipientCard />
+          <View style={{ alignItems: 'center' }}>
+            <Text variant="caption" weight="semibold" color="textMuted">{t('pay.merchantGets')} · {d.currency}</Text>
+            <Text variant="hero" tabular testID="pay-amount-display" color={amountMinor > 0 ? 'text' : 'textFaint'} adjustsFontSizeToFit numberOfLines={1}>
+              {fixed ? formatMoney(amountMinor, d.currency) : `${CURRENCIES[d.currency].symbol}${groupTyped(text)}`}
+            </Text>
+            {fixed ? <Text variant="caption" color="textMuted">{t('pay.amountFixed')}</Text> : null}
+            {quoteError ? <Text variant="caption" color="danger" align="center" testID="pay-quote-error" style={{ marginTop: space.xs }}>{quoteError}</Text> : null}
+          </View>
         </View>
-
+      </>
+    }>
+      <View style={{ gap: space.lg }}>
         {!fixed ? <AmountPad value={text} onChange={setText} decimals={CURRENCIES[d.currency].decimals} compact /> : null}
 
         {uncertain ? <Notice tone="warning" title={t('pay.uncertainTitle')} body={t('pay.uncertainBody')} /> : null}
