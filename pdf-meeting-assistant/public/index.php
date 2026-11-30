@@ -17,6 +17,7 @@ $v = rawurlencode(APP_VERSION);
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ឯកសារ AI">
+<meta name="application-name" content="ឯកសារ AI">
 <meta name="format-detection" content="telephone=no">
 <meta name="color-scheme" content="light dark">
 <title>ជំនួយការឯកសារ AI</title>
@@ -25,6 +26,10 @@ $v = rawurlencode(APP_VERSION);
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <?php foreach ([[1320, 2868, 3], [1290, 2796, 3], [1206, 2622, 3], [1179, 2556, 3], [1284, 2778, 3], [1170, 2532, 3], [1125, 2436, 3], [1242, 2688, 3], [828, 1792, 2], [750, 1334, 2]] as [$sw, $sh, $dpr]): ?>
 <link rel="apple-touch-startup-image" href="assets/icons/splash-<?= $sw ?>x<?= $sh ?>.png" media="(device-width: <?= $sw / $dpr ?>px) and (device-height: <?= $sh / $dpr ?>px) and (-webkit-device-pixel-ratio: <?= $dpr ?>) and (orientation: portrait)">
+<?php endforeach; ?>
+<?php /* iPad splash screens (portrait + landscape) */ foreach ([[1488, 2266], [1620, 2160], [1640, 2360], [1668, 2388], [2048, 2732]] as [$sw, $sh]): ?>
+<link rel="apple-touch-startup-image" href="assets/icons/splash-<?= $sw ?>x<?= $sh ?>.png" media="(device-width: <?= $sw / 2 ?>px) and (device-height: <?= $sh / 2 ?>px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="assets/icons/splash-<?= $sh ?>x<?= $sw ?>.png" media="(device-width: <?= $sw / 2 ?>px) and (device-height: <?= $sh / 2 ?>px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <?php endforeach; ?>
 <link rel="stylesheet" href="assets/css/app.css?v=<?= $v ?>">
 <script type="module" src="assets/js/app.js?v=<?= $v ?>"></script>
@@ -54,6 +59,14 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
   <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="M9 15l-3 3v2h6l2-2M9 15l7.5-7.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L12 18M9 15l3 3"/></symbol>
   <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.2 3.8l4 4a1.8 1.8 0 0 1 0 2.5L11 19.5H6.5l-2.7-2.7a1.8 1.8 0 0 1 0-2.5L13.7 3.8a1.8 1.8 0 0 1 2.5 0zM9 9l6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H14v-6h-4v6H5.5A1.5 1.5 0 0 1 4 19.5z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/></symbol>
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9h8M8 12h8M8 15h5"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-torch" viewBox="0 0 24 24"><path d="M8 3h8l-1 5H9zM9 8l1 13h4l1-13"/><path d="M12 12v3"/></symbol>
@@ -173,6 +186,7 @@ $v = rawurlencode(APP_VERSION);
 
 <div id="app" class="app" hidden>
   <header class="toolbar" role="toolbar" aria-label="Main toolbar">
+    <button class="tb tb-home" id="btn-new" type="button" title="ឯកសាររបស់ខ្ញុំ" aria-label="ឯកសាររបស់ខ្ញុំ"><svg><use href="#i-home"/></svg><span data-i18n="myDocs">ឯកសាររបស់ខ្ញុំ</span></button>
     <button class="tb" id="btn-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
     <button class="tb tb-scan" id="btn-scan" type="button" title="ស្កេនឯកសារ" aria-label="ស្កេនឯកសារ"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
     <button class="tb tb-search" id="btn-search" type="button" aria-expanded="false" aria-controls="nav"><svg><use href="#i-search"/></svg><span data-i18n="searchShort">ស្វែងរក…</span></button>
@@ -193,8 +207,8 @@ $v = rawurlencode(APP_VERSION);
         <button class="pop-text" id="zoom-fitp" type="button" data-i18n="fitPage">ពេញទំព័រ</button>
       </div>
     </div>
-    <button class="tb" id="btn-new" type="button" title="ឯកសារថ្មី" aria-label="ឯកសារថ្មី"><svg><use href="#i-new"/></svg><span data-i18n="newDoc">ឯកសារថ្មី</span></button>
     <div class="tb-spacer"></div>
+    <button class="save-chip" id="save-chip" type="button" hidden aria-live="polite"><svg><use href="#i-check"/></svg><span id="save-text"></span></button>
     <button class="tb-page" id="btn-page" type="button" aria-label="Go to page"><span id="page-ind">– / –</span></button>
     <div class="index-bar" id="index-bar" hidden><span></span></div>
     <button class="tb tb-icon" id="btn-settings" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
@@ -216,16 +230,31 @@ $v = rawurlencode(APP_VERSION);
       </div>
       <div class="pages" id="pages"></div>
       <div class="empty" id="empty">
-        <div class="empty-card">
-          <svg class="empty-ico"><use href="#i-new"/></svg>
-          <h2 data-i18n="emptyTitle">បញ្ចូលឯកសារ ដើម្បីចាប់ផ្តើម</h2>
-          <p data-i18n="emptyHelp">បន្ទាប់មក ប្រើប៊ិចគូសរង្វង់ ឬគូសបន្ទាត់លើអត្ថបទ ដើម្បីទទួលបានសេចក្តីសង្ខេប និងអត្ថន័យ។</p>
-          <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
-          <button class="btn-secondary btn-lg empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
+        <div class="empty-card home">
+          <h2 class="home-title"><svg><use href="#i-home"/></svg><span data-i18n="myDocs">ឯកសាររបស់ខ្ញុំ</span></h2>
+          <div class="home-actions">
+            <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+            <button class="btn-secondary btn-lg empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
+          </div>
+          <div class="home-warn" id="lib-warn" hidden></div>
+          <div class="lib-consent" id="lib-consent" hidden>
+            <p data-i18n="libConsentText">រក្សាទុកឯកសារ ការគូស ចម្លើយ AI និងកំណត់ត្រា ក្នុងឧបករណ៍នេះ ដើម្បីបើកវិញពេលក្រោយ។ ទិន្នន័យត្រូវបានអ៊ិនគ្រីប និងការពារដោយពាក្យសម្ងាត់ ហើយមិនផ្ញើទៅណាទេ។</p>
+            <button class="btn-primary" id="lib-enable" type="button" data-i18n="libEnable">បើកការរក្សាទុកក្នុងឧបករណ៍នេះ</button>
+          </div>
+          <div class="lib" id="lib" hidden>
+            <div class="lib-tools">
+              <input type="search" id="lib-search" autocomplete="off" data-i18n-placeholder="libSearch" placeholder="ស្វែងរកតាមឈ្មោះឯកសារ…">
+              <div class="lib-chips" id="lib-chips"></div>
+            </div>
+            <ul class="lib-list" id="lib-list"></ul>
+            <p class="lib-empty muted" id="lib-empty" hidden data-i18n="libEmpty">មិនទាន់មានឯកសារដែលបានរក្សាទុកទេ។ បញ្ចូល ឬស្កេនឯកសារ ដើម្បីចាប់ផ្តើម។</p>
+            <p class="lib-foot muted" id="lib-foot"></p>
+          </div>
+          <p class="empty-help muted" id="empty-help" data-i18n="emptyHelp">បន្ទាប់មក ប្រើប៊ិចគូសរង្វង់ ឬគូសបន្ទាត់លើអត្ថបទ ដើម្បីទទួលបានសេចក្តីសង្ខេប និងអត្ថន័យ។</p>
           <p class="empty-formats" data-i18n="formats">PDF · Word (.docx, .doc) · ODT · RTF · TXT · រូបថត (JPG, PNG, HEIC, WebP)</p>
           <button class="link-btn" id="btn-gdocs" type="button" data-i18n="googleDocs">បើកពី Google Docs / Drive</button>
           <p class="empty-note" id="empty-finger-hint" hidden data-i18n="fingerHint">គូសដោយម្រាមដៃមួយ · អូស ឬពង្រីកដោយម្រាមដៃពីរ</p>
-          <p class="empty-note ios-note" id="ios-install" hidden data-i18n="installIos">ដំឡើងលើ iPhone៖ ចុចប៊ូតុង ចែករំលែក (Share) រួចជ្រើស «Add to Home Screen»។</p>
+          <p class="empty-note ios-note" id="ios-install" hidden data-i18n="installIos">ដំឡើងលើ iPhone / iPad៖ ចុចប៊ូតុង ចែករំលែក (Share) រួចជ្រើស «Add to Home Screen»។</p>
         </div>
       </div>
       <button class="back-pill" id="back-pill" type="button" hidden><svg><use href="#i-back"/></svg><span></span></button>
@@ -323,14 +352,34 @@ $v = rawurlencode(APP_VERSION);
       <div class="seg seg-wrap" id="set-finger"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="finger" data-i18n="inputFinger">គូសដោយម្រាមដៃ</button><button type="button" data-v="stylus" data-i18n="inputStylus">ប៊ិចតែប៉ុណ្ណោះ</button></div></div>
     <div class="set-row set-zoom"><span data-i18n="zoom">ពង្រីក</span>
       <div class="seg" id="set-zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fitw" data-i18n="fitWidth">ពេញទទឹង</button><button type="button" data-z="in" aria-label="Zoom in">+</button></div></div>
+    <div class="set-group" id="set-library">
+      <h3 data-i18n="libSettings">ឯកសារដែលបានរក្សាទុក</h3>
+      <p class="muted" id="lib-status"></p>
+      <div class="set-btns">
+        <button class="btn-secondary" id="btn-backup" type="button" data-i18n="backupMake">បម្រុងទុក (Backup)</button>
+        <button class="btn-secondary" id="btn-restore" type="button" data-i18n="backupRestore">ស្តារពីឯកសារបម្រុង</button>
+        <button class="btn-secondary" id="btn-lib-disable" type="button" data-i18n="libDisable">លុបទិន្នន័យដែលបានរក្សាទុកទាំងអស់</button>
+      </div>
+    </div>
+    <div class="set-group">
+      <h3 data-i18n="aiSettings">AI (Claude)</h3>
+      <p class="muted" id="ai-status" data-i18n="aiNeedsNet">ចម្លើយ AI ត្រូវការអ៊ីនធឺណិត។ ការអាន ការស្កេន កំណត់ត្រា និងឯកសារដែលបានរក្សាទុក ដំណើរការដោយគ្មានអ៊ីនធឺណិត។</p>
+      <div class="set-btns"><button class="btn-secondary" id="btn-ai-test" type="button" data-i18n="aiTest">សាកល្បងការភ្ជាប់ AI</button></div>
+    </div>
     <div class="set-note" id="usage-note"></div>
+    <div class="set-group">
+      <div class="set-btns">
+        <button class="btn-secondary" id="btn-change-pw" type="button" data-i18n="changePw">ប្តូរពាក្យសម្ងាត់</button>
+        <button class="btn-secondary" id="btn-install-help" type="button" data-i18n="installHelp">របៀបដំឡើងលើអេក្រង់ដើម</button>
+      </div>
+    </div>
     <div class="set-privacy">
       <h3 data-i18n="privacyTitle">ឯកជនភាព</h3>
       <p data-i18n="privacyText">ឯកសារ PDF ត្រូវបានបើក និងដំណើរការលើថេប្លេតនេះផ្ទាល់។ មានតែអត្ថបទដែលអ្នកគូសចំណាំ រូបភាពតំបន់នោះ និងបរិបទតិចតួចប៉ុណ្ណោះ ដែលត្រូវបានផ្ញើទៅ Anthropic (Claude API) សម្រាប់ដំណើរការខាងក្រៅ។ សូមប្រើតែឯកសារដែលមានការអនុញ្ញាតសម្រាប់ដំណើរការ AI ខាងក្រៅប៉ុណ្ណោះ។</p>
     </div>
     <div class="sheet-actions">
       <button class="btn-secondary" id="btn-lock-now" type="button"><svg><use href="#i-lock"/></svg><span data-i18n="lockNow">ចាក់សោឥឡូវ</span></button>
-      <button class="btn-danger" id="btn-logout" type="button" data-i18n="logout">ចាកចេញ និងលុបទិន្នន័យ</button>
+      <button class="btn-danger" id="btn-logout" type="button" data-i18n="logout">ចាកចេញ</button>
     </div>
     <p class="version muted">v<?= htmlspecialchars(APP_VERSION) ?></p>
   </div>
@@ -351,6 +400,16 @@ $v = rawurlencode(APP_VERSION);
 </div>
 <input type="file" id="image-add" accept="image/*,.heic,.heif" multiple hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<input type="file" id="restore-input" accept=".masbackup,application/octet-stream" hidden>
+<!-- Action sheet (document menu) -->
+<div class="sheet-backdrop" id="actions" hidden>
+  <div class="dialog action-sheet" role="dialog" aria-modal="true" aria-labelledby="actions-title">
+    <h2 id="actions-title"></h2>
+    <div class="action-list" id="actions-list"></div>
+    <div class="dialog-actions"><button class="btn-secondary" id="actions-cancel" type="button" data-i18n="cancel">បោះបង់</button></div>
+  </div>
+</div>
 
 <!-- Generic dialog -->
 <div class="sheet-backdrop" id="dialog" hidden>

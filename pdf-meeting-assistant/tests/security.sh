@@ -100,6 +100,29 @@ R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json
 echo "$R" | grep -q bad_field && ok "over-long search query rejected" || ko "query length" "$R"
 R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d "{\"page\":1,\"image\":\"$(base64 -w0 public/assets/icons/icon-192.png)\"}" $B/api/transcribe.php)
 echo "$R" | grep -q bad_image_type && ok "transcribe accepts only JPEG page images" || ko "transcribe type" "$R"
+
+# --- v1.5: password verification / change, AI self-test
+JX=$S/jx; CX=$(curl -s -c $JX -b $JX $B/api/session.php | j csrf)
+R=$(curl -s -o /dev/null -w '%{http_code}' -c $JX -b $JX -H "X-CSRF-Token: $CX" -H 'Content-Type: application/json' -d '{"password":"Strong-Pass-2026"}' $B/api/verify-password.php)
+[ "$R" = "401" ] && ok "verify-password requires a signed-in session" || ko "verify unauth" "$R"
+R=$(curl -s -o /dev/null -w '%{http_code}' -c $JX -b $JX -H "X-CSRF-Token: $CX" -H 'Content-Type: application/json' -d '{"current":"Strong-Pass-2026","new":"Hacked-Pass-2026"}' $B/api/change-password.php)
+[ "$R" = "401" ] && ok "change-password requires a signed-in session" || ko "change unauth" "$R"
+R=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H 'Content-Type: application/json' -d '{}' $B/api/selftest.php)
+[ "$R" = "403" ] && ok "selftest requires the CSRF token" || ko "selftest csrf" "$R"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"current":"not-the-password","new":"Another-Pass-2027"}' $B/api/change-password.php)
+echo "$R" | grep -q '"invalid"' && ok "change-password refuses a wrong current password" || ko "change wrong current" "$R"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"current":"Strong-Pass-2026","new":"short"}' $B/api/change-password.php)
+echo "$R" | grep -q password_too_short && ok "change-password enforces the minimum length" || ko "change short" "$R"
+JO=$S/jo; CO=$(login $B $JO Strong-Pass-2026)     # a second signed-in device
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"current":"Strong-Pass-2026","new":"Another-Pass-2027"}' $B/api/change-password.php)
+echo "$R" | grep -q '"ok":true' && ok "change-password accepts the correct current password" || ko "change ok" "$R"
+grep -q 'Another-Pass-2027' -r $S/$(echo $B | sed 's/.*://') 2>/dev/null && ko "new password stored in clear text" "found" || ok "new password stored only as a hash"
+R=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{}' $B/api/ping.php)
+[ "$R" = "200" ] && ok "the session that changed the password stays signed in" || ko "session kept" "$R"
+R=$(curl -s -o /dev/null -w '%{http_code}' -c $JO -b $JO -H "X-CSRF-Token: $CO" -H 'Content-Type: application/json' -d '{}' $B/api/ping.php)
+[ "$R" = "401" ] && ok "other sessions are signed out after a password change" || ko "other session" "$R"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"current":"Another-Pass-2027","new":"Strong-Pass-2026"}' $B/api/change-password.php)
+echo "$R" | grep -q '"ok":true' || ko "change back" "$R"
 R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"query":"x","candidates":[{"id":1,"label":"a","text":"b"},{"id":1,"label":"a","text":"b"}]}' $B/api/search-rank.php)
 echo "$R" | grep -q bad_field && ok "search-rank rejects duplicate ids" || ko "rank ids" "$R"
 start 8180 ok ",\"daily_budget_usd\":0.05"

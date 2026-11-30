@@ -6,7 +6,7 @@ const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.4.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.5.html');
 const URL_ = 'file://' + FILE;
 const DOCS = path.join(__dirname, '..', 'tests', 'fixtures', 'docs');
 const SHOTS = path.join(__dirname, 'screenshots');
@@ -53,8 +53,8 @@ const ellipse = (cx, cy, rx, ry) => Array.from({ length: 49 }, (_, i) => { const
     await page.click('.preview-card button');
     await page.waitForSelector('#app:not([hidden])');
 
-    await step(`[${r.tag}] Preview notice names v1.4.0 and says AI is simulated`, async () => {
-      assert(/v1\.4\.0/.test(notice) && /simulated/i.test(notice), notice.slice(0, 100));
+    await step(`[${r.tag}] Preview notice names v1.5.0 and says AI is simulated`, async () => {
+      assert(/v1\.5\.0/.test(notice) && /simulated/i.test(notice), notice.slice(0, 100));
       return 'ok';
     });
     await step(`[${r.tag}] Word .docx opens; one-finger circle gives a SIMULATED answer`, async () => {

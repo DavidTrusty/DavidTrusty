@@ -23,6 +23,7 @@ export class Nav {
     this.mode = 'local';
     this.tab = 'results';
     this.history = [];
+    this.bookmarks = [];       // [{page, label, at}]
     this.backStack = [];
     this.lastResults = null;
     this.consent = { search: false };
@@ -107,6 +108,7 @@ export class Nav {
     this.busy = null;
     this.indexer.reset();
     this.history = [];
+    this.bookmarks = [];
     this.backStack = [];
     this.lastResults = null;
     this.consent = { search: false };
@@ -333,11 +335,42 @@ export class Nav {
   isNarrow() { return window.innerWidth < 900; }
 
   // ------------------------------------------------------------ table of contents
+  // ------------------------------------------------------------ bookmarks (v1.5)
+  _bookmarksHtml() {
+    const cur = this.viewer.currentPage;
+    const has = this.bookmarks.some((b) => b.page === cur);
+    const rows = this.bookmarks.slice().sort((a, b) => a.page - b.page).map((b) => `<div class="bm-row"><button type="button" class="toc-row bm" data-bm="${b.page}"><span class="toc-label"><b>🔖 ${esc(t('page'))} ${num(b.page + 1)}</b> ${esc(b.label || '')}</span></button><button type="button" class="bm-del" data-bmdel="${b.page}" aria-label="${esc(t('remove'))}">✕</button></div>`).join('');
+    return `<div class="bm-box"><button type="button" class="bm-add" id="btn-bookmark" ${this.viewer.pageCount ? '' : 'disabled'}>🔖 ${esc(t(has ? 'bookmarkRemove' : 'bookmarkAdd', { p: num(cur + 1) }))}</button>${rows}</div>`;
+  }
+  toggleBookmark(page = this.viewer.currentPage) {
+    const i = this.bookmarks.findIndex((b) => b.page === page);
+    if (i >= 0) this.bookmarks.splice(i, 1);
+    else {
+      // label: the nearest outline entry at or before this page
+      const e = this.indexer.toc().filter((x) => x.page <= page).pop();
+      this.bookmarks.push({ page, label: e ? `${e.label || ''} ${e.title || ''}`.trim().slice(0, 60) : '', at: Date.now() });
+    }
+    if (this.changed) this.changed();
+    if (this.tab === 'toc') this.renderToc();
+  }
+
+  /** History in a form that can be saved with the document (search results themselves are not kept). */
+  serializeHistory() {
+    return this.history.slice(-60).map((h) => (h.kind === 'search'
+      ? { kind: 'search', query: h.query, mode: h.mode, count: h.count, time: h.time }
+      : { kind: 'passage', page: h.page, label: h.label, snippet: h.snippet, paraId: h.paraId, selId: h.selId, source: h.source, time: h.time }));
+  }
+  loadState({ history, bookmarks, consent } = {}) {
+    this.history = Array.isArray(history) ? history.filter((h) => h && h.kind) : [];
+    this.bookmarks = Array.isArray(bookmarks) ? bookmarks.filter((b) => b && Number.isInteger(b.page)) : [];
+    if (consent && typeof consent === 'object') this.consent = { search: !!consent.search };
+  }
+
   renderToc() {
     const box = $('nav-toc');
     const toc = this.indexer.toc();
     if (!toc.length) {
-      box.innerHTML = `<p class="nav-msg">${esc(this.indexer.complete ? t('tocEmpty') : t('tocBuilding'))}</p>`;
+      box.innerHTML = this._bookmarksHtml() + `<p class="nav-msg">${esc(this.indexer.complete ? t('tocEmpty') : t('tocBuilding'))}</p>`;
       return;
     }
     // Group by top-level entries (book / chapter); others nest under the last group.
@@ -350,7 +383,7 @@ export class Nav {
     const row = (e, i, extra = '') => `<button type="button" class="toc-row lv${e.level}${extra}" data-t="${i}">
       <span class="toc-label">${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.title || '')}</span><span class="toc-page">${num(e.page + 1)}</span></button>`;
     const autoOpen = toc.length <= 60;
-    box.innerHTML = `<p class="nav-note">${esc(t('tocNote'))}${this.indexer.complete ? '' : ' ' + esc(t('partialIndex', { d: num(this.indexer.done), p: num(this.indexer.total) }))}</p>` + groups.map((g, gi) => {
+    box.innerHTML = this._bookmarksHtml() + `<p class="nav-note">${esc(t('tocNote'))}${this.indexer.complete ? '' : ' ' + esc(t('partialIndex', { d: num(this.indexer.done), p: num(this.indexer.total) }))}</p>` + groups.map((g, gi) => {
       const open = autoOpen || this.expanded.has(gi);
       const head = g.head ? `<div class="toc-group">${g.items.length ? `<button type="button" class="toc-tw" data-g="${gi}" aria-expanded="${open}">›</button>` : '<span class="toc-tw-sp"></span>'}${row(g.head, g.i)}</div>` : '';
       const kids = (open || !g.head) ? `<div class="toc-kids">${g.items.map(({ e, i }) => row(e, i)).join('')}</div>` : '';
@@ -359,6 +392,11 @@ export class Nav {
   }
 
   _onTocClick(e) {
+    if (e.target.closest('#btn-bookmark')) { this.toggleBookmark(); return; }
+    const del = e.target.closest('[data-bmdel]');
+    if (del) { this.toggleBookmark(+del.dataset.bmdel); return; }
+    const bm = e.target.closest('[data-bm]');
+    if (bm) { this.pushBack(); this.viewer.goToPage(+bm.dataset.bm); if (this.isNarrow()) this.close(); return; }
     const tw = e.target.closest('[data-g]');
     if (tw) { const g = +tw.dataset.g; this.expanded.has(g) ? this.expanded.delete(g) : this.expanded.add(g); this.renderToc(); return; }
     const b = e.target.closest('[data-t]');
@@ -382,6 +420,7 @@ export class Nav {
     else if (last && h.kind === 'passage' && last.kind === 'passage' && last.paraId === h.paraId && last.selId === h.selId) { last.time = h.time; }
     else this.history.push(h);
     if (this.history.length > 100) this.history.shift();
+    if (this.changed) this.changed();
     if (this.tab === 'history' && this.isOpen) this.renderHistory();
   }
 
@@ -409,6 +448,15 @@ export class Nav {
     if (!b) return;
     const h = this.history[+b.dataset.h];
     if (!h) return;
+    if (h.kind === 'search' && !h.snapshot) {
+      // Restored from the library: results are not stored. Local searches run again
+      // (free, on the device); AI searches wait for the user to press Search.
+      this.setMode(h.mode === 'ai' ? 'ai' : 'local');
+      $('search-input').value = h.query;
+      this.setTab('results');
+      if (h.mode !== 'ai') this.runSearch(h.query, { quiet: true });
+      return;
+    }
     if (h.kind === 'search') {
       // Show the saved results again (no new AI call).
       this.lastResults = h.snapshot;
@@ -421,6 +469,7 @@ export class Nav {
     if (h.selId) { if (this.isNarrow()) this.close(); this.pushBack(); this.showSelection(h.selId); return; }
     const p = this.indexer.idx.paras.get(h.paraId);
     if (p) this.goToPara(p, h.matches || []);
+    else if (Number.isInteger(h.page)) { this.pushBack(); this.viewer.goToPage(h.page); if (this.isNarrow()) this.close(); }
   }
 
   // ------------------------------------------------------------ AI: document overview
@@ -450,7 +499,7 @@ export class Nav {
     card.part = 'detail';
     const req = this.askStream(payload, {
       onDelta: (s) => this.panel.appendText(card, 'brief', s),
-      onDone: (m) => { this.unregisterRequest(id); this.panel.finish(card, 'detail', m); },
+      onDone: (m) => { this.unregisterRequest(id); this.panel.finish(card, 'detail', m); if (this.changed) this.changed(); },
       onError: (err) => { this.unregisterRequest(id); this.panel.fail(card, 'detail', err.code); },
     }, 'api/overview.php');
     this.registerRequest(id, req);
@@ -497,6 +546,7 @@ export class Nav {
       }
     }
     this.busy = null;
+    if (ok && this.changed) this.changed();
     this.updateStatus();
     const msg = t('transcribeDone', { n: num(ok), p: num(pages.length) }) + (failed ? ' ' + errText(failed) : '');
     this._resultsMessage(msg);

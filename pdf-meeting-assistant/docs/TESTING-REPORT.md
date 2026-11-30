@@ -1,3 +1,84 @@
+# Testing report — v1.5.0 (meeting readiness)
+
+## Read this first: what was and was not tested
+Everything below ran in a cloud container with **emulated browsers** (Playwright Chromium with Android tablet/phone profiles, Playwright WebKit with iPad/iPhone profiles), a **simulated camera**, synthetic touch/pen events and a **mock Claude API**.
+
+**Not tested, because it was not available — please do not assume it works until the checklist is done:**
+- **The live Claude API.** No API key could be given to this environment securely (its secure key form refuses Anthropic keys). Real Khmer summary quality, real response times, real token usage and cost, real streaming and real API errors are **unverified**. The app now has ⚙ → *សាកល្បងការភ្ជាប់ AI* and `tools/verify-live.sh` so this takes one minute on the real server.
+- **GoDaddy production hosting.** Nothing was deployed. HTTPS, PHP version, outgoing connections, file permissions and streaming behaviour on your plan are unverified (`tools/verify-live.sh` checks them).
+- **Physical devices.** No real Samsung tablet/phone, S Pen, iPad, iPhone, camera, on-screen Khmer keyboard, Samsung Internet browser or installed home-screen app. In particular: real storage persistence and eviction behaviour of each browser, the PWA install prompt and splash screens, and iOS background behaviour are unverified. → [DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)
+- **A real multi-hour meeting.** The endurance test compresses the *amount* of activity of ~4 hours into ~5 minutes; it does not test battery, heat, OS memory pressure or a real idle screen.
+
+## v1.5.0 summary (30 Nov 2026)
+v1.4.0 was backed up first (git tag `v1.4.0`, `dist/archive/pdf-meeting-assistant-v1.4.0.zip`, `dist/archive/meeting-assistant-preview-v1.4.html`). All suites below ran on the final code; 0 JavaScript page errors in every run. (The last change — a toolbar fix for the smallest phones in landscape, found by the iPhone SE suite at 12/13 — was followed by a re-run of that suite, 13/13, and of the preview suites.)
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| **New** encrypted vault (`tests/e2e-vault.cjs`) | Chromium (Galaxy Tab) / WebKit (iPad Pro 11) | **11/11** / **11/11** |
+| **New** 20-step meeting simulation + data-safety cases (`tests/e2e-meeting.cjs`) | Chromium · Galaxy Tab S4, simulated camera, mock AI | **24/24** |
+| **New** library on the iPad/iPhone engine (`tests/e2e-library-ipad.cjs`) | WebKit · iPad Pro 11 portrait + landscape, iPhone 15 | **12/12** |
+| **New** endurance run (`tests/e2e-longrun.cjs`, 240 cycles) | Chromium · Galaxy Tab S4 | **PASS** |
+| **New** preview library checks | WebKit iPhone 15 + Chromium Pixel 7 | **8/8** |
+| **New** `tools/verify-live.sh` against the local test server (mock AI) | curl | 40 checks OK; the 3 expected http-only failures |
+| Security (10 new checks: password verify/change, self-test) · API smoke | PHP | **38/38** · all pass |
+| Unit tests (gestures, index, annotations, scan processing) | Node | **42/42** |
+| Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | **24/24** · **13/13** each |
+| Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | **15/15** / **15/15** |
+| Regression v1.3: Android input, Note Pen, notes, layouts, all document types | Chromium (4 Android profiles) / WebKit | **52/52** / **28/28** |
+| Regression v1.4: scanner (simulated camera) | Chromium / WebKit | **25/25** / **2/2** |
+| Regression: earlier preview suites on the v1.5 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22 · 10/10** |
+| Interface audit: 15 screens × 7 device profiles, automatic overflow / clipping / touch-size check + visual review | Chromium | no findings left |
+
+### The meeting simulation (all 20 requested steps)
+Open the installed app with its service worker → sign in → permission for the library → upload the 101-page Khmer PDF (opened and stored in ≈0.5 s, 10.4 MB) → local search "មាត្រា ៧៨០" → jump to page 88 → circle + underline → two answers → handwriting → Khmer notes + AI answer inserted + bookmark → scan a 2-page paper document with the simulated camera → saved as a second document → switch between both through the home screen (no dialogs; each restored exactly: page, answers, strokes, bookmark) → internet off: handwriting and notes still save, the AI question waits, internet on: answer arrives → lock: key removed from the device cache, wrong password refused, right password restores the identical state → close and relaunch: both documents listed, "continue at page 88", 3 answers, 3 strokes, notes intact; "explain more" on a restored answer makes exactly one new request → export notes (Word + TXT).
+
+### Data-loss prevention — what was provoked on purpose
+| Situation | Result |
+|---|---|
+| Storage full while saving (simulated quota error) | Indicator turns red "រក្សាទុកមិនបាន", reason shown in Khmer, work stays on screen, automatic retry; green again only after a real successful save |
+| Save interrupted mid-transaction | No partial document, no stray data; document count unchanged |
+| App hidden / closed immediately after writing | Pending changes written on "hidden"; all strokes and the last words of the notes present after relaunch |
+| No internet at launch | App shell from the service worker; password opens the saved documents; reading/handwriting/notes work; bar says AI needs internet |
+| Offline unlock, then internet returns | AI requires a normal online sign-in (no faked session) |
+| Browser storage wiped (eviction) | Home screen states that the saved documents are gone and offers "restore from backup" |
+| Backup → delete everything → restore | Both documents, answers, strokes, bookmark and notes back; backup file contains no readable text or PDF bytes |
+| Tampered stored data | Decryption refuses it (authenticated encryption) |
+| Password changed in the app | Saved documents open with the new password, not the old one |
+| Password reset on the server | Sign-in asks once for the previous password (dialog in front of the sign-in screen), wrong one refused, then documents open |
+| Same file opened twice | Saved copy opens; no duplicate |
+| Screen locks in the middle of a scan | Camera off while locked; the scanned page is kept and the review returns after unlocking |
+
+### Endurance (240 cycles ≈ the activity of a 4-hour meeting)
+240 page jumps and handwriting strokes, 20 AI questions, 80 note entries, 12 document switches through the library, 4 lock/unlock cycles in 322 s. JS heap 5 → 14 MB (peaks 7–14 MB; no upward trend), canvases 123 → 125, DOM nodes 972 → 1246, storage 17 → 18 MB, saved state ≈ 95 KB per document, slowest save 163 ms. All 240 strokes, all answers and all 80 note entries were present at the end, on screen and in the encrypted store.
+
+### Bugs found and fixed in v1.5
+1. A finger starting **outside a page** (grey margin / below the last page) was ignored when finger drawing was on — pinch and scroll did nothing there. Now navigates.
+2. The "enter your previous password" dialog (after a password change elsewhere) opened **behind** the sign-in screen and could not be tapped. Now in front.
+3. Home-screen "continue at page" was one page too low. Fixed.
+4. Landscape tablet toolbar labels overlapped once the Home button and save indicator were added. Fixed (icon-only where needed).
+5. Document menu was cut off on 320 px phones. Dialogs now scroll.
+6. Long-lock clean-up could discard session notes typed without the library. Notes are no longer discarded by locking.
+7. On-screen-keyboard typing did not always count as activity for the auto-lock timer. Now counted (`input`, `touchstart`).
+8. Service worker did not precache the Word/HEIC libraries, so those document types could not open offline. Fixed; navigation no longer hangs on weak Wi-Fi (4 s fallback to the cached app).
+9. Preview notice did not fit phone landscape. Fixed.
+10. Toolbar overflowed on the smallest phones in landscape (568 px) with the new Home button and save indicator. Fixed.
+One test of v1.3 was rewritten because its feature changed on purpose (notes are saved encrypted instead of as plain text).
+
+### Known limitations of v1.5
+1. **One library per device and browser**; no sync between tablet and phone (by design — nothing is uploaded). Use backup/restore to move.
+2. **Forgotten password = saved documents on the device are unrecoverable.** The server only stores a password hash and never has the documents or their key.
+3. **Browser storage is not a vault with guarantees.** The app requests persistent storage, but the browser decides (the emulated browsers answered "not granted"; installed PWAs usually get it). iOS may clear storage of sites that are not installed to the home screen after weeks without use. Regular backups are the protection.
+4. **Encryption protects stored data, not an unlocked device.** While the app is unlocked (and for the auto-lock time after closing it without locking), someone holding the tablet can read the documents. Lock or sign out before handing the device over.
+5. **Large documents use memory twice while saving** (the file and its encrypted copy, briefly). 100–150 MB files on phones with little memory may fail to save — the app then says so; the document itself still opens.
+6. Search-result lists and password-protected-PDF passwords are not stored (searches re-run locally; the PDF password is asked again).
+7. In-app password change needs internet. Offline unlock needs one earlier online sign-in on that device.
+8. Meeting notes are one notebook for all documents (so they continue across documents during a meeting), not one per document.
+9. The idle lock (default 10 min) asks for the password during quiet listening; see INSTALL "For the meeting day".
+10. Preview: any text "signs in" (no server), so the library password is whatever was chosen when saving was switched on; AI is simulated; the live camera is blocked by the viewer.
+11. All v1.3 / v1.4 limitations remain (old .doc as text only, Word layout approximate, no on-device Khmer OCR, edge detection needs contrast, iPhone has no flashlight / still-photo API).
+
+---
+
 # Testing report — v1.4.0 (built-in document scanner)
 
 ## Read this first: simulated camera vs. physical devices

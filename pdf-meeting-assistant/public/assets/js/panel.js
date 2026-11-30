@@ -115,6 +115,22 @@ export class Panel {
     return card;
   }
 
+  /** Rebuild a finished card from saved text (no AI call). */
+  restore(card, brief, detail) {
+    card.brief = brief || '';
+    card.detail = detail || '';
+    card.state.hidden = true;
+    card.body.hidden = false;
+    card.body.innerHTML = renderMarkdown(card.brief);
+    if (card.detail) {
+      card.detailEl = document.createElement('div');
+      card.detailEl.className = 'card-detail';
+      card.detailEl.innerHTML = renderMarkdown(card.detail);
+      card.body.appendChild(card.detailEl);
+    }
+    this.finish(card, card.detail || card.sel.kind === 'overview' ? 'detail' : 'brief', null);
+  }
+
   focus(id) {
     for (const c of this.cards.values()) {
       const on = c.id === id;

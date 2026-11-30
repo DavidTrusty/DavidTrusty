@@ -104,7 +104,7 @@ final class AiCall
         if (!is_array($data)) {
             json_out(['error' => $stop === 'max_tokens' ? 'api_truncated' : 'api_bad_output'], 502);
         }
-        $data['_meta'] = ['usd' => round($usd, 5), 'ms' => (int) ((microtime(true) - $t0) * 1000), 'model' => (string) $msg->model];
+        $data['_meta'] = ['usd' => round($usd, 5), 'ms' => (int) ((microtime(true) - $t0) * 1000), 'model' => (string) $msg->model, 'in' => $in, 'out' => $out];
         return $data;
     }
 

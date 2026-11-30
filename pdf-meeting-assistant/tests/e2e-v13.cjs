@@ -406,20 +406,24 @@ async function setFinger(page, v) {
       assert(/សំខាន់/.test(xml) && /<w:b\/>/.test(xml) && /<w:numPr>/.test(xml) && /Khmer OS Siemreap/.test(styles), 'docx content/bold/lists/font');
       return `TXT ${txt.length} chars (${d1.suggestedFilename()}), DOCX ${d2.suggestedFilename()}`;
     });
-    await step('Save notes on this device only after explicit permission; forget removes them', async () => {
+    await step('Save notes on this device only after explicit permission (v1.5: encrypted library, never plain text)', async () => {
+      const plain = () => page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage))) + JSON.stringify(Object.fromEntries(Object.entries(sessionStorage))));
       await page.click('#notes button[data-cmd="save"]');
-      await page.click('#dialog-cancel');
-      let ls = await page.evaluate(() => localStorage.getItem('mas.notes.saved.v1'));
-      assert(ls === null, 'cancel = not saved');
+      await page.click('#dialog-cancel');                 // permission refused → nothing stored
+      assert(await page.evaluate(() => !window.__mas.library.exists), 'cancel = no library');
       await page.click('#notes button[data-cmd="save"]');
+      await page.waitForSelector('#dialog:not([hidden])');
+      if (await page.isVisible('#dialog-input')) await page.fill('#dialog-input', PW);   // asked when signed in from a remembered session
       await page.click('#dialog-ok');
-      ls = await page.evaluate(() => localStorage.getItem('mas.notes.saved.v1'));
-      assert(ls && /ចំណុចទី១/.test(ls), 'saved with permission');
-      await page.click('#notes-forget');
-      await page.click('#dialog-ok');
-      ls = await page.evaluate(() => localStorage.getItem('mas.notes.saved.v1'));
-      assert(ls === null, 'forgotten');
-      return 'consent dialog ✓, forget ✓';
+      await page.waitForFunction(() => window.__mas.library.active, null, { timeout: 15000 });
+      await page.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.notesDirty && !l.saving; }, null, { timeout: 15000 });
+      const stored = await page.evaluate(async () => (await window.__mas.library.vault.kvGet('notes')).html);
+      assert(/ចំណុចទី១/.test(stored), 'notes are in the encrypted library');
+      assert(!/ចំណុចទី១/.test(await plain()), 'no plain-text copy in local/session storage');
+      // remove everything stored on the device again (confirmation required)
+      await page.click('#btn-settings'); await page.click('#btn-lib-disable'); await page.click('#dialog-ok'); await page.click('#settings-close');
+      assert(await page.evaluate(() => !window.__mas.library.exists), 'removed');
+      return 'permission dialog ✓, encrypted ✓, no plain text ✓, delete-all ✓';
     });
     await step('Clear notes asks for confirmation', async () => {
       await page.click('#notes button[data-cmd="clear"]');

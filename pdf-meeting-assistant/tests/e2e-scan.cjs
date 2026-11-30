@@ -378,6 +378,24 @@ const cur = (page) => page.evaluate(() => { const c = window.__mas.scanner.cur; 
         await page.click('#sc-close');
         return 'ok';
       });
+      await step('[Galaxy S9+] Screen locks in the middle of a scan → the scanned page is kept and the review returns after unlocking (v1.5)', async () => {
+        await page.click('#btn-scan');
+        await capture(page);
+        await page.click('#sc-confirm');
+        await page.waitForSelector('#sc-cam:not([hidden])');
+        await waitVideo(page);
+        await page.evaluate(() => document.getElementById('btn-lock-now').click());
+        await page.waitForSelector('#lock:not([hidden])');
+        const live = await tracksLive(page);
+        await page.fill('#lock-password', PW); await page.click('#lock-submit');
+        await page.waitForSelector('#lock', { state: 'hidden' });
+        await page.waitForSelector('#sc-review:not([hidden])');
+        const n = await page.locator('.sc-item').count();
+        assert(live === 0 && n === 1, JSON.stringify({ live, n }));
+        await page.click('#sc-open');
+        await page.waitForFunction(() => window.__mas.state.doc && window.__mas.state.doc.scan && window.__mas.viewer.pages.length === 1, null, { timeout: 30000 });
+        return 'camera off while locked; 1 scanned page still there; opened';
+      });
       allErrors.push(...page.__errors);
       await ctx.close();
     }

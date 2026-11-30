@@ -35,8 +35,13 @@ final class Auth
         return (string) (Store::read(self::AUTH_FILE)['generation'] ?? '');
     }
 
-    /** @return array{ok:bool, error?:string, retry_after?:int} */
-    public static function login(string $password): array
+    /**
+     * Verify the password (with the same brute-force protection as a login).
+     * With $startSession = false nothing about the current session changes — used to
+     * confirm the password before protecting documents on the device or changing it.
+     * @return array{ok:bool, error?:string, retry_after?:int}
+     */
+    public static function login(string $password, bool $startSession = true): array
     {
         $cfg = app_config();
         $now = time();
@@ -97,6 +102,9 @@ final class Auth
             Store::write(self::AUTH_FILE, $a);
         }
         @unlink(Store::path($ipKey));
+        if (!$startSession) {
+            return ['ok' => true];
+        }
 
         session_regenerate_id(true);
         $_SESSION = [
@@ -107,6 +115,25 @@ final class Auth
             'csrf' => bin2hex(random_bytes(32)),
             'sid' => bin2hex(random_bytes(12)),
         ];
+        return ['ok' => true];
+    }
+
+    /**
+     * Change the password. Requires the current password (brute-force protected).
+     * Every other session is signed out; the current one stays signed in.
+     * @return array{ok:bool, error?:string, retry_after?:int}
+     */
+    public static function changePassword(string $current, string $new): array
+    {
+        if (mb_strlen($new) < 10 || strlen($new) > 1024) {   // same minimum as the setup page
+            return ['ok' => false, 'error' => 'password_too_short'];
+        }
+        $r = self::login($current, false);
+        if (!$r['ok']) {
+            return $r;
+        }
+        self::setPassword($new);
+        $_SESSION['gen'] = self::generation();
         return ['ok' => true];
     }
 

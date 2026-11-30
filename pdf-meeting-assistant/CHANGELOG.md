@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.5.0 — Meeting readiness: private library, no data loss, audit
+Backups of v1.4.0 are unchanged: git tag `v1.4.0`, `dist/archive/pdf-meeting-assistant-v1.4.0.zip`, `dist/archive/meeting-assistant-preview-v1.4.html`.
+
+**Private document library — ឯកសាររបស់ខ្ញុំ (new home screen)**
+- Documents (PDF, Word, photos) and scans are saved **on the device**, after one explicit permission tap, and reopen later without uploading again: original file, name, handwritten annotations, AI summaries/explanations, bookmarks, search/visit history, last page, zoom and reading position. AI readings of scanned pages (paid) are kept too.
+- Recently opened first; search by name; rename; folders; ★ important; created / modified dates; export (original file, or a PDF for scans); delete with confirmation; "continue at page N".
+- **Encryption:** AES-256-GCM in IndexedDB; random data key wrapped with a key derived from the app password (PBKDF2-SHA-256, 600,000 rounds). File names, text and notes are all encrypted; tampered data is detected. Nothing is uploaded; nothing new is stored on the server.
+- **Autosave** with a visible state: ⟳ កំពុងរក្សាទុក… / ✓ បានរក្សាទុក / ⚠ រក្សាទុកមិនបាន. "Saved" is shown only after the storage transaction has committed. A failed save (e.g. storage full) stays red, says why in Khmer, keeps the work on screen and retries automatically; tapping retries at once. Saves are atomic — an interrupted save never leaves a half-written document. Pending work is written immediately when the app goes to the background or closes.
+- **Backup / restore:** one encrypted `.masbackup` file; restore on the same or another device (re-encrypted for that device). If the browser has cleared its storage, the home screen says so and offers restore instead of silently showing an empty list.
+- Opening a file that is already in the library opens the saved copy (no duplicates). Opening another document never discards a saved one, and needs no confirmation.
+- **Meeting notes** are now stored in the encrypted library (previously: this session only, or unencrypted if "save on device" was chosen — such notes are migrated and the plain copy removed).
+- **Bookmarks** (🔖 in the outline tab).
+
+**Sign-in, locking, offline**
+- Locking (inactivity or manual) first writes everything, then drops the key from memory; unlocking restores the exact state. The long-lock clean-up no longer discards typed notes. A scan in progress survives a lock.
+- **Offline start:** the installed app opens without internet and the password unlocks the saved documents on the device (5 wrong tries → growing delay). AI stays off until a normal online sign-in — the server session is never faked.
+- **Password change in the app** (⚙), minimum 10 characters, current password required, other devices signed out; the saved documents are re-protected with the new password first and rolled back if the server refuses. New endpoints `api/change-password.php`, `api/verify-password.php`.
+- Signing out no longer deletes saved documents (it locks them); unsaved notes are never discarded without asking.
+
+**Live AI readiness**
+- ⚙ → **សាកល្បងការភ្ជាប់ AI** (`api/selftest.php`): one tiny real request showing the model that answered, time, tokens and cost — for verifying the production key on the server. `tools/verify-live.sh` checks a deployed site end to end (headers, HTTPS, camera policy, PWA, protected folders, sign-in, real Claude answer, streaming).
+- No simulated answers exist in the production app; no other AI provider is contacted.
+
+**Interface (audit of every screen on 7 device profiles)**
+- The three modes are always labelled and colour-coded: **ប៊ិច AI** (navy), **ប៊ិចកត់ត្រា** (teal), **អូសទំព័រ** (grey). On phones and portrait tablets they have their own full-width row; the document border shows the active colour.
+- Home button (house) replaces "new document"; on phones Upload moves to the home screen. The toolbar shows only what applies (no dead buttons on the home screen).
+- Fixed: a finger that starts **outside a page** (grey margin, below the last page) was ignored while finger drawing was on — it now scrolls / pinch-zooms. Document menu and dialogs scroll on small screens. Toolbar overlap on landscape tablets. Toasts can be tapped away. Preview notice fits phone landscape.
+- Idle detection now also counts typing with on-screen keyboards and touch.
+
+**PWA**
+- Service worker precaches the whole app shell including the Word/HEIC libraries, so saved documents of every type open offline; navigation falls back to the cached shell after 4 s on weak Wi-Fi. iPad splash screens (portrait + landscape) added. In-app Khmer install instructions for Chrome, Samsung Internet and iPad/iPhone.
+
+**Tests** — new: encrypted vault (11, Chromium + WebKit), 20-step meeting simulation with data-safety cases (23), endurance run with memory/storage checks, 10 more security checks; all v1.0–v1.4 suites re-run.
+
 ## v1.4.0 — Built-in document scanner (ស្កេនឯកសារ)
 Backups of v1.3.0 are kept unchanged: git tag `v1.3.0`, `dist/archive/pdf-meeting-assistant-v1.3.0.zip`, `dist/archive/meeting-assistant-preview-v1.3.html` (the v1.3 preview link keeps working). The Dneth Apartment website was not accessed or modified (its code is not available to this project); the scanner was written for this app.
 

@@ -92,7 +92,23 @@ export class Notes {
   get html() { return this.ed.innerHTML; }
   get isEmpty() { return !this.ed.textContent.trim(); }
 
+  /**
+   * v1.5: when the encrypted library is active the notes are saved there (see library.js);
+   * otherwise they are kept for this browser session only.
+   */
+  setVaultMode(on) {
+    this.vaultMode = !!on;
+    if (on && ss()) store.del(ss(), SESSION_KEY);          // no unencrypted copy once the vault holds them
+    const save = document.querySelector('#notes button[data-cmd="save"]');
+    if (save) save.hidden = !!on;
+    if (!on) this._updateStatus();
+  }
+  /** Replace the editor contents (restoring from the vault). */
+  setHtml(html) { this.ed.innerHTML = sanitize(html || ''); }
+  get cleanHtml() { return sanitize(this.ed.innerHTML); }
+
   _autosave() {
+    if (this.vaultMode) { if (this.onChange) this.onChange(); return; }
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       if (ss()) store.set(ss(), SESSION_KEY, sanitize(this.ed.innerHTML));
@@ -101,6 +117,7 @@ export class Notes {
   }
 
   _updateStatus() {
+    if (this.vaultMode) return;      // the library shows saving / saved / failed
     const saved = ls() && store.get(ls(), SAVED_KEY);
     let msg = t('notesSession');
     if (saved) { try { const s = JSON.parse(saved); msg = t('notesSavedAt', { time: new Date(s.at).toLocaleString() }); } catch (_) { /* ignore */ } }
@@ -166,10 +183,12 @@ export class Notes {
     if (!r.ok) return;
     this.ed.innerHTML = '';
     if (ss()) store.del(ss(), SESSION_KEY);
+    if (this.vaultMode && this.onChange) this.onChange();
     this._updateStatus();
   }
 
   async saveLocal() {
+    if (this.onSaveRequest) return this.onSaveRequest();   // v1.5: switch on the encrypted library instead
     const r = await this.dialog({ title: t('notesSaveTitle'), html: t('notesSaveBody'), ok: t('notesSaveOk') });
     if (!r.ok) return;
     const ok = ls() && store.set(ls(), SAVED_KEY, JSON.stringify({ html: sanitize(this.ed.innerHTML), at: Date.now() }));
@@ -187,6 +206,7 @@ export class Notes {
   /** Called on sign-out / wipe: forget the session copy (explicitly saved notes stay until deleted). */
   wipeSession() {
     if (ss()) store.del(ss(), SESSION_KEY);
+    if (this.vaultMode) { this.ed.innerHTML = ''; return; }   // still safe in the vault
     const saved = ls() && store.get(ls(), SAVED_KEY);
     let html = '';
     if (saved) { try { html = JSON.parse(saved).html || ''; } catch (_) { html = ''; } }

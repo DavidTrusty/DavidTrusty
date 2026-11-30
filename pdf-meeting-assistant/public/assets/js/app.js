@@ -12,6 +12,7 @@ import { Nav } from './nav.js';
 import { Annotations } from './annotations.js';
 import { Notes } from './notes.js';
 import { Scanner } from './scanner.js';
+import { Library } from './library.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -44,6 +45,9 @@ const state = {
   requests: new Map(),    // cardId -> {abort}
   queued: null,           // card waiting for network
   wipeTimer: 0,
+  offline: false,         // unlocked on this device without the server (no AI until signed in online)
+  restoring: null,        // a saved document is being reopened
+  source: null,           // original file(s) of the open document, for saving to the library
 };
 
 const viewer = new Viewer($('viewer'), $('pages'));
@@ -60,7 +64,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
-let indexer = null, nav = null, annotations = null, notes = null, scanner = null;
+let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -136,6 +140,26 @@ function dialog({ title, html = '', ok = t('ok'), cancel = t('cancel'), input: i
   });
 }
 
+/** Simple list of choices (document menu). Resolves with the chosen key or null. */
+function actionSheet(title, items, note = '') {
+  return new Promise((resolve) => {
+    const d = $('actions');
+    $('actions-title').textContent = title;
+    $('actions-list').innerHTML = (note ? `<p class="muted action-note"></p>` : '') + items.map(([k, label, cls]) => `<button type="button" class="action-item${cls ? ' ' + cls : ''}" data-k="${k}"></button>`).join('');
+    if (note) $('actions-list').querySelector('.action-note').textContent = note;
+    $('actions-list').querySelectorAll('.action-item').forEach((b, i) => { b.textContent = items[i][1]; });
+    d.hidden = false;
+    const done = (v) => { d.hidden = true; $('actions-list').onclick = null; $('actions-cancel').onclick = null; d.onclick = null; resolve(v); };
+    $('actions-list').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k); };
+    $('actions-cancel').onclick = () => done(null);
+    d.onclick = (e) => { if (e.target === d) done(null); };
+  });
+}
+function busy(on, text) {
+  $('loading-doc').hidden = !on;
+  if (on && text) $('loading-text').textContent = text;
+}
+
 // ------------------------------------------------------------------ auth & lock
 function setupInstallHint() {
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -149,6 +173,7 @@ async function boot() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* optional */ });
   }
+  await library.init();
   await refreshSession();
 }
 
@@ -157,13 +182,46 @@ async function refreshSession() {
     const s = await getJson('api/session.php');
     state.session = s;
     setCsrf(s.csrf);
+    state.offline = false;
+    store.set('lockAfter', s.lockAfterMinutes || 10);
     if (s.setupRequired) { showLock(t('setupRequired'), true); return; }
-    if (s.authenticated) unlockUI();
-    else showLock(state.doc ? t('lockedPrompt') : t('signInPrompt'));
+    if (s.authenticated) {
+      // Signed in already (remembered session). Saved documents also need the device key:
+      // it is kept only while the app was used within the auto-lock time, else the password is asked.
+      if (library.exists && !library.active && !(await library.tryCached((s.lockAfterMinutes || 10) * 60_000))) { showLock(t('lockedPrompt')); return; }
+      unlockUI();
+    } else showLock(state.doc ? t('lockedPrompt') : t('signInPrompt'));
   } catch (_) {
-    showLock(t('needInternetLogin'), true);
-    window.addEventListener('online', refreshSession, { once: true });
+    // No connection to the server. Saved documents can still be opened with the password.
+    if (library.exists) { state.offline = true; showLock(t('offlineUnlockPrompt')); }
+    else showLock(t('needInternetLogin'), true);
+    window.addEventListener('online', () => { if (state.locked) refreshSession(); }, { once: true });
   }
+}
+
+/** Brute-force guard for unlocking on the device without the server. */
+function localThrottle(failed) {
+  const k = 'lockFails', now = Date.now();
+  const f = store.get(k, { n: 0, until: 0 });
+  if (failed === undefined) return f.until > now ? Math.ceil((f.until - now) / 1000) : 0;
+  if (!failed) { store.set(k, { n: 0, until: 0 }); return 0; }
+  f.n += 1;
+  if (f.n >= 5) f.until = now + Math.min(15 * 60_000, 30_000 * 2 ** (f.n - 5));
+  store.set(k, f);
+  return 0;
+}
+
+/** The app password was changed since this device's documents were protected: ask for the old one once. */
+async function resolveVaultMismatch(newPw) {
+  $('dialog').classList.add('over-lock');          // this question is asked while the sign-in screen is still up
+  try {
+    for (;;) {
+      const r = await dialog({ title: t('vaultOldPwTitle'), html: `<p>${t('vaultOldPwBody')}</p>`, ok: t('unlock'), cancel: t('later'), input: { type: 'password' } });
+      if (!r.ok) return false;
+      if (r.value && await library.rewrap(r.value, newPw)) return true;
+      $('lock-msg').textContent = t('wrongPassword');
+    }
+  } finally { $('dialog').classList.remove('over-lock'); $('lock-msg').textContent = ''; }
 }
 
 function showLock(message, disabled = false) {
@@ -177,13 +235,15 @@ function showLock(message, disabled = false) {
   $('lock-password').disabled = disabled;
   $('lock-submit').disabled = disabled;
   input.cancelPending();
-  if (scanner) scanner.close();     // never leave the camera running behind the lock screen
+  if (scanner) scanner.suspend();   // never leave the camera running behind the lock screen (scanned pages are kept)
   // Wipe a locked document after the configured time.
   clearTimeout(state.wipeTimer);
   if (state.doc) {
     const mins = (state.session && state.session.wipeLockedAfterMinutes) || 60;
     const remaining = mins * 60_000 - (Date.now() - state.lockedAt);
-    state.wipeTimer = setTimeout(() => { clearDocument(); if (notes) notes.wipeSession(); }, Math.max(0, remaining));
+    // The open document is cleared from memory after a long lock. Work saved in the library
+    // stays there (encrypted); typed notes are never discarded by the lock.
+    state.wipeTimer = setTimeout(() => { clearDocument(); if (notes && notes.vaultMode) notes.wipeSession(); }, Math.max(0, remaining));
   }
   if (!disabled) setTimeout(() => $('lock-password').focus(), 100);
 }
@@ -197,6 +257,10 @@ function unlockUI() {
   $('app').classList.remove('locked');
   state.lastActivity = Date.now();
   if (state.session && state.session.usage) updateUsage(state.session.usage);
+  notes.setVaultMode(library.active);
+  updateDocUI();
+  updateOnline();
+  if (scanner) scanner.resume();
   if (!store.get('ack.v1', false)) {
     dialog({ title: t('disclosureTitle'), html: t('disclosureBody'), ok: t('understood'), cancel: null }).then(() => store.set('ack.v1', true));
   }
@@ -211,6 +275,8 @@ async function lockNow() {
   state.lockedAt = Date.now();
   showLock(t('lockedPrompt'));
   $('settings').hidden = true;
+  // Everything is written to the library first; then the key is dropped from memory.
+  await library.lock();
 }
 
 $('lock-form').addEventListener('submit', async (e) => {
@@ -220,16 +286,33 @@ $('lock-form').addEventListener('submit', async (e) => {
   $('lock-submit').disabled = true;
   $('lock-msg').textContent = '';
   try {
-    if (!state.session) await refreshSession();
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'net' });
+    if (!state.session || state.offline) { const s0 = await getJson('api/session.php'); state.session = s0; setCsrf(s0.csrf); }
     const r = await postJson('api/login.php', { password: pw });
     setCsrf(r.csrf);
     const s = await getJson('api/session.php');
     state.session = s;
+    state.offline = false;
     setCsrf(s.csrf);
+    store.set('lockAfter', s.lockAfterMinutes || 10);
+    localThrottle(false);
+    if ((await library.onPassword(pw)) === 'mismatch') await resolveVaultMismatch(pw);
     unlockUI();
   } catch (err) {
     if (err.code === 'locked') $('lock-msg').textContent = t('tooManyAttempts', { m: num(Math.ceil((err.extra.retry_after || 900) / 60)) });
-    else if (err.code === 'net') $('lock-msg').textContent = t('needInternetLogin');
+    else if (err.code === 'net' || (err.status >= 500 && library.exists)) {
+      // Server not reachable: open the saved documents on this device with the password.
+      const wait = localThrottle();
+      if (!library.exists) $('lock-msg').textContent = t('needInternetLogin');
+      else if (wait) $('lock-msg').textContent = t('tooManyAttemptsSec', { s: num(wait) });
+      else if (await library.tryLocal(pw)) {
+        localThrottle(false);
+        state.offline = true;
+        if (!state.session) state.session = { offline: true, lockAfterMinutes: store.get('lockAfter', 10) };
+        unlockUI();
+        toast(t('offlineMode'), 6000);
+      } else { localThrottle(true); $('lock-msg').textContent = t('wrongPassword'); }
+    }
     else if (err.code === 'bad_csrf') { await refreshSession(); $('lock-msg').textContent = t('err_unauthorized'); }
     else $('lock-msg').textContent = t('wrongPassword');
     $('lock-password').select();
@@ -240,7 +323,9 @@ $('lock-form').addEventListener('submit', async (e) => {
 $('lock-lang').addEventListener('click', () => { settings.lang = getLang() === 'km' ? 'en' : 'km'; store.set('lang', settings.lang); applySettingsUI(); });
 
 // Idle lock + server keep-alive.
-['pointerdown', 'keydown', 'wheel'].forEach((ev) => window.addEventListener(ev, () => { state.lastActivity = Date.now(); }, { passive: true, capture: true }));
+['pointerdown', 'keydown', 'wheel', 'input', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { state.lastActivity = Date.now(); }, { passive: true, capture: true }));
+// keep the device key "fresh" only while the app is really being used
+setInterval(() => { if (!state.locked && Date.now() - state.lastActivity < 70_000) library.touch(); }, 60_000);
 setInterval(() => {
   if (state.locked || !state.session) return;
   const idle = Date.now() - state.lastActivity;
@@ -272,6 +357,11 @@ async function openFiles(fileList) {
   const total = files.reduce((a, f) => a + f.size, 0);
   if (total > maxMb * 1024 * 1024) { await dialog({ title: t('openFailed'), html: `<p>${t('tooBig', { mb: num(maxMb) })}</p>`, cancel: null }); return; }
   const kinds = await Promise.all(files.map((f) => detect(f)));
+  // Already in the library (same name and size)? Open the saved copy with its marks and answers.
+  if (files.length === 1 && library.active) {
+    const ex = library.find(files[0].name, files[0].size);
+    if (ex) { toast(t('libAlready')); return library.open(ex.id); }
+  }
   if (kinds.every((k) => IMAGE_KINDS.has(k))) {
     if (files.length === 1) return openImages([{ file: files[0], rotate: 0 }]);
     return arrangeImages(files.map((f) => ({ file: f, rotate: 0 })));
@@ -283,10 +373,12 @@ async function openFiles(fileList) {
 
 async function openDocument(file, kind) {
   if (kind === 'unknown' || kind === 'zip') { await dialog({ title: t('openFailed'), html: `<p>${t('unsupportedFormat')}</p>`, cancel: null }); return; }
+  await library.flush();            // the document being replaced is written to the library first
   clearDocument();
   $('empty').hidden = true;
   $('loading-doc').hidden = false;
   $('loading-text').textContent = t('preparingDoc', { kind: KIND_LABEL[kind] || '' });
+  state.source = { kind, files: [{ name: file.name, type: file.type || '', role: 'file', data: file }] };
   try {
     const src = await prepareDocument(file, kind);
     if (src.type === 'pdf') return openPdf(file, src.data);
@@ -333,7 +425,8 @@ async function openPdf(file, buf) {
   }
 }
 
-async function openImages(items, { maxSide = 2200, name: docName = '' } = {}) {
+async function openImages(items, { maxSide = 2200, name: docName = '', scanPages = null, libId = null } = {}) {
+  await library.flush();
   clearDocument();
   $('empty').hidden = true;
   $('loading-doc').hidden = false;
@@ -346,6 +439,14 @@ async function openImages(items, { maxSide = 2200, name: docName = '' } = {}) {
     viewer.openPages({ type: 'image', pages });
     const name = docName || (items.length === 1 ? items[0].file.name : t('photoDocName', { n: num(items.length) }));
     state.doc = { name, title: name.replace(/\.[^.]+$/, ''), docId: viewer.docId, kind: 'image' };
+    if (scanPages) {
+      // a scan: keep the processed page and the original photo of every page
+      state.doc.scan = true; state.scanPages = scanPages; state.doc.libId = libId;
+      state.source = { kind: 'image', scan: true, files: [
+        ...scanPages.map((p, i) => ({ name: `scan-${i + 1}.jpg`, type: 'image/jpeg', role: 'out', info: { mode: p.mode, rot: p.rot, quad: p.quad, srcW: p.srcW, srcH: p.srcH, auto: p.auto }, data: p.outBlob })),
+        ...scanPages.map((p, i) => ({ name: `photo-${i + 1}.jpg`, type: 'image/jpeg', role: 'src', info: { for: i }, data: p.srcBlob || p.outBlob })),
+      ] };
+    } else state.source = { kind: 'image', files: items.map((it) => ({ name: it.file.name, type: it.file.type || '', role: 'out', info: { rotate: it.rotate || 0 }, data: it.file })) };
     $('loading-doc').hidden = true;
     afterOpen();
   } catch (err) {
@@ -359,6 +460,136 @@ function afterOpen() {
   updatePageIndicator();
   updateModeUI(true);
   nav.onDocument(); // starts local indexing in the background
+  updateDocUI();
+  if (!state.restoring) saveCurrent();
+}
+
+/** Toolbar / home screen state that depends on whether a document is open. */
+function updateDocUI() {
+  $('app').classList.toggle('has-doc', !!state.doc);
+  $('app').classList.toggle('lib-on', library.active);
+  $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab !== 'notes');
+  if (!state.doc) library.render();
+  library.updateIndicator();
+}
+
+/** Store the open document in the library (if the user has switched it on). */
+async function saveCurrent() {
+  const doc = state.doc, src = state.source;
+  if (!doc || !src || !library.active) { library.updateIndicator(); return; }
+  if (doc.libId) {
+    // an existing scan with pages added / changed
+    if (src.scan) await library.replaceFiles(doc.libId, src.files, { pageCount: viewer.pageCount, name: doc.name });
+    library.markDirty(50);
+    return;
+  }
+  const id = await library.addDocument({ name: doc.name, title: doc.title, kind: src.kind, scan: !!src.scan, pageCount: viewer.pageCount }, src.files);
+  if (id && state.doc === doc) { doc.libId = id; library.markDirty(50); }
+  library.updateIndicator();
+}
+
+/** Reopen a document from the library with everything that was saved with it. */
+async function openStored(doc, files, st) {
+  state.restoring = { id: doc.id };
+  try {
+    const outs = files.filter((f) => f.role !== 'src');
+    if (!outs.length) return false;
+    if (doc.scan || doc.kind === 'image') {
+      const items = outs.map((f) => ({ file: new File([f.blob], f.name, { type: f.type }), rotate: (f.info && f.info.rotate) || 0 }));
+      let scanPages = null;
+      if (doc.scan) {
+        const srcs = files.filter((f) => f.role === 'src');
+        scanPages = outs.map((f, i) => ({ ...(f.info || {}), outBlob: f.blob, srcBlob: (srcs.find((x) => x.info && x.info.for === i) || {}).blob || f.blob, flat: null, src: null }));
+      }
+      await openImages(items, { maxSide: doc.scan ? 2600 : 2200, name: doc.name, scanPages, libId: doc.id });
+    } else {
+      await openDocument(new File([outs[0].blob], outs[0].name || doc.name, { type: outs[0].type }), doc.kind);
+    }
+    if (!state.doc) return false;
+    state.doc.libId = doc.id;
+    if (doc.title) state.doc.title = doc.title;
+    applyState(st);
+    updateDocUI();
+    return true;
+  } finally { state.restoring = null; }
+}
+
+/** Everything about the open document that is worth keeping (plain data). */
+function collectState() {
+  if (!state.doc || state.restoring) return null;
+  const r5 = (v) => Math.round(v * 1e5) / 1e5;
+  const selections = [];
+  for (const s of state.selections) {
+    const c = panel.cards.get(s.id);
+    selections.push({
+      id: s.id, page: s.page, gesture: s.gesture, key: s.key, text: s.text, reliable: s.reliable, heading: s.heading,
+      rectsN: s.rectsN, regionN: s.regionN, strokes: s.strokes.map((k) => ({ pts: k.pts.map((q) => ({ nx: r5(q.nx), ny: r5(q.ny) })) })),
+      brief: c && c.status === 'done' ? c.brief : (c && c.saved ? c.saved.brief : ''), detail: c && c.status === 'done' ? c.detail : (c && c.saved ? c.saved.detail : ''),
+    });
+  }
+  const overviews = [];
+  for (const c of panel.cards.values()) if (c.sel.kind === 'overview' && c.status === 'done' && c.brief) overviews.push({ id: c.id, text: c.sel.text, brief: c.brief });
+  return {
+    v: 1, savedAt: Date.now(), pageCount: viewer.pageCount, page: viewer.currentPage, pos: viewer.getPosition(),
+    annotations: annotations.serialize(), selections, overviews,
+    bookmarks: nav.bookmarks, history: nav.serializeHistory(), consent: nav.consent,
+    transcripts: indexer.serializeTranscripts(),
+    marks: state.selections.length + annotations.count,
+  };
+}
+
+/** Put a saved state back: marks, answers (no AI call), bookmarks, history, reading position. */
+function applyState(st) {
+  if (!st || typeof st !== 'object') return;
+  const ok = (i) => Number.isInteger(i) && i >= 0 && i < viewer.pageCount;
+  annotations.load((st.annotations || []).filter((a) => ok(a.page)));
+  for (const s of st.selections || []) {
+    if (!ok(s.page) || !s.id) continue;
+    const sel = { ...s, current: false, lines: [], sel: null, restored: true };
+    delete sel.brief; delete sel.detail;
+    state.selections.push(sel);
+    const card = panel.add({ id: s.id, page: s.page, gesture: s.gesture, text: s.text, heading: s.heading });
+    if (s.brief) { panel.restore(card, s.brief, s.detail); card.saved = { brief: s.brief, detail: s.detail || '' }; }
+    else panel.fail(card, 'brief', 'cancelled');
+  }
+  for (const o of st.overviews || []) {
+    const card = panel.add({ id: o.id, kind: 'overview', page: -1, gesture: 'area', text: o.text || '' });
+    panel.restore(card, o.brief, '');
+  }
+  if (state.selections.length) state.selections[state.selections.length - 1].current = true;
+  nav.loadState(st);
+  if (Array.isArray(st.transcripts) && st.transcripts.length) indexer.pendingTranscripts = st.transcripts.filter((x) => ok(x.page));
+  new Set([...state.selections.map((x) => x.page)]).forEach((pg) => input.redrawPage(pg));
+  if (st.pos && ok(st.pos.index)) {
+    const pos = st.pos;
+    const go = () => { if (pos.fitMode) viewer.fit(pos.fitMode); viewer.setPosition({ ...pos, scale: pos.fitMode ? viewer.scale : Math.max(0.3, Math.min(6, pos.scale || viewer.scale)) }); };
+    go(); requestAnimationFrame(go);
+  }
+}
+
+/** A restored selection has no text-model lines yet: recompute them before asking AI again. */
+async function rebuildPayload(id) {
+  const s = state.selections.find((x) => x.id === id);
+  if (!s) throw new Error('selection gone');
+  const p = viewer.pages[s.page];
+  const model = await getModel(s.page);
+  const W = p.wPts, H = p.hPts;
+  const group = classifyGroup(s.strokes.map((k) => k.pts.map((q) => ({ x: q.nx * W, y: q.ny * H }))));
+  const sel = selectFromGesture(model, group, W, H);
+  s.lines = sel.lines; s.sel = sel;
+  return buildPayload(s, model);
+}
+
+/** Back to the library / home screen. Saved work is written first; unsaved documents ask. */
+async function goHome(skipConfirm = false) {
+  if (state.doc && !state.doc.libId && !skipConfirm) {
+    const r = await dialog({ title: t('newDocTitle'), html: `<p>${t(library.active ? 'closeUnsavedBody' : 'newDocBody')}</p>`, ok: t('clearConfirm'), danger: true });
+    if (!r.ok) return false;
+  }
+  await library.flush();
+  clearDocument();
+  await library.refresh();
+  return true;
 }
 
 // ---- arrange several photographs into one document
@@ -406,10 +637,11 @@ function toast(msg, ms = 3200) {
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.hidden = true; }, ms);
+  el._t = setTimeout(() => { el.hidden = true; }, Math.min(ms, 6000));
 }
 
 function clearDocument() {
+  state.source = null;
   state.scanPages = null;           // scanned pages are temporary: gone with the document
   if (scanner) scanner.wipe();
   for (const r of state.requests.values()) r.abort();
@@ -429,6 +661,7 @@ function clearDocument() {
   $('loading-doc').hidden = true;
   updatePageIndicator();
   updateBusy();
+  if (library) updateDocUI();
 }
 
 function getModel(index) {
@@ -490,6 +723,7 @@ async function handleGesture({ page, strokes }) {
   state.selections.forEach((s) => { s.current = false; });
   state.selections.push(selection);
   nav.addPenPassage(selection);
+  library.markDirty();
   const pagesToRedraw = new Set(state.selections.map((s) => s.page));
   pagesToRedraw.forEach((i) => input.redrawPage(i));
 
@@ -590,7 +824,9 @@ async function requestAnswer(card, part) {
     return;
   }
   panel.setLoading(card, 'thinking');
-  const base = await card.payloadPromise;
+  if (!card.payloadPromise) card.payloadPromise = rebuildPayload(card.id);
+  let base;
+  try { base = await card.payloadPromise; } catch (_) { card.payloadPromise = null; panel.fail(card, part, 'internal'); return; }
   if (!panel.cards.has(card.id)) return; // removed meanwhile
   const payload = { ...base, requestId: uid(), mode: part, previousAnswer: part === 'detail' ? card.brief.slice(0, 3500) : '' };
   const t0 = performance.now();
@@ -605,6 +841,8 @@ async function requestAnswer(card, part) {
       panel.finish(card, part, { ...meta, ms: Math.round(performance.now() - t0) });
       card.perf = { ttftClientMs: card.ttft, totalClientMs: Math.round(performance.now() - t0), server: meta };
       if (store.get("debug", false)) window.__lastAnswerPerf = card.perf; // test instrumentation
+      card.saved = { brief: card.brief, detail: card.detail };
+      library.markDirty(300);       // the answer was paid for: keep it
       updateBusy();
     },
     onError: (err) => {
@@ -665,6 +903,7 @@ function removeSelection(id) {
   }
   panel.remove(id);
   updateBusy();
+  library.markDirty();
 }
 
 function updateBusy() {
@@ -688,6 +927,7 @@ nav = new Nav({
   unregisterRequest: (id) => { state.requests.delete(id); updateBusy(); },
   docTitle: () => (state.doc ? state.doc.title : ''),
   expandPanel: () => expandPanelIfCollapsed(),
+  changed: () => library.markDirty(),
 });
 
 // ------------------------------------------------------------------ toolbar
@@ -741,6 +981,7 @@ function updatePalette() {
   $('np-redo').disabled = !annotations.redoStack.length;
 }
 annotations.addEventListener('change', updatePalette);
+annotations.addEventListener('change', () => library.markDirty());
 $('np-color').addEventListener('click', () => { $('np-swatches').hidden = !$('np-swatches').hidden; });
 $('np-swatches').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-c]');
@@ -767,6 +1008,23 @@ updatePalette();
 
 // ------------------------------------------------------------------ Meeting notes + panel layout
 notes = new Notes({ dialog, toast });
+library = new Library({
+  dialog, toast, actionSheet, busy,
+  online: () => navigator.onLine && !state.offline,
+  verifyPassword: async (pw) => { try { await postJson('api/verify-password.php', { password: pw }); return true; } catch (_) { return false; } },
+  currentDoc: () => state.doc,
+  collectState, openStored, saveCurrent,
+  showDoc: () => { /* already open */ },
+  goHome: (skip) => goHome(skip),
+  relock: () => lockNow(),
+  notesGet: () => notes.cleanHtml,
+  notesSet: (html) => notes.setHtml(html),
+  onChange: () => { notes.setVaultMode(library.active); updateDocUI(); },
+});
+notes.onChange = () => library.markNotesDirty();
+notes.onSaveRequest = () => library.enable();
+viewer.addEventListener('pagechange', () => library.markDirty(3000, true));
+viewer.addEventListener('scalechange', () => library.markDirty(3000, true));
 
 // ------------------------------------------------------------------ Document scanner (v1.4)
 scanner = new Scanner({
@@ -778,8 +1036,11 @@ scanner = new Scanner({
       if (!r.ok) return;
     }
     const items = pages.map((p, i) => ({ file: new File([p.outBlob], `scan-${i + 1}.jpg`, { type: 'image/jpeg' }), rotate: 0 }));
-    await openImages(items, { maxSide: 2600, name: t('scanDocName', { n: num(pages.length) }) });
-    if (state.doc) { state.doc.scan = true; state.scanPages = pages; }
+    const prev = extending ? { libId: state.doc.libId, title: state.doc.title } : null;
+    const d = new Date();
+    const name = t('scanDocName', { n: num(pages.length) }) + ` ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+    await openImages(items, { maxSide: 2600, name, scanPages: pages, libId: prev ? prev.libId : null });
+    if (state.doc && prev && prev.libId) state.doc.title = prev.title;
   },
 });
 function openScanner() {
@@ -797,6 +1058,7 @@ function setPanelTab(tab) {
   $('cards').hidden = tab !== 'answers';
   $('notes').hidden = tab !== 'notes';
   $('offline-bar').classList.toggle('in-notes', tab === 'notes');
+  $('workspace').classList.toggle('home-min', !state.doc && tab !== 'notes');
   if (settings.collapsed) { settings.collapsed = false; store.set('collapsed', false); applySettingsUI(); }
 }
 /** layout: 'split' (document + panel) | 'doc' (full-screen document) | 'panel' (full-screen panel). */
@@ -861,12 +1123,9 @@ $('btn-erase').addEventListener('click', () => {
   pages.forEach((p) => input.redrawPage(p));
   nav.clearHighlight();
   updateBusy();
+  library.markDirty();
 });
-$('btn-new').addEventListener('click', async () => {
-  if (!state.doc) { $('file-input').click(); return; }
-  const r = await dialog({ title: t('newDocTitle'), html: `<p>${t('newDocBody')}</p>`, ok: t('clearConfirm'), danger: true });
-  if (r.ok) { clearDocument(); $('file-input').click(); }
-});
+$('btn-new').addEventListener('click', () => { if (state.doc) goHome(); });
 
 // Zoom popover
 function placePopover(pop, anchor) {
@@ -961,17 +1220,72 @@ $('set-zoom').addEventListener('click', (e) => {
   if (b.dataset.z === 'in') viewer.zoomBy(1.2); else if (b.dataset.z === 'out') viewer.zoomBy(1 / 1.2); else viewer.fit('width');
 });
 $('btn-logout').addEventListener('click', async () => {
+  // Notes typed without the library exist only in this session: never discard them silently.
+  if (!library.active && !notes.isEmpty) {
+    const r = await dialog({ title: t('logout'), html: `<p>${t('logoutNotesBody')}</p>`, ok: t('logout'), danger: true });
+    if (!r.ok) return;
+  }
   $('settings').hidden = true;
+  await library.flush();
   clearDocument();
   notes.wipeSession();
+  await library.lock();
+  notes.setVaultMode(false);
   try { await postJson('api/logout.php', {}); } catch (_) { /* ignore */ }
   state.session = null;
   await refreshSession();
 });
 
+// ---- Settings: AI connection test, password change, install help
+$('btn-ai-test').addEventListener('click', async () => {
+  const el = $('ai-status');
+  if (!navigator.onLine || state.offline) { el.textContent = t('aiTestOffline'); return; }
+  el.textContent = t('aiTesting');
+  $('btn-ai-test').disabled = true;
+  const t0 = performance.now();
+  try {
+    const r = await postJson('api/selftest.php', {});
+    el.textContent = t('aiTestOk', { model: r.model || r.configuredModel, s: ((performance.now() - t0) / 1000).toFixed(1), usd: (r.usd || 0).toFixed(4), i: num(r.tokensIn || 0), o: num(r.tokensOut || 0) }) + (r.answer ? ` «${r.answer}»` : '');
+    if (r.usage) updateUsage(r.usage);
+  } catch (err) {
+    let m = t('err_' + (err.code || 'api_error'));
+    if (m === 'err_' + (err.code || 'api_error')) m = t('err_api_error');
+    el.textContent = t('aiTestFail') + ' ' + m;
+  }
+  $('btn-ai-test').disabled = false;
+});
+$('btn-change-pw').addEventListener('click', async () => {
+  if (!navigator.onLine || state.offline) { await dialog({ title: t('changePw'), html: `<p>${t('changePwOnline')}</p>`, cancel: null }); return; }
+  const a = await dialog({ title: t('changePw'), html: `<p>${t('changePwCurrent')}</p>`, ok: t('next'), input: { type: 'password' } });
+  if (!a.ok || !a.value) return;
+  const b = await dialog({ title: t('changePw'), html: `<p>${t('changePwNew')}</p>`, ok: t('next'), input: { type: 'password' } });
+  if (!b.ok) return;
+  if ((b.value || '').length < 10) { await dialog({ title: t('changePw'), html: `<p>${t('changePwShort')}</p>`, cancel: null }); return; }
+  const c = await dialog({ title: t('changePw'), html: `<p>${t('changePwAgain')}</p>`, ok: t('changePw'), input: { type: 'password' } });
+  if (!c.ok) return;
+  if (c.value !== b.value) { await dialog({ title: t('changePw'), html: `<p>${t('changePwMismatch')}</p>`, cancel: null }); return; }
+  // The saved documents' key is re-protected with the new password BEFORE the server is told,
+  // and put back if the server refuses — the device can never end up locked out of its data.
+  await library.flush();
+  if (library.exists && !(await library.vault.rewrap(a.value, b.value))) { await dialog({ title: t('changePw'), html: `<p>${t('wrongPassword')}</p>`, cancel: null }); return; }
+  try {
+    const r = await postJson('api/change-password.php', { current: a.value, new: b.value });
+    if (r.csrf) setCsrf(r.csrf);
+    await dialog({ title: t('changePw'), html: `<p>${t('changePwDone')}</p>`, cancel: null });
+  } catch (err) {
+    if (library.exists) await library.vault.rewrap(b.value, a.value);
+    const msg = err.code === 'locked' ? t('tooManyAttempts', { m: num(Math.ceil(((err.extra || {}).retry_after || 900) / 60)) }) : err.code === 'invalid' ? t('wrongPassword') : t('changePwFailed');
+    await dialog({ title: t('changePw'), html: `<p>${msg}</p>`, cancel: null });
+  }
+});
+$('btn-install-help').addEventListener('click', () => dialog({ title: t('installHelp'), html: t('installHelpBody'), cancel: null }));
+
 // ------------------------------------------------------------------ connectivity
 function updateOnline() {
-  $('offline-bar').hidden = navigator.onLine;
+  const off = !navigator.onLine || state.offline;
+  $('offline-bar').hidden = !off;
+  const txt = $('offline-bar').querySelector('[data-i18n]') || $('offline-bar');
+  if (off) txt.textContent = t(state.offline && navigator.onLine ? 'offlineSignedOut' : 'offline');
   if (navigator.onLine && state.queued && !state.locked) flushQueued();
 }
 window.addEventListener('online', updateOnline);
@@ -987,6 +1301,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library };
 
 boot();

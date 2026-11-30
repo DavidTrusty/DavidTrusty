@@ -91,6 +91,7 @@ export class InputController extends EventTarget {
     this.mode = mode;
     this.el.classList.toggle('mode-pen', mode === 'pen');
     this.el.classList.toggle('mode-note', mode === 'note');
+    this.el.classList.toggle('mode-scroll', mode === 'scroll');
     if (mode !== 'pen') this.cancelPending();
   }
 
@@ -127,11 +128,14 @@ export class InputController extends EventTarget {
         return;
       }
     }
-    if (this._isDrawPointer(e)) {
+    const drawHit = this._isDrawPointer(e) ? this.viewer.pageAt(e.clientX, e.clientY, false) : null;
+    // v1.5: a finger that lands OUTSIDE every page (grey margin, below the last page) cannot draw —
+    // it scrolls / pinch-zooms instead of being ignored.
+    if (this._isDrawPointer(e) && (drawHit || e.pointerType !== 'touch')) {
       e.preventDefault();
       // Palm resting first then stylus: stop the palm's pan.
       if (e.pointerType === 'pen') { this.pan = null; this.touches.clear(); if (this.pinch) { this.pinch = null; this.viewer.endPinch(); } }
-      const hit = this.viewer.pageAt(e.clientX, e.clientY, false);
+      const hit = drawHit;
       if (!hit) return;
       const kind = this.mode === 'note' ? (this.noteStyle.eraser ? 'erase' : 'note') : 'ai';
       if (kind === 'ai' && this.pending.length && hit.index !== this.pendingPage) this._flush();

@@ -489,8 +489,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .nav-drawer { width: 100%; border-right: 0; }
 }
 @media (max-width: 430px) {
-  .tb-zoom-wrap, #btn-new { display: none; }
-  #btn-page { display: none; }   /* v1.4: room for the Scan button; page numbers stay under each page */
+  .tb-zoom-wrap { display: none; }
+
   .panel-tabs button { font-size: 13.5px; gap: 4px; }
 }
 @media (max-width: 380px) {
@@ -614,3 +614,129 @@ body.scanning { overflow: hidden; }
   .tb-sep { margin: 0 2px; }
   .toolbar { gap: 4px; }
 }
+
+/* ===================================================================== v1.5 library, save status, clearer modes */
+/* ---- home screen "ឯកសាររបស់ខ្ញុំ" */
+.empty { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; place-items: start center; padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.empty-card.home { width: 100%; max-width: 760px; text-align: left; padding: 22px 22px 18px; }
+.home-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 24px; color: var(--navy); }
+.home-title svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.home-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.home-actions .btn-lg { flex: 1 1 220px; margin: 0; justify-content: center; display: inline-flex; align-items: center; }
+.empty-card.home p { margin: 0 0 10px; }
+.empty-card.home .empty-help, .empty-card.home .empty-formats, .empty-card.home .empty-note { text-align: center; }
+.empty-card.home #btn-gdocs { display: block; margin: 0 auto; }
+.lib-consent { background: var(--navy-soft); border-radius: 12px; padding: 14px 16px; margin: 4px 0 14px; }
+.lib-consent p { color: var(--text) !important; font-size: 15.5px; }
+.home-warn { background: #fff4e0; color: #7a4a00; border: 1px solid #f0c36d; border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; font-size: 15px; }
+.lib-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+#lib-search { width: 100%; min-height: 48px; border: 1.5px solid var(--line); border-radius: 24px; padding: 0 18px; font-size: 16px; background: var(--surface-2); color: var(--text); -webkit-user-select: text; user-select: text; }
+.lib-chips, .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 15px; }
+.chip.on { background: var(--navy); color: var(--surface); border-color: var(--navy); }
+.lib-list { list-style: none; margin: 6px 0 8px; padding: 0; }
+.lib-item { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--line); }
+.lib-item.current { background: var(--navy-soft); border-radius: 10px; }
+.lib-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 8px 6px; border: 0; background: none; color: var(--text); text-align: left; border-radius: 10px; }
+.lib-open:active { background: var(--navy-soft); }
+.lib-ico { flex: none; width: 34px; height: 34px; color: var(--navy-3); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lib-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-main b { font-size: 17.5px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lib-main small { font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.lib-star, .lib-more { flex: none; width: 48px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; border-radius: 10px; }
+.lib-star svg, .lib-more svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.lib-more svg { fill: currentColor; stroke: none; }
+.lib-star.on { color: #e09a00; }
+.lib-star.on svg { fill: currentColor; }
+.lib-none, .lib-empty { padding: 14px 4px; text-align: center; }
+.lib-foot { font-size: 13px; text-align: center; margin-top: 6px !important; }
+/* ---- save status chip */
+.save-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid transparent; font-size: 13.5px; white-space: nowrap; background: #e7f5ec; color: #1e7b46; }
+.save-chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.save-chip[data-state="saving"] { background: var(--surface-2); color: var(--muted); }
+.save-chip[data-state="unsaved"] { background: #fff4e0; color: #7a4a00; border-color: #f0c36d; }
+.save-chip[data-state="failed"] { background: #b3261e; color: #fff; }
+:root[data-theme="dark"] .save-chip[data-state="saved"] { background: #14351f; color: #7fd69e; }
+#notes-status[data-state="failed"] { color: var(--danger); font-weight: 600; }
+/* ---- toolbar: only what is useful on the current screen */
+.tb-home svg { stroke-width: 1.9; }
+.app:not(.has-doc) :is(#btn-new, #btn-search, #btn-pen, #btn-note, #btn-scroll, #btn-erase, #btn-undo, .tb-zoom-wrap, #btn-page, .tb-sep, .index-bar) { display: none; }
+/* ---- action sheet / settings groups */
+.action-list { display: flex; flex-direction: column; gap: 4px; }
+.action-item { min-height: 54px; text-align: left; padding: 0 14px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 17px; }
+.action-item.danger { color: var(--danger); }
+.action-note { font-size: 13px; margin: 0 0 8px; }
+.set-group { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.set-group h3 { font-size: 15px; margin: 0 0 4px; color: var(--navy); }
+.set-group p { margin: 0 0 8px; font-size: 14px; overflow-wrap: anywhere; }
+.set-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.set-btns .btn-secondary { min-height: 46px; font-size: 15px; flex: 1 1 200px; }
+.sheet { max-height: 92vh; max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* ---- bookmarks in the outline tab */
+.bm-box { padding: 6px 8px 8px; border-bottom: 1px solid var(--line); }
+.bm-add { width: 100%; min-height: 46px; border: 1px dashed var(--navy-3); border-radius: 10px; background: var(--surface); color: var(--navy); font-size: 15.5px; }
+.bm-add:disabled { opacity: .5; }
+.bm-row { display: flex; align-items: center; }
+.bm-row .toc-row { flex: 1; }
+.bm-del { width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 16px; }
+
+/* ---- the three modes, always labelled and colour-coded.
+   Narrow screens (phones, portrait tablets): the modes get their own full-width row. */
+.tb-mode[aria-pressed="true"] { font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.viewer.mode-scroll { box-shadow: inset 0 0 0 3px #8a94a6; }
+@media (max-width: 899px) and (min-height: 501px) {
+  .app.has-doc .toolbar { flex-wrap: wrap; height: auto; overflow: visible; row-gap: 6px; padding-bottom: 6px; align-content: flex-start; }
+  .app.has-doc .toolbar > * { order: 1; }
+  .app.has-doc .toolbar > .tb-sep { display: none; }
+  .app.has-doc .toolbar > .tb-sep:not(.tb-sep ~ .tb-sep) { display: block; order: 2; flex: 0 0 100%; width: auto; height: 0; margin: 0; background: none; }
+  .app.has-doc .toolbar > .tb-mode { order: 3; flex: 1 1 0; width: auto; min-width: 0; min-height: 46px; padding: 0 6px; justify-content: center; gap: 6px; border: 1.5px solid var(--line); border-radius: 12px; font-size: 15px; }
+  .app.has-doc .toolbar > .tb-mode span { display: inline; overflow: hidden; text-overflow: ellipsis; }
+  .app.has-doc .toolbar > .tb-mode svg { flex: none; }
+  .app.has-doc .toolbar > .index-bar { order: 4; }
+  .app.has-doc #btn-page { display: inline-flex; }
+}
+@media (max-width: 560px) {
+  .app.has-doc #btn-upload { display: none; }       /* phones: new documents are opened from the home screen */
+  .save-chip { padding: 0 8px; }
+  .save-chip span { display: none; }
+  .save-chip[data-state="failed"] span { display: inline; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+  .empty { padding: 8px 6px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .empty-card.home { padding: 16px 12px 14px; border-radius: 14px; }
+  .home-title { font-size: 21px; }
+  .lib-main b { font-size: 16.5px; }
+  .lib-star, .lib-more { width: 42px; }
+}
+@media (max-width: 350px) {
+  .app.has-doc #btn-page { display: none; }
+  .app.has-doc .toolbar > .tb-mode { font-size: 13.5px; gap: 3px; padding: 0 2px; }
+}
+.app:not(.has-doc) .viewer { box-shadow: none; cursor: default; }
+@media (max-width: 1500px) {
+  .app.has-doc :is(#btn-new, #btn-upload, #btn-scan) span { display: none; }
+  .app.has-doc :is(#btn-new, #btn-upload, #btn-scan) { padding: 0; justify-content: center; }
+}
+@media (max-width: 1500px) and (min-width: 900px) { .app.has-doc .tb-search { min-width: 120px; } }
+@media (max-width: 1250px) and (min-width: 900px) {
+  .app.has-doc .save-chip span { display: none; }
+  .app.has-doc .save-chip[data-state="failed"] span, .app.has-doc .save-chip[data-state="unsaved"] span { display: inline; }
+  .app.has-doc .tb-search { min-width: 52px; width: 52px; padding: 0; justify-content: center; }
+  .app.has-doc .tb-search span { display: none; }
+}
+/* v1.5 audit fixes */
+.dialog { max-height: 88vh; max-height: 88dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.toast { font-size: 15px; line-height: 1.6; }   /* stays click-through: it must never swallow a tap meant for a button under it */
+/* Home screen: the answers panel has nothing to show — keep only its tab bar (Notes stays one tap away). */
+.workspace.home-min .panel { flex: 0 0 auto; }
+.workspace.home-min .panel .cards, .workspace.home-min .splitter, .workspace.home-min #panel-expand, .workspace.home-min .panel-toggle { display: none; }
+@media (orientation: landscape) and (min-width: 900px) { .workspace.home-min .panel { display: none; } }
+@media (max-width: 560px) { .action-item { min-height: 48px; font-size: 16px; } .dialog { padding: 16px; } }
+
+.sheet-backdrop.over-lock { z-index: 120; }
+/* phones in landscape (short screens): one compact row */
+@media (max-height: 500px) {
+  .app.has-doc #btn-upload { display: none; }
+  .save-chip { padding: 0 8px; }
+  .save-chip span { display: none; }
+  .save-chip[data-state="failed"] span { display: inline; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-height: 500px) and (max-width: 640px) { .app.has-doc #btn-page, .app.has-doc #btn-erase { display: none; } }

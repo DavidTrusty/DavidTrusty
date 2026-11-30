@@ -23,6 +23,7 @@ http.createServer((req, res) => {
       const userText = JSON.stringify(b.messages || []);
       let out = {};
       if (props.terms) out = { terms: ['របាយការណ៍', 'រាយការណ៍', 'ទីស្តីការគណៈរដ្ឋមន្ត្រី', 'កាលកំណត់'], intent_km: 'ស្វែងរកកាតព្វកិច្ចដាក់របាយការណ៍' };
+      else if (props.answer_km && !props.results) out = { answer_km: 'រាជធានីភ្នំពេញ។' };
       else if (props.results) {
         const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);
         out = { results: ids.map((id, i) => ({ id, relevance: i === 0 ? 'high' : (i < 3 ? 'medium' : 'low'), why_km: 'និយាយអំពីរបាយការណ៍ប្រចាំឆ្នាំ' })), answer_km: ids.length ? `ក្រសួងត្រូវដាក់របាយការណ៍ប្រចាំឆ្នាំ [${ids[0]}] [999]` : '' };

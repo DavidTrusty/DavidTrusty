@@ -20,7 +20,7 @@ const SESSION = {
   wipeLockedAfterMinutes: 60,
   sessionIdleMinutes: 30,
   maxPdfMb: 150,
-  version: '1.1.0-preview',
+  version: '1.5.0-preview',
   usage: { day_cost: 0, month_cost: 0, day_requests: 0, daily_budget: 0, monthly_budget: 0 },
 };
 
@@ -58,6 +58,7 @@ export async function postJson(url, body) {
       answer: c.length ? `(ចម្លើយសាកល្បង — មិនមែនពី Claude) កថាខណ្ឌដែលទំនងជាពាក់ព័ន្ធបំផុតគឺ [${c[0].id}]${c[1] ? ` និង [${c[1].id}]` : ''}។` : '',
     };
   }
+  if (url.includes('selftest')) return { ok: true, model: 'SIMULATED (no Claude in the preview)', configuredModel: 'simulated', ms: 450, usd: 0, tokensIn: 0, tokensOut: 0, answer: '' };
   if (url.includes('transcribe')) throw new ApiError('preview_unavailable', 0);
   if (url.includes('login')) return { ok: true, csrf: 'preview' };
   if (url.includes('logout')) { SESSION.authenticated = true; return { ok: true }; }

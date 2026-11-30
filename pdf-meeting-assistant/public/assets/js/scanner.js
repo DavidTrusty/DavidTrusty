@@ -41,8 +41,17 @@ export class Scanner {
   // ------------------------------------------------------------------ open / close
   /** Open the scanner. With existing pages (a scanned document is open) start in the review. */
   async open(existing = null) {
-    if (existing && existing.length) { this.pages = existing.slice(); this.root.hidden = false; this._view('review'); return; }
+    if (existing && existing.length) {
+      this.pages = existing.slice();
+      this.root.hidden = false;
+      document.body.classList.add('scanning');
+      // pages restored from the library have no preview yet
+      if (this.pages.some((p) => !p.thumb)) { this._busy(true, t('scanProcessing')); for (const p of this.pages) await hydrate(p); this._busy(false); }
+      this._view('review');
+      return;
+    }
     this.pages = [];
+    this.suspended = false;
     this.root.hidden = false;
     document.body.classList.add('scanning');
     await this._toCamera();
@@ -53,6 +62,23 @@ export class Scanner {
     this.root.hidden = true;
     document.body.classList.remove('scanning');
     this._dropCur();
+  }
+
+  /** Screen lock: camera off and scanner hidden, but pages already scanned are kept for resume(). */
+  suspend() {
+    if (!this.active) return;
+    this.suspended = this.pages.length > 0;
+    this.replaceIndex = -1;
+    this.close();
+  }
+  /** After unlocking: return to the review of the pages scanned before the lock. */
+  resume() {
+    if (!this.suspended || !this.pages.length) { this.suspended = false; return false; }
+    this.suspended = false;
+    this.root.hidden = false;
+    document.body.classList.add('scanning');
+    this._view('review');
+    return true;
   }
 
   /** Forget everything (sign-out, lock wipe, new document). */
@@ -558,6 +584,24 @@ export class Scanner {
 }
 
 // ------------------------------------------------------------------ helpers
+/** Rebuild the derived fields (thumbnail, size) of a page loaded from the library. */
+async function hydrate(p) {
+  if (p.thumb && p.outW) return;
+  const bmp = await createImageBitmap(p.outBlob);
+  const c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height;
+  c.getContext('2d').drawImage(bmp, 0, 0);
+  bmp.close && bmp.close();
+  p.outW = c.width; p.outH = c.height;
+  p.thumb = thumbFromCanvas(c, 240);
+  c.width = c.height = 0;
+  if (!p.id) p.id = nextId++;
+  if (!p.srcBlob) p.srcBlob = p.outBlob;
+  if (!p.srcW) { const b2 = await createImageBitmap(p.srcBlob); p.srcW = b2.width; p.srcH = b2.height; b2.close && b2.close(); }
+  if (!p.quad) p.quad = [[0, 0], [p.srcW, 0], [p.srcW, p.srcH], [0, p.srcH]];
+  p.mode = p.mode || 'color'; p.rot = p.rot || 0; p.skew = p.skew || 0;
+  if (p.auto === undefined) p.auto = true;
+}
 function revoke(p) {
   if (!p) return;
   for (const k of ['outUrl', 'srcUrl']) if (p[k]) { try { URL.revokeObjectURL(p[k]); } catch (_) { /* ignore */ } p[k] = null; }

@@ -13,9 +13,13 @@ export class Indexer extends EventTarget {
     this.run = 0;
     this.running = false;
     this.paused = () => false;  // e.g. while the pen is drawing
+    this.transcripts = new Map();
+    this.pendingTranscripts = null;
   }
 
   reset() {
+    this.transcripts = new Map();   // page -> paragraphs read by AI (paid for: kept with the document)
+    this.pendingTranscripts = null;
     this.run++;
     this.idx = D.createIndex();
     this.running = false;
@@ -60,6 +64,8 @@ export class Indexer extends EventTarget {
     if (run !== this.run) return;
     this.running = false;
     this.idx.ms = Math.round(performance.now() - t0);
+    // AI readings saved with the document are applied again (no new AI call).
+    if (this.pendingTranscripts) { const list = this.pendingTranscripts; this.pendingTranscripts = null; for (const tr of list) { try { this.transcripts.set(tr.page, tr.paragraphs); const p = this.viewer.pages[tr.page]; if (p) D.addPage(this.idx, D.indexTranscribed(tr.paragraphs, tr.page, p.wPts, p.hPts, this.idx.ids)); } catch (_) { /* skip */ } } }
     this._emit('progress');
     this._emit('complete');
   }
@@ -67,12 +73,15 @@ export class Indexer extends EventTarget {
   /** Replace a page's entry with Claude's transcription (scanned / unreadable pages). */
   addTranscription(page, paragraphs) {
     const p = this.viewer.pages[page];
+    if (!p) return;
+    this.transcripts.set(page, paragraphs);
     const entry = D.indexTranscribed(paragraphs, page, p.wPts, p.hPts, this.idx.ids);
     D.addPage(this.idx, entry);
     this._emit('progress');
     this._emit('complete');
   }
 
+  serializeTranscripts() { return [...this.transcripts].map(([page, paragraphs]) => ({ page, paragraphs })); }
   search(query, opts) { return D.search(this.idx, query, opts); }
   toc() { return D.toc(this.idx); }
 

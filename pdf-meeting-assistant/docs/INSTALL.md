@@ -1,5 +1,24 @@
 # Installation guide (GoDaddy cPanel)
 
+## The short version (v1.5.0) — about 15 minutes
+Nothing here touches **Dneth Apartment** or any other site: the app gets its own subdomain, its own folder outside `public_html`, and no database.
+
+1. **cPanel → Domains → Create A New Domain**: e.g. `meeting.yourdomain.com`, *untick* "Share document root", document root `meeting-assistant/public`. Then **SSL/TLS Status → Run AutoSSL** for it, and **MultiPHP Manager → PHP 8.3** for that subdomain only.
+2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.5.0.zip` → Extract → rename the folder to `meeting-assistant`.
+3. **cPanel → Terminal**: `/opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php`
+   It asks — on your screen only — for the **Claude API key**, the spending limits and the **app password** (typed twice, not shown, at least 10 characters). It writes `app/config.php` (permission 600), stores only the password *hash*, and makes one real test call to Claude. The password is never written to any file, page or log.
+   *(No Terminal on your plan? Follow sections 3–4 below: edit `config.php` in File Manager, then open `/setup.php` once.)*
+4. From any computer with `curl`: `MAS_PASSWORD='your-password' tools/verify-live.sh https://meeting.yourdomain.com` — checks HTTPS, security headers, camera permission, PWA files, protected folders, sign-in, **one real Claude answer (model, time, tokens, cost) and streaming**. Or simply sign in on the tablet → ⚙ → **សាកល្បងការភ្ជាប់ AI**.
+5. On your father's tablet / phone: open the address → sign in → ⚙ → **របៀបដំឡើងលើអេក្រង់ដើម** (install) → open from the icon → tap **បើកការរក្សាទុកក្នុងឧបករណ៍នេះ** once → open tomorrow's documents so they are already in **ឯកសាររបស់ខ្ញុំ** → run the device checklist ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)).
+
+**For the meeting day** (optional, in `app/config.php`): `'lock_after_minutes' => 15` and `'session_idle_minutes' => 120` mean fewer password prompts while he is listening rather than touching the screen. Locking never loses work in v1.5, so this is only about convenience versus how long an unattended tablet stays open.
+
+If anything in step 3–4 fails, send me the output (never the key or password) and I will tell you what to change.
+
+---
+
+# Full guide
+
 Plan for about 30–45 minutes. Nothing here touches your existing **Dneth Apartment** website. The assistant gets its own subdomain, its own folders, and no database.
 
 ---
@@ -32,7 +51,7 @@ I could not log in to your GoDaddy account, so the checks above have **not** bee
 ## 2. Upload the package
 
 1. cPanel → **File Manager** → open your home folder `/home/<cpanel-user>/` (the folder that *contains* `public_html`, not `public_html` itself).
-2. Upload `pdf-meeting-assistant-v1.2.0.zip` and **Extract** it.
+2. Upload `pdf-meeting-assistant-v1.5.0.zip` and **Extract** it.
 3. Rename the extracted folder `pdf-meeting-assistant` to `meeting-assistant`, so you get:
    ```
    /home/<cpanel-user>/meeting-assistant/public    ← subdomain document root
@@ -108,6 +127,15 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 - **Google Docs** — simplest and fully private: in Google Docs choose *File → Download → Microsoft Word (.docx)* (or PDF) and open the downloaded file in the app; no public sharing link is needed.
   Optional in-app Drive picker: create a Google Cloud project, enable *Google Drive API* and *Google Picker API*, create an *OAuth client ID (Web)* with your subdomain as authorised JavaScript origin and an *API key* restricted to that origin, then fill `google_client_id`, `google_api_key`, `google_app_id` (project number) in `app/config.php`. The app requests only the `drive.file` scope (access to the file the user picks), exports Google Docs as .docx directly to the device and revokes the token afterwards. The Content-Security-Policy allows Google's script hosts only when these values are set. *This picker could not be tested without your Google credentials — test it once before relying on it.*
 - **Legacy .doc** files open as text only (no tables/images/formatting). For full fidelity, save as .docx or PDF.
+
+## 7c. Saved documents, passwords and backups (v1.5)
+
+- **Where documents live:** only in the browser storage (IndexedDB) of the device, encrypted with AES-256-GCM. The encryption key is random and is itself protected by the app password (PBKDF2-SHA-256, 600,000 rounds). The server never receives documents, notes or keys; nothing new is stored on GoDaddy.
+- **One library per device and browser.** Documents saved on the tablet are not on the phone. The installed home-screen app on iPhone/iPad has its own storage, separate from Safari — install first, then save documents.
+- **Password:** created during installation (step 3) and changeable in the app (⚙ → ប្តូរពាក្យសម្ងាត់, needs internet). Saved documents follow the new password automatically on the device where it is changed; on another device the app asks once for the previous password. If the password is reset on the server with `set-password.php`, each device also asks once for the previous password. **If the previous password is forgotten, the documents saved on that device cannot be opened** — that is what the encryption is for. Keep the originals.
+- **Backups:** ⚙ → **បម្រុងទុក (Backup)** saves one encrypted `.masbackup` file (Downloads / Files). ⚙ → **ស្តារពីឯកសារបម្រុង** restores it on the same or another device with the password used when it was made. Browsers may delete site data when the device is nearly full or (on iPhone/iPad) when a site that is *not* installed on the home screen is unused for weeks; the app asks the browser for persistent storage and tells the user plainly if the data has gone.
+- **Without internet:** after one visit online, the installed app starts offline and opens saved documents with the password; scanning, handwriting, notes and local search work. AI answers need internet and a normal sign-in.
+- **Signing out** locks the saved documents (they stay, encrypted). **⚙ → លុបទិន្នន័យដែលបានរក្សាទុកទាំងអស់** deletes them from the device.
 
 ## 7b. Camera / document scanner (v1.4)
 

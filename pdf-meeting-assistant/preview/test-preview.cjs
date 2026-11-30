@@ -5,7 +5,7 @@ const { webkit, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.4.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.5.html');
 const URL_ = process.argv[2] || 'file://' + FILE;
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 const SHOTS = path.join(__dirname, 'screenshots');
@@ -115,7 +115,7 @@ async function twoFingers(page, a0, a1, b0, b1) {
         await twoFingers(page, [150, 500], [150, 250], [250, 500], [250, 250]);
         await page.waitForTimeout(300);
         const st = await page.evaluate(() => document.getElementById('viewer').scrollTop);
-        assert(s1 > s0 * 1.5 && st > 150, `zoom ×${(s1 / s0).toFixed(2)}, scroll ${st}`);
+        assert(s1 > s0 * 1.5 && st > 150, `zoom ×${(s1 / s0).toFixed(2)} (${s0} → ${s1}), scroll ${st}, ${await page.evaluate(() => JSON.stringify({ mode: window.__mas.input.mode, fd: window.__mas.input.fingerDraw, vh: document.getElementById("viewer").getBoundingClientRect().height, top: document.getElementById("viewer").getBoundingClientRect().top, hid: document.getElementById("app").className }))}`);
         return `zoom ×${(s1 / s0).toFixed(2)}, scrolled ${Math.round(st)} px`;
       });
       await step('Scroll mode: one finger scrolls, no answer created', async () => {

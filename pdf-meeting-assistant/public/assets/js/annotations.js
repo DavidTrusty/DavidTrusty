@@ -20,6 +20,21 @@ export class Annotations extends EventTarget {
     this._changed(pages);
   }
 
+  /** Plain data for saving (coordinates rounded to keep it small). */
+  serialize() {
+    const out = [];
+    const r = (v) => Math.round(v * 1e5) / 1e5;
+    for (const l of this.byPage.values()) for (const a of l) out.push({ page: a.page, style: a.style, pts: a.pts.map((q) => ({ nx: r(q.nx), ny: r(q.ny) })) });
+    return out;
+  }
+  /** Replace everything with saved strokes (undo history starts empty). */
+  load(list) {
+    const pages = new Set(this.byPage.keys());
+    this.byPage.clear(); this.undoStack = []; this.redoStack = [];
+    for (const a of list || []) { if (!a || !Array.isArray(a.pts) || a.pts.length < 1) continue; this._insert({ id: this.next++, page: a.page, pts: a.pts, style: a.style || {} }); pages.add(a.page); }
+    this._changed([...pages]);
+  }
+
   forPage(page) { return this.byPage.get(page) || []; }
   get count() { let n = 0; for (const a of this.byPage.values()) n += a.length; return n; }
 

@@ -54,6 +54,10 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
+### Private library and data safety (v1.5)
+- **ឯកសាររបស់ខ្ញុំ**: documents, scans, annotations, AI answers, bookmarks, notes and reading position are saved on the device (AES-256-GCM, key protected by the app password) after explicit permission; autosave with a truthful saving / saved / failed indicator; encrypted backup and restore; offline unlock. See `public/assets/js/vault.js`, `library.js`.
+- `tools/verify-live.sh <url>` verifies a deployed site; ⚙ → *Test AI connection* verifies the real Claude key.
+
 ### Document scanner (v1.4)
 - **ស្កេនឯកសារ** opens the live rear camera inside the app, outlines the page, crops and flattens it automatically, removes shadows and offers enhanced colour / original / grayscale / black-and-white, manual corners, rotate, retake, multi-page review and PDF export. All on the device (`public/assets/js/scanproc.js`, `scanner.js`), no AI credit used.
 - Pages open straight into the reader for AI Pen, notes and AI reading. Native-camera and photo fallbacks when the live camera is unavailable.
