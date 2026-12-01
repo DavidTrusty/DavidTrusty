@@ -6,7 +6,7 @@ const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.6.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.7.html');
 const URL_ = 'file://' + FILE;
 const SCAN = path.join(__dirname, '..', 'tests', 'fixtures', 'scan');
 const SHOTS = path.join(__dirname, 'screenshots');
@@ -20,7 +20,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const browser = await r.engine.launch(r.engine === chromium && process.env.PLAYWRIGHT_BROWSERS_PATH ? { executablePath: '/opt/pw-browsers/chromium' } : {});
     const ctx = await browser.newContext({ ...r.dev, acceptDownloads: true });
     await ctx.addInitScript(() => {
-      try { localStorage.setItem('mas.debug', 'true'); } catch (_) {}
+      try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); } catch (_) {}
       // the artifact viewer blocks the live camera
       if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { const e = new Error('blocked'); e.name = 'NotAllowedError'; throw e; };
     });

@@ -1,0 +1,121 @@
+{
+ "device": "iPad Pro 11",
+ "engine": "webkit",
+ "results": [
+  {
+   "name": "[iPad Pro 11] Sign in, library on, open a Khmer document; the floating pen toolbar appears",
+   "ok": true,
+   "info": "7 buttons (52–52 px), labels: ប៊ិច AI · ប្រៀបធៀប · កត់ត្រា · បន្លិច · លុប · ត្រឡប់ · អូស"
+  },
+  {
+   "name": "Handwriting: every input point is used (coalesced events); pressure changes the line width; ballpoint stays even; fountain pen varies with direction",
+   "ok": true,
+   "info": "soft pen 61 points, width ×0.8 → ×1.41; ballpoint even; fountain ×0.8–×1.31; 0 AI requests"
+  },
+  {
+   "name": "The ink is on screen while the pen is still down (before lifting), on the overlay only — the page is not redrawn",
+   "ok": true,
+   "info": "37/37 sample points inked while the pen is down; 0 page redraws during the stroke"
+  },
+  {
+   "name": "Annotations stay aligned after zooming in, zooming out and rotating the screen",
+   "ok": true,
+   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (50/52/40/40/50 px hits)"
+  },
+  {
+   "name": "Highlighter, undo / redo, stroke eraser (works while moving, one undo restores) and precise eraser (cuts a stroke)",
+   "ok": true,
+   "info": "highlighter ✓ · undo/redo ✓ · stroke eraser removed 3 strokes mid-drag, 1 undo restored them · precise eraser split 1 stroke into 2, undo restored it"
+  },
+  {
+   "name": "Favourite pens: press and hold keeps the current pen, a tap brings it back",
+   "ok": true,
+   "info": "saved green fountain pen in slot 3 and restored it with one tap"
+  },
+  {
+   "name": "Palm rejection: a resting hand during and right after a stylus stroke makes no ink, no scrolling, no zoom",
+   "ok": true,
+   "info": "1 stylus stroke kept; 3 hand contacts ignored; scroll 0 px; zoom unchanged"
+  },
+  {
+   "name": "The hand lands BEFORE the pen: the finger stroke it started is dropped and the pen stroke is not interrupted",
+   "ok": true,
+   "info": "pen stroke 22 points uninterrupted; palm stroke discarded; later finger scribble retracted (1 retraction)"
+  },
+  {
+   "name": "Fingers still navigate: a resting hand that only wobbles does not scroll, a real swipe and a two-finger pinch do",
+   "ok": true,
+   "info": "wobble ±6 px ignored; swipe scrolled 3938 px; pinch ×2.50; no ink from fingers"
+  },
+  {
+   "name": "Settings keep working: “Stylus only” (fingers never draw), “Finger drawing” (finger draws at once), “Automatic” (finger draws again after a pause)",
+   "ok": true,
+   "info": "stylus-only ✓ · finger ✓ · automatic: blocked 0.9 s after the pen, drawing again after 2.8 s"
+  },
+  {
+   "name": "Stylus buttons (as the Pointer Events standard reports them): eraser end erases; side button erases when the option is on and writes when it is off; hover shows a ring",
+   "ok": true,
+   "info": "eraser end ✓ · side button erase on/off ✓ · hover ring ✓ (synthetic events — whether a real S Pen / Pencil reports these is a device check)"
+  },
+  {
+   "name": "AI Pen: a clear circle is sent at once; nothing is smoothed before recognition",
+   "ok": true,
+   "info": "circle → “ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនកា…” · 1 request · 61 raw points"
+  },
+  {
+   "name": "An unfinished circle (70 % of a loop) and a circle made of three separate strokes still select the intended lines",
+   "ok": true,
+   "info": "70 % loop → intended line (asked first); 3-stroke circle → intended line"
+  },
+  {
+   "name": "Uncertain mark (a line drawn through the middle of the text): highlighted preview, NO request until confirmed; “wider” / “as drawn” change it; confirm sends exactly one",
+   "ok": true,
+   "info": "“តើនេះជាអត្ថបទដែលលោកចង់សួរ?” · reasons: through-text · confidence 0.5 · buttons ok/wide/cancel · wider: 49 → 213 chars · 1 request only after ✓"
+  },
+  {
+   "name": "Cancelling a preview, drawing a new mark over it, changing mode or pressing Undo never sends anything",
+   "ok": true,
+   "info": "3 previews dismissed three ways; 0 requests"
+  },
+  {
+   "name": "A finger mark while a stylus is in use is never sent without asking (possible palm); the same mark by pen is sent directly",
+   "ok": true,
+   "info": "finger circle (recogniser confidence 1) → asked first, 0 requests; pen circle → 1 request"
+  },
+  {
+   "name": "Compare: a palm cannot become passage B; A stays through zoom and page change; B (uncertain) is confirmed; exactly one request",
+   "ok": true,
+   "info": "palm (70 px) and a small touch ignored as B; A kept through zoom + page change; B confirmed; 1 request; marks a0,b2; pixel under B [200,31,31]"
+  },
+  {
+   "name": "Floating toolbar: switches modes, steps back while drawing, can be dragged, folded, moved to the left hand, switched off — and remembers it",
+   "ok": true,
+   "info": "7 actions ✓ · ghost while drawing ✓ · dragged to the left edge (6 px) · folded to 54 px · remembered after reload"
+  },
+  {
+   "name": "Pen settings: three presets (Balanced is the default), sliders, hand, toolbar switch — saved on the device",
+   "ok": true,
+   "info": "Fast 420 ms / 0 % smoothing / palm low · Balanced 650 ms / 12 % / normal · Precision 950 ms / 25 % / high · custom values survive a restart"
+  },
+  {
+   "name": "Practice area: handwriting and AI-style marks work without a document, without any network request",
+   "ok": true,
+   "info": "write: 4643 ink pixels (“បានគូស 1 ដង”) · AI tab: “រង្វង់ · 2 បន្ទាត់ · នឹងផ្ញើភ្លាម — «ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនការសក…” · device list shows 5 items · 0 requests"
+  },
+  {
+   "name": "Saving: new pen strokes (with width data) come back exactly after closing and reopening; a v1.3–v1.6 style stroke still loads and draws",
+   "ok": true,
+   "info": "2 strokes byte-identical after reopen (2118 chars); old-format stroke rendered; saved state has the same fields as v1.6"
+  },
+  {
+   "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
+   "ok": true,
+   "info": "stroke 1,501 drawn and committed in 31 ms (cached layer in use); saved"
+  },
+  {
+   "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",
+   "ok": true,
+   "info": "requests this run — ask: 4, compare: 1"
+  }
+ ]
+}

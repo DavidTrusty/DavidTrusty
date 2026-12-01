@@ -339,6 +339,16 @@ $v = rawurlencode(APP_VERSION);
 <input type="file" id="file-input" multiple hidden>
 
 <!-- Settings sheet -->
+<div class="sheet-backdrop" id="pen-settings" hidden>
+  <div class="sheet pen-sheet" role="dialog" aria-modal="true" aria-labelledby="pen-settings-title">
+    <div class="sheet-head">
+      <h2 id="pen-settings-title" data-i18n="penSettings">ការកំណត់ប៊ិច</h2>
+      <button class="icon-btn" id="pen-settings-close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div id="pen-body"></div>
+  </div>
+</div>
+
 <div class="sheet-backdrop" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="sheet-head">
@@ -353,6 +363,8 @@ $v = rawurlencode(APP_VERSION);
       <div class="seg" id="set-size"><button type="button" data-v="m">A</button><button type="button" data-v="l">A+</button><button type="button" data-v="xl">A++</button></div></div>
     <div class="set-row"><span><span data-i18n="inputSetting">ការគូស</span><small data-i18n="inputHelp">ម្រាមដៃមួយគូស · ម្រាមដៃពីរអូស/ពង្រីក</small></span>
       <div class="seg seg-wrap" id="set-finger"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="finger" data-i18n="inputFinger">គូសដោយម្រាមដៃ</button><button type="button" data-v="stylus" data-i18n="inputStylus">ប៊ិចតែប៉ុណ្ណោះ</button></div></div>
+    <div class="set-row"><span><span data-i18n="penSettings">ការកំណត់ប៊ិច</span><small data-i18n="penSettingsHelp">ភាពរលោង សម្ពាធ ការការពារបាតដៃ របារប៊ិច និងកន្លែងសាកល្បង</small></span>
+      <button class="btn-secondary" id="btn-pen-settings" type="button" data-i18n="open">បើក</button></div>
     <div class="set-row set-zoom"><span data-i18n="zoom">ពង្រីក</span>
       <div class="seg" id="set-zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fitw" data-i18n="fitWidth">ពេញទទឹង</button><button type="button" data-z="in" aria-label="Zoom in">+</button></div></div>
     <div class="set-group" id="set-library">

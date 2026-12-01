@@ -1,12 +1,12 @@
 {
- "when": "2026-12-01T16:59:13.766Z",
+ "when": "2026-12-01T19:55:49.383Z",
  "engine": "chromium",
  "device": "Galaxy Tab S4 landscape",
  "results": [
   {
    "name": "[Galaxy Tab S4 landscape] Sign in, tap upload button, open 101-page Khmer PDF; reader usable while indexing; progress shown",
    "ok": true,
-   "info": "first page 359 ms; indexing 2/101 at first paint (bar true); complete in 4317 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
+   "info": "first page 338 ms; indexing 3/101 at first paint (bar true); complete in 4711 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
   },
   {
    "name": "Keyword search: exact article number → correct page (vs pypdf), highlight, page indicator",
@@ -41,7 +41,7 @@
   {
    "name": "AI Pen still works on a search result (circle → answer card)",
    "ok": true,
-   "info": "quote: បានចុះហត្ថលេខាឌីជីថលស្របតាមច្បាប់…"
+   "info": "quote: បានចុះហត្ថលេខាឌីជីថលស្របតាម…"
   },
   {
    "name": "History lists searches + passages; reopening a search costs no API call",

@@ -22,6 +22,10 @@ echo "=== unit" >> "$OUT/summary.txt"; cat "$OUT/unit.log" >> "$OUT/summary.txt"
 ( node tests/outline-accuracy.mjs 2>&1 | grep -v Warning ) > "$OUT/outline-accuracy.log"
 echo "=== outline-accuracy" >> "$OUT/summary.txt"; cat "$OUT/outline-accuracy.log" >> "$OUT/summary.txt"
 
+( node tests/gesture-corpus.mjs --json tests/gesture-accuracy-v1.7.json 2>&1 | grep -av Warning ) > "$OUT/gesture-corpus.log"
+echo "=== gesture-corpus" >> "$OUT/summary.txt"; grep -a "^ALL\|recogniser" "$OUT/gesture-corpus.log" >> "$OUT/summary.txt"
+( node tests/heldout-accuracy.mjs 2>&1 | grep -av Warning ) >> "$OUT/outline-accuracy.log"
+
 run e2e-tablet            node tests/e2e.cjs
 run e2e-v13-chromium      node tests/e2e-v13.cjs
 run e2e-v13-webkit        env BROWSER=webkit PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-v13.cjs
@@ -44,6 +48,10 @@ run e2e-outline-webkit    env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSE
 run e2e-compare-chromium  node tests/e2e-compare.cjs
 run e2e-compare-webkit    env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-compare.cjs
 run e2e-compare-ipad      env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-compare.cjs
+run e2e-pen-chromium      node tests/e2e-pen.cjs
+run e2e-pen-ipad          env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
+run e2e-pen-ipad-land     env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
+run e2e-compat-v16        node tests/e2e-compat-v16.cjs
 run security              bash tests/security.sh
 restart
 run api-smoke             bash tests/api-smoke.sh

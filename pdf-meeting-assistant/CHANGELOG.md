@@ -1,5 +1,63 @@
 # Changelog
 
+## v1.7.0 — Precision stylus and handwriting
+
+Not deployed: the live site stays on v1.6.0 until you approve. No storage migration — documents,
+notes, annotations, comparisons and backups made with v1.5 / v1.6 open unchanged (checked against
+the released v1.6.0 package in both directions). Nothing in this release was tried with a physical
+pen; see docs/STYLUS-CHECKLIST.md.
+
+### Handwriting engine (new `ink.js`, rewritten `input.js`)
+- Every input sample is used (coalesced events) and strokes are drawn as curves that pass through
+  the samples: no corners on fast strokes, no missing pieces, nothing pulled out of shape.
+- Ink appears on the event that brings it; only the new piece is drawn. Finishing a stroke no longer
+  redraws the page (cached handwriting layer); the highlighter no longer redraws the page per frame.
+- Full-resolution ink on 2.25×–3× screens, lowered automatically on devices that cannot keep up.
+- Pressure-sensitive line where the pen reports pressure; writing speed is used where it does not.
+  Optional tilt. Predicted pen-tip points where the browser offers them (never stored).
+- Light optional smoothing for handwriting only (0–50 %, Balanced 12 %); AI-Pen marks are passed
+  to recognition exactly as drawn.
+
+### Note Pen
+- Three pens: **ទន់** (pressure), **ប៊ិក** (ballpoint, even), **ស្លាប** (fountain, thick and thin).
+- Highlighter, colours, thickness slider, three **favourite pens** (hold to store, tap to use).
+- Eraser works while it moves; **stroke eraser** and **precise eraser** (cuts a stroke); one drag is
+  one undo step. Undo in Note Pen mode now undoes handwriting.
+- Stylus eraser end and side button erase where the browser reports them (option to switch the
+  side button off); a ring shows the pen tip while hovering.
+
+### Palm rejection
+- A contact while the stylus writes or hovers is ignored: no ink, no scrolling, no zoom.
+- The pen takes over from a hand that landed first; ink a finger left just before the pen arrived
+  is taken back (and leaves no undo step).
+- Broad contacts are ignored while a stylus is in use; a finger must really move before the page
+  scrolls. After stylus use fingers scroll and zoom immediately and draw again after a short pause
+  (1 / 2.5 / 6 s for low / normal / high) — never switched off permanently.
+- Automatic / Finger drawing / Stylus only are kept.
+
+### AI Pen and Compare
+- Recognises unfinished circles, circles in several strokes, flat loops round one line, brackets,
+  slanted and curved underlines; selections snap to whole Khmer words and syllables.
+  Corpus accuracy 86.8 % → 97.3 % (docs/GESTURE-ACCURACY.md).
+- **Uncertain selections are shown first** — highlighted, with សួរ AI / ពង្រីក / បង្រួម / បោះបង់ —
+  and nothing is sent until confirmed. A finger mark while a stylus is in use always asks first.
+- Compare mode uses the same engine: a palm cannot become passage B; A and B stay aligned through
+  zoom and page changes; still exactly one request per comparison.
+
+### Floating pen toolbar and pen settings
+- Movable, foldable toolbar: ប៊ិច AI · ប្រៀបធៀប · កត់ត្រា · បន្លិច · លុប · ត្រឡប់ · អូស. Sits on the
+  side of the writing hand, remembers its place, fades while a stroke is drawn, can be switched off.
+  On phones it starts folded. The main toolbar is unchanged.
+- ⚙ → **ការកំណត់ប៊ិច**: presets **លឿន / មានតុល្យភាព / ច្បាស់លាស់** (Balanced is the default), input mode,
+  palm rejection, pressure, smoothing, thickness, colour, wait after a mark, writing hand, toolbar,
+  advanced options, a list of what the device actually reports, and a **practice area** that needs
+  no document and never calls the AI. Preferences are stored on the device.
+
+### Changed behaviour to be aware of
+- After stylus use a finger draws again after 2.5 s (was 0.6 s).
+- A mark that finds no text on a text page now asks before sending the image of that area.
+- The Undo button in Note Pen mode undoes handwriting (it used to remove the last AI answer).
+
 ## v1.6.0 — Compare two passages (ប្រៀបធៀប) and a real table of contents
 
 Nothing stored by v1.5 is migrated or rewritten: saved documents, encrypted storage, notes,

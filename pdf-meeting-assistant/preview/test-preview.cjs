@@ -5,7 +5,7 @@ const { webkit, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.6.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.7.html');
 const URL_ = process.argv[2] || 'file://' + FILE;
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 const SHOTS = path.join(__dirname, 'screenshots');
@@ -50,7 +50,7 @@ async function twoFingers(page, a0, a1, b0, b1) {
   const errors = [];
   for (const dev of ['iPhone 15', 'iPhone 15 landscape']) {
     const ctx = await browser.newContext({ ...devices[dev] });
-    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); } catch (_) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); } catch (_) {} });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(dev + ': ' + e.message));
     const tag = dev.includes('landscape') ? 'landscape' : 'portrait';

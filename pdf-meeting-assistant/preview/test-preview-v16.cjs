@@ -3,7 +3,7 @@
 // Usage: PLAYWRIGHT_BROWSERS_PATH=<webkit dir> node preview/test-preview-v16.cjs
 const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.6.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.7.html');
 const SHOTS = path.join(__dirname, 'screenshots');
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
@@ -12,7 +12,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   for (const r of [{ tag: 'iPhone 15 · WebKit', key: 'iphone', engine: webkit, dev: devices['iPhone 15'], ptr: 'touch' }, { tag: 'Galaxy Tab S4 · Chromium', key: 'tablet', engine: chromium, dev: devices['Galaxy Tab S4 landscape'], ptr: 'pen' }]) {
     const browser = await r.engine.launch(r.engine === chromium && process.env.PLAYWRIGHT_BROWSERS_PATH ? { executablePath: '/opt/pw-browsers/chromium' } : {});
     const ctx = await browser.newContext({ ...r.dev });
-    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); } catch (_) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); } catch (_) {} });
     const page = await ctx.newPage();
     const net = []; page.on('request', (q) => { const u = q.url(); if (!u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith('file:')) net.push(u); });
     page.on('pageerror', (e) => errors.push(r.tag + ': ' + e.message));
@@ -25,9 +25,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
       await stroke(line(q.x0 + 2, q.y1 + 2, q.x1 - 2, q.y1 + 2));
     };
     await page.goto(FILE);
-    await step('Preview notice names v1.6.0 and says AI (including comparison) is simulated', async () => {
+    await step('Preview notice names v1.7.0 and says AI (including comparison) is simulated', async () => {
       const t = await page.textContent('.preview-card');
-      assert(/v1\.6\.0/.test(t) && /simulated/i.test(t) && /ប្រៀបធៀប/.test(t), t.slice(0, 80));
+      assert(/v1\.7\.0/.test(t) && /simulated/i.test(t) && /ប្រៀបធៀប/.test(t), t.slice(0, 80));
       await page.click('.preview-card button');
       await page.waitForSelector('#app:not([hidden])');
     });

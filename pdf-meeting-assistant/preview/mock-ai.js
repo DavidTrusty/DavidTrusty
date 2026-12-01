@@ -20,7 +20,7 @@ const SESSION = {
   wipeLockedAfterMinutes: 60,
   sessionIdleMinutes: 30,
   maxPdfMb: 150,
-  version: '1.6.0-preview',
+  version: '1.7.0-preview',
   usage: { day_cost: 0, month_cost: 0, day_requests: 0, daily_budget: 0, monthly_budget: 0 },
 };
 

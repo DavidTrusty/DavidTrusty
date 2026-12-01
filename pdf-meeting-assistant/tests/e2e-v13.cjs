@@ -49,7 +49,7 @@ function userContent(req) {
 async function newPage(browser, opts = {}, { fine = false } = {}) {
   const ctx = await browser.newContext({ acceptDownloads: true, ...opts });
   await ctx.addInitScript((fine) => {
-    try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {}
+    try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {}
     if (fine) { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => (/pointer:\s*coarse/.test(q) ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : mm(q)); }
   }, fine);
   const page = await ctx.newPage();
@@ -217,7 +217,7 @@ async function setFinger(page, v) {
       const s0 = await page.evaluate(() => document.getElementById('viewer').scrollTop);
       await ptrs(page, ev);
       await waitCards(page, k0 + 1);
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(2800);   // v1.7: fingers only navigate for 2.5 s after stylus use (Balanced)
       const k1 = await cards(page);
       const s1 = await page.evaluate(() => document.getElementById('viewer').scrollTop);
       assert(Math.abs(s1 - s0) < 2, 'palm did not scroll');
@@ -277,6 +277,7 @@ async function setFinger(page, v) {
       assert(await page.isVisible('#note-palette'), 'palette visible');
       const b = await viewerBox(page);
       await ptrs(page, stroke(ellipse(b.x + b.w / 2, b.y + b.h * 0.4, 120, 40), 'touch', 50, 40));
+      await page.waitForTimeout(1100);   // v1.7: a finger stroke followed within 0.9 s by the stylus is taken for the palm and removed
       await ptrs(page, stroke(line(b.x + b.w * 0.25, b.y + b.h * 0.6, b.x + b.w * 0.7, b.y + b.h * 0.6), 'pen', 51, 1));
       await page.waitForTimeout(900);
       const n = await page.evaluate(() => window.__mas.annotations.count);

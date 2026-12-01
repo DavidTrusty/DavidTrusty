@@ -68,7 +68,7 @@ function mediaStubs(opts) {
 
 async function newPage(browser, device, opts = {}) {
   const ctx = await browser.newContext({ ...device, acceptDownloads: true, permissions: opts.noPermission || ENGINE === 'webkit' ? [] : ['camera'] });
-  await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
   await ctx.addInitScript(mediaStubs, opts);
   const page = await ctx.newPage();
   page.__errors = []; page.__api = []; page.__external = [];

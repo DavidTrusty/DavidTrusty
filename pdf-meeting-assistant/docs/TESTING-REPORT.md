@@ -1,3 +1,113 @@
+# Testing report — v1.7.0 (precision stylus and handwriting)
+
+## Read this first: emulated versus physical
+**No physical device was used for anything in this report.** Every test ran in a cloud container with emulated browsers (Playwright Chromium with Samsung tablet and phone profiles, Playwright WebKit with iPad and iPhone profiles) and a mock Claude API.
+
+| In the tables below | What it really was |
+|---|---|
+| "S Pen", "Apple Pencil", "stylus" | A scripted pointer event of type `pen` with a pressure, tilt and button value chosen by the test |
+| "finger", "palm", "resting hand" | A scripted pointer event of type `touch` with a contact size chosen by the test (palm = 70–85 px) |
+| "Samsung tablet / phone", "iPad", "iPhone" | Screen size, pixel ratio and user-agent of that device in an emulated browser |
+| "Samsung Internet" | The Samsung Internet user-agent string on Chromium — not the Samsung browser |
+| "Installed PWA" | The same page with its service worker; no home-screen installation took place |
+| "Older tablet" | The emulated browser with its processor slowed 4× |
+
+**Therefore unverified, and to be checked with docs/STYLUS-CHECKLIST.md before v1.7 goes live:**
+- How the ink feels: latency, smoothness and accuracy under a real pen tip.
+- Whether a real S Pen / Apple Pencil reports pressure, tilt, hover, eraser end and side button to the browser at all (the app shows what it receives in ⚙ → ការកំណត់ប៊ិច). Apple Pencil double-tap is not available to web pages and was not implemented.
+- Whether real palms look like the scripted ones (contact size, timing, how they move), and whether the three palm-rejection levels are tuned well.
+- Whether the gesture confirmation appears too often or too rarely for his way of marking.
+- "Fastest ink (experimental)" and predicted points on real hardware; high-refresh-rate displays.
+- Real browser differences: Samsung Internet, Safari on iPadOS, the installed app.
+- The live Claude API and the GoDaddy host (unchanged from v1.6: v1.7 changes no server endpoint).
+
+## v1.7.0 summary (1 Dec 2026)
+v1.6.0 was backed up first: git tag `v1.6.0`, `dist/archive/pdf-meeting-assistant-v1.6.0.zip`, `dist/archive/meeting-assistant-preview-v1.6.html`. **The live site was not touched**; I have no access to it, and its own backup (config and storage folders) is step 1 of the update notes in INSTALL.md. After the code was frozen every suite ran once more, one after another (`tests/run-all.sh`).
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| **New** pen engine, palm rejection, confirmation, toolbar, settings (`tests/e2e-pen.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPad Pro 11 portrait / WebKit · iPad Pro 11 landscape | @@PEN@@ |
+| **New** compatibility with the released v1.6.0 package, both directions (`tests/e2e-compat-v16.cjs`) | Chromium, two app servers | @@COMPAT@@ |
+| **New** ink engine unit tests (`tests/unit/ink.test.mjs`) | Node | **11/11** |
+| **New** gesture corpus, 2,114 synthetic gestures (`tests/gesture-corpus.mjs`) | Node | 86.8 % → **97.3 %** exact; see GESTURE-ACCURACY.md |
+| **New** drawing measurements v1.6 vs v1.7 (`tests/perf-ink.cjs`) | Chromium, normal and 4× slower CPU | see DRAWING-PERFORMANCE.md |
+| **New** preview: pen engine (`preview/test-preview-v17.cjs`) | WebKit iPad Pro 11 + Chromium Galaxy Tab S4 | **11/11** |
+| All unit tests (gestures, index + outline, annotations, scan processing, ink) | Node | @@UNIT@@ |
+| Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | @@R1@@ |
+| Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | @@R2@@ |
+| Regression v1.3: Android input (Pixel 7, Galaxy S9+, S-Pen phone, Galaxy Tab S4), Note Pen, notes, layouts, document types | Chromium / WebKit | @@R3@@ |
+| Regression v1.4: scanner (simulated camera) | Chromium / WebKit | @@R4@@ |
+| Regression v1.5: encrypted vault · meeting simulation + data-loss cases · library on iPad/iPhone · endurance | Chromium / WebKit | @@R5@@ |
+| Regression v1.6: table of contents · Compare mode | Chromium / WebKit iPhone / WebKit iPad | @@R6@@ |
+| Security · API smoke | PHP | @@SEC@@ |
+| Preview suites (v1.0–v1.6) on the v1.7 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22 · 10/10 · 8/8 · 11/11** |
+
+### Older tests that were changed, and why
+- **All older suites now tap "✓" automatically when the new confirmation prompt appears.** Several of them draw marks at fixed screen positions that happen to fall between lines or on empty areas; v1.7 asks before sending such marks. The prompt itself is tested in the new suite.
+- `e2e.cjs`: the wait for "finger draws again after the pen" is 2.8 s instead of 0.8 s (new palm timing); the Undo test dismisses a pending prompt first.
+- `e2e-v13.cjs`: same 2.8 s wait; a 1.1 s pause between a finger stroke and a pen stroke (otherwise the finger stroke is, correctly, retracted as a palm).
+- Preview tests: file name and version text.
+No assertion about saved data, security, AI requests or document handling was weakened.
+
+### Pen suite — what each requested case showed (tablet profile; same on both iPad profiles)
+| Case | Result |
+|---|---|
+| Every input sample used | 61 samples delivered as coalesced events → 61 stroke points |
+| Pressure | Soft pen: width ×0.8 at light pressure → ×1.4 at firm pressure (60 % sensitivity); ballpoint even; fountain pen ×0.8–×1.3 with direction |
+| Immediate ink | Ink present along the whole stroke while the pen is still down; 0 page redraws during the stroke |
+| Zoom, rotation | Ink found under the same page point at 100 %, 180 %, 70 %, after rotating and back; stored coordinates unchanged |
+| Highlighter, undo/redo, erasers | Stroke eraser removed 3 strokes before the pen lifted, 1 undo restored them; precise eraser cut 1 stroke into 2, undo restored it |
+| Favourite pens | Stored by press-and-hold, restored by a tap |
+| Hand resting during and just after a stroke | 1 stylus stroke kept, 3 contacts ignored, 0 px scroll, zoom unchanged |
+| Hand lands before the pen | Pen stroke complete and uninterrupted; the hand's stroke discarded; a finger scribble 0.3 s before the pen retracted, no undo step left |
+| Finger navigation | ±6 px wobble ignored; a swipe scrolled; a two-finger pinch zoomed; no ink from either |
+| Automatic / Finger / Stylus only | All three behave as described; in Automatic a finger is blocked from drawing 0.9 s after the pen and draws again after 2.8 s |
+| Stylus buttons, hover | Eraser end (buttons 32) and side button (buttons 2) erase; side button writes when the option is off; hover ring shown — **as synthetic events only** |
+| Clear circle | Sent at once, 1 request, raw unsmoothed stroke used for recognition |
+| Unfinished circle, three-stroke circle | Intended line selected in both |
+| Line drawn through the text | Preview with reasons; 0 requests during 1.2 s of waiting; wider / as drawn change the selection; ✓ → exactly 1 request |
+| Cancel, Undo, mode change on a preview | 0 requests |
+| Finger mark while a stylus is in use | Asked first, 0 requests; the same mark by pen → 1 request |
+| Compare | A 70 px palm and a small touch right after A did not become B; A unchanged through zoom and page change; B confirmed; exactly 1 comparison request; marks a/b on the right pages |
+| Floating toolbar | 7 actions; fades while drawing; dragged to the left edge; folded to one button; position and state kept after reload; can be switched off |
+| Pen settings | Balanced by default (650 ms, 12 %, normal); Fast 420 ms / 0 % / low; Precision 950 ms / 25 % / high; custom values and hand kept after restart |
+| Practice area | Handwriting and a recognised circle with no document open and 0 network requests; the device list shows pressure ✓ after practising |
+| Saving | New strokes with width data byte-identical after reopening; a stroke in the v1.6 format loads and draws; saved state keeps all v1.6 fields |
+| 1,500 strokes on a page | One more stroke drawn and committed in about 20–30 ms; saved |
+| Writing while an answer streams | 6 strokes kept; answer completed |
+| Scanned document, 219-page document | Handwriting and marking work; canvas memory stays bounded |
+
+### Compatibility with real v1.6 data
+The released v1.6.0 package was started next to v1.7. A document was annotated in v1.6 (5 strokes incl. highlighter, an AI answer, a comparison, a bookmark, a renamed heading, notes) and backed up there. **v1.7 restored that backup**: handwriting byte-identical and drawn, everything else present, 0 AI requests. v1.7 then added a pressure stroke and a fountain-pen stroke and made its own backup. **v1.6.0 restored the v1.7 backup** and showed all 7 strokes and everything else (roll-back works; the new strokes appear with an even width there). The v1.5 vault, meeting and library suites also pass unchanged.
+
+### Faults found by testing and fixed
+1. First curve method pulled sparse strokes inward (shape error rose from 1.1 to 2.3 px) → replaced by curves through the samples (0.99 px).
+2. Page-sized overlay canvas made writing slower on the slow-CPU profile (47 → 64 ms per frame) → small pen-tip overlay and automatic resolution step-down (40 ms).
+3. A line drawn through a row of text was confidently assigned to the row above → now asks first.
+4. A very flat loop drawn in three strokes was read as underlines; a short hook with ends close together counted as a closed circle → fixed in the recogniser.
+5. The short last line of a paragraph fell out of circles that rounded the corner → included.
+6. Phones: palette plus toolbar covered too much of the page → toolbar starts folded there; favourites hidden under 480 px.
+7. Found while preparing this release: the v1.6 package smoke test had served the working copy instead of the unpacked ZIP (the test router points at its own folder). The v1.7 smoke test and the v1.6 comparison server copy the router into the unpacked package.
+
+### Known limitations of v1.7
+1. **Unverified on hardware** — everything under "Read this first".
+2. A web app cannot reach the system-level pen pipeline that Samsung Notes and Goodnotes use. Ink is drawn when the browser delivers the event; a small gap between pen tip and ink at speed is to be expected and depends on the device and browser.
+3. Palm rejection relies on what the browser reports. Devices that report no contact size are judged by timing only. A palm that touches long after the pen was last near the screen (beyond the level's window) with a finger-sized contact is treated as a finger: in Note Pen it draws, in AI Pen it is asked about first.
+4. After stylus use a finger cannot draw for 1 / 2.5 / 6 s (low / normal / high). This is deliberate; it is a wait, not a switch-off.
+5. Pressure needs a pen that reports it; otherwise the soft and fountain pens vary with writing speed. Tilt is optional and only affects the soft pen.
+6. Stylus eraser end, side button and hover work only if the browser passes them on. Apple Pencil double-tap and squeeze are not available to web apps.
+7. The precise eraser cuts at stored points, so the cut edge can be up to one sample away from the eraser's rim; pieces shorter than two points disappear.
+8. Smoothing above about 25 % makes the ink trail the pen visibly; the stroke always ends under the pen.
+9. On slow devices the ink resolution is reduced for the session (slightly softer ink).
+10. Unfinished circles remain the least reliable mark (86 % in the synthetic corpus; a third are shown for confirmation).
+11. Khmer word boundaries come from the browser's word segmenter; an older browser without it falls back to spaces and syllables.
+12. The floating toolbar can cover a strip of the page at the edge; it fades while a stroke is drawn, can be moved, folded or switched off.
+13. The practice area uses a short fixed Khmer text; it shows how marks are understood, not how a particular document's layout behaves.
+14. Favourite pens and pen settings are per device and browser (not part of the backup).
+15. All v1.6 limitations remain.
+
+---
+
 # Testing report — v1.6.0 (Compare mode, table of contents)
 
 ## Read this first: what was and was not tested

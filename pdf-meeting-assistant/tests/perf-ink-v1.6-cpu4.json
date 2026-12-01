@@ -1,0 +1,73 @@
+{
+ "version": "1.6.0",
+ "profile": "Galaxy Tab S4 landscape (emulated, Chromium)",
+ "cpuThrottle": 4,
+ "errors": [],
+ "moveMs_notePen": {
+  "n": 4800,
+  "mean": 0.037,
+  "p50": 0,
+  "p95": 0.1,
+  "max": 5.4
+ },
+ "upMs_notePen": {
+  "n": 40,
+  "mean": 3.74,
+  "p50": 4.1,
+  "p95": 6,
+  "max": 6.5
+ },
+ "missingWhileDrawing_10perEvent": 0.1457,
+ "missingAfterPenUp": 0,
+ "missingWhileDrawing_4perEvent": 0,
+ "sparseCircle_meanDeviationPx": 1.13,
+ "sparseCircle_maxDeviationPx": 3.15,
+ "inkPixelsPerCssPixel": 2,
+ "fullRedrawMs": {
+  "200": 49.68,
+  "1000": 226.21,
+  "3000": 695.83
+ },
+ "moveMs_notePen_1000existing": {
+  "n": 1200,
+  "mean": 0.033,
+  "p50": 0,
+  "p95": 0.1,
+  "max": 1
+ },
+ "penUpMs_1000existing": {
+  "n": 20,
+  "mean": 250.015,
+  "p50": 254.2,
+  "p95": 295.3,
+  "max": 295.3
+ },
+ "frameMs_writing_1000existing": {
+  "mean": 46.211,
+  "p95": 51.4,
+  "max": 79.1,
+  "over25ms": 1
+ },
+ "inkPixelsPerCssPixel_afterWriting": 2,
+ "highlighter_msPerFrame_1000existing": 300.91,
+ "moveMs_highlighter_1000existing": {
+  "n": 100,
+  "mean": 0.059,
+  "p50": 0,
+  "p95": 0.7,
+  "max": 0.9
+ },
+ "eraserDrag60moves_totalMs_1000existing": 1278.5,
+ "eraserRemoved": 47,
+ "moveMs_aiPen_1000existing": {
+  "n": 450,
+  "mean": 0.042,
+  "p50": 0,
+  "p95": 0.3,
+  "max": 0.9
+ },
+ "heapMB_3000strokes": 11.5,
+ "canvasMegapixels": 14.83,
+ "canvases": 7,
+ "savedBytesPerStroke_40pts": 1191
+}

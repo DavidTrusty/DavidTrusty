@@ -1,10 +1,10 @@
 # Installation guide (GoDaddy cPanel)
 
-## The short version (v1.6.0) — about 15 minutes
+## The short version (v1.7.0) — about 15 minutes
 Nothing here touches **Dneth Apartment** or any other site: the app gets its own subdomain, its own folder outside `public_html`, and no database.
 
 1. **cPanel → Domains → Create A New Domain**: e.g. `meeting.yourdomain.com`, *untick* "Share document root", document root `meeting-assistant/public`. Then **SSL/TLS Status → Run AutoSSL** for it, and **MultiPHP Manager → PHP 8.3** for that subdomain only.
-2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.6.0.zip` → Extract → rename the folder to `meeting-assistant`.
+2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.7.0.zip` → Extract → rename the folder to `meeting-assistant`.
 3. **cPanel → Terminal**: `/opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php`
    It asks — on your screen only — for the **Claude API key**, the spending limits and the **app password** (typed twice, not shown, at least 10 characters). It writes `app/config.php` (permission 600), stores only the password *hash*, and makes one real test call to Claude. The password is never written to any file, page or log.
    *(No Terminal on your plan? Follow sections 3–4 below: edit `config.php` in File Manager, then open `/setup.php` once.)*
@@ -51,7 +51,7 @@ I could not log in to your GoDaddy account, so the checks above have **not** bee
 ## 2. Upload the package
 
 1. cPanel → **File Manager** → open your home folder `/home/<cpanel-user>/` (the folder that *contains* `public_html`, not `public_html` itself).
-2. Upload `pdf-meeting-assistant-v1.6.0.zip` and **Extract** it.
+2. Upload `pdf-meeting-assistant-v1.7.0.zip` and **Extract** it.
 3. Rename the extracted folder `pdf-meeting-assistant` to `meeting-assistant`, so you get:
    ```
    /home/<cpanel-user>/meeting-assistant/public    ← subdomain document root
@@ -165,6 +165,15 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 ## 10. Updating
 
 Upload the new ZIP, extract it next to the old folder, copy over `app/config.php` and the `storage/` folder, then swap folder names. The service worker picks up new versions automatically.
+
+**Updating a live v1.6.0 site to v1.7.0** (only after the stylus checklist has passed):
+1. Back up first. In cPanel File Manager, compress the live folder (`meeting-assistant`) to a ZIP and download it — this contains `app/config.php` (the API key and settings) and `storage/` (the password hash and usage log). On each device: ⚙ → **បម្រុងទុក (Backup)** and keep the file.
+2. Upload `pdf-meeting-assistant-v1.7.0.zip` next to the live folder and extract it (it creates `pdf-meeting-assistant`).
+3. Copy `app/config.php` and the whole `storage/` folder from the live folder into the new one. Do not edit them: the API configuration and the password stay exactly as they are.
+4. Rename the live folder to `meeting-assistant-v1.6` and the new one to `meeting-assistant`.
+5. Open the app once with internet on each device (close it completely and open it again if the pen toolbar does not appear). ⚙ shows **v1.7.0**.
+6. To go back: swap the two folder names again. Documents and backups made with v1.7 open in v1.6 (new pen strokes are shown with an even width).
+Only front-end files change in v1.7; there is no new server endpoint, no new setting and no data migration.
 
 **Updating from v1.5 to v1.6:** the same steps. Nothing on the devices is migrated: documents, notes, annotations and backups saved by v1.5 open unchanged in v1.6 (the saved state only gains two optional fields). The password and `config.php` stay as they are; there is no new setting. One new server file is added (`public/api/compare.php`). After swapping the folders, open the app once with internet so the device fetches the new version, then check that the **ប្រៀបធៀប** button is in the toolbar (if not, close the app completely and open it again). Keep the old folder until the checklist (section F) has passed; to go back, swap the folder names again — documents saved meanwhile still open in v1.5, which simply does not show comparisons.
 

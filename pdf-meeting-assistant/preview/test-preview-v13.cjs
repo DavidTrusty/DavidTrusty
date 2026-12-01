@@ -6,7 +6,7 @@ const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.6.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.7.html');
 const URL_ = 'file://' + FILE;
 const DOCS = path.join(__dirname, '..', 'tests', 'fixtures', 'docs');
 const SHOTS = path.join(__dirname, 'screenshots');
@@ -42,7 +42,7 @@ const ellipse = (cx, cy, rx, ry) => Array.from({ length: 49 }, (_, i) => { const
   for (const r of runs) {
     const browser = await r.engine.launch(r.engine === chromium && process.env.PLAYWRIGHT_BROWSERS_PATH ? { executablePath: '/opt/pw-browsers/chromium' } : {});
     const ctx = await browser.newContext({ ...r.dev });
-    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); } catch (_) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); } catch (_) {} });
     const page = await ctx.newPage();
     const net = [];
     page.on('request', (q) => { const u = q.url(); if (!u.startsWith('data:') && !u.startsWith('blob:') && u !== URL_) net.push(u); });
@@ -53,8 +53,8 @@ const ellipse = (cx, cy, rx, ry) => Array.from({ length: 49 }, (_, i) => { const
     await page.click('.preview-card button');
     await page.waitForSelector('#app:not([hidden])');
 
-    await step(`[${r.tag}] Preview notice names v1.6.0 and says AI is simulated`, async () => {
-      assert(/v1\.6\.0/.test(notice) && /simulated/i.test(notice), notice.slice(0, 100));
+    await step(`[${r.tag}] Preview notice names v1.7.0 and says AI is simulated`, async () => {
+      assert(/v1\.7\.0/.test(notice) && /simulated/i.test(notice), notice.slice(0, 100));
       return 'ok';
     });
     await step(`[${r.tag}] Word .docx opens; one-finger circle gives a SIMULATED answer`, async () => {

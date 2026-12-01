@@ -147,7 +147,7 @@ function paraBox(model, startIdx) {
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['Galaxy Tab S4 landscape'] });
-  await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); } catch (_) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); } catch (_) {} });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -324,6 +324,8 @@ function paraBox(model, startIdx) {
 
   await step('Undo removes the last selection and its answer', async () => {
     const n0 = await page.locator('.card').count();
+    // v1.7: a mark that found no text is shown for confirmation instead of being sent; dismiss it first
+    if (await page.isVisible('#sel-confirm')) await page.click('#sel-confirm [data-k="cancel"]');
     await page.click('#btn-undo');
     const n1 = await page.locator('.card').count();
     assert(n1 === n0 - 1, `cards ${n0} → ${n1}`);
@@ -478,7 +480,7 @@ function paraBox(model, startIdx) {
   // Portrait layout
   await step('Portrait layout with bottom answer panel', async () => {
     const pctx = await browser.newContext({ ...devices['Galaxy Tab S4'] });
-    await pctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
+    await pctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
     const pp = await pctx.newPage();
     await login(pp);
     await openPdf(pp, 'khmer-textlayer.pdf');
@@ -506,19 +508,19 @@ function paraBox(model, startIdx) {
 
   await step('Android phone (v1.3 Automatic): finger draws, pen draws, finger draws again after pen use', async () => {
     const c2 = await browser.newContext({ ...devices['Pixel 7'] });
-    await c2.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
+    await c2.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
     const p2 = await c2.newPage();
     await login(p2);
     await openPdf(p2, 'khmer-textlayer.pdf');
     const before = await p2.evaluate(() => window.__mas.input.fingerDraw);
     await draw(p2, [[100, 300], [101, 301]], { type: 'pen', id: 77 });
     const during = await p2.evaluate(() => window.__mas.input.fingerDraw);
-    await p2.waitForTimeout(800);
+    await p2.waitForTimeout(2800);   // v1.7: after stylus use fingers only navigate for 2.5 s (Balanced), then draw again
     const after = await p2.evaluate(() => window.__mas.input.fingerDraw);
     await c2.close();
     const tablet = await page.evaluate(() => window.__mas ? window.__mas.input.fingerDraw : null);
     assert(before === true && during === false && after === true && tablet === true, `phone ${before}/${during}/${after}, tablet ${tablet}`);
-    return `finger draw before pen=${before}, right after pen=${during} (palm guard), 0.8 s later=${after}; tablet=${tablet}`;
+    return `finger draw before pen=${before}, right after pen=${during} (palm guard), 2.8 s later=${after}; tablet=${tablet}`;
   });
 
   assert(true);

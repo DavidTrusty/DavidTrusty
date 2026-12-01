@@ -1,12 +1,12 @@
 {
- "when": "2026-12-01T17:00:34.031Z",
+ "when": "2026-12-01T19:57:09.916Z",
  "engine": "webkit",
  "device": "iPhone 15",
  "results": [
   {
    "name": "[iPhone 15] Sign in, tap upload button, open 101-page Khmer PDF; reader usable while indexing; progress shown",
    "ok": true,
-   "info": "first page 984 ms; indexing 68/101 at first paint (bar true); complete in 1418 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
+   "info": "first page 989 ms; indexing 56/101 at first paint (bar true); complete in 1456 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
   },
   {
    "name": "Keyword search: exact article number → correct page (vs pypdf), highlight, page indicator",
@@ -41,7 +41,7 @@
   {
    "name": "AI Pen still works on a search result (circle → answer card)",
    "ok": true,
-   "info": "quote: និកដែលបានចុះហត្ថលេខាឌីជីថលស្របតាមច្បាប់…"
+   "info": "quote: ដែលបានចុះហត្ថលេខាឌីជីថលស្របតាមច្បាប់…"
   },
   {
    "name": "History lists searches + passages; reopening a search costs no API call",

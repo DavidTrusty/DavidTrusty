@@ -12,7 +12,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   const errors = [];
   for (const dev of (process.env.DEVS || 'iPad Pro 11,iPad Pro 11 landscape,iPhone 15').split(',')) {
     const ctx = await browser.newContext({ ...devices[dev], acceptDownloads: true });
-    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
     let page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(dev + ': ' + e.message));
     const step = async (name, fn) => { n++; try { const i = await fn(); console.log(`PASS  [${dev}] ${name}${i ? '  — ' + i : ''}`); } catch (e) { fails++; console.log(`FAIL  [${dev}] ${name}  — ${e.message.split('\n').slice(0, 2).join(' / ')}`); } };
     const M = (fn, a) => page.evaluate(fn, a);

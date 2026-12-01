@@ -3,7 +3,8 @@
 
 import { Viewer, pdfjsLib } from './viewer.js';
 import { InputController, isIOS } from './input.js';
-import { classifyGroup, selectFromGesture } from './gestures.js';
+import { classifyGroup, selectFromGesture, selectLines } from './gestures.js';
+import { PenUI } from './penui.js';
 import { buildTextModel, headingBefore } from './textmodel.js';
 import { askStream, postJson, getJson, setCsrf, ApiError } from './ai.js';
 import { Panel } from './panel.js';
@@ -45,6 +46,7 @@ const state = {
   selections: [],         // {id, page, gesture, strokes, rectsN, regionN, text, current, key, cardId}
   requests: new Map(),    // cardId -> {abort}
   queued: null,           // card waiting for network
+  preview: null,          // v1.7: an uncertain selection shown for confirmation (nothing sent yet)
   wipeTimer: 0,
   offline: false,         // unlocked on this device without the server (no AI until signed in online)
   restoring: null,        // a saved document is being reopened
@@ -53,7 +55,7 @@ const state = {
 
 const viewer = new Viewer($('viewer'), $('pages'));
 const input = new InputController(viewer);
-input.selectionsProvider = () => (compare ? [...state.selections, ...compare.marks()] : state.selections);
+input.selectionsProvider = () => { const base = compare ? [...state.selections, ...compare.marks()] : state.selections; return state.preview ? [...base, state.preview.selection] : base; };
 
 const panel = new Panel($('cards'), $('panel-hint'), {
   onMore: (card) => (card.sel.kind === 'compare' ? compare.request(card, 'detail') : requestAnswer(card, 'detail')),
@@ -67,7 +69,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
-let compare = null;
+let compare = null, penui = null;
 let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null;
 
 // ------------------------------------------------------------------ helpers
@@ -99,6 +101,7 @@ function applyTheme() {
   if (th === 'auto') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = th;
   document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#0d1424' : '#14284b';
+  if (typeof input !== 'undefined' && input && input.themeChanged) input.themeChanged();
 }
 
 function applySettingsUI() {
@@ -477,6 +480,7 @@ function updateDocUI() {
   $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab !== 'notes');
   if (!state.doc) library.render();
   library.updateIndicator();
+  if (penui) penui.sync();
 }
 
 /** Store the open document in the library (if the user has switched it on). */
@@ -694,6 +698,7 @@ function clearDocument() {
   $('loading-text').textContent = t('openingDoc');
   state.models.clear();
   state.selections = [];
+  state.preview = null; if ($('sel-confirm')) $('sel-confirm').hidden = true;
   state.doc = null;
   if (compare) { compare.reset(); compare.render(); }
   panel.clear();
@@ -740,6 +745,8 @@ async function makeSelection(page, strokes) {
   const heading = model ? headingBefore(model, sel.lines.length ? sel.lines[0] : model.lines.length) : { article: '', chapter: '' };
   return {
     model,
+    // how sure the recogniser is (only meaningful when the page has readable text) and the wider / narrower alternatives
+    confidence: reliable ? sel.confidence : 1, options: reliable ? (sel.options || {}) : {}, doubts: sel.doubts || [],
     selection: {
       id: uid(), page, gesture: group.gesture, key,
       strokes: strokes.map((s) => ({ pts: s.pts })),
@@ -751,10 +758,85 @@ async function makeSelection(page, strokes) {
   };
 }
 
-async function handleGesture({ page, strokes, mode }) {
+/** The same mark, re-pointed at a given set of complete lines (the "wider" / "narrower" correction). */
+function selectionForLines(base, model, lineIdx) {
+  const p = viewer.pages[base.page];
+  const W = p.wPts, H = p.hPts;
+  const sel = selectLines(model, lineIdx, base.gesture, W, H);
+  const norm = (r) => ({ x0: r.x0 / W, y0: r.y0 / H, x1: r.x1 / W, y1: r.y1 / H });
+  const regionN = norm(sel.region);
+  const heading = headingBefore(model, sel.lines.length ? sel.lines[0] : model.lines.length);
+  return { ...base, key: `${base.page}|${base.gesture}|${sel.text}`, rectsN: sel.rects.map(norm), regionN, text: sel.text, lines: sel.lines, sel, heading: shortHeading(heading.article || heading.chapter || '') };
+}
+
+// ------------------------------------------------------------------ v1.7: confirm an uncertain selection before anything is sent
+function clearPreview(redraw = true) {
+  const pv = state.preview;
+  state.preview = null;
+  const box = $('sel-confirm');
+  if (box) box.hidden = true;
+  if (pv && redraw) input.redrawPage(pv.selection.page);
+}
+function showPreview(made, mode) {
+  clearPreview(false);
+  const variants = { base: made.selection };
+  if (made.options.expand) variants.wide = selectionForLines(made.selection, made.model, made.options.expand);
+  if (made.options.shrink) variants.narrow = selectionForLines(made.selection, made.model, made.options.shrink);
+  state.preview = { made, mode, variants, which: 'base', selection: { ...made.selection, preview: true, current: false } };
+  renderPreview();
+}
+function renderPreview() {
+  const pv = state.preview;
+  if (!pv) return;
+  const page = viewer.pages[pv.selection.page];
+  let box = $('sel-confirm');
+  if (!box) { box = document.createElement('div'); box.id = 'sel-confirm'; box.className = 'sel-confirm'; box.setAttribute('role', 'group'); }
+  if (box.parentElement !== page.el) page.el.appendChild(box);
+  const v = pv.variants;
+  const btn = (k, label, cls = '') => `<button type="button" data-k="${k}" class="${cls}">${label}</button>`;
+  box.innerHTML = `<span class="sel-q">${escHtml(t(pv.mode === 'compare' ? 'selConfirmCompare' : 'selConfirm'))}</span>
+    ${btn('ok', escHtml(t(pv.mode === 'compare' ? 'selUse' : 'selAsk')), 'primary')}
+    ${v.wide && pv.which !== 'wide' ? btn('wide', escHtml(t('selWider'))) : ''}
+    ${v.narrow && pv.which !== 'narrow' ? btn('narrow', escHtml(t('selNarrower'))) : ''}
+    ${pv.which !== 'base' ? btn('base', escHtml(t('selOriginal'))) : ''}
+    ${btn('cancel', escHtml(t('cancel')))}`;
+  const r = pv.selection.regionN;
+  box.style.top = `calc(${Math.min(0.94, r.y1) * 100}% + 6px)`;
+  box.hidden = false;
+  box.onclick = (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    const k = b.dataset.k;
+    if (k === 'cancel') { clearPreview(); return; }
+    if (k === 'ok') { const made = { ...pv.made, selection: { ...pv.variants[pv.which], current: true } }; const mode = pv.mode; clearPreview(false); commitSelection(made, mode).catch((err) => console.warn('selection failed', err && err.message)); return; }
+    pv.which = k;
+    pv.selection = { ...pv.variants[k], preview: true, current: false };
+    input.redrawPage(pv.selection.page);
+    renderPreview();
+  };
+  input.redrawPage(pv.selection.page);
+  requestAnimationFrame(() => viewer.ensureVisible(pv.selection.page, { ...r, y1: Math.min(1, r.y1 + 0.06) }));
+}
+/** Should this selection be shown for confirmation first? */
+function needsConfirm(made, byTouch) {
+  if (!made.selection.reliable) return false;                      // scanned page: the marked region itself is what is sent
+  if (made.confidence < (penui ? penui.confirmBelow() : 0.6)) return true;
+  // a finger mark while a stylus is in use may be the resting hand: never send that without asking
+  return !!byTouch && input.penSeen && settings.finger === 'auto' && performance.now() - input.lastPenTime < 60000;
+}
+
+async function handleGesture({ page, strokes, mode, byTouch }) {
   if (state.locked || !state.doc) return;
+  clearPreview();
   const made = await makeSelection(page, strokes);
   if (!made) return;
+  if (needsConfirm(made, byTouch)) { showPreview(made, mode); return; }   // nothing is sent until the user confirms
+  await commitSelection(made, mode);
+}
+
+async function commitSelection(made, mode) {
+  if (state.locked || !state.doc) return;
+  const page = made.selection.page;
   // v1.6 Compare mode: the passage becomes A or B; no AI request until both are chosen.
   if (mode === 'compare') { await compare.onSelection(made.selection); return; }
   const { model } = made;
@@ -1020,6 +1102,8 @@ function updateModeUI(flash) {
   $('btn-note').setAttribute('aria-pressed', String(input.mode === 'note'));
   $('btn-scroll').setAttribute('aria-pressed', String(input.mode === 'scroll'));
   $('btn-compare').setAttribute('aria-pressed', String(input.mode === 'compare'));
+  if (state.preview && state.preview.mode !== input.mode) clearPreview();
+  if (penui) penui.sync();
   if (compare) { if (input.mode === 'compare' && state.doc) compare.enter(); else compare.onLeave(); }
   $('note-palette').hidden = input.mode !== 'note' || !state.doc;
   input.setMode(input.mode);
@@ -1041,10 +1125,17 @@ $('btn-compare').addEventListener('click', () => { input.setMode('compare'); upd
 annotations = new Annotations();
 input.annotationsProvider = (page) => annotations.forPage(page);
 annotations.addEventListener('change', (e) => e.detail.pages.forEach((pg) => input.redrawPage(pg)));
-input.addEventListener('annotation', (e) => annotations.add(e.detail.page, e.detail.pts, e.detail.style));
+input.addEventListener('annotation', (e) => annotations.add(e.detail.page, e.detail.pts, e.detail.style, e.detail.token));
+// v1.7: a finger stroke that turned out to be the resting hand is taken back (palm rejection)
+input.addEventListener('retract', (e) => annotations.retract(e.detail.token));
+// the eraser works while it moves; one drag is one undo step
+input.addEventListener('erasestart', () => annotations.beginBatch());
+input.addEventListener('eraseend', () => annotations.endBatch());
 input.addEventListener('erase', (e) => {
   const p = viewer.pages[e.detail.page];
-  annotations.erase(e.detail.page, e.detail.pts, p ? p.hPts / p.wPts : 1.414);
+  const aspect = p ? p.hPts / p.wPts : 1.414;
+  if (e.detail.mode === 'precise') annotations.erasePartial(e.detail.page, e.detail.pts, aspect);
+  else annotations.erase(e.detail.page, e.detail.pts, aspect);
 });
 const NP_SIZES = [0.0022, 0.0035, 0.006];
 function updatePalette() {
@@ -1052,7 +1143,7 @@ function updatePalette() {
   document.querySelector('#np-color .np-dot').style.background = st.color;
   const sz = document.querySelector('#np-size .np-size');
   const k = Math.max(0, NP_SIZES.indexOf(st.width));
-  sz.style.width = sz.style.height = [6, 10, 15][k] + 'px';
+  sz.style.width = sz.style.height = (NP_SIZES.includes(st.width) ? [6, 10, 15][k] : Math.max(5, Math.min(16, Math.round(st.width * 2600)))) + 'px';
   sz.style.background = st.color;
   $('np-hl').setAttribute('aria-pressed', String(st.highlighter));
   $('np-eraser').setAttribute('aria-pressed', String(st.eraser));
@@ -1083,6 +1174,21 @@ $('np-eraser').addEventListener('click', () => { input.noteStyle = { ...input.no
 $('np-undo').addEventListener('click', () => annotations.undo());
 $('np-redo').addEventListener('click', () => annotations.redo());
 document.querySelectorAll('#np-swatches button').forEach((b) => { b.style.background = b.dataset.c; });
+updatePalette();
+
+// ------------------------------------------------------------------ v1.7 pen settings, floating toolbar, favourite pens
+penui = new PenUI({
+  input, annotations, store, toast: (m) => toast(m),
+  setMode: (m) => { input.setMode(m); if (m === 'scroll') input.cancelPending(); updateModeUI(true); },
+  undo: () => $('btn-undo').click(),
+  hasDoc: () => !!state.doc,
+  getFinger: () => settings.finger,
+  setFinger: (v) => { settings.finger = v; store.set('finger3', v); applySettingsUI(); },
+  updatePalette: () => updatePalette(),
+});
+$('btn-pen-settings').addEventListener('click', () => { $('settings').hidden = true; penui.open(); });
+for (const id of ['np-color', 'np-size', 'np-hl', 'np-eraser']) $(id).addEventListener('click', () => { penui.rememberStyle(); penui.sync(); });
+$('np-swatches').addEventListener('click', () => { penui.rememberStyle(); penui.sync(); });
 updatePalette();
 
 // ------------------------------------------------------------------ Meeting notes + panel layout
@@ -1207,6 +1313,8 @@ $('btn-gdocs').addEventListener('click', async () => {
 
 $('btn-undo').addEventListener('click', () => {
   if (input.pending.length || input.stroke) { input.cancelPending(); return; }
+  if (state.preview) { clearPreview(); return; }
+  if (input.mode === 'note') { annotations.undo(); return; }
   if (input.mode === 'compare') { compare.undo(); return; }
   const last = state.selections[state.selections.length - 1];
   if (last) removeSelection(last.id);

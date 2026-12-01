@@ -54,6 +54,14 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
+### Precision stylus and handwriting (v1.7)
+- New ink engine (`ink.js`): every coalesced input sample, curves through the samples, incremental drawing with a small pen-tip overlay, cached handwriting layer, pressure / tilt / speed-shaped line, optional prediction and smoothing (handwriting only). Before/after measurements: [docs/DRAWING-PERFORMANCE.md](docs/DRAWING-PERFORMANCE.md).
+- Note Pen: soft, ballpoint and fountain pens, highlighter, stroke and precise erasers (live, one undo per drag), favourite pens, hardware eraser / side button where reported.
+- Palm rejection: contacts during or just after stylus use are ignored, the pen pre-empts a hand that landed first, palm ink is retracted, fingers still scroll and zoom and draw again after a short pause.
+- AI Pen / Compare: unfinished and multi-stroke circles, brackets, slanted and curved underlines, Khmer word and syllable boundaries; uncertain selections are shown and confirmed before anything is sent. [docs/GESTURE-ACCURACY.md](docs/GESTURE-ACCURACY.md).
+- Floating pen toolbar; pen settings with Fast / Balanced / Precision presets and a practice area (`penui.js`).
+- Not tested on physical hardware: [docs/STYLUS-CHECKLIST.md](docs/STYLUS-CHECKLIST.md).
+
 ### Compare two passages and a real table of contents (v1.6)
 - **ប្រៀបធៀប** (fourth mode): mark passage **A** (blue), then passage **B** (red) — same page or different pages, finger or S Pen, text or scanned documents. Nothing is sent after A; when B is chosen **one** request (`api/compare.php`) carries both passages and a short context (for scans: the two cropped regions). The Khmer answer has fixed sections (summary of A, summary of B, similarities, differences, joint explanation, points to raise in the meeting), a table when it helps, and the sources of both passages. Tap A/B to jump back, replace either one, cancel, start a new comparison; results are saved with the document and reopen without an AI request.
 - **មាតិកា**: headings are detected locally from numbering, typography, spacing, Word styles and PDF bookmarks (`outline.js`) — not from a list of known titles. Hierarchical panel with expand/collapse, search, current-section highlight, exact jump, manual corrections saved with the document. Scanned documents: no invented headings; optional consent-based AI reading, labelled. Accuracy and its limits: [docs/HEADING-ACCURACY.md](docs/HEADING-ACCURACY.md).
