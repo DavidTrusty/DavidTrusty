@@ -370,6 +370,7 @@ const imagesOf = (r) => r.body.messages[0].content.filter((b) => b.type === 'ima
     await stroke(ellipse(r.x + r.w * 0.5, r.y + r.h * 0.32, r.w * 0.36, r.h * 0.05), 'pen');
     await waitStatus('b');
     const pg2 = await M(() => Math.min(1, window.__mas.viewer.pageCount - 1));
+    await page.waitForTimeout(2800);   // v1.7: a finger draws again 2.5 s after stylus use
     r = await box(pg2, 0.5); await page.waitForTimeout(250); r = await box(pg2, 0.5);
     await stroke(ellipse(r.x + r.w * 0.5, r.y + r.h * 0.52, r.w * 0.36, r.h * 0.05), 'touch');
     await waitStatus('done');
@@ -391,6 +392,7 @@ const imagesOf = (r) => r.body.messages[0].content.filter((b) => b.type === 'ima
     await enter();
     const mb = mockAll().length;
     await underline(0, 1, 'pen'); await waitStatus('b');
+    await page.waitForTimeout(2800);   // v1.7: a finger draws again 2.5 s after stylus use
     await underline(1, 1, 'touch');
     await waitStatus('done');
     const reqs = mockAll().slice(mb);

@@ -504,6 +504,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     await page.mouse.move(v.x + v.w * 0.5, v.y + v.h * 0.5, { steps: 6 }); await page.mouse.move(v.x + 30, v.y + v.h * 0.5, { steps: 6 }); await page.mouse.up();
     const p1 = await M(() => document.getElementById('pen-float').getBoundingClientRect().left - document.getElementById('viewer').getBoundingClientRect().left);
     assert(p1 < 40, 'now at the left edge: ' + p1);
+    await page.waitForTimeout(200);
     await page.click('#pen-float .pf-fold');
     const folded = await M(() => { const q = document.getElementById('pen-float').getBoundingClientRect(); return Math.round(Math.max(q.width, q.height)); });
     assert(folded <= 60, 'folded to a small button: ' + folded);

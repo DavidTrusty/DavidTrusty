@@ -1,9 +1,9 @@
 {
- "device": "iPad Pro 11",
+ "device": "iPad Pro 11 landscape",
  "engine": "webkit",
  "results": [
   {
-   "name": "[iPad Pro 11] Sign in, library on, open a Khmer document; the floating pen toolbar appears",
+   "name": "[iPad Pro 11 landscape] Sign in, library on, open a Khmer document; the floating pen toolbar appears",
    "ok": true,
    "info": "7 buttons (52–52 px), labels: ប៊ិច AI · ប្រៀបធៀប · កត់ត្រា · បន្លិច · លុប · ត្រឡប់ · អូស"
   },
@@ -20,7 +20,7 @@
   {
    "name": "Annotations stay aligned after zooming in, zooming out and rotating the screen",
    "ok": true,
-   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (50/52/40/40/50 px hits)"
+   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (50/52/43/43/50 px hits)"
   },
   {
    "name": "Highlighter, undo / redo, stroke eraser (works while moving, one undo restores) and precise eraser (cuts a stroke)",
@@ -45,7 +45,7 @@
   {
    "name": "Fingers still navigate: a resting hand that only wobbles does not scroll, a real swipe and a two-finger pinch do",
    "ok": true,
-   "info": "wobble ±6 px ignored; swipe scrolled 3938 px; pinch ×2.50; no ink from fingers"
+   "info": "wobble ±6 px ignored; swipe scrolled 3816 px; pinch ×2.50; no ink from fingers"
   },
   {
    "name": "Settings keep working: “Stylus only” (fingers never draw), “Finger drawing” (finger draws at once), “Automatic” (finger draws again after a pause)",
@@ -85,12 +85,12 @@
   {
    "name": "Compare: a palm cannot become passage B; A stays through zoom and page change; B (uncertain) is confirmed; exactly one request",
    "ok": true,
-   "info": "palm (70 px) and a small touch ignored as B; A kept through zoom + page change; B confirmed; 1 request; marks a0,b2; pixel under B [200,31,31]"
+   "info": "palm (70 px) and a small touch ignored as B; A kept through zoom + page change; B confirmed; 1 request; marks a0,b2; pixel under B [222,39,39]"
   },
   {
    "name": "Floating toolbar: switches modes, steps back while drawing, can be dragged, folded, moved to the left hand, switched off — and remembers it",
-   "ok": true,
-   "info": "7 actions ✓ · ghost while drawing ✓ · dragged to the left edge (6 px) · folded to 54 px · remembered after reload"
+   "ok": false,
+   "info": "folded to a small button: 446"
   },
   {
    "name": "Pen settings: three presets (Balanced is the default), sliders, hand, toolbar switch — saved on the device",
@@ -105,17 +105,27 @@
   {
    "name": "Saving: new pen strokes (with width data) come back exactly after closing and reopening; a v1.3–v1.6 style stroke still loads and draws",
    "ok": true,
-   "info": "2 strokes byte-identical after reopen (2118 chars); old-format stroke rendered; saved state has the same fields as v1.6"
+   "info": "2 strokes byte-identical after reopen (2110 chars); old-format stroke rendered; saved state has the same fields as v1.6"
   },
   {
    "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
    "ok": true,
-   "info": "stroke 1,501 drawn and committed in 31 ms (cached layer in use); saved"
+   "info": "stroke 1,501 drawn and committed in 35 ms (cached layer in use); saved"
+  },
+  {
+   "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
+   "ok": true,
+   "info": "6 strokes during the answer (2 started while it was loading / streaming), slowest input event 2.0 ms; answer completed"
+  },
+  {
+   "name": "Scanned document and a 219-page document: handwriting and marking work the same",
+   "ok": true,
+   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 74 ms, 8 live canvases (20.6 megapixels in total)"
   },
   {
    "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",
    "ok": true,
-   "info": "requests this run — ask: 4, compare: 1"
+   "info": "requests this run — ask: 6, compare: 1"
   }
  ]
 }

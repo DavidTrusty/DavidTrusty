@@ -17,7 +17,7 @@ const results = []; let failures = 0;
 async function step(name, fn) {
   const t0 = Date.now();
   try { const info = await fn(); results.push({ name, ok: true, ms: Date.now() - t0, info: info || '' }); console.log(`PASS  ${name}${info ? '  — ' + info : ''}`); }
-  catch (e) { failures++; results.push({ name, ok: false, info: e.message }); console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); }
+  catch (e) { failures++; results.push({ name, ok: false, info: e.message }); console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 16).join(' / ')}`); }
 }
 const assert = (c, m) => { if (!c) throw new Error(m); };
 const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).length : 0; };
@@ -92,6 +92,7 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await stroke(ellipse((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2 + 14, (r.y1 - r.y0) / 2 + 12));
     await cardsDone(1);
     const b = await vb();
+    await page.waitForTimeout(2800);   // v1.7: after stylus use a finger draws again after 2.5 s (Balanced)
     await stroke(line(b.x + b.w * 0.25, r.y1 + 120, b.x + b.w * 0.7, r.y1 + 121), 'touch', 5);
     await cardsDone(2);
     await page.screenshot({ path: path.join(SHOTS, 'v15-meeting-answers.png') });
@@ -102,7 +103,7 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await page.click('#btn-note');
     const b = await vb();
     await stroke(line(b.x + 80, b.y + b.h * 0.75, b.x + 320, b.y + b.h * 0.78));
-    await page.waitForTimeout(900);   // palm-rejection window after the pen
+    await page.waitForTimeout(2800);  // palm-rejection window after the pen (v1.7: 2.5 s in Balanced)
     await stroke(ellipse(b.x + b.w * 0.6, b.y + b.h * 0.8, 60, 20), 'touch', 6);
     await page.waitForTimeout(800);
     await page.click('#btn-pen');

@@ -99,13 +99,13 @@
   },
   {
    "name": "Scanned document: A and B are sent as two cropped regions only (no page image, no document), one request",
-   "ok": true,
-   "info": "1 request with 2 region crops (47 KB + 46 KB), no full-page image, no extracted text"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 20000ms exceeded."
   },
   {
    "name": "Word document (.docx): compare two passages → one request",
-   "ok": true,
-   "info": "A: ទំព័រ ១ · I. សាវតារ និងបរិបទ · B: ទំព័រ ២ · 2. បញ្ហាប្រឈម; 1 request"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 20000ms exceeded."
   },
   {
    "name": "AI Pen, Note Pen and Scroll still behave as before after using Compare",
@@ -115,7 +115,7 @@
   {
    "name": "Totals: one request per comparison, never one per passage",
    "ok": true,
-   "info": "browser requests this run — compare: 9, ask: 1, others: 0"
+   "info": "browser requests this run — compare: 7, ask: 1, others: 0"
   },
   {
    "name": "No JavaScript errors",
