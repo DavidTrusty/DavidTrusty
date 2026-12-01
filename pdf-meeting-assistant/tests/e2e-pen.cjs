@@ -509,6 +509,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     const folded = await M(() => { const q = document.getElementById('pen-float').getBoundingClientRect(); return Math.round(Math.max(q.width, q.height)); });
     assert(folded <= 60, 'folded to a small button: ' + folded);
     await page.reload(); await page.waitForSelector('#lock:not([hidden]), #app:not([hidden])');
+    await page.waitForTimeout(1500);                // the sign-in screen shows for a moment while the saved session is checked
     if (await page.isVisible('#lock')) await login();
     await page.waitForSelector('.lib-item'); await page.click('.lib-item .lib-open');
     await page.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length, null, { timeout: 30000 });
@@ -545,6 +546,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     await page.click('#sw-float');
     await page.click('#pen-settings-close');
     await page.reload(); await page.waitForSelector('#lock:not([hidden]), #app:not([hidden])');
+    await page.waitForTimeout(1500);                // the sign-in screen shows for a moment while the saved session is checked
     if (await page.isVisible('#lock')) await login();
     const again = await M(() => ({ ...window.__mas.input.pen, w: window.__mas.input.noteStyle.width, st: JSON.parse(localStorage.getItem('mas.pen1')) }));
     assert(again.smoothing === 0.3 && again.delay === 900 && again.palm === 'high' && again.w === 0.005 && again.st.hand === 'left', 'restored after restart: ' + JSON.stringify(again).slice(0, 160));

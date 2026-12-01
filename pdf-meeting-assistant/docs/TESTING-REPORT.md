@@ -26,21 +26,31 @@ v1.6.0 was backed up first: git tag `v1.6.0`, `dist/archive/pdf-meeting-assistan
 
 | Suite | Engine / profile | Result |
 |---|---|---|
-| **New** pen engine, palm rejection, confirmation, toolbar, settings (`tests/e2e-pen.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPad Pro 11 portrait / WebKit · iPad Pro 11 landscape | @@PEN@@ |
-| **New** compatibility with the released v1.6.0 package, both directions (`tests/e2e-compat-v16.cjs`) | Chromium, two app servers | @@COMPAT@@ |
+| **New** pen engine, palm rejection, confirmation, toolbar, settings (`tests/e2e-pen.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPad Pro 11 portrait / WebKit · iPad Pro 11 landscape | **25/25** / **25/25** / **25/25** |
+| **New** compatibility with the released v1.6.0 package, both directions (`tests/e2e-compat-v16.cjs`) | Chromium, two app servers | **5/5** |
 | **New** ink engine unit tests (`tests/unit/ink.test.mjs`) | Node | **11/11** |
 | **New** gesture corpus, 2,114 synthetic gestures (`tests/gesture-corpus.mjs`) | Node | 86.8 % → **97.3 %** exact; see GESTURE-ACCURACY.md |
 | **New** drawing measurements v1.6 vs v1.7 (`tests/perf-ink.cjs`) | Chromium, normal and 4× slower CPU | see DRAWING-PERFORMANCE.md |
 | **New** preview: pen engine (`preview/test-preview-v17.cjs`) | WebKit iPad Pro 11 + Chromium Galaxy Tab S4 | **11/11** |
-| All unit tests (gestures, index + outline, annotations, scan processing, ink) | Node | @@UNIT@@ |
-| Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | @@R1@@ |
-| Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | @@R2@@ |
-| Regression v1.3: Android input (Pixel 7, Galaxy S9+, S-Pen phone, Galaxy Tab S4), Note Pen, notes, layouts, document types | Chromium / WebKit | @@R3@@ |
-| Regression v1.4: scanner (simulated camera) | Chromium / WebKit | @@R4@@ |
-| Regression v1.5: encrypted vault · meeting simulation + data-loss cases · library on iPad/iPhone · endurance | Chromium / WebKit | @@R5@@ |
-| Regression v1.6: table of contents · Compare mode | Chromium / WebKit iPhone / WebKit iPad | @@R6@@ |
-| Security · API smoke | PHP | @@SEC@@ |
+| All unit tests (gestures, index + outline, annotations, scan processing, ink) | Node | **53/53** |
+| Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | **24/24** · **13/13** each |
+| Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | **15/15** / **15/15** |
+| Regression v1.3: Android input (Pixel 7, Galaxy S9+, S-Pen phone, Galaxy Tab S4), Note Pen, notes, layouts, document types | Chromium / WebKit | **52/52** / **28/28** |
+| Regression v1.4: scanner (simulated camera) | Chromium / WebKit | **25/25** / **2/2** |
+| Regression v1.5: encrypted vault · meeting simulation + data-loss cases · library on iPad/iPhone · endurance | Chromium / WebKit | **11/11** / **11/11** · **24/24** · **12/12** · **PASS** (240 cycles, all strokes and 80 note entries present) |
+| Regression v1.6: table of contents · Compare mode | Chromium / WebKit iPhone / WebKit iPad | **20/20** / **20/20** · **24/24** / **24/24** / **24/24** |
+| Security · API smoke | PHP | **48/48** · all pass |
 | Preview suites (v1.0–v1.6) on the v1.7 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22 · 10/10 · 8/8 · 11/11** |
+
+### What did not pass first time in the final run (stated plainly)
+The full run after the code freeze ended with these failures; **the application code was not changed afterwards**, only the tests below, and the affected suites were run again:
+- **Meeting simulation 16/24, Compare 22/24 on each of the three profiles**: these tests drew with a *finger* one or two seconds after drawing with the *pen*. In v1.7 a finger only scrolls for 2.5 s after stylus use, so the finger mark was (correctly) not drawn and the test waited for an answer that never came; later steps failed in its wake. Waits of 2.8 s were added. Re-run: meeting **24/24** (three consecutive runs), Compare **24/24 × 3**.
+- **Pen suite, iPad landscape 24/25**: the test tapped the fold button within 60 ms of ending a drag (the toolbar ignores taps for 60 ms after a drag); then, on the re-run, 1/25 because sign-in was refused. Cause of the refusal: the meeting suite enters wrong passwords on purpose, I had run it four times in a row, and the server's global failed-login throttle (10 failures) blocked sign-ins for a while — the app's own brute-force protection, on the shared test server. On a fresh server: **25/25**.
+- One earlier meeting-simulation run stopped at a toolbar button that could not be tapped; it did not recur in three further runs. It happened in the same period of repeated runs; I could not prove the throttle was the cause, so treat it as **one unexplained intermittent failure in four runs**.
+This means the behaviour change is real for anyone who alternates pen and finger quickly: **after using the pen, a finger cannot draw for 2.5 s** (1 s on "ទាប"). It scrolls and zooms immediately.
+
+### The deployment ZIP itself
+`dist/pdf-meeting-assistant-v1.7.0.zip` was unpacked into an empty folder and served from there (not from the working copy): version 1.7.0, new scripts present, protected paths refused, no `config.php` and an empty `storage/` in the package. The complete pen suite was then run against that unpacked package: **25/25**.
 
 ### Older tests that were changed, and why
 - **All older suites now tap "✓" automatically when the new confirmation prompt appears.** Several of them draw marks at fixed screen positions that happen to fall between lines or on empty areas; v1.7 asks before sending such marks. The prompt itself is tested in the new suite.
