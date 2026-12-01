@@ -12,7 +12,7 @@
 // In every setting two fingers scroll and pinch-zoom, and Scroll mode never draws.
 
 const COMPLETE_DELAY_MS = 650;    // wait after pen-up for more strokes
-const INTERACTIVE = 'button, a, input, label, select, textarea, .empty-card';
+const INTERACTIVE = 'button, a, input, label, select, textarea, .empty-card, .cmp-bar, .note-palette';
 const PALM_GRACE_MS = 600;        // ignore touches this long after stylus activity
 const PEN_RECENT_MS = 10_000;     // "a stylus is in use" window for contact-size palm checks
 const PALM_MAX_CONTACT = 64;      // CSS px; only used while a stylus is in use (Samsung fingers report up to ~50px)
@@ -28,7 +28,9 @@ export function detectPhone() {
   return !!touch && Math.min(screen.width, screen.height) < 600;
 }
 
-export const DRAW_MODES = ['pen', 'note'];
+const TONE_A = { fill: 'rgba(37, 99, 235, 0.20)', line: 'rgba(29, 78, 216, 0.85)', solid: '#1d4ed8' };
+const TONE_B = { fill: 'rgba(220, 38, 38, 0.18)', line: 'rgba(200, 30, 30, 0.85)', solid: '#c81e1e' };
+export const DRAW_MODES = ['pen', 'note', 'compare'];
 
 export class InputController extends EventTarget {
   constructor(viewer) {
@@ -88,11 +90,13 @@ export class InputController extends EventTarget {
   _penActive() { return (this.stroke && this.stroke.pointerType === 'pen') || performance.now() - this.lastPenTime < PALM_GRACE_MS; }
 
   setMode(mode) {
+    const changed = mode !== this.mode;
     this.mode = mode;
+    this.el.classList.toggle('mode-compare', mode === 'compare');
     this.el.classList.toggle('mode-pen', mode === 'pen');
     this.el.classList.toggle('mode-note', mode === 'note');
     this.el.classList.toggle('mode-scroll', mode === 'scroll');
-    if (mode !== 'pen') this.cancelPending();
+    if ((mode !== 'pen' && mode !== 'compare') || changed) this.cancelPending();
   }
 
   // ------------------------------------------------------------ routing
@@ -260,7 +264,7 @@ export class InputController extends EventTarget {
     if (!this.pending.length) return;
     const strokes = this.pending;
     this.pending = [];
-    this.dispatchEvent(new CustomEvent('gesture', { detail: { page: strokes[0].page, strokes } }));
+    this.dispatchEvent(new CustomEvent('gesture', { detail: { page: strokes[0].page, strokes, mode: this.mode } }));
   }
 
   /** Cancel strokes that are waiting for the completion interval. */
@@ -294,6 +298,23 @@ export class InputController extends EventTarget {
     ctx.lineJoin = 'round';
   }
 
+  /** Round "A" / "B" label at the top-left corner of a compared passage. */
+  _badge(ctx, W, H, r, letter, color) {
+    const rad = Math.max(9, Math.min(16, W / 52));
+    const cx = Math.max(rad + 1, r.x0 * W - rad * 0.2), cy = Math.max(rad + 1, r.y0 * H - rad * 0.2);
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, rad / 6); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = `700 ${Math.round(rad * 1.25)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(letter, cx, cy + rad * 0.06);
+    ctx.restore();
+  }
+
   _path(ctx, pts, W, H) {
     if (!pts.length) return;
     ctx.beginPath();
@@ -314,7 +335,7 @@ export class InputController extends EventTarget {
     if (pts.length < 2) return;
     if (st.kind === 'note') this._noteStyle(ctx, W, st.style);
     else if (st.kind === 'erase') this._eraserStyle(ctx, W);
-    else this._strokeStyle(ctx, W, false);
+    else { this._strokeStyle(ctx, W, false); if (this.mode === 'compare') ctx.strokeStyle = (this.compareTone === 'b' ? TONE_B : TONE_A).solid; }
     const n = pts.length;
     // Draw the newest segments only (cheap, smooth on low-end tablets).
     const from = Math.max(0, n - 6);
@@ -351,8 +372,9 @@ export class InputController extends EventTarget {
     ctx.globalAlpha = 1;
     const sels = this.selectionsProvider().filter((s) => s.page === index);
     for (const s of sels) {
-      // Highlight detected text.
-      ctx.fillStyle = s.current ? 'rgba(255, 199, 44, 0.38)' : 'rgba(255, 199, 44, 0.22)';
+      // Highlight detected text. Compare mode (v1.6): passage A is blue, passage B is red.
+      const tone = s.tone === 'a' ? TONE_A : (s.tone === 'b' ? TONE_B : null);
+      ctx.fillStyle = tone ? tone.fill : (s.current ? 'rgba(255, 199, 44, 0.38)' : 'rgba(255, 199, 44, 0.22)');
       for (const r of s.rectsN) {
         const x = r.x0 * W, y = r.y0 * H, w = (r.x1 - r.x0) * W, h = (r.y1 - r.y0) * H;
         ctx.fillRect(x, y, w, h);
@@ -361,14 +383,16 @@ export class InputController extends EventTarget {
         // Scanned page: outline the region used.
         ctx.save();
         ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = 'rgba(214, 150, 0, 0.9)';
+        ctx.strokeStyle = tone ? tone.line : 'rgba(214, 150, 0, 0.9)';
         ctx.lineWidth = Math.max(1.5, W / 400);
         const r = s.regionN;
         ctx.strokeRect(r.x0 * W, r.y0 * H, (r.x1 - r.x0) * W, (r.y1 - r.y0) * H);
         ctx.restore();
       }
       this._strokeStyle(ctx, W, true);
+      if (tone) ctx.strokeStyle = tone.line;
       for (const st of s.strokes) this._path(ctx, st.pts, W, H);
+      if (tone && s.regionN) this._badge(ctx, W, H, s.regionN, s.tone === 'a' ? 'A' : 'B', tone.solid);
     }
     // Search result highlight (blue), separate from AI-pen selections (yellow).
     const sh = this.searchHighlight;
@@ -384,6 +408,7 @@ export class InputController extends EventTarget {
     }
     // Strokes still waiting for the completion interval.
     this._strokeStyle(ctx, W, false);
+    if (this.mode === 'compare') ctx.strokeStyle = (this.compareTone === 'b' ? TONE_B : TONE_A).solid;
     for (const st of this.pending) if (st.page === index) this._path(ctx, st.pts, W, H);
     if (this.stroke && this.stroke.page === index && this.stroke.kind === 'ai') this._path(ctx, this.stroke.pts, W, H);
     if (this.stroke && this.stroke.page === index && this.stroke.kind === 'erase') { this._eraserStyle(ctx, W); this._path(ctx, this.stroke.pts, W, H); ctx.globalAlpha = 1; }

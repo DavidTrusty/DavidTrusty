@@ -18,11 +18,27 @@ export function renderMarkdown(md) {
   const lines = md.replace(/\r/g, '').split('\n');
   let html = '';
   let list = null;
-  const closeList = () => { if (list) { html += `</${list}>`; list = null; } };
+  let table = null;      // v1.6: | a | b | tables (used by comparisons)
+  const closeTable = () => {
+    if (!table) return;
+    const [head, ...rows] = table;
+    html += '<div class="md-table"><table><thead><tr>' + head.map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>' +
+      rows.map((r) => '<tr>' + head.map((_, i) => `<td>${inline(r[i] || '')}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+    table = null;
+  };
+  const closeList = () => { if (list) { html += `</${list}>`; list = null; } closeTable(); };
   for (const raw of lines) {
     const line = raw.trimEnd();
     if (!line.trim()) { closeList(); continue; }
     let m;
+    if (/^\s*\|/.test(line)) {
+      if (list) { html += `</${list}>`; list = null; }
+      const cells = line.trim().replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c) || c === '')) { if (!table) table = [cells.map(() => '')]; continue; }   // separator row
+      (table = table || []).push(cells.slice(0, 6));
+      continue;
+    }
+    closeTable();
     if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) { closeList(); html += `<h3>${inline(m[1])}</h3>`; continue; }
     if ((m = line.match(/^\s*[-•*]\s+(.*)$/))) {
       if (list !== 'ul') { closeList(); html += '<ul>'; list = 'ul'; }
@@ -63,28 +79,36 @@ export class Panel {
     this.hint.hidden = true;
     for (const c of this.cards.values()) { c.el.classList.remove('current'); c.el.classList.add('collapsed'); }
     const el = document.createElement('article');
-    el.className = 'card current';
+    el.className = 'card current' + (sel.kind === 'compare' ? ' card-compare' : '');
     el.dataset.id = sel.id;
+    const cmp = sel.kind === 'compare';
     const label = sel.kind === 'overview'
       ? [`<b>${esc(t('docOverview'))}</b>`]
       : [`<b>${esc(t('page'))} ${num(sel.page + 1)}</b>`];
-    if (sel.heading) label.push(esc(sel.heading.slice(0, 50)));
-    if (sel.kind !== 'overview') label.push(esc(t('gesture_' + sel.gesture)));
+    if (cmp) { label.length = 0; label.push(`<b>${esc(t('cmpTitle'))}</b>`); }
+    if (sel.heading && !cmp) label.push(esc(sel.heading.slice(0, 50)));
+    if (sel.kind !== 'overview' && !cmp) label.push(esc(t('gesture_' + sel.gesture)));
+    const side = (k) => {
+      const p = sel[k] || {};
+      return `<div class="cmp-src cmp-${k}"><button type="button" class="cmp-jump" data-a="show-${k}" aria-label="${esc(t('cmpGoTo', { x: k.toUpperCase() }))}"><span class="cmp-letter">${k.toUpperCase()}</span><span class="cmp-where">${esc(p.where || '')}</span></button><p class="card-quote cmp-quote"></p></div>`;
+    };
     el.innerHTML = `
       <div class="card-head">
         <div class="card-title">${label.join(' · ')}</div>
-        ${sel.kind === 'overview' ? '' : `<button class="card-btn" data-a="show" type="button" aria-label="${esc(t('showOnPage'))}">${svg('i-target')}</button>`}
+        ${sel.kind === 'overview' || cmp ? '' : `<button class="card-btn" data-a="show" type="button" aria-label="${esc(t('showOnPage'))}">${svg('i-target')}</button>`}
         <button class="card-btn" data-a="remove" type="button" aria-label="${esc(t('remove'))}">${svg('i-close')}</button>
       </div>
-      <p class="card-quote"></p>
+      ${cmp ? side('a') + side('b') : '<p class="card-quote"></p>'}
       <div class="card-state"><span class="spinner"></span><span class="st-text">${esc(t('thinking'))}</span></div>
       <div class="card-body" hidden></div>
       <div class="card-foot" hidden>
         <button class="more-btn" data-a="more" type="button">${esc(t('explainMore'))}</button>
         <button class="more-btn note-btn" data-a="note" type="button">${svg('i-notes')} ${esc(t('toNotes'))}</button>
+        ${cmp ? `<button class="more-btn copy-btn" data-a="copy" type="button">${esc(t('cmpCopy'))}</button>` : ''}
         <span class="card-meta"></span>
       </div>`;
-    el.querySelector('.card-quote').textContent = sel.text ? sel.text : t('selectedImage');
+    if (cmp) for (const k of ['a', 'b']) el.querySelector(`.cmp-${k} .cmp-quote`).textContent = (sel[k] && sel[k].text) ? sel[k].text : t('selectedImage');
+    else el.querySelector('.card-quote').textContent = sel.text ? sel.text : t('selectedImage');
     const card = {
       id: sel.id, sel, el,
       body: el.querySelector('.card-body'),
@@ -106,6 +130,8 @@ export class Panel {
       else if (a === 'retry') this.h.onRetry(card);
       else if (a === 'cancel') this.h.onCancel(card);
       else if (a === 'show') this.h.onShow(card);
+      else if ((a === 'show-a' || a === 'show-b') && this.h.onShowSide) this.h.onShowSide(card, a.slice(-1));
+      else if (a === 'copy' && this.h.onCopy) this.h.onCopy(card);
       else if (a === 'remove') this.h.onRemove(card);
       else if (a === 'note' && this.h.onNote) this.h.onNote(card);
     });

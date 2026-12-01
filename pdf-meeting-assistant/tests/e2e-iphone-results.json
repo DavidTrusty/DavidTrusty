@@ -1,85 +1,85 @@
 {
- "when": "2026-11-30T15:03:26.531Z",
- "device": "iPhone SE",
+ "when": "2026-12-01T16:57:52.753Z",
+ "device": "iPhone 15 Pro Max",
  "engine": "webkit",
  "results": [
   {
-   "name": "[iPhone SE portrait] Sign-in screen fits, input ≥16px (no iOS auto-zoom)",
+   "name": "[iPhone 15 Pro Max portrait] Sign-in screen fits, input ≥16px (no iOS auto-zoom)",
    "ok": true,
-   "ms": 1533,
-   "info": "input 18px; UA iPhone OS 10_3_1"
+   "ms": 1783,
+   "info": "input 18px; UA iPhone OS 17_5"
   },
   {
    "name": "PWA: Apple meta tags, 180px touch icon, splash screens, manifest, service worker",
    "ok": true,
-   "ms": 138,
+   "ms": 334,
    "info": "20 splash images, SW ready, install hint shown"
   },
   {
    "name": "Upload PDF (file picker) and render; toolbar fits the screen",
    "ok": true,
-   "ms": 658,
+   "ms": 1255,
    "info": "finger drawing auto-enabled"
   },
   {
    "name": "Finger CIRCLE in AI Pen mode → Article 5 sent, Khmer answer streamed",
    "ok": true,
-   "ms": 2460,
+   "ms": 2399,
    "info": "ok"
   },
   {
    "name": "Finger UNDERLINE → only the underlined line",
    "ok": true,
-   "ms": 1824,
+   "ms": 1706,
    "info": "ok"
   },
   {
    "name": "Finger VERTICAL line beside Article 3 → whole paragraph",
    "ok": true,
-   "ms": 1780,
+   "ms": 1714,
    "info": "2 lines"
   },
   {
    "name": "Two-finger drag scrolls in AI Pen mode, no AI request",
    "ok": true,
-   "ms": 1149,
+   "ms": 952,
    "info": "scrolled 250 px"
   },
   {
    "name": "Two-finger pinch zooms the document",
    "ok": true,
-   "ms": 436,
+   "ms": 422,
    "info": "×3.33"
   },
   {
    "name": "Scroll mode: one finger scrolls normally, no AI request",
    "ok": true,
-   "ms": 1397,
-   "info": "scrolled 553 px"
+   "ms": 1290,
+   "info": "scrolled 757 px"
   },
   {
    "name": "Finger drawing can be switched off in Settings (Stylus only) (then fingers navigate)",
    "ok": true,
-   "ms": 1776,
+   "ms": 2189,
    "info": "ok"
   },
   {
    "name": "Scanned PDF on iPhone → image fallback (WebKit canvas crop)",
    "ok": true,
-   "ms": 3585,
+   "ms": 3918,
    "info": "2 images"
   },
   {
    "name": "Long 121-page PDF on iPhone: lazy rendering within iOS canvas limits",
    "ok": true,
-   "ms": 2216,
-   "info": "open 576 ms, 3 canvases, 1.4 MP total"
+   "ms": 2741,
+   "info": "open 1071 ms, 3 canvases, 4.2 MP total"
   },
   {
-   "name": "[iPhone SE landscape] Sign in, document + side panel, finger circle → answer",
+   "name": "[iPhone 15 Pro Max landscape] Sign in, document + side panel, finger circle → answer",
    "ok": true,
-   "ms": 4146,
-   "info": "viewer 348px · panel 216px"
+   "ms": 4722,
+   "info": "viewer 501px · panel 309px"
   }
  ],
  "pageErrors": []

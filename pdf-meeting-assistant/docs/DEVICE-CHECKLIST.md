@@ -1,4 +1,4 @@
-# Final physical-device checklist (v1.5.0)
+# Final physical-device checklist (v1.6.0)
 
 None of this could be done from the development environment: **no real phone, tablet, S Pen, camera, Samsung Internet, installed PWA, GoDaddy host or live Claude key was available.** Please run it on the real site tonight, on the device your father will use. Tick each line; anything that fails, tell me the line number.
 
@@ -38,9 +38,30 @@ None of this could be done from the development environment: **no real phone, ta
 25. ☐ Samsung Internet (not only Chrome): steps 9, 11, 16 behave the same.
 26. ☐ Scanner on Samsung: the picture is sharp up close (if not, tap the lens-switch button ⇄). Flashlight button works.
 27. ☐ iPad: after step 5, documents saved in Safari *before* installing are not in the installed app (separate storage) — save them from the installed app.
-28. ☐ Rotate the tablet (portrait ↔ landscape) while reading and while the notes are open: nothing overlaps, the three mode buttons stay visible and labelled.
+28. ☐ Rotate the tablet (portrait ↔ landscape) while reading and while the notes are open: nothing overlaps, the four mode buttons stay visible; the active one is always labelled.
+
+## F. New in v1.6 — Compare (ប្រៀបធៀប) and the table of contents
+Everything here was only tested in emulated browsers with a **mock AI**. The comparison text itself has never been produced by the real Claude API.
+29. ☐ After updating, the documents saved with v1.5 are still listed and open with their marks, answers and notes.
+30. ☐ Tap **ប្រៀបធៀប**. The bar says **ជ្រើសរើសខ្លឹមសារ A**. Underline a sentence with the **S Pen** → it turns **blue** with an **A**; the bar says **ជ្រើសរើសខ្លឹមសារ B**; **no answer appears yet**.
+31. ☐ Scroll to another page, zoom, use the search — A is still shown in the bar. Circle a paragraph with a **finger** → **red**, **B** → the bar says **កំពុងប្រៀបធៀប…** then **ប្រៀបធៀបរួចរាល់**.
+32. ☐ The answer has the six Khmer sections (សេចក្តីសង្ខេបនៃខ្លឹមសារ A … ចំណុចសម្រាប់លើកឡើងក្នុងអង្គប្រជុំ). **Read it against the document: is every similarity and difference really in the two passages?** Note the time it took and whether the Khmer reads naturally.
+33. ☐ Compare two passages that have nothing to do with each other → the answer should say they are not comparable, not invent a link.
+34. ☐ Tap **A** and **B** in the bar and on the answer card → the page jumps to each passage.
+35. ☐ **ប្តូរ** next to B → mark a different passage → a new comparison appears; the first one is still in the list.
+36. ☐ **បោះបង់** in the middle of choosing → back to **ប៊ិច AI**, nothing sent.
+37. ☐ **ពន្យល់បន្ថែម**, **កំណត់ត្រា** and **ចម្លង** on the comparison card work.
+38. ☐ Home → reopen the document → the comparison is there without waiting; tapping A / B shows the blue and red marks again.
+39. ☐ Compare two passages on a **scanned** page (two regions) → the answer reads the Khmer from the images correctly.
+40. ☐ ⚙ → usage: one comparison counted as **one** request. Note the cost shown for a comparison.
+41. ☐ Open a real ministry document → magnifier → **មាតិកា**. Are the headings right? Count wrong or missing ones. (Use ✎ to rename / hide / change level; the corrections stay after reopening.)
+42. ☐ In **មាតិកា**: tap a heading → the page shows that heading near the top, briefly highlighted; **Back** returns; the current section is highlighted while scrolling; the search box inside the contents finds a heading; long Khmer titles are fully readable.
+43. ☐ A long document (100+ pages): the contents open without delay; chapters are collapsed; expand one.
+44. ☐ A scanned document: the contents say headings cannot be detected and offer AI reading (with the cost shown first).
+45. ☐ On his phone (portrait): the four mode buttons fit in one row and the Compare bar does not hide the text he wants to mark.
 
 ## If something goes wrong during the meeting
 - ⚠ red **រក្សាទុកមិនបាន**: do not close the app; tap the red sign to retry; export the notes (Word).
 - AI does not answer: reading, scanning, handwriting, notes and saved documents still work. Check Wi-Fi; tap **ព្យាយាមម្តងទៀត** on the answer card.
 - Password prompt appears: just enter it — nothing is lost.
+- A comparison fails or the internet drops: A and B stay selected; tap **ព្យាយាមម្តងទៀត**. Nothing is charged twice for the same pair.

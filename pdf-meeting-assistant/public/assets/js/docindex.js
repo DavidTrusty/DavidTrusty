@@ -35,6 +35,8 @@ export function queryCore(q) {
   return s.replace(/\s+/g, '');
 }
 
+import { lineRecords, buildOutline, entryAt, parseNumber } from './outline.js';
+
 // ------------------------------------------------------------------ outline
 const LEVELS = [
   [/^(គន្ថី|លន្តិកៈ)\s*(ទី)?\s*[០-៩0-9ក-អ]+/, 0],
@@ -79,6 +81,7 @@ export function indexPage(model, page, ids) {
   if (!model || !model.lines || !model.lines.length) { res.status = 'scanned'; res.reason = 'no_text'; return res; }
   if (!model.reliable) { res.status = model.reason === 'no_text' ? 'scanned' : 'unreadable'; res.reason = model.reason; return res; }
   const W = model.wPts, H = model.hPts;
+  res.lines = lineRecords(model, page);      // v1.6: features for the document-level outline (outline.js)
   const hs = model.lines.map((l) => l.h).sort((a, b) => a - b);
   const medH = hs[Math.floor(hs.length / 2)] || 10;
   const byPara = new Map();
@@ -180,9 +183,12 @@ export function indexTranscribed(paragraphs, page, W, H, ids) {
     const y0 = Math.max(0, Math.min(1, para.y0 || 0)) * H, y1 = Math.max(0, Math.min(1, para.y1 || 0)) * H;
     const p = finishPara({ id: ids.next++, page, W, H, text, lines: [{ x0: W * 0.06, y0, x1: W * 0.94, y1: Math.max(y1, y0 + 10), start: 0, len: text.length }], heads: [], source: 'ai' });
     res.paras.push(p);
-    const h = matchHeading(text);
+    let h = matchHeading(text);
+    // v1.6: the AI reading may suggest a heading and its level; accepted only for a short paragraph on this page
+    const sug = Number.isInteger(para.heading) && para.heading >= 1 && para.heading <= 3 && text.length <= 220 ? para.heading : 0;
+    if (!h && sug) { const n = parseNumber(text); h = { level: sug, label: n ? n.label : '', rest: n ? n.rest : text, suggested: true }; }
     if (h) {
-      const entry = { level: h.level, label: h.label, title: clip(h.rest, h.level === 4 ? 60 : 80), page, y0: p.y0, y1: p.y1, paraId: p.id, kind: 'structured', source: 'ai' };
+      const entry = { level: h.level, label: h.label, title: clip(h.rest, h.level === 4 ? 60 : 80), page, y0: p.y0, y1: p.y1, paraId: p.id, kind: 'structured', source: 'ai', suggested: !!h.suggested };
       res.toc.push(entry);
       p.heads.push(entry);
     }
@@ -192,7 +198,7 @@ export function indexTranscribed(paragraphs, page, W, H, ids) {
 
 // ------------------------------------------------------------------ index object
 export function createIndex() {
-  return { pages: [], paras: new Map(), grams: new Map(), ids: { next: 0 }, done: 0, total: 0 };
+  return { pages: [], paras: new Map(), grams: new Map(), ids: { next: 0 }, done: 0, total: 0, rev: 0, fontNames: new Map() };
 }
 
 /** Add (or replace) one page's entry, then recompute article/chapter context. */
@@ -200,6 +206,7 @@ export function addPage(idx, entry) {
   const old = idx.pages[entry.page];
   if (old) for (const p of old.paras) { idx.paras.delete(p.id); removeGrams(idx, p); }
   idx.pages[entry.page] = entry;
+  idx.rev = (idx.rev || 0) + 1;
   for (const p of entry.paras) { idx.paras.set(p.id, p); addGrams(idx, p); }
   relink(idx, entry.page);
 }
@@ -233,11 +240,26 @@ export function relink(idx, fromPage = 0) {
   }
 }
 
+/**
+ * The document outline (v1.6): detected on the whole document by outline.js, plus headings of
+ * pages that were read by AI (marked source 'ai'). Cached until the index changes.
+ */
 export function toc(idx) {
-  const out = [];
-  for (const e of idx.pages) if (e) out.push(...e.toc);
+  if (idx._toc && idx._tocRev === idx.rev) return idx._toc;
+  const pages = [];
+  for (let i = 0; i < idx.pages.length; i++) pages.push(idx.pages[i] && idx.pages[i].lines ? idx.pages[i].lines : []);
+  const out = buildOutline(pages, { fontNames: idx.fontNames });
+  for (const e of idx.pages) {
+    if (!e || e.status !== 'ai') continue;
+    for (const h of e.toc) out.push({ id: `${h.page}:${Math.round(h.y0)}:ai`, level: h.level >= 4 ? 7 : Math.max(1, h.level), label: h.label || '', title: h.title || '', page: h.page, y0: h.y0, y1: h.y1, x0: 0, conf: 0.6, source: 'ai', leaf: h.level >= 4, paraId: h.paraId });
+  }
+  out.sort((a, b) => a.page - b.page || a.y0 - b.y0);
+  out.forEach((e, i) => { e.order = i; });
+  idx._toc = out; idx._tocRev = idx.rev;
   return out;
 }
+/** Nearest heading at or before a position — the section a passage belongs to. */
+export function sectionAt(idx, page, y) { return entryAt(toc(idx), page, y); }
 
 // ------------------------------------------------------------------ search
 const isDigit = (ch) => ch >= '0' && ch <= '9';

@@ -138,7 +138,7 @@ async function draw(page, pts) {
     await page.screenshot({ path: path.join(SHOTS, `v12-${TAG}-toc.png`) });
     // Expand chapter 20 and open its first article.
     const want = pageOf('khmer-textlayer-long.pdf', 'ជំពូកទី ២០');
-    await page.click('.toc-group:has-text("ជំពូកទី ២០") .toc-row');
+    await page.click('.toc-item:has-text("ជំពូកទី ២០") .toc-row');
     await page.waitForTimeout(400);
     const hl = await page.evaluate(() => window.__mas.input.searchHighlight);
     assert(hl && hl.page + 1 === want, `chapter 20 page ${hl && hl.page + 1} vs ${want}`);

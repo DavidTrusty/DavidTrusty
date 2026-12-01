@@ -20,7 +20,7 @@ const SESSION = {
   wipeLockedAfterMinutes: 60,
   sessionIdleMinutes: 30,
   maxPdfMb: 150,
-  version: '1.5.0-preview',
+  version: '1.6.0-preview',
   usage: { day_cost: 0, month_cost: 0, day_requests: 0, daily_budget: 0, monthly_budget: 0 },
 };
 
@@ -59,7 +59,7 @@ export async function postJson(url, body) {
     };
   }
   if (url.includes('selftest')) return { ok: true, model: 'SIMULATED (no Claude in the preview)', configuredModel: 'simulated', ms: 450, usd: 0, tokensIn: 0, tokensOut: 0, answer: '' };
-  if (url.includes('transcribe')) throw new ApiError('preview_unavailable', 0);
+  if (url.includes('transcribe')) throw new ApiError('preview_unavailable', 0);   // scanned-page reading needs the real server
   if (url.includes('login')) return { ok: true, csrf: 'preview' };
   if (url.includes('logout')) { SESSION.authenticated = true; return { ok: true }; }
   return { ok: true };
@@ -137,11 +137,41 @@ function simulateOverview(p) {
   return out.join('\n');
 }
 
+/** v1.6: clearly-labelled simulated comparison built only from the two real selections (no AI, no network). */
+function simulateCompare(p) {
+  const A = p.a || {}, B = p.b || {};
+  const ta = (A.selectedText || '').trim(), tb = (B.selectedText || '').trim();
+  const sum = (x, t) => (t ? `ខ្លឹមសារ ${x} (ទំព័រ ${kh(x === 'A' ? A.page : B.page)}) ចាប់ផ្តើមដោយ៖ «${clip(t, 80)}»` : `ខ្លឹមសារ ${x} ជារូបភាពនៃតំបន់ដែលបានគូស (ឯកសារស្កេន) — កម្មវិធីពិតនឹងឱ្យ Claude អានពីរូបភាព។`);
+  const words = (t) => new Set((t.match(/[ក-៓]{4,}/g) || []));
+  const wa = words(ta), wb = words(tb);
+  const common = [...wa].filter((w) => wb.has(w)).slice(0, 5);
+  const flag = (t, re) => (re.test(t) ? 'មាន' : 'គ្មាន');
+  const out = ['**⚠️ ការប្រៀបធៀបសាកល្បង (SIMULATED)** — មិនមែនជាការវិភាគរបស់ Claude ទេ។ វាគ្រាន់តែបង្ហាញទម្រង់ចម្លើយ ដោយរាប់ពាក្យក្នុងអត្ថបទទាំងពីរ។', '',
+    '### សេចក្តីសង្ខេបនៃខ្លឹមសារ A', sum('A', ta), '',
+    '### សេចក្តីសង្ខេបនៃខ្លឹមសារ B', sum('B', tb), '',
+    '### ចំណុចដូចគ្នា',
+    common.length ? `- ពាក្យដែលមានក្នុងខ្លឹមសារទាំងពីរ៖ ${common.join(', ')}` : '- មិនមានចំណុចដូចគ្នាជាក់លាក់ (រកមិនឃើញពាក្យរួម)', '',
+    '### ចំណុចខុសគ្នា',
+    '| ចំណុច | ខ្លឹមសារ A | ខ្លឹមសារ B |', '|---|---|---|',
+    `| ទីតាំង | ទំព័រ ${kh(A.page)}${A.section ? ' · ' + clip(A.section, 30) : ''} | ទំព័រ ${kh(B.page)}${B.section ? ' · ' + clip(B.section, 30) : ''} |`,
+    `| ប្រវែង | ${kh(ta.length)} តួអក្សរ | ${kh(tb.length)} តួអក្សរ |`,
+    `| កាតព្វកិច្ច («ត្រូវ») | ${flag(ta, /ត្រូវ/)} | ${flag(tb, /ត្រូវ/)} |`,
+    `| លទ្ធភាព («អាច») | ${flag(ta, /អាច/)} | ${flag(tb, /អាច/)} |`, '',
+    '### សេចក្តីពន្យល់រួម',
+    'ក្នុងកម្មវិធីពិត Claude នឹងពន្យល់ថា ខ្លឹមសារទាំងពីរទាក់ទងគ្នាយ៉ាងណា (បំពេញបន្ថែម កំណត់ព្រំដែន ឬផ្ទុយគ្នា) ដោយផ្អែកតែលើអត្ថបទដែលបានគូស។', '',
+    '### ចំណុចសម្រាប់លើកឡើងក្នុងអង្គប្រជុំ',
+    '- (សាកល្បង) កម្មវិធីពិតនឹងស្នើ ១–៣ ចំណុច ដែលកើតចេញពីភាពខុសគ្នារវាង A និង B។'];
+  if (p.mode === 'detail') out.push('', `**ព័ត៌មានបច្ចេកទេស៖** សំណើតែមួយ · រូបភាពដែលនឹងផ្ញើ៖ A ${kh((A.images || []).length)} · B ${kh((B.images || []).length)} · បរិបទ A ${kh(((A.context || {}).before || '').length + ((A.context || {}).after || '').length)} តួអក្សរ · បរិបទ B ${kh(((B.context || {}).before || '').length + ((B.context || {}).after || '').length)} តួអក្សរ`);
+  out.push('', `**ប្រភព៖** A — ទំព័រ ${kh(A.page)}${A.section ? ' · ' + clip(A.section, 40) : ''} ; B — ទំព័រ ${kh(B.page)}${B.section ? ' · ' + clip(B.section, 40) : ''}`,
+    '**ចំណាំ៖** នេះជាការបង្ហាញសាកល្បងប៉ុណ្ណោះ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។');
+  return out.join('\n');
+}
+
 /** Same interface as the production askStream(): streams the simulated answer. */
 export function askStream(payload, h, url = 'api/ask.php') {
   let aborted = false;
   const timers = [];
-  const answer = url.includes('overview') ? simulateOverview(payload) : simulate(payload);
+  const answer = url.includes('compare') ? simulateCompare(payload) : url.includes('overview') ? simulateOverview(payload) : simulate(payload);
   const chunks = answer.match(/[\s\S]{1,14}/g) || [];
   const t0 = performance.now();
   let i = 0;

@@ -1,0 +1,220 @@
+{
+ "device": "iPhone 15",
+ "engine": "webkit",
+ "results": [
+  {
+   "name": "[iPhone 15] Sign in and switch on the encrypted library",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Heading detection in the app — guideline.pdf vs labelled headings",
+   "ok": true,
+   "info": "expected 17, detected 17, correct 17, false+ 0, missed 0, nesting 100.0%; 0 AI requests"
+  },
+  {
+   "name": "Heading detection in the app — report.pdf vs labelled headings",
+   "ok": true,
+   "info": "expected 16, detected 16, correct 16, false+ 0, missed 0, nesting 100.0%; 0 AI requests"
+  },
+  {
+   "name": "Heading detection in the app — circular.pdf vs labelled headings",
+   "ok": true,
+   "info": "expected 10, detected 10, correct 10, false+ 0, missed 0, nesting 100.0%; 0 AI requests"
+  },
+  {
+   "name": "Heading detection in the app — guideline.docx (Word) vs labelled headings",
+   "ok": true,
+   "info": "expected 17, detected 18, correct 17, false+ 1 [គូអភិវឌ្ឍន៍ ក្នុងការរៀបចំ និងអនុវត្តផែនការសកម្មភាព], missed 0 , nesting 100.0%"
+  },
+  {
+   "name": "Heading detection in the app — report.docx (Word) vs labelled headings",
+   "ok": true,
+   "info": "expected 16, detected 16, correct 16, false+ 0 , missed 0 , nesting 100.0%"
+  },
+  {
+   "name": "Heading detection in the app — circular.docx (Word) vs labelled headings",
+   "ok": true,
+   "info": "expected 10, detected 10, correct 10, false+ 0 , missed 0 , nesting 100.0%"
+  },
+  {
+   "name": "Held-out prakas.pdf: chapters / sections / ប្រការ, three-line centred title, lists, table, signature block",
+   "ok": true,
+   "info": "expected 14, detected 14, correct 14, false+ 0 , missed 0, nesting 100.0%"
+  },
+  {
+   "name": "Held-out prakas.docx: chapters / sections / ប្រការ, three-line centred title, lists, table, signature block",
+   "ok": true,
+   "info": "expected 14, detected 13, correct 13, false+ 0 , missed 1, nesting 100.0%"
+  },
+  {
+   "name": "PDF whose Khmer text layer is garbled (LibreOffice export): treated as unreadable — no invented headings, AI reading offered",
+   "ok": true,
+   "info": "0 headings; message “… អក្សរក្នុងឯកសារអានមិនបាន …” with the consent-based AI reading button"
+  },
+  {
+   "name": "មាតិកា panel: document title, hierarchy with indentation, right-aligned page numbers, long titles wrap",
+   "ok": true,
+   "info": "16 rows (5 main, 9 sub), indent 14 px, 0 truncated"
+  },
+  {
+   "name": "Collapse all / expand all / single section toggle",
+   "ok": true,
+   "info": "16 rows → collapsed 5 → one section open 7 → all open 16"
+  },
+  {
+   "name": "Search within the contents (finds a sub-heading, keeps its parent visible)",
+   "ok": true,
+   "info": "2 rows for “តួនាទី”; clear message when nothing matches"
+  },
+  {
+   "name": "Tap a heading → exact position (heading at top of view), brief highlight, Back returns",
+   "ok": true,
+   "info": "“២.១.២. ការទទួលខុសត្រូវ” on page 2 placed 12% from the top; highlight cleared after ~2.6 s; Back works"
+  },
+  {
+   "name": "Current section is highlighted while scrolling",
+   "ok": true,
+   "info": "១.២. សារៈសំខាន់ → ២.២. ទំនាក់ទំនងរវា → ៤. ការត្រួតពិនិត្យ"
+  },
+  {
+   "name": "Manual corrections: rename, hide, change level — saved with the document and restored after reopening",
+   "ok": true,
+   "info": "rename + hide + indent survive closing and reopening the document; “restore original” works"
+  },
+  {
+   "name": "PDF with its own bookmarks: the author’s outline is used, page references validated",
+   "ok": true,
+   "info": "15 bookmark entries, all within 1–4; jump works"
+  },
+  {
+   "name": "Scanned document: no pretended headings; offers AI reading with consent; AI headings are labelled and validated",
+   "ok": true,
+   "info": "0 headings before consent; after consent 3 AI headings, 4 “AI” badges; 2 mock request(s) for 2 page(s)"
+  },
+  {
+   "name": "219-page law: outline stays responsive (collapsed by default, search, jump)",
+   "ok": true,
+   "info": "1626 headings detected in 49 ms (indexing 2452 ms total), 125 rows shown collapsed, render 11 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
+  },
+  {
+   "name": "No JavaScript errors",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "accuracy": {
+  "guideline.pdf": {
+   "expected": 17,
+   "detected": 17,
+   "correct": 17,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  },
+  "report.pdf": {
+   "expected": 16,
+   "detected": 16,
+   "correct": 16,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  },
+  "circular.pdf": {
+   "expected": 10,
+   "detected": 10,
+   "correct": 10,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  },
+  "guideline.docx": {
+   "expected": 17,
+   "detected": 18,
+   "correct": 17,
+   "falsePositives": 1,
+   "missed": 0,
+   "precision": 0.9444444444444444,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [
+    "គូអភិវឌ្ឍន៍ ក្នុងការរៀបចំ និងអនុវត្តផែនការសកម្មភាព"
+   ],
+   "missedList": []
+  },
+  "report.docx": {
+   "expected": 16,
+   "detected": 16,
+   "correct": 16,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  },
+  "circular.docx": {
+   "expected": 10,
+   "detected": 10,
+   "correct": 10,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  },
+  "heldout prakas.pdf": {
+   "expected": 14,
+   "detected": 14,
+   "correct": 14,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  },
+  "heldout prakas.docx": {
+   "expected": 14,
+   "detected": 13,
+   "correct": 13,
+   "falsePositives": 0,
+   "missed": 1,
+   "precision": 1,
+   "recall": 0.9285714285714286,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": [
+    "ប្រកាស ស្តីពី ការរៀបចំ និងការប្រព្រឹត្តទៅនៃនាយកដ្ឋ"
+   ]
+  },
+  "law-long.pdf": {
+   "expected": 1626,
+   "detected": 1626,
+   "correct": 1626,
+   "falsePositives": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1,
+   "nesting": 1,
+   "fpList": [],
+   "missedList": []
+  }
+ }
+}

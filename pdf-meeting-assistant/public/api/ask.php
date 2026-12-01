@@ -46,60 +46,102 @@ function str_field(array $a, string $k, int $max): string
     return $v;
 }
 
+/** @return array<int,array{data:string,mediaType:string,role:string}> */
+function read_images(array $in, int $max, string $defaultRole = 'selection'): array
+{
+    $images = [];
+    $imgIn = is_array($in['images'] ?? null) ? array_slice($in['images'], 0, $max) : [];
+    foreach ($imgIn as $img) {
+        if (!is_array($img) || !is_string($img['data'] ?? null)) {
+            json_out(['error' => 'bad_image'], 400);
+        }
+        $b64 = $img['data'];
+        if (strlen($b64) > 2_800_000 || !preg_match('/^[A-Za-z0-9+\/]+={0,2}$/', $b64)) {
+            json_out(['error' => 'bad_image'], 413);
+        }
+        $bin = base64_decode($b64, true);
+        if ($bin === false) {
+            json_out(['error' => 'bad_image'], 400);
+        }
+        if (str_starts_with($bin, "\xFF\xD8\xFF")) {
+            $mt = 'image/jpeg';
+        } elseif (str_starts_with($bin, "\x89PNG\r\n\x1A\n")) {
+            $mt = 'image/png';
+        } else {
+            json_out(['error' => 'bad_image_type'], 415);
+        }
+        $info = @getimagesizefromstring($bin);
+        if (!$info || $info[0] < 8 || $info[1] < 8 || $info[0] > 2600 || $info[1] > 2600) {
+            json_out(['error' => 'bad_image_size'], 400);
+        }
+        $images[] = ['data' => $b64, 'mediaType' => $mt, 'role' => $defaultRole === 'selection' ? (string) ($img['role'] ?? 'selection') : $defaultRole];
+    }
+    return $images;
+}
+
+/** One marked passage: text, page, short context. */
+function read_passage(array $in): array
+{
+    $p = [];
+    $p['gesture'] = in_array($in['gesture'] ?? '', ['circle', 'underline', 'vertical', 'area'], true) ? $in['gesture'] : 'area';
+    $p['page'] = max(1, min(100000, (int) ($in['page'] ?? 1)));
+    $p['selectedText'] = str_field($in, 'selectedText', 8000);
+    $p['textReliable'] = (bool) ($in['textReliable'] ?? false);
+    $ctxIn = is_array($in['context'] ?? null) ? $in['context'] : [];
+    $p['context'] = [
+        'heading' => str_field($ctxIn, 'heading', 600),
+        'before' => str_field($ctxIn, 'before', 3500),
+        'after' => str_field($ctxIn, 'after', 3000),
+        'docStart' => str_field($ctxIn, 'docStart', 1200),
+    ];
+    return $p;
+}
+
+$isCompare = defined('MAS_COMPARE');
 $clean = [];
 $clean['requestId'] = str_field($req, 'requestId', 64);
 if (!preg_match('/^[A-Za-z0-9\-]{6,64}$/', $clean['requestId'])) {
     json_out(['error' => 'bad_field', 'field' => 'requestId'], 400);
 }
 $clean['mode'] = in_array($req['mode'] ?? '', ['brief', 'detail'], true) ? $req['mode'] : 'brief';
-$clean['gesture'] = in_array($req['gesture'] ?? '', ['circle', 'underline', 'vertical', 'area'], true) ? $req['gesture'] : 'area';
-$clean['page'] = max(1, min(100000, (int) ($req['page'] ?? 1)));
-$clean['pageCount'] = max($clean['page'], min(100000, (int) ($req['pageCount'] ?? 1)));
 $clean['docTitle'] = str_field($req, 'docTitle', 300);
-$clean['selectedText'] = str_field($req, 'selectedText', 8000);
-$clean['textReliable'] = (bool) ($req['textReliable'] ?? false);
 $clean['previousAnswer'] = str_field($req, 'previousAnswer', 4000);
-$ctxIn = is_array($req['context'] ?? null) ? $req['context'] : [];
-$clean['context'] = [
-    'heading' => str_field($ctxIn, 'heading', 600),
-    'before' => str_field($ctxIn, 'before', 3500),
-    'after' => str_field($ctxIn, 'after', 3000),
-    'docStart' => str_field($ctxIn, 'docStart', 1200),
-];
 
-$images = [];
-$imgIn = is_array($req['images'] ?? null) ? array_slice($req['images'], 0, 2) : [];
-foreach ($imgIn as $img) {
-    if (!is_array($img) || !is_string($img['data'] ?? null)) {
-        json_out(['error' => 'bad_image'], 400);
+if ($isCompare) {
+    // Two passages, one request. Each side: text and/or ONE cropped region image.
+    $sides = [];
+    $images = [];
+    foreach (['a', 'b'] as $k) {
+        $in = is_array($req[$k] ?? null) ? $req[$k] : null;
+        if ($in === null) {
+            json_out(['error' => 'bad_field', 'field' => $k], 400);
+        }
+        $side = read_passage($in);
+        $side['docTitle'] = str_field($in, 'docTitle', 300);
+        $side['section'] = str_field($in, 'section', 300);
+        $imgs = read_images($in, 1, strtoupper($k));
+        $side['hasImage'] = count($imgs) > 0;
+        if (trim($side['selectedText']) === '' && !$side['hasImage']) {
+            json_out(['error' => 'empty_selection', 'field' => $k], 400);
+        }
+        $sides[$k] = $side;
+        array_push($images, ...$imgs);
     }
-    $b64 = $img['data'];
-    if (strlen($b64) > 2_800_000 || !preg_match('/^[A-Za-z0-9+\/]+={0,2}$/', $b64)) {
-        json_out(['error' => 'bad_image'], 413);
+    $clean['compare'] = $sides;
+    $clean['page'] = $sides['a']['page'];
+    $clean['pageCount'] = max($sides['a']['page'], $sides['b']['page'], min(100000, (int) ($req['pageCount'] ?? 1)));
+    $clean['selectedText'] = $sides['a']['selectedText'] . "\n|B|\n" . $sides['b']['selectedText'] . '|' . $sides['b']['page'];
+} else {
+    $clean += read_passage($req);
+    $clean['pageCount'] = max($clean['page'], min(100000, (int) ($req['pageCount'] ?? 1)));
+    $images = read_images($req, 2);
+    if (trim($clean['selectedText']) === '' && count($images) === 0) {
+        json_out(['error' => 'empty_selection'], 400);
     }
-    $bin = base64_decode($b64, true);
-    if ($bin === false) {
-        json_out(['error' => 'bad_image'], 400);
-    }
-    if (str_starts_with($bin, "\xFF\xD8\xFF")) {
-        $mt = 'image/jpeg';
-    } elseif (str_starts_with($bin, "\x89PNG\r\n\x1A\n")) {
-        $mt = 'image/png';
-    } else {
-        json_out(['error' => 'bad_image_type'], 415);
-    }
-    $info = @getimagesizefromstring($bin);
-    if (!$info || $info[0] < 8 || $info[1] < 8 || $info[0] > 2600 || $info[1] > 2600) {
-        json_out(['error' => 'bad_image_size'], 400);
-    }
-    $images[] = ['data' => $b64, 'mediaType' => $mt, 'role' => (string) ($img['role'] ?? 'selection')];
-}
-if (trim($clean['selectedText']) === '' && count($images) === 0) {
-    json_out(['error' => 'empty_selection'], 400);
 }
 
 // ------------------------------------------------------- duplicate protection
-$fp = hash('sha256', $clean['mode'] . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
+$fp = hash('sha256', ($isCompare ? 'compare|' : '') . $clean['mode'] . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
 $recent = array_filter($_SESSION['recent'] ?? [], static fn ($t) => $t > time() - 15);
 if (isset($recent[$fp])) {
     json_out(['error' => 'duplicate'], 409);
@@ -150,7 +192,8 @@ $state = [
 ];
 
 // Always account for spend, even if the tablet disconnects mid-answer.
-register_shutdown_function(static function () use (&$state, $t0, $clean, $images) {
+$logMode = ($isCompare ? 'compare_' : '') . $clean['mode'];
+register_shutdown_function(static function () use (&$state, $t0, $logMode, $images) {
     if ($state['recorded']) {
         return;
     }
@@ -161,7 +204,7 @@ register_shutdown_function(static function () use (&$state, $t0, $clean, $images
     $usd = Limits::costUsd($state['model'], $state['in'], $state['out'], $state['cache_w'], $state['cache_r']);
     Limits::recordCost($usd);
     Limits::logMeta([
-        'mode' => $clean['mode'], 'status' => connection_aborted() ? 'client_aborted' : $state['status'],
+        'mode' => $logMode, 'status' => connection_aborted() ? 'client_aborted' : $state['status'],
         'model' => $state['model'], 'ms' => (int) ((microtime(true) - $t0) * 1000),
         'ttft_ms' => $state['ttft'], 'in' => $state['in'], 'out' => $state['out'],
         'cache_r' => $state['cache_r'], 'cache_w' => $state['cache_w'], 'usd' => round($usd, 5),

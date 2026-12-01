@@ -2,7 +2,7 @@
 // WebKit iPhone 15 + Chromium Pixel 7. Usage: PLAYWRIGHT_BROWSERS_PATH=<webkit dir> node preview/test-preview-library.cjs
 const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.5.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.6.html');
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };

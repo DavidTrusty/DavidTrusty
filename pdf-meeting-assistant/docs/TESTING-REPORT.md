@@ -1,3 +1,93 @@
+# Testing report — v1.6.0 (Compare mode, table of contents)
+
+## Read this first: what was and was not tested
+Everything below ran in a cloud container with **emulated browsers** (Playwright Chromium with a Galaxy Tab S4 profile, Playwright WebKit with iPhone 15 and iPad Pro 11 profiles), **synthetic pen and finger events**, and a **mock Claude API** that returns a canned comparison.
+
+**Not tested, because it was not available:**
+- **The live Claude API.** No comparison has ever been produced by the real model. Whether the Khmer is natural, whether the model really refrains from inventing similarities or differences, whether it says "not comparable" when it should, how long a comparison takes and what it costs are **all unverified**. The prompt and the request were checked (both passages present, document text wrapped as reference data, six sections requested); the answer quality was not. → DEVICE-CHECKLIST §F 32–33, 39–40.
+- **Real ministry documents.** Heading detection was measured on documents written for this project. → [HEADING-ACCURACY.md](HEADING-ACCURACY.md)
+- **Physical devices.** No real tablet, phone, S Pen or finger. "S Pen" and "finger" in the tables mean pointer events of type `pen` and `touch`. Palm contact, pen hover, real zoom gestures while holding a selection and the on-screen feel of the bar are unverified. → DEVICE-CHECKLIST §F.
+- **GoDaddy hosting.** Nothing was deployed. `api/compare.php` uses the same code path as `api/ask.php` (same streaming, limits and error handling), but has not run on the real host.
+
+## v1.6.0 summary (1 Dec 2026)
+v1.5.0 was backed up first (git tag `v1.5.0`, `dist/archive/pdf-meeting-assistant-v1.5.0.zip`, `dist/archive/meeting-assistant-preview-v1.5.html`). The code was then frozen and **every** suite was run once more, one after another, on that final code (`tests/run-all.sh`); 0 JavaScript page errors in every run.
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| **New** Compare mode (`tests/e2e-compare.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPhone 15 / WebKit · iPad Pro 11 landscape | **24/24** / **24/24** / **24/24** |
+| **New** table of contents + heading detection in the app (`tests/e2e-outline.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPhone 15 | **20/20** / **20/20** |
+| **New** heading detector on labelled documents (`tests/outline-accuracy.mjs`, `tests/heldout-accuracy.mjs`) | Node | 5 documents, 1 683 headings: see HEADING-ACCURACY.md (incl. first-run numbers) |
+| **New** preview: Compare + contents (`preview/test-preview-v16.cjs`) | WebKit iPhone 15 + Chromium Galaxy Tab S4 | **11/11** |
+| Security (**10 new** checks for `api/compare.php`) · API smoke | PHP | **48/48** · all pass |
+| Unit tests (gestures, index + outline, annotations, scan processing) | Node | **42/42** |
+| Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | **24/24** · **13/13** each |
+| Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | **15/15** / **15/15** |
+| Regression v1.3: Android input, Note Pen, notes, layouts, all document types | Chromium / WebKit | **52/52** / **28/28** |
+| Regression v1.4: scanner (simulated camera) | Chromium / WebKit | **25/25** / **2/2** |
+| Regression v1.5: encrypted vault | Chromium / WebKit iPad | **11/11** / **11/11** |
+| Regression v1.5: 20-step meeting simulation + data-loss cases | Chromium · Galaxy Tab S4 | **24/24** |
+| Regression v1.5: library on iPad / iPhone engine | WebKit | **12/12** |
+| Regression v1.5: endurance (240 cycles) | Chromium | **PASS** — heap 18 → 15 MB, all 240 strokes and 80 note entries present, slowest save 200 ms |
+| Regression: earlier preview suites on the v1.6 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22 · 10/10 · 8/8** |
+
+Two old tests were edited because what they check changed on purpose: the contents panel has new markup (one selector in `e2e-search.cjs`), and the preview notice now says v1.6.0.
+
+### Compare mode — what each requested case showed
+| Case | Result (tablet profile; same on the iPhone and iPad profiles unless noted) |
+|---|---|
+| Select A only | Blue highlight + "A" badge; bar shows **ជ្រើសរើសខ្លឹមសារ B**; **0 requests** from the browser and 0 at the mock API after 1.8 s |
+| A, then zoom, jump to page 4, local search, open a result, then select B | A unchanged throughout; B red + "B"; **exactly 1 request** |
+| What that one request contained | `<passage_a>` and `<passage_b>` with page, section heading and ≤ 1 200 / 900 characters of context each; 4 046 characters for a 6 374-character document; **no images** for text pages; comparison system prompt |
+| Progress indicator | ជ្រើសរើសខ្លឹមសារ A → ជ្រើសរើសខ្លឹមសារ B → កំពុងប្រៀបធៀប… → ប្រៀបធៀបរួចរាល់ (recorded in that order) |
+| Answer card | Six sections, comparison table rendered, sources "ទំព័រ ១ · ១. សេចក្តីផ្តើម" / "ទំព័រ ៣ · ៣. យន្តការអនុវត្ត" |
+| Tap A / B in the bar and on the card | Jumps to page 1 / page 3; Back button offered |
+| Same pair triggered again (twice) | 0 additional requests, still one card |
+| Replace B only | A kept; exactly 1 new request; the earlier comparison stays in the list |
+| A and B on the same page (finger, underline ×2) | 1 request |
+| Same passage marked for B | Refused with a message; no request |
+| Reset · Undo · Cancel | Selections cleared; nothing sent; Cancel returns to the AI Pen; finished comparisons untouched |
+| ពន្យល់បន្ថែម | 1 request carrying both passages and the short answer |
+| Add to notes · Copy | Notes contain both sources, both quotes and all sections (table flattened to lines); clipboard text verified on Chromium only (WebKit does not allow reading the clipboard in tests) |
+| Close → reopen from the library; lock → full restart → sign in → reopen | All comparisons back with identical text; A/B highlights and strokes restored; **0 AI requests** |
+| Saved-state compatibility | State version unchanged; every v1.5 field present; `comparisons` and `tocEdits` are additional optional fields. The v1.5 regression suites (vault, meeting, library) pass on v1.6 |
+| Server error (simulated 503) | One attempt only; Khmer error on the card and "ប្រៀបធៀបមិនបានសម្រេច" in the bar; Retry → 1 request → done; A and B kept |
+| Dropped connection (simulated; a real 45-second timeout was not waited for) | Error with Retry after at most one automatic re-attempt; selections kept |
+| Offline when B is chosen | "waiting for network", 0 requests; when the network returns exactly 1 request is sent automatically |
+| Scanned PDF | 1 request with **2 cropped regions** (≈ 47 KB each), labelled A and B; no full-page image; no text |
+| Word (.docx) | 1 request; sources show the section headings |
+| AI Pen · Note Pen · Scroll afterwards | Unchanged: AI Pen 1 `ask` request and a normal card; Note Pen 1 stroke, 0 requests; Scroll draws nothing |
+| S Pen and finger | Both pointer types used for A and for B in different steps (emulated) |
+
+Requests per full Compare run: 11 `compare` (one per comparison, retry or "explain more") and 1 `ask`. No step produced two requests for one comparison.
+
+### Contents panel (`tests/e2e-outline.cjs`)
+Document title shown; main headings bold, sub-headings indented (14 px per level); page numbers right-aligned; 0 truncated titles; collapse all 16 → 5 rows, one section 7, expand all 16; search finds a sub-heading and keeps its parent; tapping a heading puts it 12 % from the top of the view with a highlight that clears after ~2.6 s; Back returns; the highlighted current section follows scrolling; rename / hide / change level survive closing and reopening and can be restored; a PDF with bookmarks uses them (15 entries, page references validated); a scanned PDF shows no headings before consent and labelled AI headings after it (mock AI); a PDF with a garbled Khmer text layer shows no invented headings; the 219-page law shows 125 collapsed rows and jumps to មាត្រា ៦១២ on page 108.
+
+### Bugs found and fixed while testing v1.6
+1. Back button hidden behind the open contents drawer on tablets.
+2. Bold cells of Word tables were listed as headings.
+3. A title on several centred lines was cut to its first line; the first item of a "១- ២- ៣-" list was listed as a heading; issuing-authority, "សម្រេច" and signature lines were listed as headings in Word files (all found by the held-out document).
+4. Mode labels were cut off on tablets once a fourth mode was added.
+5. The index line said "០ ជំពូក · ០ មាត្រា" for documents without those words; it now counts headings.
+6. With bookmarks, the contents opened fully collapsed.
+
+Four failures during development were faults of the new tests, not of the app (a wait that did not wait for the replaced passage; network interception that the WebKit service worker bypasses; a reload that did not lock first; a security check that searched for a Khmer heading inside a stream delivered in 12-character pieces — in the final full run that check was the single failure, 47/48, and the security suite was re-run alone after correcting it, 48/48). They are fixed in the tests and noted here so the numbers above are not read as "passed first time".
+
+### Known limitations of v1.6
+1. **Comparison quality is unverified** until it is tried with the real API (see above).
+2. Both passages must be in the **open document**. The saved format already records which document each side came from, but there is no screen yet for choosing a passage in a second document.
+3. For text pages the comparison is made from the extracted text and context only (no image). If the Khmer text of a PDF extracts badly but is still judged readable, the comparison works from that imperfect text. Scanned and unreadable pages send the two cropped regions instead.
+4. Only finished comparisons are saved. A and B chosen but not yet answered are forgotten when the document is closed.
+5. Leaving Compare mode hides the blue/red marks; they return when A or B is tapped on the card.
+6. On phones the Compare bar stays at the top of the page area and covers about two lines of text; scroll to bring a passage below it.
+7. A comparison costs more than a single explanation (two passages in, a longer answer out). The real cost is unknown until measured; the daily and monthly budgets apply to it like to every request.
+8. The rate limit (12 AI requests per minute) counts comparisons too.
+9. Contents: see the limits in HEADING-ACCURACY.md. Corrections are tied to a heading's position and text; if a document is replaced by a new version, corrections for moved headings are not carried over.
+10. Preview: the comparison text is produced locally from word counts and is labelled SIMULATED; AI reading of scanned pages is not available there.
+11. All v1.5 limitations remain.
+
+---
+
 # Testing report — v1.5.0 (meeting readiness)
 
 ## Read this first: what was and was not tested

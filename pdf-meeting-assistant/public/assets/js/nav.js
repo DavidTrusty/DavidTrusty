@@ -5,6 +5,7 @@
 // user's explicit authorisation first.
 
 import * as D from './docindex.js';
+import { treeOf, entryAt } from './outline.js';
 import { t, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,8 @@ export class Nav {
     this.tab = 'results';
     this.history = [];
     this.bookmarks = [];       // [{page, label, at}]
+    this.tocEdits = {};        // user corrections of the outline: id -> {title?, hidden?, level?}
+    this.tocOpen = new Set(); this.tocEdit = false; this.tocQuery = ''; this.pdfOutline = null; this._tocInit = false;
     this.backStack = [];
     this.lastResults = null;
     this.consent = { search: false };
@@ -60,6 +63,10 @@ export class Nav {
     $('index-status').addEventListener('click', (e) => { if (e.target.closest('#btn-transcribe')) this.transcribe(); });
     this.indexer.addEventListener('progress', () => this.updateStatus());
     this.indexer.addEventListener('complete', () => { if (this.tab === 'toc') this.renderToc(); });
+    let tocTick = 0;
+    const onMove = () => { if (tocTick) return; tocTick = setTimeout(() => { tocTick = 0; this.updateTocCurrent(); }, 150); };
+    this.viewer.addEventListener('pagechange', onMove);
+    this.viewer.viewerEl.addEventListener('scroll', onMove, { passive: true });
     this.setMode('local');
     this.updateStatus();
   }
@@ -68,6 +75,7 @@ export class Nav {
   get isOpen() { return !$('nav').hidden; }
   open(tab) {
     $('nav').hidden = false;
+    document.body.classList.add('nav-open');
     $('btn-search').setAttribute('aria-expanded', 'true');
     if (tab) this.setTab(tab);
     if (this.tab === 'toc') this.renderToc();
@@ -75,7 +83,7 @@ export class Nav {
     this.updateStatus();
     if (this.tab === 'results') setTimeout(() => $('search-input').focus({ preventScroll: true }), 60);
   }
-  close() { $('nav').hidden = true; $('btn-search').setAttribute('aria-expanded', 'false'); $('search-input').blur(); }
+  close() { $('nav').hidden = true; document.body.classList.remove('nav-open'); $('btn-search').setAttribute('aria-expanded', 'false'); $('search-input').blur(); }
   toggle() { this.isOpen ? this.close() : this.open(); }
 
   setMode(m) {
@@ -101,6 +109,7 @@ export class Nav {
   onDocument() {
     this.reset();
     this.indexer.start();
+    this.loadPdfOutline();
   }
 
   reset() {
@@ -109,6 +118,7 @@ export class Nav {
     this.indexer.reset();
     this.history = [];
     this.bookmarks = [];
+    this.tocEdits = {}; this.tocOpen = new Set(); this.tocEdit = false; this.tocQuery = ''; this.pdfOutline = null; this._tocInit = false; this._toc = null;
     this.backStack = [];
     this.lastResults = null;
     this.consent = { search: false };
@@ -139,11 +149,9 @@ export class Nav {
     bar.firstElementChild.style.width = pct + '%';
     const st = $('index-status');
     if (!total) { st.innerHTML = ''; $('btn-overview').disabled = true; return; }
-    const toc = ix.toc();
-    const arts = toc.filter((e) => e.level === 4).length;
-    const chaps = toc.filter((e) => e.level <= 1 && e.kind === 'structured').length;
+    const heads = this.tocEntries().filter((e) => !e.docTitle).length;
     let html = ix.complete
-      ? `<span class="ok-dot"></span>${esc(t('indexReady', { p: num(total), c: num(chaps), a: num(arts) }))}`
+      ? `<span class="ok-dot"></span>${esc(t('indexReady', { p: num(total), h: num(heads) }))}`
       : `<span class="spinner sm"></span>${esc(t('indexing', { d: num(done), p: num(total) }))}`;
     const bad = ix.unreadablePages();
     if (bad.length) {
@@ -347,7 +355,7 @@ export class Nav {
     if (i >= 0) this.bookmarks.splice(i, 1);
     else {
       // label: the nearest outline entry at or before this page
-      const e = this.indexer.toc().filter((x) => x.page <= page).pop();
+      const e = this.tocEntries().filter((x) => x.page <= page && !x.docTitle).pop();
       this.bookmarks.push({ page, label: e ? `${e.label || ''} ${e.title || ''}`.trim().slice(0, 60) : '', at: Date.now() });
     }
     if (this.changed) this.changed();
@@ -360,35 +368,159 @@ export class Nav {
       ? { kind: 'search', query: h.query, mode: h.mode, count: h.count, time: h.time }
       : { kind: 'passage', page: h.page, label: h.label, snippet: h.snippet, paraId: h.paraId, selId: h.selId, source: h.source, time: h.time }));
   }
-  loadState({ history, bookmarks, consent } = {}) {
+  loadState({ history, bookmarks, consent, tocEdits } = {}) {
+    this.tocEdits = tocEdits && typeof tocEdits === 'object' ? tocEdits : {};
     this.history = Array.isArray(history) ? history.filter((h) => h && h.kind) : [];
     this.bookmarks = Array.isArray(bookmarks) ? bookmarks.filter((b) => b && Number.isInteger(b.page)) : [];
     if (consent && typeof consent === 'object') this.consent = { search: !!consent.search };
   }
 
+  // ------------------------------------------------------------ outline (v1.6)
+  /** The outline shown to the user: embedded PDF bookmarks when the file has them, else the detected headings; with the user's corrections. */
+  tocEntries(includeHidden = false) {
+    const base = this.pdfOutline && this.pdfOutline.length >= 3 ? this.pdfOutline : this.indexer.toc();
+    const out = [];
+    for (const e of base) {
+      const ed = this.tocEdits[e.id];
+      if (ed && ed.hidden && !includeHidden) continue;
+      out.push(ed ? { ...e, title: ed.title !== undefined ? ed.title : e.title, label: ed.title !== undefined ? '' : e.label, level: ed.level !== undefined ? ed.level : e.level, edited: true, hidden: !!ed.hidden } : e);
+    }
+    return out;
+  }
+  /** The heading a position belongs to (for labels such as "ទំព័រ ៣ · ២.១. តួនាទី និងភារកិច្ច"). */
+  sectionLabel(page, yPts) {
+    const list = this.tocEntries().filter((x) => !x.docTitle);
+    const e = entryAt(list, page, yPts);
+    if (!e) return '';
+    const name = (x) => `${x.label} ${x.leaf ? '' : x.title}`.trim();
+    if (!e.leaf) return name(e).slice(0, 60);
+    // an article: "ផ្នែកទី ១ … · មាត្រា ៣" (the section it belongs to, then the article number)
+    let parent = null;
+    for (let k = list.indexOf(e) - 1; k >= 0; k--) if (!list[k].leaf && list[k].level < e.level) { parent = list[k]; break; }
+    return (parent ? name(parent).slice(0, 44) + ' · ' : '') + e.label;
+  }
+
   renderToc() {
     const box = $('nav-toc');
-    const toc = this.indexer.toc();
+    const keepScroll = box.scrollTop;
+    const all = this.tocEntries(this.tocEdit);
+    const title = all.find((e) => e.docTitle);
+    const toc = all.filter((e) => !e.docTitle);
+    this._toc = toc;
     if (!toc.length) {
-      box.innerHTML = this._bookmarksHtml() + `<p class="nav-msg">${esc(this.indexer.complete ? t('tocEmpty') : t('tocBuilding'))}</p>`;
+      const bad = this.indexer.unreadablePages().length, total = this.indexer.total || 0;
+      const msg = !this.indexer.complete ? t('tocBuilding') : (total && bad >= total * 0.6 ? t('tocScanned') : t('tocEmpty'));
+      const scanned = this.indexer.complete && total && bad >= total * 0.6;
+      box.innerHTML = this._bookmarksHtml() + `<p class="nav-msg">${esc(msg)}</p>` + (scanned ? `<p class="nav-msg"><button type="button" class="btn-primary" id="toc-transcribe">${esc(t('readWithAi'))}</button></p>` : '');
       return;
     }
-    // Group by top-level entries (book / chapter); others nest under the last group.
-    const groups = [];
-    let cur = null;
+    const parents = treeOf(toc);
+    const hasKids = new Set(parents.filter((p) => p >= 0));
+    // default: everything open for short outlines; for long ones only the upper levels (articles folded away)
+    if (!this._tocInit) {
+      this._tocInit = true;
+      const small = toc.length <= 45;
+      const minLevel = Math.min(...toc.map((e) => e.level));
+      toc.forEach((e, i) => { if (hasKids.has(i) && (small || (e.level === minLevel && toc.filter((x) => x.level === minLevel).length <= 12 && !toc.some((x, k) => parents[k] === i && x.leaf)))) this.tocOpen.add(e.id); });
+    }
+    const q = D.norm(this.tocQuery || '').trim();
+    let show = null;
+    if (q) {
+      show = new Set();
+      toc.forEach((e, i) => { if (D.norm(`${e.label} ${e.title}`).includes(q)) { for (let k = i; k >= 0; k = parents[k]) show.add(k); } });
+    }
+    const cur = this._currentTocIndex(toc);
+    const depth = (i) => { let d = 0; for (let k = parents[i]; k >= 0; k = parents[k]) d++; return d; };
+    const visible = (i) => { if (show) return show.has(i); for (let k = parents[i]; k >= 0; k = parents[k]) if (!this.tocOpen.has(toc[k].id)) return false; return true; };
+    const rows = [];
     toc.forEach((e, i) => {
-      if (e.level <= 1 || !cur) { cur = { head: e, i, items: [] }; groups.push(cur); if (e.level > 1) { cur.items.push({ e, i }); cur.head = null; } }
-      else cur.items.push({ e, i });
+      if (!visible(i)) return;
+      const d = Math.min(5, depth(i));
+      const open = show ? true : this.tocOpen.has(e.id);
+      const tw = hasKids.has(i) ? `<button type="button" class="toc-tw" data-g="${i}" aria-expanded="${open}" aria-label="${esc(t(open ? 'tocCollapse' : 'tocExpand'))}">›</button>` : '<span class="toc-tw-sp"></span>';
+      const badge = e.source === 'ai' ? `<span class="toc-ai">${esc(t('readByAiShort'))}</span>` : '';
+      const edit = this.tocEdit ? `<button type="button" class="toc-edit" data-e="${i}" aria-label="${esc(t('tocEditRow'))}">✎</button>` : '';
+      rows.push(`<div class="toc-item d${d}${i === cur ? ' cur' : ''}${e.hidden ? ' hid' : ''}${d === 0 ? ' top' : ''}${e.leaf ? ' leaf' : ''}" data-i="${i}">${tw}<button type="button" class="toc-row" data-t="${i}">
+        <span class="toc-label">${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.title || '')}${badge}</span><span class="toc-page">${num(e.page + 1)}</span></button>${edit}</div>`);
     });
-    const row = (e, i, extra = '') => `<button type="button" class="toc-row lv${e.level}${extra}" data-t="${i}">
-      <span class="toc-label">${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.title || '')}</span><span class="toc-page">${num(e.page + 1)}</span></button>`;
-    const autoOpen = toc.length <= 60;
-    box.innerHTML = this._bookmarksHtml() + `<p class="nav-note">${esc(t('tocNote'))}${this.indexer.complete ? '' : ' ' + esc(t('partialIndex', { d: num(this.indexer.done), p: num(this.indexer.total) }))}</p>` + groups.map((g, gi) => {
-      const open = autoOpen || this.expanded.has(gi);
-      const head = g.head ? `<div class="toc-group">${g.items.length ? `<button type="button" class="toc-tw" data-g="${gi}" aria-expanded="${open}">›</button>` : '<span class="toc-tw-sp"></span>'}${row(g.head, g.i)}</div>` : '';
-      const kids = (open || !g.head) ? `<div class="toc-kids">${g.items.map(({ e, i }) => row(e, i)).join('')}</div>` : '';
-      return head + kids;
-    }).join('');
+    const src = this.pdfOutline && this.pdfOutline.length >= 3 ? t('tocFromPdf') : t('tocNote');
+    box.innerHTML = this._bookmarksHtml() + `
+      <div class="toc-tools">
+        <input type="search" id="toc-search" autocomplete="off" placeholder="${esc(t('tocSearch'))}" value="${esc(this.tocQuery || '')}">
+        <button type="button" class="toc-tool" id="toc-expand" aria-label="${esc(t('tocExpandAll'))}" title="${esc(t('tocExpandAll'))}">⊞</button>
+        <button type="button" class="toc-tool" id="toc-collapse" aria-label="${esc(t('tocCollapseAll'))}" title="${esc(t('tocCollapseAll'))}">⊟</button>
+        <button type="button" class="toc-tool${this.tocEdit ? ' on' : ''}" id="toc-editmode" aria-pressed="${this.tocEdit}" aria-label="${esc(t('tocEditMode'))}" title="${esc(t('tocEditMode'))}">✎</button>
+      </div>
+      ${title ? `<p class="toc-doc">${esc(title.title)}</p>` : ''}
+      <div class="toc-tree" id="toc-tree">${rows.join('') || `<p class="nav-msg">${esc(t('tocNoMatch'))}</p>`}</div>
+      <p class="nav-note">${esc(src)}${this.indexer.complete ? '' : ' ' + esc(t('partialIndex', { d: num(this.indexer.done), p: num(this.indexer.total) }))}${this.tocEdit ? ' ' + esc(t('tocEditHelp')) : ''}</p>`;
+    box.scrollTop = keepScroll;
+    const inp = $('toc-search');
+    if (inp) {
+      inp.addEventListener('input', () => { this.tocQuery = inp.value; clearTimeout(this._tocT); this._tocT = setTimeout(() => { this.renderToc(); const n = $('toc-search'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 220); });
+    }
+  }
+
+  _currentTocIndex(toc) {
+    const pos = this.viewer.getPosition();
+    if (!pos || !toc.length) return -1;
+    const pg = this.viewer.pages[pos.index];
+    // a little below the top edge, so the section whose heading has just scrolled under the toolbar counts
+    const y = pg ? pos.ny * pg.hPts + 40 / (this.viewer.scale || 1) : 0;
+    const e = entryAt(toc, pos.index, y);
+    return e ? toc.indexOf(e) : -1;
+  }
+  /** Keep the highlighted "current section" in step with scrolling (cheap: only when the outline is visible). */
+  updateTocCurrent() {
+    if (!this.isOpen || this.tab !== 'toc' || !this._toc) return;
+    const cur = this._currentTocIndex(this._toc);
+    if (cur === this._tocCur) return;
+    this._tocCur = cur;
+    const tree = $('toc-tree'); if (!tree) return;
+    tree.querySelectorAll('.toc-item.cur').forEach((el) => el.classList.remove('cur'));
+    // if the section itself is folded away, mark its nearest visible ancestor
+    const parents = treeOf(this._toc);
+    for (let k = cur; k >= 0; k = parents[k]) { const el = tree.querySelector(`.toc-item[data-i="${k}"]`); if (el) { el.classList.add('cur'); el.scrollIntoView({ block: 'nearest' }); break; } }
+  }
+
+  /** Jump to a heading: exact position, heading line highlighted briefly; Back returns. */
+  goToHeading(e) {
+    const page = this.viewer.pages[e.page];
+    if (!page) return;
+    this.pushBack();
+    const W = page.wPts, H = page.hPts;
+    const rect = { x0: Math.max(0, (e.x0 || W * 0.08) / W - 0.01), y0: Math.max(0, e.y0 / H), x1: 0.94, y1: Math.min(1, Math.max(e.y1, e.y0 + 8) / H) };
+    const prev = this.input.searchHighlight;
+    const hl = { page: e.page, rectsN: [rect], heading: true };
+    this.input.searchHighlight = hl;
+    if (prev && prev.page !== e.page) this.input.redrawPage(prev.page);
+    if (this.isNarrow()) this.close();
+    requestAnimationFrame(() => { this.viewer.scrollToRect(e.page, rect, 0.12); this.input.redrawPage(e.page); });
+    clearTimeout(this._hlT);
+    this._hlT = setTimeout(() => { if (this.input.searchHighlight === hl) { this.input.searchHighlight = null; this.input.redrawPage(e.page); } }, 2600);
+  }
+
+  async _editHeading(i) {
+    const e = this._toc[i];
+    if (!e || !this.actionSheet) return;
+    const ed = this.tocEdits[e.id] || {};
+    const a = await this.actionSheet(`${e.label} ${e.title}`.trim().slice(0, 80), [
+      ['rename', t('tocRename')], [ed.hidden ? 'show' : 'hide', t(ed.hidden ? 'tocShow' : 'tocHide')],
+      ['in', t('tocIndent')], ['out', t('tocOutdent')], ...(this.tocEdits[e.id] ? [['reset', t('tocReset')]] : []),
+    ]);
+    if (!a) return;
+    const cur = { ...ed };
+    if (a === 'rename') {
+      const r = await this.dialog({ title: t('tocRename'), ok: t('save'), input: { type: 'text', value: `${e.label} ${e.title}`.trim() } });
+      if (!r.ok || !r.value.trim()) return;
+      cur.title = r.value.trim().slice(0, 200);
+    } else if (a === 'hide') cur.hidden = true;
+    else if (a === 'show') delete cur.hidden;
+    else if (a === 'in') cur.level = Math.min(8, e.level + 1);
+    else if (a === 'out') cur.level = Math.max(1, e.level - 1);
+    if (a === 'reset') delete this.tocEdits[e.id]; else this.tocEdits[e.id] = cur;
+    if (this.changed) this.changed();
+    this.renderToc();
   }
 
   _onTocClick(e) {
@@ -397,19 +529,58 @@ export class Nav {
     if (del) { this.toggleBookmark(+del.dataset.bmdel); return; }
     const bm = e.target.closest('[data-bm]');
     if (bm) { this.pushBack(); this.viewer.goToPage(+bm.dataset.bm); if (this.isNarrow()) this.close(); return; }
+    if (e.target.closest('#toc-transcribe')) { this.transcribe(); return; }
+    if (e.target.closest('#toc-expand')) { const p = treeOf(this._toc || []); p.forEach((k) => { if (k >= 0) this.tocOpen.add(this._toc[k].id); }); this.renderToc(); return; }
+    if (e.target.closest('#toc-collapse')) { this.tocOpen.clear(); this.renderToc(); return; }
+    if (e.target.closest('#toc-editmode')) { this.tocEdit = !this.tocEdit; this.renderToc(); return; }
+    const ed = e.target.closest('[data-e]');
+    if (ed) { this._editHeading(+ed.dataset.e); return; }
     const tw = e.target.closest('[data-g]');
-    if (tw) { const g = +tw.dataset.g; this.expanded.has(g) ? this.expanded.delete(g) : this.expanded.add(g); this.renderToc(); return; }
+    if (tw) { const id = this._toc[+tw.dataset.g].id; this.tocOpen.has(id) ? this.tocOpen.delete(id) : this.tocOpen.add(id); this.renderToc(); return; }
     const b = e.target.closest('[data-t]');
     if (!b) return;
-    const entry = this.indexer.toc()[+b.dataset.t];
+    const entry = this._toc[+b.dataset.t];
     if (!entry) return;
-    const p = this.indexer.idx.paras.get(entry.paraId);
-    if (!p) return;
-    // Highlight the heading line(s) only.
-    const lines = p.lines.filter((l) => l.y0 >= entry.y0 - 1 && l.y1 <= entry.y1 + 1).slice(0, 2);
-    const one = { ...p, lines: lines.length ? lines : p.lines.slice(0, 1) };
-    this.goToPara(one, []);
-    this._addHistory({ kind: 'passage', page: entry.page, label: `${t('page')} ${entry.page + 1} · ${entry.label || entry.title}`, snippet: entry.title, paraId: p.id, matches: [], source: 'toc' });
+    this.goToHeading(entry);
+    this._addHistory({ kind: 'passage', page: entry.page, label: `${t('page')} ${entry.page + 1} · ${entry.label || entry.title}`, snippet: entry.title, matches: [], source: 'toc' });
+  }
+
+  /** Embedded PDF bookmarks (if the file has an outline): the author's own table of contents. */
+  async loadPdfOutline() {
+    this.pdfOutline = null;
+    const pdf = this.viewer.pdf;
+    if (!pdf || this.viewer.kind !== 'pdf' || !pdf.getOutline) return;
+    const docId = this.viewer.docId;
+    try {
+      const outline = await pdf.getOutline();
+      if (!outline || !outline.length) return;
+      const out = [];
+      const walk = async (items, level) => {
+        for (const it of items) {
+          if (out.length > 1500) return;
+          let dest = it.dest;
+          if (typeof dest === 'string') dest = await pdf.getDestination(dest);
+          let page = -1, y = 0;
+          if (Array.isArray(dest) && dest[0]) {
+            try { page = typeof dest[0] === 'object' ? await pdf.getPageIndex(dest[0]) : dest[0]; } catch (_) { page = -1; }
+            const pg = this.viewer.pages[page];
+            if (pg && dest[1] && dest[1].name === 'XYZ' && typeof dest[3] === 'number') y = Math.max(0, pg.hPts - dest[3]);
+            else if (pg && dest[1] && /^FitB?H$/.test(dest[1].name) && typeof dest[2] === 'number') y = Math.max(0, pg.hPts - dest[2]);
+          }
+          // every reference is checked against the real document: entries pointing nowhere are dropped
+          if (Number.isInteger(page) && page >= 0 && page < this.viewer.pageCount && it.title && it.title.trim()) {
+            out.push({ id: `pdf:${page}:${Math.round(y)}:${out.length}`, level, label: '', title: it.title.trim().slice(0, 200), page, y0: y, y1: y + 14, x0: 0, conf: 1, source: 'pdf' });
+          }
+          if (it.items && it.items.length && level < 7) await walk(it.items, level + 1);
+        }
+      };
+      await walk(outline, 1);
+      if (docId !== this.viewer.docId) return;
+      out.sort((a, b) => a.page - b.page || a.y0 - b.y0);
+      this.pdfOutline = out;
+      this._tocInit = false; this.tocOpen.clear();
+      if (this.tab === 'toc' && this.isOpen) this.renderToc();
+    } catch (_) { this.pdfOutline = null; }
   }
 
   // ------------------------------------------------------------ history

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 const port = Number(process.argv[2] || 8787);
 const logFile = process.argv[3] || '/tmp/mock-anthropic-last.json';
 const answer = "### សេចក្តីសង្ខេប\nមាត្រានេះកំណត់ថា ក្រសួងត្រូវរៀបចំរបាយការណ៍ប្រចាំឆ្នាំ។\n\n### អត្ថន័យ\nក្រសួងមានកាតព្វកិច្ចដាក់របាយការណ៍ ជូនរាជរដ្ឋាភិបាល មុនថ្ងៃទី៣១ ខែមីនា។\n\n**ប្រភព៖** ទំព័រ ២ · មាត្រា ៥";
+const compareAnswer = "### សេចក្តីសង្ខេបនៃខ្លឹមសារ A\nខ្លឹមសារ A កំណត់កាតព្វកិច្ចរបស់ក្រសួងក្នុងការរៀបចំរបាយការណ៍។\n\n### សេចក្តីសង្ខេបនៃខ្លឹមសារ B\nខ្លឹមសារ B កំណត់សិទ្ធិអំណាចរបស់គណៈកម្មការក្នុងការត្រួតពិនិត្យ។\n\n### ចំណុចដូចគ្នា\n- ទាំងពីរពាក់ព័ន្ធនឹងការតាមដានការអនុវត្ត។\n\n### ចំណុចខុសគ្នា\n| ចំណុច | ខ្លឹមសារ A | ខ្លឹមសារ B |\n|---|---|---|\n| **ការទទួលខុសត្រូវ** | ក្រសួង | គណៈកម្មការ |\n| វិសាលភាព | របាយការណ៍ប្រចាំឆ្នាំ | ការត្រួតពិនិត្យ |\n| កាតព្វកិច្ច | ត្រូវដាក់របាយការណ៍ | អាចស្នើសុំព័ត៌មាន |\n\n### សេចក្តីពន្យល់រួម\nខ្លឹមសារ B បំពេញបន្ថែមខ្លឹមសារ A។\n\n### ចំណុចសម្រាប់លើកឡើងក្នុងអង្គប្រជុំ\n- តើកាលកំណត់នៃរបាយការណ៍ស្របនឹងកាលវិភាគត្រួតពិនិត្យដែរឬទេ?\n\n**ប្រភព៖** A — ទំព័រ ១ ; B — ទំព័រ ២";
 http.createServer((req, res) => {
   let body = '';
   req.on('data', c => body += c);
@@ -27,7 +28,7 @@ http.createServer((req, res) => {
       else if (props.results) {
         const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);
         out = { results: ids.map((id, i) => ({ id, relevance: i === 0 ? 'high' : (i < 3 ? 'medium' : 'low'), why_km: 'និយាយអំពីរបាយការណ៍ប្រចាំឆ្នាំ' })), answer_km: ids.length ? `ក្រសួងត្រូវដាក់របាយការណ៍ប្រចាំឆ្នាំ [${ids[0]}] [999]` : '' };
-      } else if (props.paragraphs) out = { readable: true, paragraphs: [{ text: 'មាត្រា ២.- អនុក្រឹត្យនេះមានវិសាលភាពអនុវត្តចំពោះគ្រប់ក្រសួង ស្ថាប័នសាធារណៈ', y0: 420, y1: 470 }, { text: 'ជំពូកទី ២ ការគ្រប់គ្រងឯកសារអេឡិចត្រូនិក', y0: 500, y1: 540 }] };
+      } else if (props.paragraphs) out = { readable: true, paragraphs: [{ text: 'មាត្រា ២.- អនុក្រឹត្យនេះមានវិសាលភាពអនុវត្តចំពោះគ្រប់ក្រសួង ស្ថាប័នសាធារណៈ', y0: 420, y1: 470, heading: 3 }, { text: 'ជំពូកទី ២ ការគ្រប់គ្រងឯកសារអេឡិចត្រូនិក', y0: 500, y1: 540, heading: 1 }, { text: 'គោលការណ៍ទូទៅនៃការរក្សាទុក', y0: 560, y1: 590, heading: 2 }, { text: 'ឯកសារទាំងអស់ត្រូវរក្សាទុកក្នុងប្រព័ន្ធដែលមានសុវត្ថិភាព។', y0: 600, y1: 640, heading: 0 }] };
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ id: 'msg_mock_json', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 120 } }));
     }
@@ -35,7 +36,8 @@ http.createServer((req, res) => {
     const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
     send('message_start', { type: 'message_start', message: { id: 'msg_mock', type: 'message', role: 'assistant', model: JSON.parse(body).model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } });
     send('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
-    const chunks = answer.match(/[\s\S]{1,12}/g);
+    const isCompare = JSON.stringify(b.messages || []).includes('<passage_a>');
+    const chunks = (isCompare ? compareAnswer : answer).match(/[\s\S]{1,12}/g);
     let i = 0;
     const iv = setInterval(() => {
       if (i < chunks.length) { send('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: chunks[i++] } }); return; }

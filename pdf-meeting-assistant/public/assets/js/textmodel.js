@@ -7,6 +7,8 @@ const LATIN = /[A-Za-z]/g;
 const BAD = /[-�\u0000-\u0008\u000E-\u001F]/g;
 const LATIN1_SYMBOLS = /[¡-¿À-ÿŒœŠšŸŽžƒˆ˜†-•‰‹›]/g;
 const HEADING = /^\s*(មាត្រា|ជំពូក|ផ្នែក|កថាខណ្ឌ|គន្ថី|លន្តិកៈ|ប្រការ|Article|Chapter|Section|Part)/i;
+// Line that starts with a section number: 1. / ១.២. / 2.1.1 / IV. / ក. / A) …
+const NUMBERED = /^\s*(?:[0-9០-៩]{1,3}(?:\.[0-9០-៩]{1,3}){0,4}(?:[.)]|\s?[-–])|[IVXLC]{1,6}[.)]|[ក-អ](?:[.)]|\s?[-–])|[A-Z][.)])\s+\S/;
 // Khmer combining marks: vowels, signs, coeng.
 const KH_COMBINING = /[឴-៓៝]/;
 
@@ -42,7 +44,7 @@ export function buildTextModel(textContent, viewport, mul) {
       x0 = Math.min(...xs); x1 = Math.max(...xs); y0 = Math.min(...ys); y1 = Math.max(...ys);
     }
     if (x1 - x0 < 0.5) x1 = x0 + Math.max(1, fh * 0.4 * str.length);
-    items.push({ str, x0, x1, y0, y1, h: fh, cy: (y0 + y1) / 2, eol: !!it.hasEOL });
+    items.push({ str, x0, x1, y0, y1, h: fh, cy: (y0 + y1) / 2, eol: !!it.hasEOL, font: it.fontName || '' });
   }
   const lines = groupLines(items);
   const paras = groupParagraphs(lines);
@@ -77,6 +79,7 @@ export function groupLines(items) {
   for (const r of rows) {
     r.items.sort((a, b) => a.x0 - b.x0);
     let cur = null;
+    const first = lines.length;
     for (const it of r.items) {
       if (cur && it.x0 - cur.x1 > Math.max(cur.h, it.h) * 3) { lines.push(finishLine(cur)); cur = null; }
       if (!cur) cur = { items: [], x0: it.x0, x1: it.x1, y0: it.y0, y1: it.y1, h: it.h };
@@ -88,6 +91,8 @@ export function groupLines(items) {
       cur.h = Math.max(cur.h, it.h);
     }
     if (cur) lines.push(finishLine(cur));
+    // how many separate segments share this row (≥ 2 = table row or columns)
+    for (let k = first; k < lines.length; k++) lines[k].cols = lines.length - first;
   }
   // Reading order: top-to-bottom; for same row, left-to-right.
   lines.sort((a, b) => (Math.abs(a.cy - b.cy) < Math.min(a.h, b.h) * 0.5 ? a.x0 - b.x0 : a.cy - b.cy));
@@ -98,6 +103,26 @@ export function groupLines(items) {
 function finishLine(l) {
   l.cy = (l.y0 + l.y1) / 2;
   l.text = joinItems(l.items);
+  // v1.6 style of the line (for heading detection): dominant font, bold / underline share, Word heading level.
+  const fonts = new Map();
+  let n = 0, nb = 0, nu = 0, hl = 0, nh = 0;
+  for (const it of l.items) {
+    const k = it.str.trim().length;
+    if (!k) continue;
+    n += k;
+    fonts.set(it.font || '', (fonts.get(it.font || '') || 0) + k);
+    if (it.b) nb += k;
+    if (it.u) nu += k;
+    if (it.hl) { nh += k; hl = hl ? Math.min(hl, it.hl) : it.hl; }
+  }
+  let best = '', bn = -1;
+  for (const [f, c] of fonts) if (c > bn) { best = f; bn = c; }
+  l.font = best;
+  l.fontPure = n > 0 && bn / n >= 0.8;
+  l.bold = n > 0 && nb / n >= 0.8;
+  l.underline = n > 0 && nu / n >= 0.8;
+  l.hl = n > 0 && nh / n >= 0.6 ? hl : 0;
+  l.table = (l.items || []).some((it) => it.tb);
   return l;
 }
 
@@ -137,6 +162,10 @@ export function groupParagraphs(lines) {
       if (!sameColumn) newPara = true;
       else if (gap > typicalGap + Math.max(l.h, last.h) * 0.45) newPara = true;
       else if (HEADING.test(l.text)) newPara = true;
+      // v1.6: a numbered line ("១.២. …", "II. …", "ក. …") or a change of text style starts a new block,
+      // so a heading is never glued to the body text that follows it.
+      else if (NUMBERED.test(l.text)) newPara = true;
+      else if (l.fontPure && last.fontPure && (l.font !== last.font || l.bold !== last.bold || Math.abs(l.h - last.h) > Math.max(l.h, last.h) * 0.12)) newPara = true;
       else if (HEADING.test(last.text) && last.text.length < 60) newPara = true;
       else if (l.x0 - cur.x0 > l.h * 1.2 && /[។៕!?.:]\s*$/.test(last.text)) newPara = true; // indented first line
     }
@@ -237,13 +266,30 @@ export function buildDomTextModel(contentEl, pageEl, W, H) {
   const items = [];
   const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
+  const styles = new Map();
+  let st = null;
+  const styleOf = (el) => {
+    let v = styles.get(el);
+    if (v) return v;
+    const cs = getComputedStyle(el);
+    const b = (parseInt(cs.fontWeight, 10) || 400) >= 600;
+    let hl = 0;
+    const h = el.closest('h1, h2, h3, h4, h5, h6, [class*="eading"], [class*="itle"]');
+    if (h && contentEl.contains(h)) {
+      const m = /^H([1-6])$/.exec(h.tagName) || /heading[\s_-]?([1-6])/i.exec(h.className || '');
+      hl = m ? +m[1] : (/(^|[\s_-])title($|[\s_-])/i.test(h.className || '') ? 1 : 0);
+    }
+    v = { tb: !!el.closest('td, th'), b, u: /underline/.test(cs.textDecorationLine || cs.textDecoration || ''), hl, font: (b ? 'B:' : 'R:') + Math.round(parseFloat(cs.fontSize) || 0) + ':' + (cs.fontFamily || '').split(',')[0] };
+    styles.set(el, v);
+    return v;
+  };
   const push = (str, r0) => {
     const t = str.replace(/\s+/g, ' ');
     if (!t.trim()) return;
     const x0 = (r0.left - pr.left) * kx, x1 = (r0.right - pr.left) * kx;
     const y0 = (r0.top - pr.top) * ky, y1 = (r0.bottom - pr.top) * ky;
     const h = (y1 - y0) / 1.27;
-    items.push({ str: t, x0, x1, y0, y1, h, cy: (y0 + y1) / 2, eol: false });
+    items.push({ str: t, x0, x1, y0, y1, h, cy: (y0 + y1) / 2, eol: false, font: st.font, b: st.b, u: st.u, hl: st.hl, tb: st.tb });
   };
   while (walker.nextNode()) {
     const node = walker.currentNode;
@@ -251,6 +297,7 @@ export function buildDomTextModel(contentEl, pageEl, W, H) {
     if (!text || !text.trim()) continue;
     const pe = node.parentElement;
     if (!pe || pe.closest('style, script')) continue;
+    st = styleOf(pe);
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
     if (!rects.length) continue;

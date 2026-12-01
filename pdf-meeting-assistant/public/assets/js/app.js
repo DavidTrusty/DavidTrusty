@@ -13,6 +13,7 @@ import { Annotations } from './annotations.js';
 import { Notes } from './notes.js';
 import { Scanner } from './scanner.js';
 import { Library } from './library.js';
+import { Compare } from './compare.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -52,18 +53,21 @@ const state = {
 
 const viewer = new Viewer($('viewer'), $('pages'));
 const input = new InputController(viewer);
-input.selectionsProvider = () => state.selections;
+input.selectionsProvider = () => (compare ? [...state.selections, ...compare.marks()] : state.selections);
 
 const panel = new Panel($('cards'), $('panel-hint'), {
-  onMore: (card) => requestAnswer(card, 'detail'),
-  onRetry: (card) => (card.sel.kind === 'overview' ? (removeSelection(card.id), nav.overview()) : requestAnswer(card, card.retryPart || 'brief')),
-  onCancel: (card) => cancelCard(card),
+  onMore: (card) => (card.sel.kind === 'compare' ? compare.request(card, 'detail') : requestAnswer(card, 'detail')),
+  onRetry: (card) => (card.sel.kind === 'compare' ? compare.retry(card) : card.sel.kind === 'overview' ? (removeSelection(card.id), nav.overview()) : requestAnswer(card, card.retryPart || 'brief')),
+  onCancel: (card) => (card.sel.kind === 'compare' ? compare.cancelCard(card) : cancelCard(card)),
   onShow: (card) => showSelection(card.id),
-  onRemove: (card) => removeSelection(card.id),
+  onRemove: (card) => (card.sel.kind === 'compare' ? compare.remove(card.id) : removeSelection(card.id)),
   onNote: (card) => addCardToNotes(card),
+  onShowSide: (card, k) => { if (isNarrowPanel()) { /* keep the page visible on phones */ } compare.showSide(card.id, k); },
+  onCopy: (card) => copyText(compare.textOf(card)),
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
+let compare = null;
 let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null;
 
 // ------------------------------------------------------------------ helpers
@@ -265,6 +269,7 @@ function unlockUI() {
     dialog({ title: t('disclosureTitle'), html: t('disclosureBody'), ok: t('understood'), cancel: null }).then(() => store.set('ack.v1', true));
   }
   if (state.queued && navigator.onLine) flushQueued();
+  if (compare && compare.queued && navigator.onLine) compare.flush();
 }
 
 async function lockNow() {
@@ -272,6 +277,7 @@ async function lockNow() {
   // Abort answers in progress: nothing more is sent while locked.
   for (const [id, r] of state.requests) { r.abort(); const c = panel.cards.get(id); if (c) panel.fail(c, c.part || 'brief', 'cancelled'); }
   state.requests.clear();
+  if (compare) compare.sync();
   state.lockedAt = Date.now();
   showLock(t('lockedPrompt'));
   $('settings').hidden = true;
@@ -532,7 +538,8 @@ function collectState() {
   return {
     v: 1, savedAt: Date.now(), pageCount: viewer.pageCount, page: viewer.currentPage, pos: viewer.getPosition(),
     annotations: annotations.serialize(), selections, overviews,
-    bookmarks: nav.bookmarks, history: nav.serializeHistory(), consent: nav.consent,
+    bookmarks: nav.bookmarks, history: nav.serializeHistory(), consent: nav.consent, tocEdits: nav.tocEdits,
+    comparisons: compare.serialize(),
     transcripts: indexer.serializeTranscripts(),
     marks: state.selections.length + annotations.count,
   };
@@ -556,6 +563,7 @@ function applyState(st) {
     const card = panel.add({ id: o.id, kind: 'overview', page: -1, gesture: 'area', text: o.text || '' });
     panel.restore(card, o.brief, '');
   }
+  compare.load(st.comparisons, ok);       // v1.6 (absent in older saves)
   if (state.selections.length) state.selections[state.selections.length - 1].current = true;
   nav.loadState(st);
   if (Array.isArray(st.transcripts) && st.transcripts.length) indexer.pendingTranscripts = st.transcripts.filter((x) => ok(x.page));
@@ -568,8 +576,8 @@ function applyState(st) {
 }
 
 /** A restored selection has no text-model lines yet: recompute them before asking AI again. */
-async function rebuildPayload(id) {
-  const s = state.selections.find((x) => x.id === id);
+async function rebuildPayload(id, side = null) {
+  const s = side || state.selections.find((x) => x.id === id);
   if (!s) throw new Error('selection gone');
   const p = viewer.pages[s.page];
   const model = await getModel(s.page);
@@ -579,6 +587,38 @@ async function rebuildPayload(id) {
   s.lines = sel.lines; s.sel = sel;
   return buildPayload(s, model);
 }
+
+/** One side (A or B) of a comparison: the passage, a little context, and the cropped region only for scanned pages. */
+async function buildCompareSide(side) {
+  const base = side.restored && !side.sel ? await rebuildPayload(null, side) : await buildPayload(side, await getModel(side.page));
+  const ctx = base.context || {};
+  return {
+    gesture: base.gesture, page: base.page, selectedText: base.selectedText, textReliable: base.textReliable,
+    docTitle: side.doc && side.doc.title ? side.doc.title : base.docTitle, section: side.section || '',
+    context: { heading: ctx.heading || '', before: (ctx.before || '').slice(-1200), after: (ctx.after || '').slice(0, 900), docStart: '' },
+    // text pages: text only. Scanned / unreadable pages: just the marked region, never the whole page.
+    images: base.textReliable ? [] : base.images.filter((i) => i.role === 'selection').slice(0, 1),
+  };
+}
+function compareWhere(side) {
+  const parts = [`${t('page')} ${num(side.page + 1)}`];
+  const sec = side.section || '';
+  if (side.heading && !sec.replace(/\s+/g, '').includes(side.heading.replace(/\s+/g, ''))) parts.push(side.heading);
+  if (sec) parts.push(sec);
+  const s = parts.join(' · ');
+  return s.length > 70 ? s.slice(0, 69) + '…' : s;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast(t('cmpCopied')); }
+  catch (_) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (__) { /* ignore */ }
+    ta.remove(); toast(t(ok ? 'cmpCopied' : 'notesCopyFailed'));
+  }
+}
+const isNarrowPanel = () => window.innerWidth < 700;
+const escHtml = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Back to the library / home screen. Saved work is written first; unsaved documents ask. */
 async function goHome(skipConfirm = false) {
@@ -655,6 +695,7 @@ function clearDocument() {
   state.models.clear();
   state.selections = [];
   state.doc = null;
+  if (compare) { compare.reset(); compare.render(); }
   panel.clear();
   $('file-input').value = '';
   $('empty').hidden = false;
@@ -682,14 +723,13 @@ function getModel(index) {
 // ------------------------------------------------------------------ gestures
 input.addEventListener('gesture', (e) => handleGesture(e.detail).catch((err) => console.warn('gesture failed', err && err.message)));
 
-async function handleGesture({ page, strokes }) {
-  if (state.locked || !state.doc) return;
+/** Turn pen strokes into a passage (text, rectangles, heading). Shared by the AI Pen and Compare mode. */
+async function makeSelection(page, strokes) {
   const p = viewer.pages[page];
-  if (!p) return;
+  if (!p) return null;
   const W = p.wPts, H = p.hPts;
   const group = classifyGroup(strokes.map((s) => s.pts.map((q) => ({ x: q.nx * W, y: q.ny * H }))));
-  if (group.gesture === 'none') { input.redrawPage(page); return; }
-
+  if (group.gesture === 'none') { input.redrawPage(page); return null; }
   const model = await getModel(page);
   const sel = selectFromGesture(model, group, W, H);
   const reliable = !!(model && model.reliable);
@@ -697,6 +737,29 @@ async function handleGesture({ page, strokes }) {
   const norm = (r) => ({ x0: r.x0 / W, y0: r.y0 / H, x1: r.x1 / W, y1: r.y1 / H });
   const regionN = norm(sel.region);
   const key = `${page}|${group.gesture}|${text || [regionN.x0, regionN.y0, regionN.x1, regionN.y1].map((v) => v.toFixed(2)).join(',')}`;
+  const heading = model ? headingBefore(model, sel.lines.length ? sel.lines[0] : model.lines.length) : { article: '', chapter: '' };
+  return {
+    model,
+    selection: {
+      id: uid(), page, gesture: group.gesture, key,
+      strokes: strokes.map((s) => ({ pts: s.pts })),
+      rectsN: reliable ? sel.rects.map(norm) : [],
+      regionN, text, reliable, current: true,
+      heading: shortHeading(heading.article || heading.chapter || ''),
+      lines: sel.lines, sel,
+    },
+  };
+}
+
+async function handleGesture({ page, strokes, mode }) {
+  if (state.locked || !state.doc) return;
+  const made = await makeSelection(page, strokes);
+  if (!made) return;
+  // v1.6 Compare mode: the passage becomes A or B; no AI request until both are chosen.
+  if (mode === 'compare') { await compare.onSelection(made.selection); return; }
+  const { model } = made;
+  const { text, key, regionN } = made.selection;
+  const group = { gesture: made.selection.gesture };
 
   // Same passage marked again → show the existing answer, no new API call.
   const dup = state.selections.find((s) => s.key === key || (s.page === page && text && s.text && similar(s.text, text) > 0.9));
@@ -711,15 +774,7 @@ async function handleGesture({ page, strokes }) {
     removeSelection(dup.id);
   }
 
-  const heading = model ? headingBefore(model, sel.lines.length ? sel.lines[0] : model.lines.length) : { article: '', chapter: '' };
-  const selection = {
-    id: uid(), page, gesture: group.gesture, key,
-    strokes: strokes.map((s) => ({ pts: s.pts })),
-    rectsN: reliable ? sel.rects.map(norm) : [],
-    regionN, text, reliable, current: true,
-    heading: shortHeading(heading.article || heading.chapter || ''),
-    lines: sel.lines, sel,
-  };
+  const selection = made.selection;
   state.selections.forEach((s) => { s.current = false; });
   state.selections.push(selection);
   nav.addPenPassage(selection);
@@ -730,7 +785,7 @@ async function handleGesture({ page, strokes }) {
   // Newer selection wins: cancel older first answers still streaming.
   for (const [id, r] of state.requests) {
     const c = panel.cards.get(id);
-    if (c && c.part === 'brief') { r.abort(); state.requests.delete(id); panel.fail(c, 'brief', 'cancelled'); }
+    if (c && c.sel.kind !== 'compare' && c.part === 'brief') { r.abort(); state.requests.delete(id); panel.fail(c, 'brief', 'cancelled'); }
   }
 
   const card = panel.add({ id: selection.id, page, gesture: group.gesture, text: text, heading: selection.heading });
@@ -928,6 +983,27 @@ nav = new Nav({
   docTitle: () => (state.doc ? state.doc.title : ''),
   expandPanel: () => expandPanelIfCollapsed(),
   changed: () => library.markDirty(),
+  actionSheet: (title, items, note) => actionSheet(title, items, note),
+});
+
+// ------------------------------------------------------------------ Compare mode (v1.6)
+compare = new Compare({
+  viewer, input, panel, askStream,
+  buildSide: (side) => buildCompareSide(side),
+  docRef: () => (state.doc ? { libId: state.doc.libId || null, title: state.doc.title || '' } : null),
+  pageCount: () => viewer.pageCount,
+  locked: () => state.locked,
+  lockNow: () => lockNow(),
+  sectionOf: (side) => { const p = viewer.pages[side.page]; return p ? nav.sectionLabel(side.page, side.regionN.y0 * p.hPts + 2) : ''; },
+  where: (side) => compareWhere(side),
+  pushBack: () => nav.pushBack(),
+  expandPanel: () => { setPanelTab('answers'); expandPanelIfCollapsed(); },
+  registerRequest: (id, r) => { state.requests.set(id, r); updateBusy(); },
+  unregisterRequest: (id) => { state.requests.delete(id); updateBusy(); },
+  changed: (d) => library.markDirty(d),
+  toast: (m) => toast(m),
+  uid: () => uid(),
+  leave: () => { input.setMode('pen'); updateModeUI(true); },
 });
 
 // ------------------------------------------------------------------ toolbar
@@ -943,10 +1019,12 @@ function updateModeUI(flash) {
   $('btn-pen').setAttribute('aria-pressed', String(pen));
   $('btn-note').setAttribute('aria-pressed', String(input.mode === 'note'));
   $('btn-scroll').setAttribute('aria-pressed', String(input.mode === 'scroll'));
+  $('btn-compare').setAttribute('aria-pressed', String(input.mode === 'compare'));
+  if (compare) { if (input.mode === 'compare' && state.doc) compare.enter(); else compare.onLeave(); }
   $('note-palette').hidden = input.mode !== 'note' || !state.doc;
   input.setMode(input.mode);
   const pill = $('mode-pill');
-  pill.textContent = input.mode === 'note' ? t('modeNote') : (pen ? (input.fingerDraw ? t('modePenFinger') : t('modePen')) : t('modeScroll'));
+  pill.textContent = input.mode === 'compare' ? t('modeCompare') : input.mode === 'note' ? t('modeNote') : (pen ? (input.fingerDraw ? t('modePenFinger') : t('modePen')) : t('modeScroll'));
   $('empty-finger-hint').hidden = !input.fingerDraw;
   if (flash && state.doc) {
     pill.classList.add('show');
@@ -957,6 +1035,7 @@ function updateModeUI(flash) {
 $('btn-pen').addEventListener('click', () => { input.setMode('pen'); updateModeUI(true); });
 $('btn-note').addEventListener('click', () => { input.setMode('note'); updateModeUI(true); });
 $('btn-scroll').addEventListener('click', () => { input.setMode('scroll'); input.cancelPending(); updateModeUI(true); });
+$('btn-compare').addEventListener('click', () => { input.setMode('compare'); updateModeUI(true); });
 
 // ------------------------------------------------------------------ Note Pen (handwritten annotations, no AI)
 annotations = new Annotations();
@@ -1080,6 +1159,23 @@ setLayout(store.get('layout', 'split') === 'panel' ? 'split' : store.get('layout
 /** Add an answer card (passage + AI answer) to the meeting notes with its reference. */
 function addCardToNotes(card) {
   const sel = card.sel || {};
+  if (sel.kind === 'compare') {
+    const it = compare.items.get(card.id);
+    if (!it) return;
+    // tables become simple lines so the notes export (Word / text) stays clean
+    const flat = (md) => md.split('\n').filter((l) => !/^\s*\|\s*:?-{2,}/.test(l)).map((l) => {
+      if (!/^\s*\|/.test(l)) return l;
+      const c = l.trim().replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map((x) => x.trim());
+      if (/^ចំណុច$|^ខ្លឹមសារ A$/.test(c[0]) || (c[1] && /ខ្លឹមសារ A/.test(c[1]))) return '';
+      return `- ${c[0]}៖ A — ${c[1] || ''} ; B — ${c[2] || ''}`;
+    }).join('\n');
+    const md = flat(card.brief + (card.detail ? '\n\n' + card.detail : ''));
+    const answerHtml = renderMarkdown(md).replace(/<h3>/g, '<p><b>').replace(/<\/h3>/g, '</b></p>').replace(/ class="[^"]*"/g, '');
+    const q = (s) => (s.text ? `«${s.text}»` : t('selectedImage'));
+    notes.addPassage({ ref: `${t('cmpTitle')}${state.doc ? ' · ' + state.doc.title : ''}`, quote: '', answerHtml: `<p><b>A — ${escHtml(it.a.where)}</b><br>${escHtml(q(it.a))}</p><p><b>B — ${escHtml(it.b.where)}</b><br>${escHtml(q(it.b))}</p>` + answerHtml });
+    toast(t('addedToNotes'));
+    return;
+  }
   const ref = sel.kind === 'overview'
     ? `${t('docOverview')} · ${state.doc ? state.doc.title : ''}`
     : `${t('page')} ${num(sel.page + 1)}${sel.heading ? ' · ' + sel.heading : ''}${state.doc ? ' · ' + state.doc.title : ''}`;
@@ -1111,13 +1207,16 @@ $('btn-gdocs').addEventListener('click', async () => {
 
 $('btn-undo').addEventListener('click', () => {
   if (input.pending.length || input.stroke) { input.cancelPending(); return; }
+  if (input.mode === 'compare') { compare.undo(); return; }
   const last = state.selections[state.selections.length - 1];
   if (last) removeSelection(last.id);
 });
 $('btn-erase').addEventListener('click', () => {
   input.cancelPending();
+  if (input.mode === 'compare') { compare._startNew(); return; }   // Compare mode: clear A and B only
   for (const [id, r] of state.requests) { r.abort(); const c = panel.cards.get(id); if (c) panel.fail(c, c.part || 'brief', 'cancelled'); }
   state.requests.clear();
+  compare.sync();
   const pages = new Set(state.selections.map((s) => s.page));
   state.selections = [];
   pages.forEach((p) => input.redrawPage(p));
@@ -1287,6 +1386,7 @@ function updateOnline() {
   const txt = $('offline-bar').querySelector('[data-i18n]') || $('offline-bar');
   if (off) txt.textContent = t(state.offline && navigator.onLine ? 'offlineSignedOut' : 'offline');
   if (navigator.onLine && state.queued && !state.locked) flushQueued();
+  if (navigator.onLine && compare && compare.queued && !state.locked) compare.flush();
 }
 window.addEventListener('online', updateOnline);
 window.addEventListener('offline', updateOnline);
@@ -1301,6 +1401,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare };
 
 boot();

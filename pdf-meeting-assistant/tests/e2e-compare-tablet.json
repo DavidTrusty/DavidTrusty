@@ -1,0 +1,126 @@
+{
+ "device": "Galaxy Tab S4 landscape",
+ "engine": "chromium",
+ "results": [
+  {
+   "name": "[Galaxy Tab S4 landscape] Sign in, encrypted library on, open a 4-page Khmer guideline",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "The four modes are present; AI Pen is still the default; Compare is off until chosen",
+   "ok": true,
+   "info": "pen 93×52, note 52×52, compare 52×52, scroll 52×52"
+  },
+  {
+   "name": "Select A (S Pen underline): highlighted blue, labelled A, instruction to select B, NO AI request",
+   "ok": true,
+   "info": "A = “ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែន…” · ទំព័រ ១ · ១. សេចក្តីផ្តើម; 0 requests after 1.8 s"
+  },
+  {
+   "name": "A survives zooming, scrolling, searching and jumping to another page",
+   "ok": true,
+   "info": "after zoom + page jump + local search: A unchanged, still “ជ្រើសរើសខ្លឹមសារ B”"
+  },
+  {
+   "name": "Select B on another page (finger circle): red, labelled B → exactly ONE combined request, structured answer",
+   "ok": true,
+   "info": "1 request (4046 chars of a 6374-char document, 0 images); 6 sections + table; A: ទំព័រ ១ · ១. សេចក្តីផ្តើម; B: ទំព័រ ៣ · ៣. យន្តការអនុវត្ត"
+  },
+  {
+   "name": "Progress indicator went through: ជ្រើសរើសខ្លឹមសារ A → ជ្រើសរើសខ្លឹមសារ B → កំពុងប្រៀបធៀប → ប្រៀបធៀបរួចរាល់",
+   "ok": true,
+   "info": "ជ្រើសរើសខ្លឹមសារ A → ជ្រើសរើសខ្លឹមសារ B → កំពុងប្រៀបធៀប… → ប្រៀបធៀបរួចរាល់"
+  },
+  {
+   "name": "Tap A / B (bar and card) to return to each passage",
+   "ok": true,
+   "info": "bar A → page 1, bar B → page 3, card A → page 1; Back available"
+  },
+  {
+   "name": "Duplicate protection: triggering the same pair again sends nothing",
+   "ok": true,
+   "info": "two extra triggers → 0 requests, 1 card"
+  },
+  {
+   "name": "Replace B only (vertical line on another page): A kept, exactly one new request, earlier result kept",
+   "ok": true,
+   "info": "B → ទំព័រ ២ · ២.១. តួនាទី និងភារកិច្ច; +1 request; 2 comparison cards"
+  },
+  {
+   "name": "Same page: A and B on one page (finger underline ×2) → one request",
+   "ok": true,
+   "info": "A and B on page 2 (finger); +1 request"
+  },
+  {
+   "name": "Marking the same passage for B is refused with a clear message (no request)",
+   "ok": true,
+   "info": "still “ជ្រើសរើសខ្លឹមសារ B”, 0 requests"
+  },
+  {
+   "name": "Reset and Cancel: selections cleared, nothing sent, Cancel returns to the AI Pen",
+   "ok": true,
+   "info": "reset ✓, undo ✓, cancel → AI Pen; 0 requests; earlier results kept"
+  },
+  {
+   "name": "ពន្យល់បន្ថែម on a comparison: one more request (detail), sent with both passages",
+   "ok": true,
+   "info": "1 request; both passages + previous answer"
+  },
+  {
+   "name": "Add the comparison to the meeting notes; copy it",
+   "ok": true,
+   "info": "notes: 1369 chars with A/B sources and all sections; 1510 chars on the clipboard"
+  },
+  {
+   "name": "Saved with the encrypted library: close → reopen → comparisons and A/B highlights back with NO AI request",
+   "ok": true,
+   "info": "3 comparisons restored twice (reopen + full restart); marks a1:1:1,b1:1:1; 0 AI requests"
+  },
+  {
+   "name": "v1.5 compatibility: a saved state without comparisons loads; a v1.6 state keeps every v1.5 field",
+   "ok": true,
+   "info": "state v=1 unchanged; added optional fields: comparisons, tocEdits"
+  },
+  {
+   "name": "API failure (simulated 500 from the server): clear error, Retry sends one request and succeeds",
+   "ok": true,
+   "info": "“ម៉ាស៊ីន AI រវល់ខ្លាំង។ សូមព្យាយាមម្តងទៀត។ ព្យាយាមម” → Retry → done (1 request)"
+  },
+  {
+   "name": "Connection failure / timeout (simulated dropped connection): error with Retry, selections kept",
+   "ok": true,
+   "info": "2 attempt(s) failed → Retry from the bar → done"
+  },
+  {
+   "name": "Offline: both passages chosen while offline → waits, sends exactly one request when the network returns",
+   "ok": true,
+   "info": "offline → “waiting for network” → online → 1 request → done"
+  },
+  {
+   "name": "Scanned document: A and B are sent as two cropped regions only (no page image, no document), one request",
+   "ok": true,
+   "info": "1 request with 2 region crops (47 KB + 46 KB), no full-page image, no extracted text"
+  },
+  {
+   "name": "Word document (.docx): compare two passages → one request",
+   "ok": true,
+   "info": "A: ទំព័រ ១ · I. សាវតារ និងបរិបទ · B: ទំព័រ ២ · 2. បញ្ហាប្រឈម; 1 request"
+  },
+  {
+   "name": "AI Pen, Note Pen and Scroll still behave as before after using Compare",
+   "ok": true,
+   "info": "AI Pen: 1 ask request + normal card; Note Pen: 1 stroke, 0 requests; Scroll: nothing drawn"
+  },
+  {
+   "name": "Totals: one request per comparison, never one per passage",
+   "ok": true,
+   "info": "browser requests this run — compare: 9, ask: 1, others: 0"
+  },
+  {
+   "name": "No JavaScript errors",
+   "ok": true,
+   "info": ""
+  }
+ ]
+}

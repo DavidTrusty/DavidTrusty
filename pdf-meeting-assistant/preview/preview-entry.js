@@ -1,7 +1,7 @@
 // PREVIEW ONLY — entry point of the standalone, single-file preview.
 // Runs PDF.js on the main thread (no separate worker file is needed, so it
 // works from a single HTML file), disables the service worker, then starts
-// the unmodified application code (v1.5.0).
+// the unmodified application code (v1.6.0).
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
 import { overrideStrings } from '../public/assets/js/i18n.js';
@@ -59,13 +59,34 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.5.0។ «ឯកសាររបស់ខ្ញុំ» (រក្សាទុកក្នុងឧបករណ៍ដោយអ៊ិនគ្រីប — ពេលបើកការរក្សាទុក សូមជ្រើសពាក្យសម្ងាត់មួយ ហើយចងចាំវា) ការស្កេនឯកសារ (ថតរូប កាត់ តម្រង់ ធ្វើឱ្យច្បាស់) ការបើកឯកសារ (PDF, Word, រូបថត…) ការគូសដោយម្រាមដៃ ឬប៊ិច ប៊ិចកត់ត្រា កំណត់ត្រាកិច្ចប្រជុំ ការស្វែងរកពាក្យគន្លឹះ មាតិកា និងការរុករក ដំណើរការពិតប្រាកដ។</p>
-    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីទូរស័ព្ទនេះទេ។</p>
-    <p class="en">Test version of v1.5.0. My documents (encrypted on-device library — when you turn saving on, choose a password and remember it; the preview has no server to check it), document scanning (photo, crop, straighten, enhance — the live camera itself only works on the hosted site), opening documents (PDF, Word, photos…), finger/pen drawing, Note Pen, meeting notes, keyword search, outline and navigation are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
+    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.6.0។ ថ្មី៖ របៀប «ប្រៀបធៀប» (គូសខ្លឹមសារ A រួចគូសខ្លឹមសារ B) និងមាតិកាដែលរកចំណងជើងដោយស្វ័យប្រវត្តិ។ «ឯកសាររបស់ខ្ញុំ» (រក្សាទុកក្នុងឧបករណ៍ដោយអ៊ិនគ្រីប — ពេលបើកការរក្សាទុក សូមជ្រើសពាក្យសម្ងាត់មួយ ហើយចងចាំវា) ការស្កេនឯកសារ (ថតរូប កាត់ តម្រង់ ធ្វើឱ្យច្បាស់) ការបើកឯកសារ (PDF, Word, រូបថត…) ការគូសដោយម្រាមដៃ ឬប៊ិច ប៊ិចកត់ត្រា កំណត់ត្រាកិច្ចប្រជុំ ការស្វែងរកពាក្យគន្លឹះ មាតិកា ការជ្រើសរើស A/B និងការរុករក ដំណើរការពិតប្រាកដ។</p>
+    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការប្រៀបធៀប ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីទូរស័ព្ទនេះទេ។</p>
+    <p class="en">Test version of v1.6.0. New: Compare mode (mark passage A, then passage B — the selection, highlights and saving are real, the comparison text is simulated) and the automatic table of contents. My documents (encrypted on-device library — when you turn saving on, choose a password and remember it; the preview has no server to check it), document scanning (photo, crop, straighten, enhance — the live camera itself only works on the hosted site), opening documents (PDF, Word, photos…), finger/pen drawing, Note Pen, meeting notes, keyword search, outline and navigation are real. All AI features are <b>simulated</b> locally — nothing leaves this device.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);
 }
 
 previewNotice();
+
+// v1.6: a sample document (fictional, clearly marked "not an official document") so Compare mode
+// and the table of contents can be tried without uploading anything.
+import sampleB64 from '../tests/fixtures/heldout/prakas.pdf';
+function sampleButton() {
+  const host = document.querySelector('.home-actions');
+  if (!host || document.getElementById('preview-sample')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'preview-sample'; b.className = 'btn-secondary btn-lg';
+  b.textContent = 'ឯកសារគំរូ · Sample';
+  b.addEventListener('click', () => {
+    const bin = atob(sampleB64); const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const file = new File([u8], 'sample-prakas.pdf', { type: 'application/pdf' });
+    const input = document.getElementById('file-input');
+    try { const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); }
+    catch (_) { const v = document.getElementById('viewer'); const ev = new Event('drop', { bubbles: true }); ev.dataTransfer = { files: [file] }; v.dispatchEvent(ev); }
+  });
+  host.appendChild(b);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sampleButton); else sampleButton();
 await import('../public/assets/js/app.js');

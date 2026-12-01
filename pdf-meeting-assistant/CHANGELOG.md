@@ -1,5 +1,58 @@
 # Changelog
 
+## v1.6.0 — Compare two passages (ប្រៀបធៀប) and a real table of contents
+
+Nothing stored by v1.5 is migrated or rewritten: saved documents, encrypted storage, notes,
+annotations, settings and sign-in work as before. The saved state only gains two optional
+fields (`comparisons`, `tocEdits`); the backup format is unchanged.
+
+### Compare mode
+- New fourth mode **ប្រៀបធៀប** next to AI Pen, Note Pen and Scroll (those three are unchanged).
+- Mark the first passage (circle, underline or vertical line; finger or S Pen): it turns **blue,
+  labelled A**. Nothing is sent. The bar asks for the second passage; it turns **red, labelled B**.
+  Only then is **one combined request** sent (`api/compare.php`) — never one per passage.
+- Progress bar: ជ្រើសរើសខ្លឹមសារ A → ជ្រើសរើសខ្លឹមសារ B → កំពុងប្រៀបធៀប → ប្រៀបធៀបរួចរាល់.
+- A and B can be on the same page or on different pages. A survives scrolling, zooming,
+  searching and jumping through the table of contents.
+- Each passage shows its page, article number and section title; tapping A or B (in the bar or
+  on the answer card) returns to it. Either passage can be replaced on its own (**ប្តូរ**).
+  **ចាប់ផ្តើមឡើងវិញ**, **ប្រៀបធៀបថ្មី**, **បោះបង់** and Undo are always available.
+- Works on text PDFs, Word documents, scanned documents and photos. For scanned pages only the
+  two marked regions are sent as small images; for text pages only the two passages and a short
+  context. The document itself is never sent.
+- Answer in Khmer with fixed sections: សេចក្តីសង្ខេបនៃខ្លឹមសារ A · សេចក្តីសង្ខេបនៃខ្លឹមសារ B ·
+  ចំណុចដូចគ្នា · ចំណុចខុសគ្នា · សេចក្តីពន្យល់រួម · ចំណុចសម្រាប់លើកឡើងក្នុងអង្គប្រជុំ, with a
+  comparison table when it helps, both sources, and **ពន្យល់បន្ថែម**. The prompt forbids
+  invented similarities, differences or provisions and tells the model to say so when the two
+  passages are not comparable.
+- Comparisons are saved with the document in the encrypted library and reopen without any AI
+  request, including the A/B highlights. They can be added to the meeting notes and copied.
+- Duplicate protection: the same pair never triggers a second request; a failed or offline
+  comparison keeps both selections and can be retried.
+- Each side records which document it came from, so comparing passages from two documents can be
+  added later without changing the saved format.
+
+### Table of contents (មាតិកា)
+- New local heading detector (`outline.js`). It scores every line on numbering (១. / ១.១. /
+  ២.១.១., 1. / 1.1., I. II., ក. ខ. គ., A. B., ជំពូក / ផ្នែក / មាត្រា), font size, bold, underline,
+  different font, spacing, indentation, centring, Word heading styles, numbering sequences and
+  parent/child consistency — not on a list of known titles. Numbered lists, bullets, table cells,
+  letterheads, mottos, dates, reference numbers, page numbers and repeated headers/footers are
+  rejected. Wrapped headings are merged. PDF bookmarks are used when the file has them.
+- Hierarchical panel: document title, prominent main headings, indented sub-headings,
+  expand / collapse per section and for all, right-aligned page numbers, long Khmer titles wrap
+  instead of being cut, the current section is highlighted while scrolling, search inside the
+  contents, tap to jump to the exact line (briefly highlighted), Back still works.
+- Corrections: ✎ lets you rename, hide or change the level of a heading; saved with the document.
+- Scanned documents: the panel says plainly that headings cannot be detected, and offers the
+  existing consent-based AI reading. AI-suggested headings are validated and labelled **AI**.
+- Detection is local and free: no AI request, ~50 ms for a 219-page law after indexing.
+
+### Fixes found while testing
+- The Back button was hidden behind the open contents drawer on tablets.
+- Word table cells in bold were taken for headings.
+- Four mode buttons now fit on every screen size without cut-off Khmer labels.
+
 ## v1.5.0 — Meeting readiness: private library, no data loss, audit
 Backups of v1.4.0 are unchanged: git tag `v1.4.0`, `dist/archive/pdf-meeting-assistant-v1.4.0.zip`, `dist/archive/meeting-assistant-preview-v1.4.html`.
 

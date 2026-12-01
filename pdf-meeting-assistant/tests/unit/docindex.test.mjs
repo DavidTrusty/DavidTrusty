@@ -43,9 +43,11 @@ test('normalisation keeps length and unifies Khmer variants', () => {
 
 test('outline: chapters (with titles) and articles detected on the 2-page draft', () => {
   const toc = D.toc(short.idx);
-  const chapters = toc.filter((e) => e.level === 1 && e.kind === 'structured');
-  const articles = toc.filter((e) => e.level === 4);
+  const chapters = toc.filter((e) => e.source === 'key' && !e.leaf);
+  const articles = toc.filter((e) => e.leaf);
   assert.equal(chapters.length, 5, chapters.map((c) => c.label).join(','));
+  assert.ok(toc.filter((e) => !e.leaf && e.source !== 'key' && !e.docTitle).length === 0, 'no extra entries: ' + toc.filter((e) => !e.leaf && e.source !== 'key').map((e) => e.title).join(' | '));
+  assert.ok(articles.every((a) => a.level > chapters[0].level), 'articles nest under chapters');
   assert.equal(chapters[0].title, 'បទប្បញ្ញត្តិទូទៅ');
   assert.equal(articles.length, 10);
   assert.deepEqual(articles.map((a) => a.label), ['មាត្រា ១', 'មាត្រា ២', 'មាត្រា ៣', 'មាត្រា ៤', 'មាត្រា ៥', 'មាត្រា ៦', 'មាត្រា ៧', 'មាត្រា ៨', 'មាត្រា ៩', 'មាត្រា ១០']);
@@ -116,7 +118,7 @@ test('broken Khmer extraction pages are marked unreadable, not indexed', async (
 
 test('long 101-page document: indexing speed, outline size and accurate deep search', { skip: !long && 'run tests/make-fixtures.mjs --long first' }, () => {
   const toc = D.toc(long.idx);
-  const articles = toc.filter((e) => e.level === 4);
+  const articles = toc.filter((e) => e.leaf);
   // Completeness: every article heading present in the extracted text is in the outline.
   // (A few headings sit exactly on the generated fixture's screenshot page breaks and are cut
   // from both the page image and PDF.js's extracted text; those cannot be found by anyone.)
@@ -126,7 +128,8 @@ test('long 101-page document: indexing speed, outline size and accurate deep sea
   const missed = [...inText].filter((l) => !labels.has(l));
   assert.deepEqual(missed, [], 'outline misses headings present in text');
   assert.ok(articles.length >= 890, `articles ${articles.length}/900`);
-  assert.ok(toc.filter((e) => e.level === 1 && e.kind === 'structured').length >= 445);
+  assert.ok(toc.filter((e) => e.source === 'key' && !e.leaf).length >= 445);
+  assert.ok(toc.filter((e) => !e.leaf && e.source !== 'key' && !e.docTitle).length <= 3, 'no clutter beside chapters and articles: ' + toc.filter((e) => !e.leaf && e.source !== 'key' && !e.docTitle).slice(0, 5).map((e) => e.title).join(' | '));
   // Article numbers must not match longer numbers: "មាត្រា ៧៨" ≠ "មាត្រា ៧៨០".
   const r = D.search(long.idx, 'មាត្រា ៧៨');
   assert.equal(r[0].para.article, 'មាត្រា ៧៨');

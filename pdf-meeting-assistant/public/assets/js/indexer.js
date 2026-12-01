@@ -38,6 +38,7 @@ export class Indexer extends EventTarget {
   async start() {
     const run = ++this.run;
     this.idx = D.createIndex();
+    this.idx.fontNames = this.viewer.fontNames;
     this.idx.total = this.total;
     this.running = true;
     const t0 = performance.now();

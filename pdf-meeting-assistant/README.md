@@ -54,6 +54,10 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
+### Compare two passages and a real table of contents (v1.6)
+- **ប្រៀបធៀប** (fourth mode): mark passage **A** (blue), then passage **B** (red) — same page or different pages, finger or S Pen, text or scanned documents. Nothing is sent after A; when B is chosen **one** request (`api/compare.php`) carries both passages and a short context (for scans: the two cropped regions). The Khmer answer has fixed sections (summary of A, summary of B, similarities, differences, joint explanation, points to raise in the meeting), a table when it helps, and the sources of both passages. Tap A/B to jump back, replace either one, cancel, start a new comparison; results are saved with the document and reopen without an AI request.
+- **មាតិកា**: headings are detected locally from numbering, typography, spacing, Word styles and PDF bookmarks (`outline.js`) — not from a list of known titles. Hierarchical panel with expand/collapse, search, current-section highlight, exact jump, manual corrections saved with the document. Scanned documents: no invented headings; optional consent-based AI reading, labelled. Accuracy and its limits: [docs/HEADING-ACCURACY.md](docs/HEADING-ACCURACY.md).
+
 ### Private library and data safety (v1.5)
 - **ឯកសាររបស់ខ្ញុំ**: documents, scans, annotations, AI answers, bookmarks, notes and reading position are saved on the device (AES-256-GCM, key protected by the app password) after explicit permission; autosave with a truthful saving / saved / failed indicator; encrypted backup and restore; offline unlock. See `public/assets/js/vault.js`, `library.js`.
 - `tools/verify-live.sh <url>` verifies a deployed site; ⚙ → *Test AI connection* verifies the real Claude key.

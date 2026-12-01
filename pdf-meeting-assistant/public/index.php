@@ -48,6 +48,7 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/><path d="M5.5 9h2.5M5.5 12h2.5M16 9h2.5M16 12h2.5"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -193,6 +194,7 @@ $v = rawurlencode(APP_VERSION);
     <div class="tb-sep"></div>
     <button class="tb tb-mode" id="btn-pen" type="button" aria-pressed="true"><svg><use href="#i-pen"/></svg><span data-i18n="aiPen">ប៊ិច AI</span></button>
     <button class="tb tb-mode tb-note" id="btn-note" type="button" aria-pressed="false"><svg><use href="#i-note"/></svg><span data-i18n="notePen">ប៊ិចកត់ត្រា</span></button>
+    <button class="tb tb-mode tb-compare" id="btn-compare" type="button" aria-pressed="false"><svg><use href="#i-compare"/></svg><span data-i18n="compare">ប្រៀបធៀប</span></button>
     <button class="tb tb-mode" id="btn-scroll" type="button" aria-pressed="false"><svg><use href="#i-hand"/></svg><span data-i18n="scroll">អូសទំព័រ</span></button>
     <div class="tb-sep"></div>
     <button class="tb" id="btn-erase" type="button" title="លុប" aria-label="លុប"><svg><use href="#i-erase"/></svg><span data-i18n="erase">លុប</span></button>
@@ -228,6 +230,7 @@ $v = rawurlencode(APP_VERSION);
           <button type="button" data-c="#14284b" aria-label="Navy"></button><button type="button" data-c="#c62828" aria-label="Red"></button><button type="button" data-c="#1565c0" aria-label="Blue"></button><button type="button" data-c="#2e7d32" aria-label="Green"></button><button type="button" data-c="#111111" aria-label="Black"></button><button type="button" data-c="#f9a825" aria-label="Yellow"></button>
         </div>
       </div>
+      <div class="cmp-bar" id="cmp-bar" hidden role="group" aria-label="ប្រៀបធៀប"></div>
       <div class="pages" id="pages"></div>
       <div class="empty" id="empty">
         <div class="empty-card home">

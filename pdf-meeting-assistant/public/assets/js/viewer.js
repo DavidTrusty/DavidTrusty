@@ -27,6 +27,7 @@ export class Viewer extends EventTarget {
     this.fitMode = 'width';   // 'width' | 'page' | null (manual)
     this.currentPage = 0;
     this.docId = 0;
+    this.fontNames = new Map(); this._fontLookups = 0;
     this._renderBusy = false;
     this._pinch = null;
     this._io = null;
@@ -94,12 +95,32 @@ export class Viewer extends EventTarget {
     if (this.kind === 'html') return buildDomTextModel(p.html, p.el, p.wPts, p.hPts);
     if (this.kind === 'image') return emptyTextModel(p.wPts, p.hPts);
     const page = await this.getPage(index);
-    return buildTextModel(await page.getTextContent(), page.getViewport({ scale: 1 }), pdfjsLib.Util.transform);
+    const tc = await page.getTextContent();
+    await this._resolveFontNames(page, tc);
+    return buildTextModel(tc, page.getViewport({ scale: 1 }), pdfjsLib.Util.transform);
+  }
+
+  /** Real font names ("…-Bold") for the heading detector. Font ids are shared across pages, so this costs a few pages only. */
+  async _resolveFontNames(page, tc) {
+    const todo = new Set();
+    for (const it of tc.items) if (it.fontName && !this.fontNames.has(it.fontName)) todo.add(it.fontName);
+    if (!todo.size || this._fontLookups >= 60) return;
+    this._fontLookups++;
+    const names = this.fontNames;
+    try {
+      await page.getOperatorList();
+      for (const id of todo) {
+        let name = '';
+        try { if (page.commonObjs.has(id)) { const f = page.commonObjs.get(id); name = (f && (f.name || f.loadedName)) || ''; } } catch (_) { /* not loaded */ }
+        names.set(id, name);
+      }
+    } catch (_) { for (const id of todo) names.set(id, ''); }
   }
 
   async open(data, password) {
     this.close();
     const myDoc = ++this.docId;
+    this.fontNames = new Map(); this._fontLookups = 0;
     const task = pdfjsLib.getDocument({
       data,
       password,
