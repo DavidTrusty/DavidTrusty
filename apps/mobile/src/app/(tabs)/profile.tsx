@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CURRENCIES, formatMoney, isCurrency } from '@khgopay/core';
+import { AppUpdatesPanel, useInstalledVersionLabel } from '@/features/AppUpdates';
 import { CurrencySheet, LanguageSheet } from '@/features/Pickers';
+import { ServerAddressForm } from '@/features/ServerAddress';
 import { useConfig } from '@/features/config';
 import { initials } from '@/features/format';
 import { LANGUAGES, errorMessage } from '@/i18n';
-import { api, refreshUser, signOut, useSession } from '@/lib/api';
+import { api, apiBaseUrl, refreshUser, signOut, useSession } from '@/lib/api';
 import { biometricSupport, disableBiometrics, enrolBiometrics, isBiometricEnabled, passcodeStepUp, type BiometricSupport } from '@/lib/biometrics';
 import { invalidate } from '@/lib/query';
 import { updateSettings, useSettings } from '@/lib/settings';
@@ -24,7 +26,9 @@ export default function Profile() {
   const { config } = useConfig();
   const language = useSettings((s) => s.language);
   const appearance = useSettings((s) => s.appearance);
-  const [sheet, setSheet] = useState<'language' | 'currency' | 'passcode' | 'tips' | null>(null);
+  const [sheet, setSheet] = useState<'language' | 'currency' | 'passcode' | 'tips' | 'server' | 'updates' | null>(null);
+  const versionLabel = useInstalledVersionLabel();
+  useSettings((s) => s.apiUrlOverride); // re-render the server row when the address changes
   const [support, setSupport] = useState<BiometricSupport | null>(null);
   const [bioOn, setBioOn] = useState(false);
   const [code, setCode] = useState('');
@@ -117,6 +121,13 @@ export default function Profile() {
           options={[{ value: 'system', label: t('profile.system') }, { value: 'light', label: t('profile.light') }, { value: 'dark', label: t('profile.dark') }]} />
       </Section>
 
+      <Section title={t('profile.app')}>
+        <Card style={{ paddingVertical: 0 }}>
+          <Row icon="server" title={t('server.title')} subtitle={apiBaseUrl()} onPress={() => setSheet('server')} testID="profile-server" />
+          <Row icon="download-cloud" title={t('updates.title')} subtitle={versionLabel} onPress={() => setSheet('updates')} testID="profile-updates" last />
+        </Card>
+      </Section>
+
       <Section title={t('profile.more')}>
         <Card style={{ paddingVertical: 0 }}>
           <Row icon="pie-chart" title={t('profile.insights')} onPress={() => router.push('/insights')} testID="profile-insights" />
@@ -135,6 +146,12 @@ export default function Profile() {
       <CurrencySheet visible={sheet === 'currency'} selected={user.homeCurrency} onClose={() => setSheet(null)} onPick={(c) => void patch({ homeCurrency: c })} />
       <Sheet visible={sheet === 'passcode'} onClose={() => setSheet(null)} title={t('profile.passcodeToEnable')}>
         <View style={{ alignItems: 'center', paddingVertical: space.md }}><PasscodePad value={code} onChange={setCode} onComplete={onPasscode} testID="bio" /></View>
+      </Sheet>
+      <Sheet visible={sheet === 'server'} onClose={() => setSheet(null)} title={t('server.title')} testID="server-sheet">
+        <View style={{ paddingBottom: space.md }}><ServerAddressForm /></View>
+      </Sheet>
+      <Sheet visible={sheet === 'updates'} onClose={() => setSheet(null)} title={t('updates.title')} testID="updates-sheet">
+        <View style={{ paddingBottom: space.md }}><AppUpdatesPanel /></View>
       </Sheet>
       <Sheet visible={sheet === 'tips'} onClose={() => setSheet(null)} title={t('home.tips')} testID="tips-sheet">
         <View style={{ gap: space.lg, paddingBottom: space.md }}>

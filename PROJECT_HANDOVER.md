@@ -39,6 +39,9 @@ See the table in `ARCHITECTURE.md`. Additional ones:
 - **Home shows no balance** — card-funded model.
 - **Web build** is a dev/test artefact only (insecure storage).
 
+## 0.3.2 (2026-12-01)
+Private standalone iPhone preview prepared: EAS `preview` profile (internal distribution, channel `preview`), EAS Update (runtime `preview-1`), in-app server address, App updates panel, `npm run server`, `npm run preview:check`, guide `IPHONE_PREVIEW.md`. Waiting on the owner to run `eas init`, `eas update:configure`, `eas device:create` and the first build; nothing has been built or installed yet. **Raise `runtimeVersion` whenever a change needs a new native build** (new native module, icon, splash, permissions, SDK) and say "new iPhone build required" in the CHANGELOG.
+
 ## 0.3.1 (2026-11-30)
 Background option 5 "Obsidian with lime horizon" applied to the hero screens (see CHANGELOG). Not yet seen on a phone.
 

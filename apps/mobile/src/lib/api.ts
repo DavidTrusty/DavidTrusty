@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
+import { normalizeServerUrl } from './serverUrl';
 import { settings } from './settings';
 import { KEYS, secureStorage } from './storage';
 import { createStore } from './store';
@@ -42,7 +43,7 @@ let tokens: StoredSession | null = null;
 
 export function apiBaseUrl(): string {
   const override = settings.get().apiUrlOverride.trim();
-  if (override) return override.replace(/\/$/, '');
+  if (override) return normalizeServerUrl(override) ?? override.replace(/\/$/, '');
   const env = process.env.EXPO_PUBLIC_API_URL;
   if (env) return env.replace(/\/$/, '');
   if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.location.protocol}//${window.location.hostname}:4000`;

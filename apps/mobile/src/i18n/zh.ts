@@ -104,7 +104,7 @@ export const zh: Dictionary = {
     title: '我的', identity: '身份验证', language: '语言', currency: '显示货币', appearance: '外观', system: '跟随系统', light: '浅色', dark: '深色', security: '安全', biometrics: '生物识别确认',
     devices: '设备与会话', thisDevice: '本设备', revoke: '退出该设备', support: '帮助与支持', lab: '测试实验室', labBody: '仅供开发使用', insights: '消费分析', limits: '付款限额',
     perPayment: '单笔', perDay: '每日', signOut: '退出登录', version: '版本 {{v}} · {{env}}', kyc: { not_started: '未验证', in_progress: '进行中', pending_review: '审核中', approved: '已验证', rejected: '未通过' },
-    passcodeToEnable: '输入密码以启用生物识别', cards: '卡片', tips: '在柬埔寨付款', account: '账户', more: '更多',
+    passcodeToEnable: '输入密码以启用生物识别', cards: '卡片', tips: '在柬埔寨付款', account: '账户', more: '更多', app: '应用',
   },
   kyc: {
     title: '验证您的身份', intro: '根据银行监管要求，提高限额前我们需要确认您的身份。', simulated: '仅为模拟：照片只停留在本页面并会被丢弃，不会上传或保存。请勿用它提交真实护照。',
@@ -127,6 +127,8 @@ export const zh: Dictionary = {
     realQrBody: '您可以扫描真实的柬埔寨 KHQR 码。应用会解码并完成一次完整的模拟付款。商家不会收到任何款项。',
   },
   connect: { title: '无法连接 KH GoPay', body: '应用无法连接到您电脑上的演示服务器。请确认手机和电脑连接同一 Wi-Fi，并且服务器正在运行。', trying: '正在尝试：{{url}}', address: '服务器地址', addressHint: '显示在电脑的终端中，例如 http://192.168.1.20:4000', retry: '重试' },
+  server: { title: '服务器地址', address: '演示服务器地址', addressHint: '运行 KH GoPay 的电脑，例如 192.168.1.20:4000（启动时显示在终端中）', testAndSave: '测试并保存', saveAnyway: '不测试直接保存', useAutomatic: '使用自动地址', connected: '已连接到 {{url}}（{{env}}），已保存在此手机上。', invalid: '地址无效。请输入电脑的 IP，例如 192.168.1.20:4000。', unreachable: '该地址没有响应。请检查 IP、服务器是否在运行，以及手机是否连接同一 Wi-Fi。', not_khgopay: '有响应，但不是 KH GoPay 服务器。', localNetwork: '如果安装的应用始终无法连接：iPhone 设置 → KH GoPay → 打开“本地网络”。' },
+  updates: { title: '应用更新', version: '应用版本', channel: '更新渠道', runtime: '运行时版本', running: '当前运行', builtIn: '内置版本', check: '检查更新', latest: '已是最新版本。', ready: '更新已下载。', restart: '重启以更新', failed: '无法检查更新：{{reason}}', notEnabled: '无线更新仅在已安装的预览版应用中可用。在 Expo Go 中，应用会从您的电脑重新加载。', devLabel: '版本 {{v}} · 开发', builtInLabel: '版本 {{v}} · 内置', updateLabel: '版本 {{v}} · 更新 {{id}}' },
   rates: { title: '汇率', convert: '换算', swap: '交换货币', search: '搜索货币', favourites: '收藏', featured: '主要游客货币', all: '全部货币', yours: '您的货币', updated: '更新于 {{time}}', demo: '固定演示汇率 — 非实时市场数据', indicative: '参考中间价。付款前会显示准确汇率和费用。', stale: '这些汇率已过期。付款只使用最新汇率。', offline: '离线 — 显示保存于 {{time}} 的汇率', choose: '选择货币', favourite: '收藏', per: '每 1 {{base}}', base: '显示汇率：1',
   },
   errors: {

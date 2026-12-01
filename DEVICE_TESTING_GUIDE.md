@@ -32,9 +32,24 @@ eas build --profile development --platform ios
 ```
 Install from the build link, enable *Settings → Privacy & Security → Developer Mode*, then `npm run demo -- --dev-client`. The iOS build permits plain HTTP to local-network addresses only.
 
+## 2b. Standalone iPhone preview (internal distribution + over-the-air updates)
+
+The owner's chosen route. Step-by-step Windows instructions: **`IPHONE_PREVIEW.md`**. The app is installed from an EAS `preview` build (ad hoc, registered iPhones only). It opens without Expo Go or Metro, talks to the server on the PC (`npm run server`) at an address set in the app, and receives JavaScript updates from the EAS Update channel `preview` (runtime `preview-1`).
+
+Standalone iPhone preview checklist:
+- [ ] App icon on the home screen; opening it shows the obsidian splash, then the app. Expo Go is not involved.
+- [ ] First launch asks for **Local Network** access; after **Allow**, typing `PC-IP:4000` on the connection screen and **Test and save** connects.
+- [ ] Profile → App → **Server address** shows the saved address. A wrong address shows "No answer…"; changing back works without signing out.
+- [ ] Demo pill, DEMO stamp, "Payment simulated" and receipt watermark all visible; a full scan → pay → receipt works.
+- [ ] Face ID prompt says "KH GoPay uses Face ID…" and works (this does not work in Expo Go).
+- [ ] Camera scanning works; "Choose photo" asks for photo access; nothing asks for the microphone.
+- [ ] Profile → App → **App updates** shows channel `preview`, runtime `preview-1`, "Built-in version".
+- [ ] After `eas update --channel preview …`: close and reopen the app twice (or Check for updates → Restart). The change appears and the row shows "update xxxxxxxx".
+- [ ] Existing accounts and payment history are present.
+
 ## 3. Shareable test builds (no computer needed afterwards)
 
-These builds talk to an API you host somewhere reachable (set `EXPO_PUBLIC_API_URL` to an **https** address in the `eas.json` profile `env`). They still run in demo mode.
+Not used at the moment: the owner has chosen not to host the backend. These builds would talk to an API you host somewhere reachable (set `EXPO_PUBLIC_API_URL` to an **https** address in the `eas.json` profile `env`). They still run in demo mode.
 
 | Goal | Command | Result |
 |---|---|---|

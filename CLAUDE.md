@@ -35,4 +35,5 @@ API tests need PostgreSQL with database `khgopay_test` (`TEST_DATABASE_URL` over
 - API: validate every input with zod via `parse()`; every state change through `PaymentEngine.transition`; audit sensitive actions with `audit()`.
 - The database must be UTF-8 (Khmer, Chinese, "៛"). Never work around an encoding error by stripping characters; fix the database (`assertUtf8`, launcher `initdbFlags`).
 - New provider = implement the interfaces in `apps/api/src/providers/types.ts`; do not put provider logic in the engine.
+- iPhone preview (EAS Update): `runtimeVersion` in `apps/mobile/app.json` must be raised (preview-1 → preview-2 …) whenever a change needs a new native build (native module added or upgraded, permissions, icon, splash, plugins, SDK); the CHANGELOG entry must then say "new iPhone build required". JS-only changes keep the runtime.
 - Keep the docs listed in `README.md` current in the same change; add a `CHANGELOG.md` entry.

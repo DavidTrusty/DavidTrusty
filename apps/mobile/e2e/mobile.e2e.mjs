@@ -421,6 +421,30 @@ try {
   // ---------------------------------------------------------------- languages (Khmer + Chinese) and dark mode
   await go('/(tabs)/profile', 'profile-screen');
   await shot('21-profile');
+
+  // ---------------------------------------------------------------- server address + app updates (standalone preview support)
+  check('profile shows the server address in use', (await $('profile-server').innerText()).includes(':4000'));
+  await tap('profile-server');
+  await waitFor('server-form');
+  await $('server-address').fill('not an address!');
+  await tap('server-save');
+  await waitFor('server-result');
+  check('server address: invalid input is rejected before saving', (await $('server-result').innerText()).includes('not a valid address'));
+  await $('server-address').fill(API.replace(/^http:\/\//, ''));
+  await tap('server-save');
+  await page.getByText('Connected to', { exact: false }).first().waitFor({ timeout: 10000 });
+  check('server address: typed address is normalised, tested against /v1/config and saved', (await $('server-result').innerText()).includes(`Connected to ${API} (DEMO)`));
+  await shot('21b-server-address');
+  await tap('server-automatic');
+  await page.waitForTimeout(400);
+  await page.mouse.click(195, 30);
+  await page.waitForTimeout(500);
+  await tap('profile-updates');
+  await waitFor('updates-panel');
+  await shot('21c-app-updates');
+  check('app updates: explains that OTA updates need the installed preview app', await waitFor('updates-not-enabled').then(() => true, () => false));
+  await page.mouse.click(195, 30);
+  await page.waitForTimeout(500);
   await tap('profile-language');
   await tap('language-km');
   await page.waitForTimeout(800);
@@ -508,10 +532,16 @@ try {
     const body = await p2.evaluate(() => document.body.innerText);
     check('unreachable server shows connection help with the address being tried', body.includes('Can’t reach KH GoPay') && body.includes(':4000'));
     await p2.screenshot({ path: join(shots, '26-connection-help.png') });
+    await p2.getByTestId('connect-address').fill('999.1');
+    await p2.getByTestId('connect-save').click();
+    await p2.getByTestId('connect-result').waitFor({ timeout: 10000 });
+    check('connection help: an unreachable typed address is reported, with a save-anyway option', (await p2.getByTestId('connect-result').innerText()).includes('No answer') && (await p2.getByTestId('connect-save-anyway').count()) === 1);
     await p2.unroute(`${API}/**`);
-    await p2.getByTestId('connect-retry').click();
+    await p2.getByTestId('connect-address').fill(API);
+    await p2.getByTestId('connect-save').click();
+    await p2.getByTestId('connection-help').waitFor({ state: 'detached', timeout: 15000 }).catch(() => undefined);
     await p2.getByTestId('welcome-screen').waitFor({ timeout: 15000 });
-    check('retry recovers once the server is reachable', (await p2.getByTestId('connection-help').count()) === 0);
+    check('connection help: saving a working address recovers without a rebuild', (await p2.getByTestId('connection-help').count()) === 0);
     await fresh.close();
   }
 

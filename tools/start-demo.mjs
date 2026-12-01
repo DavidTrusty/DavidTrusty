@@ -5,6 +5,7 @@
  *   npm run demo            start database + API + Expo (scan the QR with your phone)
  *   npm run demo -- --admin also start the admin dashboard (this computer only)
  *   npm run demo -- --docker use Docker for PostgreSQL instead of the built-in database
+ *   npm run server           database + API only, no Expo (for the installed iPhone preview app)
  *   npm run demo -- --reset  start with a fresh demo database (the old one is kept as a backup folder)
  *
  * Network exposure, by design:
@@ -211,6 +212,13 @@ if (args.has('--admin')) {
 
 const lan = lanAddresses();
 const ip = process.env.KHGOPAY_LAN_IP ?? lan[0]?.address;
+const serverOnly = args.has('--server-only');
+const step3 = serverOnly
+  ? ` 3. Open the installed KH GoPay app from the iPhone home screen. If it cannot connect,
+    type this server address in the app (Profile → Server address):
+        ${ip ?? '<this computer\'s IP>'}:${API_PORT}`
+  : ` 3. Scan the QR code below with the iPhone Camera app (it opens Expo Go).
+    Installed preview app: server address ${ip ?? '<this computer\'s IP>'}:${API_PORT} (Profile → Server address).`;
 console.log(`
 ────────────────────────────────────────────────────────────────────────
  KH GoPay is running in DEMO MODE — no real money can move.
@@ -219,13 +227,14 @@ console.log(`
  2. Check the connection: open Safari on the phone and visit
         http://${ip ?? '<this computer\'s IP>'}:${API_PORT}/health
     You should see  {"status":"ok","environment":"demo", …}
- 3. Scan the QR code below with the iPhone Camera app (it opens Expo Go).
+${step3}
 
  Demo sign-in inside the app:  "I already have an account" → "Explore with a demo account"
  Admin login (this computer):  ${env.SEED_ADMIN_EMAIL} / see apps/api/.env
 ${lan.length > 1 ? ` Other addresses of this computer: ${lan.slice(1).map((a) => a.address).join(', ')}\n` : ''}${ip ? '' : ' WARNING: no local network address found. Connect this computer to Wi-Fi first.\n'} Press Ctrl+C to stop everything.
 ────────────────────────────────────────────────────────────────────────
 `);
+if (serverOnly) { say('Server-only mode: Expo is not started. Press Ctrl+C to stop.'); await new Promise(() => {}); }
 const expoEnv = { ...process.env, ...(ip ? { EXPO_PUBLIC_API_URL: `http://${ip}:${API_PORT}`, REACT_NATIVE_PACKAGER_HOSTNAME: ip } : {}) };
 const code = await run(process.execPath, [EXPO, 'start', '--lan', ...(args.has('--dev-client') ? ['--dev-client'] : ['--go']), ...(args.has('--clear') ? ['--clear'] : [])], { cwd: join(root, 'apps', 'mobile'), env: expoEnv });
 await shutdown(code);

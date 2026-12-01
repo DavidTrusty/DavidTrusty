@@ -2,11 +2,17 @@
   "expo": {
     "name": "KH GoPay",
     "slug": "kh-gopay",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "khgopay",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": "preview-1",
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.khgopay.app",
@@ -61,7 +67,8 @@
         "expo-camera",
         {
           "cameraPermission": "KH GoPay uses the camera to scan KHQR payment codes.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       [
@@ -86,10 +93,7 @@
       "typedRoutes": false
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": ""
-      }
+      "router": {}
     }
   }
 }

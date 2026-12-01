@@ -6,6 +6,8 @@ Goal: the app running on your iPhone, talking to a demo server on your own compu
 
 Everything is **DEMO MODE**: no real money can move, no merchant is paid, and no real card can be entered.
 
+> This guide uses **Expo Go**. To install KH GoPay as its own app on the home screen (no Expo Go, no Metro, updates over the air), use **`IPHONE_PREVIEW.md`** instead. You can use both.
+
 ---
 
 ## Step 1 — Install two things on your computer (once)

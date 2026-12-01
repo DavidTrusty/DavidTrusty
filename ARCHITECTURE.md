@@ -52,6 +52,12 @@ Customer-facing statuses: pending, succeeded, failed, declined, reversed, refund
 - **Rates:** `fx_rates` (append-only by convention) holds units per 1 USD. `ratesForPricing` refuses non-fixed rates older than `settings.rates.maxAgeHours`; fixed demo rates (`source = "KH GoPay deterministic sandbox rates"`) are exempt and always labelled. `RateProvider` (providers/types.ts) is the plug-in point for an official feed. The Rates tab uses `GET /v1/rates/table` (mid-market, indicative) and caches the last table on the phone for offline reference only.
 - **Receipts:** `modules/receipts.ts` renders HTML from the joined payment/quote/card row (Khmer font embedded, CJK from the OS, Cambodia time). The app prints it to PDF with expo-print and shares the file. Receipts never include customer identity data.
 
+## iPhone preview, updates and server address (0.3.2)
+- **Distribution:** EAS Build `preview` profile = ad hoc internal distribution (registered devices only), channel `preview`. Not published to any store.
+- **Updates:** `expo-updates` with a fixed `runtimeVersion` (`preview-1`). A build only accepts updates with the same runtime, so the runtime is raised whenever native code, permissions, icon or splash change. Checks on launch; `features/AppUpdates.tsx` adds a manual check, enabled only in the standalone app (`otaEnabled`).
+- **Server address:** `apiBaseUrl()` order: saved address (`settings.apiUrlOverride`, normalised by `lib/serverUrl.ts`) → `EXPO_PUBLIC_API_URL` → Metro host (Expo Go) → localhost. The standalone app has no Metro host, so the first launch shows the connection screen, where the address is typed and tested (`checkServer` → `GET /v1/config`).
+- **Backend:** unchanged and local (`npm run server` = database + API without Expo).
+
 ## Mobile design system ("Atelier")
 Tokens in `apps/mobile/src/theme/tokens.ts` (colours for light/dark, spacing, radii, type scale, motion); components in `apps/mobile/src/ui`. Lime is a fill colour only (behind obsidian text). `useReducedMotion()` gates every animation. Hero screens put their top content in a black "canopy" band (`Screen canopy={…}`, `ui/Canopy.tsx`) rendered with `canopyTheme()` through `ThemeScope`. Navigation: five tabs (Home, Rates, Scan, Activity, Profile) with a custom tab bar; Cards, KYC, Insights, Support, Lab are stack screens.
 

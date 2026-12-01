@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2 — 2026-12-01 (private standalone iPhone preview)
+
+**New iPhone build required** for the standalone app (first build). Runtime version: `preview-1`. Expo Go keeps working unchanged. No API or database change.
+- EAS internal distribution: the `preview` profile builds an ad hoc iOS app for registered iPhones (`autoIncrement`, channel `preview`). The `development` profile uses channel `development`.
+- EAS Update: `expo-updates` 58.0.23, `runtimeVersion: "preview-1"`, checks at launch and applies on the next launch. `eas update:configure` adds the project URL after `eas init` (the owner's Expo account).
+- In-app **Server address** (Profile → App, and on the connection screen). It accepts `192.168.1.20`, `192.168.1.20:4000` or a full URL, normalises it to `http://host:4000`, tests it against `/v1/config` before saving, offers "Save without testing" and "Use the automatic address", and is stored on the phone only. Changing it while signed in no longer locks the app.
+- **App updates** panel (Profile → App): version, channel, runtime, running update, Check for updates → Restart to update. It only appears as active in the installed app, not in Expo Go or on the web.
+- `npm run server`: database + API without Expo, for the installed app. The launcher prints the server address to type in the app.
+- `npm run preview:check`: local preflight for the iPhone build (Node, git, expo-updates, EAS link, update URL, runtime, bundle ID, `eas.json`). It contacts nothing.
+- Native permissions: removed the unused microphone permission (camera plugin). Camera, Face ID, photo library and local-network texts are unchanged; local-network ATS only.
+- New guide `IPHONE_PREVIEW.md`, with exact Windows CMD steps for registering, building, installing, running and updating.
+- Fixed the root `npm test` script, which named a workspace that does not exist (`@khgopay/khqr` → `@khgopay/core`).
+
 ## 0.3.1 — 2026-11-30 (background colour: "Obsidian with lime horizon")
 
 Approved background option 5 (board: `docs/design/background-option-5.png`). Mobile app only; no API or database change.

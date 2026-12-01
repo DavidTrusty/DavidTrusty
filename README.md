@@ -25,6 +25,8 @@ npm run demo -- --docker     # use Docker for PostgreSQL instead of the built-in
 npm run demo -- --reset      # fresh demo database (old one kept as a backup folder)
 ```
 
+**Want KH GoPay as a real app icon on your iPhone (no Expo Go)? Read `IPHONE_PREVIEW.md`.**
+
 **Testing on a phone? Read `START_HERE.md`** (it also explains how to update without losing your demo data) — it is the step-by-step guide.
 Demo traveller: *I already have an account → Explore with a demo account → Alex Morgan* (simulated Visa + Mastercard linked).
 Manual start (developers): `npm run api:migrate && npm run api:seed && npm run api:dev`, `npm run mobile:start`, `npm run admin:dev` with your own PostgreSQL and `apps/api/.env`.
@@ -43,4 +45,4 @@ What was and was not actually executed is recorded honestly in `TEST_REPORT.md`.
 
 ## Documentation map
 
-`START_HERE.md` (run it on your phone) · `CLAUDE.md` (working rules) · `PROJECT_HANDOVER.md` (state, decisions, next steps) · `ARCHITECTURE.md` · `BANKING_INTEGRATION.md` (what we need from banks) · `SECURITY.md` · `API_DOCUMENTATION.md` · `TEST_REPORT.md` · `DEVICE_TESTING_GUIDE.md` · `CHANGELOG.md` · `docs/BANKING_MEETING_DEMO.md` (demo script).
+`START_HERE.md` (run it on your phone) · `IPHONE_PREVIEW.md` (install as a private standalone iPhone app + over-the-air updates) · `CLAUDE.md` (working rules) · `PROJECT_HANDOVER.md` (state, decisions, next steps) · `ARCHITECTURE.md` · `BANKING_INTEGRATION.md` (what we need from banks) · `SECURITY.md` · `API_DOCUMENTATION.md` · `TEST_REPORT.md` · `DEVICE_TESTING_GUIDE.md` · `CHANGELOG.md` · `docs/BANKING_MEETING_DEMO.md` (demo script).

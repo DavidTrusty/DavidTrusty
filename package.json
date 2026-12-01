@@ -1,7 +1,7 @@
 {
   "name": "kh-gopay",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.2",
   "description": "KH GoPay — international KHQR payment application (sandbox build)",
   "workspaces": [
     "apps/*",
@@ -17,9 +17,11 @@
     "api:seed": "npm run seed -w @khgopay/api",
     "admin:dev": "npm run dev -w @khgopay/admin",
     "mobile:start": "npm run start -w @khgopay/mobile",
-    "test": "npm run test -w @khgopay/khqr && npm run test -w @khgopay/api && npm run test -w @khgopay/mobile",
+    "test": "npm run test -w @khgopay/core && npm run test -w @khgopay/api && npm run test -w @khgopay/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "demo": "node tools/start-demo.mjs"
+    "demo": "node tools/start-demo.mjs",
+    "server": "node tools/start-demo.mjs --server-only",
+    "preview:check": "node tools/check-ios-preview.mjs"
   },
   "optionalDependencies": {
     "embedded-postgres": "17.12.0-beta.19"
