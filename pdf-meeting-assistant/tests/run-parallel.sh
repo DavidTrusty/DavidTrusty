@@ -57,7 +57,7 @@ echo "=== unit" >> "$OUT/summary.txt"; cat "$OUT/unit.log" >> "$OUT/summary.txt"
 lane1 & lane2 & lane3 & wait
 # fixed-port suites, one after another
 (setsid bash tests/run-local.sh > "$OUT/server.log" 2>&1 &); sleep 3
-for s in "e2e-upgrade-v182:node tests/e2e-upgrade-v182.cjs" "e2e-compat-v16:node tests/e2e-compat-v16.cjs" "e2e-compat-v17:node tests/e2e-compat-v17.cjs" "security:bash tests/security.sh"; do
+for s in "e2e-upgrade-matrix:node tests/e2e-upgrade-matrix.cjs" "e2e-update-scenarios:node tests/e2e-update-scenarios.cjs" "e2e-compat-v16:node tests/e2e-compat-v16.cjs" "e2e-compat-v17:node tests/e2e-compat-v17.cjs" "security:bash tests/security.sh"; do
   name=${s%%:*}; cmd=${s#*:}
   $cmd > "$OUT/$name.log" 2>&1; code=$?
   { echo "=== $name"; grep -aE "passed|^FAIL" "$OUT/$name.log" | tail -6; echo "exit $code"; } >> "$OUT/summary.txt"
