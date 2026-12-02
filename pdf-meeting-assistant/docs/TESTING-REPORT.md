@@ -23,10 +23,10 @@ update instructions in INSTALL.md.
 
 | Suite | Engine / profile | Result |
 |---|---|---|
-| **New** Ask AI + handwritten questions (`tests/e2e-chat.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPad Pro 11 landscape / WebKit · iPhone 15 | **@CHATT@** / **@CHATP@** / **@CHATI@** |
-| **New** compatibility with the released v1.7.0 package, both directions (`tests/e2e-compat-v17.cjs`) | Chromium, two app servers | **@C17@** |
+| **New** Ask AI + handwritten questions (`tests/e2e-chat.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPad Pro 11 landscape / WebKit · iPhone 15 | **31/31** / **31/31** / **31/31** |
+| **New** compatibility with the released v1.7.0 package, both directions (`tests/e2e-compat-v17.cjs`) | Chromium, two app servers | **6/6** |
 | **New** preview: Ask AI and the writing area (`preview/test-preview-v18.cjs`) | WebKit iPad + WebKit iPhone + Chromium Galaxy Tab | **15/15** |
-| Security (22 new checks for `chat.php` and `handwriting.php`) · API smoke | PHP | **@SEC@** · @SMOKE@ |
+| Security (22 new checks for `chat.php` and `handwriting.php`) · API smoke | PHP | **68/68** · all pass |
 | Unit tests (gestures, index + outline, annotations, scan processing, ink) | Node | **53/53** |
 | Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | **24/24** · **13/13** each |
 | Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | **15/15** / **15/15** |
@@ -34,13 +34,30 @@ update instructions in INSTALL.md.
 | Regression v1.4: scanner (simulated camera) | Chromium / WebKit | **25/25** / **2/2** |
 | Regression v1.5: encrypted vault · meeting simulation + data-loss cases · library on iPad/iPhone · endurance | Chromium / WebKit | **11/11** / **11/11** · **24/24** · **12/12** · **PASS** |
 | Regression v1.6: table of contents · Compare mode | Chromium / WebKit iPhone / WebKit iPad | **20/20** / **20/20** · **24/24** / **24/24** / **24/24** |
-| Regression v1.7: pen engine, palm rejection, confirmation · compatibility with v1.6.0 | Chromium / WebKit iPad portrait / landscape · Chromium | **@PENT@** / **@PENP@** / **@PENL@** · **@C16@** |
+| Regression v1.7: pen engine, palm rejection, confirmation · compatibility with v1.6.0 | Chromium / WebKit iPad portrait / landscape · Chromium | **25/25** / **25/25** / **24/25, then 25/25 on rerun** · **5/5** |
 | Preview suites (v1.0–v1.7) on the v1.8 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22 · 10/10 · 8/8 · 11/11 · 11/11** |
 
 How the final run was done: the suites up to Compare ran in one pass of `tests/run-all.sh`; that pass
 was interrupted, and the remaining suites (pen, both compatibility tests, Ask AI on three profiles,
 security, API smoke) were run straight afterwards on the same code, each on a freshly started test
 server.
+
+### What did not pass first time in the final run (stated plainly)
+- **Pen suite, iPad Pro 11 landscape (WebKit): 24/25.** The step "Compare: … B (uncertain) is
+  confirmed" timed out waiting for the confirmation prompt. The same suite passed 25/25 on the
+  Galaxy Tab and iPad-portrait profiles in the same run, and 25/25 on this profile when run again
+  immediately afterwards. I could not reproduce it and did not change any code for it; I am treating
+  it as a timing problem of the emulated run, but it is one more reason to try Compare with a real
+  pen (docs/STYLUS-CHECKLIST.md, section D).
+- During development the Ask AI suite failed several times before the faults listed below were
+  fixed; one iPhone run failed only because I had not restarted the test server and its
+  per-minute request limit was still counting the previous run.
+
+### The deployment ZIP itself
+`dist/pdf-meeting-assistant-v1.8.0.zip` (9.0 MB) was unpacked into an empty folder and served from
+there with the mock AI: version reports 1.8.0, sign-in works, the new front-end files are served,
+`api/chat.php` streams an answer and `api/handwriting.php` returns a reading. The ZIP contains no
+`config.php`, no key and no password.
 
 ### Ask AI suite — what each requested case showed (same 31 steps on all three profiles)
 | Requested test | What the emulated test showed |

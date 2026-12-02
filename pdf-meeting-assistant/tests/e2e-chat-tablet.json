@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 320×150 px; 3 finger strokes; clear + undo"
+   "info": "pad 320×192 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -41,7 +41,7 @@
   {
    "name": "Several lines: the writing area grows near the bottom edge, can be resized, and full-screen writing keeps the ink",
    "ok": true,
-   "info": "auto-grow 150→256 px; full-screen; 10 strokes kept"
+   "info": "auto-grow 192→256 px; full-screen; 10 strokes kept"
   },
   {
    "name": "Workflow B — «បម្លែងជាអក្សរ»: ONE reading request, editable text, unclear words flagged, nothing answered yet",
@@ -150,13 +150,13 @@
   },
   {
    "name": "Layout on Galaxy Tab S4 landscape: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
-   "ok": false,
-   "info": "small controls: ទំព័រ ១,ទំព័រ ១"
+   "ok": true,
+   "info": "panel 340 px; pad 320×192; log 115 px"
   },
   {
    "name": "No JavaScript errors during the whole run",
    "ok": true,
-   "info": "22 AI requests in total (chat 17, handwriting 3, other 2)"
+   "info": "19 AI requests in total (chat 15, handwriting 2, other 2)"
   }
  ]
 }
