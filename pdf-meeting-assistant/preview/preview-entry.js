@@ -1,7 +1,7 @@
 // PREVIEW ONLY — entry point of the standalone, single-file preview.
 // Runs PDF.js on the main thread (no separate worker file is needed, so it
 // works from a single HTML file), disables the service worker, then starts
-// the unmodified application code (v1.7.0).
+// the unmodified application code (v1.8.0).
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
 import { overrideStrings } from '../public/assets/js/i18n.js';
@@ -59,9 +59,9 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.7.0។ ថ្មី៖ ការគូស និងសរសេរដោយដៃរលោងជាងមុន (ប៊ិចទន់ ប៊ិចប៊ិក ប៊ិចស្លាប ជ័រលុបពីរប្រភេទ) ការការពារបាតដៃ របារប៊ិចអណ្តែត និង «ការកំណត់ប៊ិច» ដែលមានកន្លែងសាកល្បង (⚙ → ការកំណត់ប៊ិច)។ ការគូស ការសរសេរ ការសម្គាល់រង្វង់/បន្ទាត់ ការរក្សាទុក មាតិកា និងការជ្រើសរើស A/B ដំណើរការពិតប្រាកដ។</p>
-    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការប្រៀបធៀប ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។</p>
-    <p class="en">Test version of v1.7.0. New: smoother drawing and handwriting (soft, ballpoint and fountain pens, two erasers), palm rejection, a floating pen toolbar and pen settings with a practice area (⚙ → Pen settings). Drawing, handwriting, gesture recognition, saving, the table of contents and A/B selection are real; the live camera only works on the hosted site. All AI features — answers, comparisons, AI search, document overview — are <b>simulated</b> locally and labelled; nothing leaves this device.</p>
+    <p>នេះជាកំណែសាកល្បងនៃកម្មវិធី v1.8.0។ ថ្មី៖ <b>«សួរ AI»</b> — សន្ទនាជាមួយ AI ដោយវាយអក្សរ ឬ <b>សរសេរសំណួរដោយដៃ</b> (ប៊ិច ឬម្រាមដៃ) អំពីខ្លឹមសារដែលបានជ្រើសរើស ឯកសារបច្ចុប្បន្ន ឬសំណួរទូទៅ។ កន្លែងសរសេរដោយដៃ ការរក្សាទុកការសន្ទនា ការគូស «ការកំណត់ប៊ិច» មាតិកា និងការជ្រើសរើស A/B ដំណើរការពិតប្រាកដ។</p>
+    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការសន្ទនា «សួរ AI» ការអានអក្សរដៃ ការប្រៀបធៀប ការស្វែងរក AI សេចក្តីសង្ខេបឯកសារ) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ <b>កំណែនេះមិនអានអក្សរដៃពិតទេ</b>៖ វាបង្ហាញតែអត្ថបទគំរូ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។</p>
+    <p class="en">Test version of v1.8.0. New: <b>Ask AI</b> — a conversation panel where questions can be typed or <b>handwritten</b> (pen or finger) about the selected passage, the current document, or anything in general. The writing area, conversation saving, drawing, pen settings, table of contents and A/B selection are real; the live camera only works on the hosted site. All AI features — answers, Ask AI conversations, handwriting reading, comparisons, AI search, document overview — are <b>simulated</b> locally and labelled; <b>this preview does not actually read handwriting</b> (it shows a fixed sample text). Nothing leaves this device.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);

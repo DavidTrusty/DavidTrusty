@@ -141,7 +141,7 @@ export class Chat {
     this.setInputMode(this.inputMode, true);
     this.render();
   }
-  _padDefault() { return this.store.get('hwH', 0) || Math.max(150, Math.min(230, Math.round(window.innerHeight * 0.24))); }
+  _padDefault() { return this.store.get('hwH', 0) || Math.max(170, Math.min(240, Math.round(window.innerHeight * 0.27))); }
   _setPadHeight(h) {
     const max = Math.max(200, Math.round(window.innerHeight * 0.62));
     $('hw-pad').style.height = Math.max(150, Math.min(max, Math.round(h))) + 'px';
@@ -456,7 +456,7 @@ export class Chat {
     if (b.req) b.req.abort();
     this.unregisterRequest(b.id);
     this.busy = null;
-    for (const c of [...this.general, ...this.docConvs]) { const m = c.msgs.find((x) => x.id === b.id); if (m) { if (m.text) { delete m.raw; delete m.stage; } else c.msgs.splice(c.msgs.indexOf(m), 1); } }
+    for (const c of [...this.general, ...this.docConvs]) { const m = c.msgs.find((x) => x.id === b.id); if (m) { if (m.text) { delete m.raw; delete m.stage; this.changed(this.general.includes(c) ? 'general' : 'doc'); } else c.msgs.splice(c.msgs.indexOf(m), 1); } }
     this.render();
   }
   _retry(id) {

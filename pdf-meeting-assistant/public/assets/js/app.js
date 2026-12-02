@@ -1317,6 +1317,7 @@ function openScanner() {
 }
 $('btn-scan').addEventListener('click', openScanner);
 $('empty-scan').addEventListener('click', openScanner);
+let chatAutoFull = false;
 function setPanelTab(tab) {
   settings.panelTab = tab;
   store.set('panelTab', tab);
@@ -1329,6 +1330,12 @@ function setPanelTab(tab) {
   $('offline-bar').classList.toggle('in-notes', tab === 'notes');
   // on the home screen the answers tab has nothing to show; notes and "សួរ AI" work without a document
   $('workspace').classList.toggle('home-min', !state.doc && tab === 'answers');
+  // phones: a conversation needs the whole screen (the half-height sheet is too small to read and write in);
+  // leaving the tab gives the document back
+  if (window.innerWidth < 700) {
+    if (tab === 'chat' && settings.layout !== 'panel') { chatAutoFull = true; setLayout('panel'); store.set('layout', 'split'); }
+    else if (tab !== 'chat' && chatAutoFull) { chatAutoFull = false; if (settings.layout === 'panel') setLayout('split'); }
+  }
   if (tab === 'chat' && chat) { chat.render(); requestAnimationFrame(() => chat.pad.resize()); }
   if (settings.collapsed) { settings.collapsed = false; store.set('collapsed', false); applySettingsUI(); }
 }
@@ -1346,8 +1353,8 @@ $('tab-answers').addEventListener('click', () => { setPanelTab('answers'); if (s
 $('tab-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); });
 $('home-chat').addEventListener('click', () => chat.show());
 $('tab-chat').addEventListener('click', () => { setPanelTab('chat'); if (settings.layout === 'doc') setLayout('split'); });
-$('panel-expand').addEventListener('click', () => setLayout(settings.layout === 'panel' ? 'split' : 'panel'));
-setPanelTab(store.get('panelTab', 'answers'));
+$('panel-expand').addEventListener('click', () => { chatAutoFull = false; setLayout(settings.layout === 'panel' ? 'split' : 'panel'); });
+setPanelTab(window.innerWidth < 700 && store.get('panelTab', 'answers') === 'chat' ? 'answers' : store.get('panelTab', 'answers'));   // a phone never starts inside the full-screen conversation
 setLayout(store.get('layout', 'split') === 'panel' ? 'split' : store.get('layout', 'split'));
 
 /** Add an answer card (passage + AI answer) to the meeting notes with its reference. */

@@ -59,6 +59,11 @@ export async function postJson(url, body) {
     };
   }
   if (url.includes('selftest')) return { ok: true, model: 'SIMULATED (no Claude in the preview)', configuredModel: 'simulated', ms: 450, usd: 0, tokensIn: 0, tokensOut: 0, answer: '' };
+  if (url.includes('handwriting')) {
+    // v1.8: the preview has NO handwriting recognition — it returns a fixed, clearly-labelled sample so the "correct, then send" flow can be tried
+    await new Promise((r) => setTimeout(r, 700));
+    return { readable: true, text: 'តើចំណុចនេះមានន័យយ៉ាងណា[?] (អត្ថបទសាកល្បង — កំណែនេះមិនអានអក្សរដៃពិតទេ សូមកែនៅទីនេះ)', uncertain: ['សាកល្បង'], language: 'km' };
+  }
   if (url.includes('transcribe')) throw new ApiError('preview_unavailable', 0);   // scanned-page reading needs the real server
   if (url.includes('login')) return { ok: true, csrf: 'preview' };
   if (url.includes('logout')) { SESSION.authenticated = true; return { ok: true }; }
@@ -167,11 +172,35 @@ function simulateCompare(p) {
   return out.join('\n');
 }
 
+/** v1.8: clearly-labelled simulated conversation turn, built only from what the real app would send. */
+function simulateChat(p) {
+  const hw = (p.images || []).some((i) => i.role === 'handwriting');
+  const q = (p.question || '').trim();
+  const pas = p.passages || [];
+  const turns = (p.history || []).filter((m) => m.role === 'user').length + 1;
+  const out = [];
+  if (hw) out.push('**សំណួរដែលអានបាន៖** (សាកល្បង — កំណែនេះមិនអានអក្សរដៃពិតទេ) [?]', '');
+  out.push(`**⚠️ ចម្លើយសាកល្បង (SIMULATED)** — មិនមែនពី Claude ទេ។ សំណួរទី ${kh(turns)} ក្នុងការសន្ទនានេះ។`, '');
+  const act = { summarise: 'សេចក្តីសង្ខេប', explain: 'ពន្យល់បន្ថែម', compare: 'ប្រៀបធៀប', examples: 'ឧទាហរណ៍', meeting: 'សម្រាប់លើកឡើងក្នុងអង្គប្រជុំ' }[p.action];
+  if (act) out.push('### ' + act);
+  if (q) out.push(`សំណួររបស់លោក៖ «${clip(q, 120)}»`);
+  else if (hw) out.push('ក្នុងកម្មវិធីពិត Claude នឹងអានរូបភាពអក្សរដៃរបស់លោក បង្ហាញអត្ថបទដែលអានបាន រួចឆ្លើយក្នុងសំណើតែមួយ។');
+  if (p.scope === 'general') {
+    out.push('', 'នេះជាសំណួរទូទៅ៖ គ្មានខ្លឹមសារឯកសារណាមួយត្រូវបានប្រើ ឬផ្ញើទេ។ ក្នុងកម្មវិធីពិត Claude នឹងឆ្លើយខ្លី ច្បាស់ ជាភាសាខ្មែរផ្លូវការ។');
+  } else if (pas.length) {
+    out.push('', p.scope === 'selection' ? 'ចម្លើយនេះផ្អែកតែលើខ្លឹមសារដែលលោកបានជ្រើសរើស៖' : `កម្មវិធីបានរកឃើញ ${kh(pas.length)} កថាខណ្ឌពាក់ព័ន្ធក្នុងឯកសារ (ស្វែងរកក្នុងឧបករណ៍) ហើយមានតែកថាខណ្ឌទាំងនេះប៉ុណ្ណោះដែលនឹងត្រូវផ្ញើ៖`);
+    for (const x of pas.slice(0, 3)) out.push(`- «${clip(x.text || '(រូបភាព)', 70)}» [${x.id}]`);
+    out.push('', '**ចំណេះដឹងទូទៅ (មិនមែនពីឯកសារ)៖** ក្នុងកម្មវិធីពិត ព័ត៌មានដែលមិនមានក្នុងឯកសារ នឹងត្រូវសម្គាល់ដាច់ដោយឡែកបែបនេះ។');
+  } else out.push('', 'រកមិនឃើញកថាខណ្ឌពាក់ព័ន្ធក្នុងឯកសារទេ។');
+  out.push('', '**ចំណាំ៖** នេះជាការបង្ហាញសាកល្បងប៉ុណ្ណោះ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។');
+  return out.join('\n');
+}
+
 /** Same interface as the production askStream(): streams the simulated answer. */
 export function askStream(payload, h, url = 'api/ask.php') {
   let aborted = false;
   const timers = [];
-  const answer = url.includes('compare') ? simulateCompare(payload) : url.includes('overview') ? simulateOverview(payload) : simulate(payload);
+  const answer = url.includes('chat') ? simulateChat(payload) : url.includes('compare') ? simulateCompare(payload) : url.includes('overview') ? simulateOverview(payload) : simulate(payload);
   const chunks = answer.match(/[\s\S]{1,14}/g) || [];
   const t0 = performance.now();
   let i = 0;

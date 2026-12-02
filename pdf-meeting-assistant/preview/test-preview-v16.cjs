@@ -3,7 +3,7 @@
 // Usage: PLAYWRIGHT_BROWSERS_PATH=<webkit dir> node preview/test-preview-v16.cjs
 const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.7.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.8.html');
 const SHOTS = path.join(__dirname, 'screenshots');
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
@@ -25,9 +25,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
       await stroke(line(q.x0 + 2, q.y1 + 2, q.x1 - 2, q.y1 + 2));
     };
     await page.goto(FILE);
-    await step('Preview notice names v1.7.0 and says AI (including comparison) is simulated', async () => {
+    await step('Preview notice names v1.8.0 and says AI (including comparison) is simulated', async () => {
       const t = await page.textContent('.preview-card');
-      assert(/v1\.7\.0/.test(t) && /simulated/i.test(t) && /ប្រៀបធៀប/.test(t), t.slice(0, 80));
+      assert(/v1\.8\.0/.test(t) && /simulated/i.test(t) && /ប្រៀបធៀប/.test(t), t.slice(0, 80));
       await page.click('.preview-card button');
       await page.waitForSelector('#app:not([hidden])');
     });
