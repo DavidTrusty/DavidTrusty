@@ -16,7 +16,8 @@ cp app/.htaccess "$OUT/storage/.htaccess"
 find "$OUT/app/vendor" -type d \( -name .git -o -name tests -o -name test -o -name examples -o -name docs -o -name .github -o -name scripts \) -prune -exec rm -rf {} +
 find "$OUT/app/vendor" -type f \( -name '*.md' ! -iname 'LICENSE*' -o -name 'phpunit*' -o -name '.gitattributes' -o -name '.editorconfig' \) -delete
 cp README.md CHANGELOG.md "$OUT/"
-mkdir -p "$OUT/docs" "$OUT/tools" && cp docs/INSTALL.md docs/TESTING-REPORT.md docs/IPHONE-TEST-GUIDE.md docs/QUICK-START-KM.md docs/QUICK-START-KM.pdf docs/DEVICE-CHECKLIST.md docs/HEADING-ACCURACY.md docs/DRAWING-PERFORMANCE.md docs/GESTURE-ACCURACY.md docs/STYLUS-CHECKLIST.md docs/ASK-AI-CHECKLIST.md "$OUT/docs/" && cp tools/verify-live.sh "$OUT/tools/"
+mkdir -p "$OUT/docs" "$OUT/tools" && cp docs/INSTALL.md docs/TESTING-REPORT.md docs/IPHONE-TEST-GUIDE.md docs/QUICK-START-KM.md docs/QUICK-START-KM.pdf docs/DEVICE-CHECKLIST.md docs/HEADING-ACCURACY.md docs/DRAWING-PERFORMANCE.md docs/GESTURE-ACCURACY.md docs/STYLUS-CHECKLIST.md docs/ASK-AI-CHECKLIST.md docs/BEFORE-AFTER.md "$OUT/docs/" && cp tools/verify-live.sh "$OUT/tools/"
+mkdir -p "$OUT/docs/screenshots" && cp -r docs/screenshots/v19 "$OUT/docs/screenshots/"
 rm -f "dist/pdf-meeting-assistant-v$VERSION.zip"
 (cd dist/build && zip -qr -X "../pdf-meeting-assistant-v$VERSION.zip" pdf-meeting-assistant)
 rm -rf dist/build

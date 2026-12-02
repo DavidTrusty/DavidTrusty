@@ -1,12 +1,12 @@
 {
- "when": "2026-12-02T18:18:41.877Z",
+ "when": "2026-12-02T18:50:40.060Z",
  "engine": "webkit",
  "device": "iPhone 15",
  "results": [
   {
    "name": "[iPhone 15] Sign in, tap upload button, open 101-page Khmer PDF; reader usable while indexing; progress shown",
    "ok": true,
-   "info": "first page 1331 ms; indexing 101/101 at first paint (bar false); complete in 1462 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
+   "info": "first page 964 ms; indexing 101/101 at first paint (bar false); complete in 1088 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
   },
   {
    "name": "Keyword search: exact article number → correct page (vs pypdf), highlight, page indicator",
@@ -16,7 +16,7 @@
   {
    "name": "Back button returns to the previous reading position",
    "ok": true,
-   "info": "back to page 2"
+   "info": "back to page 3"
   },
   {
    "name": "Natural-language Khmer question (local, no network) finds the 72-hour rule",

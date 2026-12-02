@@ -9,7 +9,7 @@ WK=${PLAYWRIGHT_BROWSERS_PATH_WEBKIT:-/tmp/claude-0/pwk/browsers}
 mkdir -p "$OUT"; : > "$OUT/summary.txt"
 suite() { # lane name cmd...
   local L=$1 name=$2; shift 2
-  bash tests/run-local-port.sh "$L" > /dev/null 2>&1
+  bash tests/run-local-port.sh "$L" > /dev/null 2>&1; sleep 2
   ( BASE=http://127.0.0.1:$((8300 + L * 10))/ STORE=/tmp/mas-lane-$L "$@" ) > "$OUT/$name.log" 2>&1
   local code=$?
   { echo "=== $name (lane $L)"; grep -aE "passed|PASS \(|PASS  long-run|^# pass|^# fail|^FAIL" "$OUT/$name.log" | grep -v "^PASS  [^l]" | tail -6; echo "exit $code"; } >> "$OUT/summary.txt"
@@ -26,6 +26,10 @@ lane1() {
   suite 1 e2e-chat-chromium     node tests/e2e-chat.cjs
   suite 1 e2e-chat-iphone       env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-chat.cjs
   suite 1 e2e-chat-ipad         env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-chat.cjs
+  suite 1 e2e-design-tablet     node tests/e2e-design-v19.cjs
+  suite 1 e2e-design-ipad       env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-design-v19.cjs
+  suite 1 e2e-design-iphone     env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-design-v19.cjs
+  suite 1 e2e-design-desktop    env DEVICE=desktop node tests/e2e-design-v19.cjs
 }
 lane2() {
   suite 2 e2e-scan-chromium     node tests/e2e-scan.cjs

@@ -54,6 +54,11 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
+### Premium interface (v1.9)
+- One layout, two themes: light "Frosted Executive" and dark "Midnight Intelligence" (`app.css`, v1.9 design layer, colour tokens only differ). Glass blur only on surfaces beside the document; `html.fx-lite` (⚙ → visual effects, automatic on weak devices) makes every surface solid. PDF pages are never recoloured.
+- Home dashboard (shortcuts, continue-reading card), library grid / compact list (`library.js`), Ask AI as a resizable split screen with its own remembered width (`app.js`), written Khmer labels on all pen modes.
+- No storage migration; the v1.8.1/1.8.2 update keeper is unchanged. Tests: `tests/e2e-design-v19.cjs`, `tests/e2e-upgrade-v182.cjs`, `tests/run-parallel.sh`. Before/after: [docs/BEFORE-AFTER.md](docs/BEFORE-AFTER.md).
+
 ### Ask AI: conversation and handwritten questions (v1.8)
 - Third panel tab **សួរ AI** (`chat.js`): typed or handwritten questions, follow-ups, three scopes (selected passage / current document / general), quick actions, copy, add to notes, saved conversations (document conversations in the document state, general ones in the vault's key-value store).
 - Handwriting pad (`hwpad.js`) on the v1.7 ink engine with palm rejection; nothing is sent until **ផ្ញើសំណួរ** (read + answer in one request) or **បម្លែងជាអក្សរ** (one reading request, editable text, unclear words marked).
