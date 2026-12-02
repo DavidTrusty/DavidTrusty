@@ -1,0 +1,344 @@
+import { VoiceGate } from '../audio/pcm';
+import type { AudioIO, RouteInfo } from '../audio/types';
+import {
+  DEFAULT_SETTINGS, PROTOCOL_VERSION,
+  type AudioHeader, type ClientMsg, type ErrorCode, type Latency, type ServerMsg, type SessionSettings,
+} from '../core/protocol';
+import type { LinkFactory, Link } from './link';
+
+export type Phase = 'off' | 'connecting' | 'listening' | 'translating' | 'paused' | 'reconnecting';
+
+export interface Line {
+  id: number;
+  src: string;
+  text: string;
+  srcLang: string;
+  tgtLang: string;
+  done: boolean;
+  /** the voice did not (or will not) read this line */
+  skipped?: 'catch_up' | 'tts_failed';
+  failed?: boolean;
+  at: number;
+  lat?: Latency;
+}
+
+/** Things the app shows to the user; each maps to one Khmer sentence in i18n. */
+export type Problem = 'mic_denied' | 'need_code' | 'no_server' | 'limit' | 'server_busy' | 'provider' | 'update' | 'audio' | null;
+
+export interface Snapshot {
+  phase: Phase;
+  simulated: boolean;
+  lang: string;
+  route: RouteInfo | null;
+  lines: Line[];
+  liveSrc: string;
+  problem: Problem;
+  /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | null;
+  online: boolean;
+  pingMs: number | null;
+  sessionUsd: number;
+  canReplay: boolean;
+}
+
+export interface ClientDeps {
+  audio: AudioIO;
+  /** How the engine is reached: in-process (PWA + PHP) or over a WebSocket (Node relay). */
+  link: LinkFactory;
+  getToken: () => Promise<string | null>;
+  clearToken: () => Promise<void>;
+  now?: () => number;
+  texts?: { title: string; text: string };
+}
+
+const MAX_LINES = 200;
+const BUFFER_FRAMES = 100; // 10 s of speech kept while the connection is down
+const PING_MS = 5000;
+
+export class TranslatorClient {
+  private snap: Snapshot = {
+    phase: 'off', simulated: false, lang: '', route: null, lines: [], liveSrc: '', problem: null, notice: null,
+    online: true, pingMs: null, sessionUsd: 0, canReplay: false,
+  };
+  private listeners = new Set<(s: Snapshot) => void>();
+  private levelListeners = new Set<(level: number) => void>();
+  private lineDone: ((l: Line) => void) | null = null;
+  private settings: SessionSettings = { ...DEFAULT_SETTINGS };
+  private link: Link | null = null;
+  private active = false;
+  private paused = false;
+  private sessionId: string | null = null;
+  private gate = new VoiceGate();
+  private backlog: Int16Array[] = [];
+  private retry = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private pingTimer: ReturnType<typeof setInterval> | undefined;
+  private lastPong = 0;
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  private guardUntil = 0;
+  private lastAudio: { id: number; pcm: Int16Array[]; rate: number; mp3: ArrayBuffer[] } = { id: 0, pcm: [], rate: 24000, mp3: [] };
+  private now: () => number;
+
+  constructor(private deps: ClientDeps) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  // ------------------------------------------------------------ public API
+
+  get snapshot(): Snapshot { return this.snap; }
+  subscribe(fn: (s: Snapshot) => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  onLevel(fn: (level: number) => void): () => void { this.levelListeners.add(fn); return () => this.levelListeners.delete(fn); }
+  onLineDone(fn: ((l: Line) => void) | null): void { this.lineDone = fn; }
+
+  /** The one button. */
+  async start(settings: SessionSettings): Promise<void> {
+    if (this.active) return;
+    this.deps.audio.prime?.(); // must happen inside the tap, before the first await
+    this.settings = { ...settings };
+    this.set({ problem: null, notice: null, phase: 'connecting', lines: [], liveSrc: '', lang: '', canReplay: false });
+    if (!(await this.deps.getToken())) { this.set({ phase: 'off', problem: 'need_code' }); return; }
+    if (!(await this.deps.audio.requestPermission())) { this.set({ phase: 'off', problem: 'mic_denied' }); return; }
+    this.active = true; this.paused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset();
+    try {
+      await this.deps.audio.start({
+        onFrame: (f) => this.onFrame(f),
+        onRoute: (route) => this.set({ route }),
+        onInterruption: (began) => { if (began) { this.deps.audio.flush(); this.gate.reset(); } },
+        onError: () => this.set({ problem: 'audio' }),
+      }, this.deps.texts ?? { title: 'Khmer Live', text: '' });
+    } catch {
+      this.active = false;
+      this.set({ phase: 'off', problem: 'audio' });
+      return;
+    }
+    void this.connect();
+  }
+
+  async stop(): Promise<void> {
+    if (!this.active && this.snap.phase === 'off') return;
+    this.active = false;
+    clearTimeout(this.retryTimer); clearInterval(this.pingTimer);
+    this.sendJson({ t: 'stop' });
+    const link = this.link; this.link = null;
+    try { link?.close(); } catch { /* already closed */ }
+    this.deps.audio.flush();
+    await this.deps.audio.stop().catch(() => undefined);
+    this.emitLevel(0);
+    this.set({ phase: 'off', liveSrc: '' });
+  }
+
+  pause(): void {
+    if (!this.active || this.paused) return;
+    this.paused = true;
+    this.sendJson({ t: 'pause' });
+    this.set({ phase: 'paused' });
+  }
+
+  resume(): void {
+    if (!this.active || !this.paused) return;
+    this.paused = false;
+    this.gate.reset();
+    this.sendJson({ t: 'resume' });
+    this.set({ phase: this.link?.isOpen ? 'listening' : 'reconnecting' });
+  }
+
+  /** Voice, speed, mode… can change while listening. */
+  updateSettings(s: SessionSettings): void {
+    const changed = (Object.keys(s) as (keyof SessionSettings)[]).filter((k) => s[k] !== this.settings[k]);
+    this.settings = { ...s };
+    if (!changed.length || !this.active) return;
+    if (changed.includes('audioOut') || changed.includes('speak')) this.deps.audio.flush();
+    this.sendJson({ t: 'config', ...Object.fromEntries(changed.map((k) => [k, s[k]])) } as ClientMsg);
+  }
+
+  setVolume(v: number): void { this.deps.audio.setVolume(v); }
+  setInput(id: string): Promise<void> { return this.deps.audio.setInput(id); }
+  /** Web: the user tells the app whether headphones are worn. */
+  setOutputHint(kind: 'bluetooth' | 'speaker'): void {
+    this.deps.audio.setOutputHint?.(kind);
+    if (!this.active) this.set({ route: { output: kind, outputName: '', inputs: this.snap.route?.inputs ?? [], inputId: this.snap.route?.inputId ?? '' } });
+  }
+
+  /** Say the most recent sentence again. */
+  replay(): void {
+    const a = this.lastAudio;
+    if (!a.pcm.length && !a.mp3.length) return;
+    this.deps.audio.flush();
+    for (const p of a.pcm) this.deps.audio.playPcm(p, a.rate);
+    for (const m of a.mp3) void this.deps.audio.playEncoded(m.slice(0));
+  }
+
+  clearProblem(): void { this.set({ problem: null }); }
+
+  // ------------------------------------------------------------ microphone
+
+  private onFrame(frame: Int16Array): void {
+    if (!this.active) return;
+    // Half-duplex guard: when the Khmer voice comes out of the phone's own loudspeaker the
+    // microphone would hear it. While it plays (and a moment after) nothing is sent.
+    const out = this.snap.route?.output;
+    // (When the output is unknown — a browser cannot tell — this is applied only to conversations:
+    // there Khmer is a language to translate, so our own voice must never be heard as speech.)
+    if ((out === 'speaker' || (out === 'unknown' && this.settings.mode === 'conversation')) && this.settings.speak) {
+      if (this.deps.audio.queuedMs() > 0) this.guardUntil = this.now() + 350;
+      if (this.now() < this.guardUntil) { this.emitLevel(0); this.gate.reset(); return; }
+    }
+    const { send, closed, level } = this.gate.push(frame);
+    this.emitLevel(level);
+    if (this.paused) return;
+    for (const f of send) this.sendAudio(f);
+    if (closed) this.sendJson({ t: 'silence' });
+  }
+
+  private sendAudio(f: Int16Array): void {
+    if (this.link?.isOpen && this.sessionId) {
+      this.link.sendAudio(f);
+    } else {
+      // connection down: keep the most recent speech and deliver it after reconnecting
+      this.backlog.push(f);
+      if (this.backlog.length > BUFFER_FRAMES) this.backlog.shift();
+    }
+  }
+
+  // ------------------------------------------------------------ connection
+
+  private async connect(): Promise<void> {
+    if (!this.active) return;
+    const token = await this.deps.getToken();
+    if (!this.active) return;
+    if (!token) { await this.fatal('need_code'); return; }
+    const link: Link = this.deps.link({
+      onOpen: () => {
+        if (this.link !== link) return;
+        this.sendJson({ t: 'start', v: PROTOCOL_VERSION, token, ...(this.sessionId ? { resume: this.sessionId } : {}), ...this.settings });
+      },
+      onMessage: (m) => { if (this.link === link) this.onServer(m); },
+      onAudio: (h, payload) => { if (this.link === link) this.onAudio(h, payload); },
+      onClose: () => {
+        if (this.link !== link) return;
+        this.link = null;
+        clearInterval(this.pingTimer);
+        if (!this.active) return;
+        // Lost the server (weak internet, Wi-Fi change…): keep listening locally and try again.
+        this.set({ phase: this.paused ? 'paused' : 'reconnecting', online: false, pingMs: null });
+        const delay = Math.min(8000, 500 * 2 ** Math.min(this.retry++, 4));
+        // Before the very first successful connection, a few failures mean the address is wrong.
+        if (!this.sessionId && this.retry > 4) { void this.fatal('no_server'); return; }
+        this.retryTimer = setTimeout(() => void this.connect(), delay);
+      },
+    });
+    this.link = link;
+  }
+
+  private onServer(m: ServerMsg): void {
+    switch (m.t) {
+      case 'ready': {
+        this.sessionId = m.sessionId;
+        this.retry = 0;
+        this.lastPong = this.now();
+        this.set({ simulated: m.simulated, online: true, phase: this.paused ? 'paused' : 'listening' });
+        if (this.paused) this.sendJson({ t: 'pause' });
+        for (const f of this.backlog.splice(0)) this.sendAudio(f);
+        clearInterval(this.pingTimer);
+        this.pingTimer = setInterval(() => this.heartbeat(), PING_MS);
+        break;
+      }
+      case 'state':
+        if (!this.paused && (m.state === 'listening' || m.state === 'translating')) this.set({ phase: m.state });
+        break;
+      case 'lang': this.set({ lang: m.code }); break;
+      case 'src': this.set({ liveSrc: m.text }); break;
+      case 'tr': this.onLine(m); break;
+      case 'skip': {
+        this.patchLine(m.id, { skipped: m.reason });
+        this.notify(m.reason === 'catch_up' ? 'catch_up' : 'tts_failed');
+        break;
+      }
+      case 'usage': this.set({ sessionUsd: m.sessionUsd }); break;
+      case 'pong': this.lastPong = this.now(); this.set({ pingMs: Math.max(0, this.now() - m.ts), online: true }); break;
+      case 'error': this.onError(m.code, m.fatal); break;
+    }
+  }
+
+  private onLine(m: Extract<ServerMsg, { t: 'tr' }>): void {
+    const lines = this.snap.lines.slice();
+    const i = lines.findIndex((l) => l.id === m.id);
+    const line: Line = {
+      id: m.id, src: m.src, text: m.text, srcLang: m.srcLang, tgtLang: m.tgtLang, done: m.done,
+      failed: m.done && !m.text ? true : undefined, at: i >= 0 ? lines[i]!.at : this.now(), lat: m.lat, skipped: i >= 0 ? lines[i]!.skipped : undefined,
+    };
+    if (i >= 0) lines[i] = line; else lines.push(line);
+    if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+    this.set({ lines, liveSrc: m.done ? '' : this.snap.liveSrc });
+    if (m.done && m.text) this.lineDone?.(line);
+  }
+
+  private patchLine(id: number, patch: Partial<Line>): void {
+    this.set({ lines: this.snap.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
+  }
+
+  private onAudio(header: AudioHeader, payload: Uint8Array): void {
+    if (!this.settings.speak || !this.active) return;
+    if (header.seq === 0 && header.id !== this.lastAudio.id) this.lastAudio = { id: header.id, pcm: [], rate: header.sampleRate, mp3: [] };
+    if (header.lat) this.patchLine(header.id, { lat: { ...this.snap.lines.find((l) => l.id === header.id)?.lat, ...header.lat } });
+    if (!payload.length) return;
+    if (header.format === 'pcm') {
+      const bytes = payload.byteLength - (payload.byteLength % 2);
+      const pcm = new Int16Array(payload.buffer.slice(payload.byteOffset, payload.byteOffset + bytes));
+      if (header.id === this.lastAudio.id) this.lastAudio.pcm.push(pcm);
+      this.deps.audio.playPcm(pcm, header.sampleRate);
+    } else {
+      const buf = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength) as ArrayBuffer;
+      if (header.id === this.lastAudio.id) this.lastAudio.mp3.push(buf.slice(0));
+      void this.deps.audio.playEncoded(buf).catch(() => this.notify('tts_failed'));
+    }
+    if (!this.snap.canReplay) this.set({ canReplay: true });
+  }
+
+  private onError(code: ErrorCode, fatal: boolean): void {
+    if (!fatal) {
+      if (code === 'translate_failed') this.notify('translate_failed');
+      else if (code === 'tts_failed') this.notify('tts_failed');
+      else if (code === 'provider_unavailable') this.notify('reconnecting_stt');
+      return;
+    }
+    const problem: Problem =
+      code === 'unauthorized' ? 'need_code'
+      : code === 'limit_reached' ? 'limit'
+      : code === 'bad_request' ? 'update'
+      : 'provider';
+    if (code === 'unauthorized') void this.deps.clearToken();
+    void this.fatal(problem);
+  }
+
+  private async fatal(problem: Problem): Promise<void> {
+    await this.stop();
+    this.set({ problem });
+  }
+
+  private heartbeat(): void {
+    if (!this.link?.isOpen) return;
+    if (this.now() - this.lastPong > PING_MS * 2.5) { const l = this.link; try { l.close(); } catch { /* ignore */ } return; }
+    this.sendJson({ t: 'ping', ts: this.now() });
+    if (this.settings.speak) this.sendJson({ t: 'playback', queuedMs: Math.round(this.deps.audio.queuedMs()) });
+  }
+
+  private sendJson(m: ClientMsg): void {
+    if (this.link?.isOpen) this.link.sendJson(m);
+  }
+
+  // ------------------------------------------------------------ plumbing
+
+  private notify(n: Snapshot['notice']): void {
+    this.set({ notice: n });
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => this.set({ notice: null }), 4000);
+  }
+
+  private emitLevel(l: number): void { for (const fn of this.levelListeners) fn(l); }
+
+  private set(patch: Partial<Snapshot>): void {
+    this.snap = { ...this.snap, ...patch };
+    for (const fn of this.listeners) fn(this.snap);
+  }
+}

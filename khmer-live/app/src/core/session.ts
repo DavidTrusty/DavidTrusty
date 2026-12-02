@@ -1,0 +1,556 @@
+import { SOURCE_LANGS, langInfo, normLang } from './languages';
+import {
+  DEFAULT_SETTINGS, PROTOCOL_VERSION, TTS_PCM_SAMPLE_RATE,
+  type AudioHeader, type ClientMsg, type EngineState, type Latency, type ServerMsg, type SessionSettings,
+} from './protocol';
+import type { Providers, SttStream } from './providers/types';
+
+/** What one session consumed. Only counters — never audio or text. */
+export interface Counters { sttSeconds: number; ttsChars: number; llmIn: number; llmOut: number; }
+export const zeroCounters = (): Counters => ({ sttSeconds: 0, ttsChars: 0, llmIn: 0, llmOut: 0 });
+
+/** Usage accounting + spending limits. Node: a JSON ledger on disk. PWA: reported to the PHP backend. */
+export interface Meter {
+  add(delta: Partial<Counters>): void;
+  /** null = fine; otherwise the reason no more audio may be processed. */
+  limitReached(): string | null;
+  sessionUsd(c: Counters): number;
+  dayUsd(): number;
+  dayLimitUsd(): number;
+  flush(): void;
+}
+
+export interface SessionConfig {
+  /** Convert digits to Khmer number words in the text sent to the voice. */
+  spellNumbers: boolean;
+  maxSessionHours: number;
+}
+import { khmerSpeakable } from './khmerNumbers';
+import { cleanTranslation } from './prompt';
+import { Segmenter, tokenize, type Unit } from './segmenter';
+
+export interface Transport {
+  sendJson(msg: ServerMsg): void;
+  sendAudio(header: AudioHeader, payload: Uint8Array): void;
+  close(): void;
+}
+
+interface Pending { text: string; lang: string; endOfPhrase: boolean; cutAt: number; }
+
+interface TtsJob {
+  id: number;
+  lang: string;
+  text: string;
+  /** speed multiplier applied on top of the user's rate when the voice is behind */
+  boost: number;
+  started: boolean;
+  chunks: Uint8Array[];
+  done: boolean;
+  failed: boolean;
+  skipped: boolean;
+  seq: number;
+  estMs: number;
+  lat: Latency;
+  cutAt: number;
+  translatedAt: number;
+  abort: AbortController;
+}
+
+/** What survives a dropped connection so the interpreter keeps its train of thought after reconnecting. */
+export interface Memory { context: { src: string; tgt: string }[]; nextId: number; usage: Counters; startedAt: number; lastLang: string; partner: string; }
+
+const CONTEXT_PAIRS = 6;
+const TICK_MS = 250;
+/** Start speeding the voice up once this much audio is waiting… */
+const LAG_SOFT_MS = 2500;
+/** …and (TV mode with catch-up on) drop the *audio* of the oldest sentences beyond this. Subtitles are never dropped. */
+const LAG_HARD_MS = 14_000;
+const MAX_BOOST = 0.3;
+const TTS_PARALLEL = 2;
+/** Rough speaking time of translated text before the real audio exists (ms per character at rate 1). */
+const EST_MS_PER_CHAR = 65;
+
+export class Session {
+  readonly id: string;
+  settings: SessionSettings = { ...DEFAULT_SETTINGS };
+  private seg = new Segmenter();
+  private stt: SttStream | null = null;
+  private sttLangs = '';
+  private sttRetry = 0;
+  private sttBuffer: Uint8Array[] = [];
+  private sttTimer: ReturnType<typeof setTimeout> | undefined;
+  private queue: Pending[] = [];
+  private translating = false;
+  private jobs: TtsJob[] = [];
+  private ttsRunning = 0;
+  private mem: Memory;
+  private state: EngineState = 'idle';
+  private paused = false;
+  private closed = false;
+  private tick: ReturnType<typeof setInterval>;
+  private usageTimer: ReturnType<typeof setInterval>;
+  private clientQueuedMs = 0;
+  private clientReportAt = 0;
+  private sentSinceReportMs = 0;
+  private lastSrc = '';
+  private lastSpeechAt = 0;
+  private abortAll = new AbortController();
+
+  constructor(
+    private cfg: SessionConfig,
+    private providers: Providers,
+    private ledger: Meter,
+    private tx: Transport,
+    private glossary: string,
+    resume?: { id: string; mem: Memory },
+    private now: () => number = Date.now,
+  ) {
+    this.id = resume?.id ?? newId();
+    this.mem = resume?.mem ?? { context: [], nextId: 1, usage: zeroCounters(), startedAt: this.now(), lastLang: '', partner: '' };
+    this.tick = setInterval(() => this.onTick(), TICK_MS);
+    this.usageTimer = setInterval(() => this.sendUsage(), 15_000);
+  }
+
+  get memory(): Memory { return this.mem; }
+
+  start(s: SessionSettings, resumed: boolean): void {
+    this.applySettings(s);
+    this.tx.sendJson({
+      t: 'ready', v: PROTOCOL_VERSION, sessionId: this.id, simulated: this.providers.simulated, resumed,
+      providers: { stt: this.providers.stt.name, translate: this.providers.translate.name, tts: this.providers.tts.name },
+    });
+    if (this.mem.lastLang) this.tx.sendJson({ t: 'lang', code: this.mem.lastLang });
+    if (!this.checkLimits()) return;
+    this.openStt();
+    this.setState('listening');
+    this.sendUsage();
+  }
+
+  onMessage(msg: ClientMsg): void {
+    switch (msg.t) {
+      case 'config': {
+        const { t: _t, ...rest } = msg;
+        this.applySettings({ ...this.settings, ...rest });
+        break;
+      }
+      case 'silence':
+        // The phone stopped sending because nobody is speaking. Feed a little silence so the
+        // recogniser finalises the last phrase instead of waiting for audio that will not come.
+        if (!this.paused) this.feed(new Uint8Array(32 * 900));
+        break;
+      case 'playback':
+        this.clientQueuedMs = Math.max(0, Number(msg.queuedMs) || 0);
+        this.clientReportAt = this.now();
+        this.sentSinceReportMs = 0;
+        break;
+      case 'pause':
+        this.paused = true;
+        this.flushPhrase();
+        this.setState('paused');
+        break;
+      case 'resume':
+        this.paused = false;
+        this.setState('listening');
+        break;
+      case 'ping':
+        this.tx.sendJson({ t: 'pong', ts: msg.ts });
+        break;
+      case 'stop':
+        this.close();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Microphone audio from the phone: PCM16LE mono 16 kHz. */
+  onAudio(pcm: Uint8Array): void {
+    if (this.closed || this.paused) return;
+    if (pcm.length % 2) pcm = pcm.subarray(0, pcm.length - 1);
+    if (pcm.length) this.feed(pcm);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    clearInterval(this.tick);
+    clearInterval(this.usageTimer);
+    clearTimeout(this.sttTimer);
+    this.abortAll.abort();
+    this.stt?.close();
+    this.stt = null;
+    this.ledger.flush();
+    this.tx.close();
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  private applySettings(s: SessionSettings): void {
+    const clean: SessionSettings = {
+      mode: s.mode === 'meeting' || s.mode === 'conversation' ? s.mode : 'tv',
+      register: s.register === 'formal' ? 'formal' : 'everyday',
+      voice: s.voice === 'male' ? 'male' : 'female',
+      rate: Math.min(1.5, Math.max(0.7, Number(s.rate) || 1)),
+      partnerLang: s.partnerLang === 'auto' || langInfo(s.partnerLang ?? '') ? normLangOrAuto(s.partnerLang) : 'en',
+      speak: s.speak !== false,
+      catchUp: s.catchUp !== false,
+      audioOut: s.audioOut === 'mp3' ? 'mp3' : 'pcm',
+    };
+    const before = this.listenLanguages().join();
+    this.settings = clean;
+    if (this.stt && this.listenLanguages().join() !== before) {
+      // different candidate languages: restart the recogniser
+      this.flushPhrase();
+      this.stt.close();
+      this.stt = null;
+      this.openStt();
+    }
+  }
+
+  private listenLanguages(): string[] {
+    const s = this.settings;
+    if (s.mode === 'conversation') {
+      if (s.partnerLang !== 'auto') return ['km', s.partnerLang];
+      return ['km', ...SOURCE_LANGS.slice(0, 9).map((l) => l.code)];
+    }
+    return SOURCE_LANGS.map((l) => l.code);
+  }
+
+  // ---------------------------------------------------------------- speech recognition
+
+  private openStt(): void {
+    if (this.closed || this.stt) return;
+    const langs = this.listenLanguages();
+    this.sttLangs = langs.join();
+    try {
+      const mine: { s: SttStream | null } = { s: null };
+      const live = () => !this.closed && this.stt === mine.s;
+      mine.s = this.providers.stt.open(langs, {
+        onPartial: (text, lang, stable) => { if (live()) { this.sttRetry = 0; this.onPartial(text, normLang(lang), stable); } },
+        onFinal: (text, lang) => { if (live()) { this.sttRetry = 0; this.onFinal(text, normLang(lang)); } },
+        onError: (err, fatal) => { if (live()) this.onSttError(err, fatal); },
+      });
+      this.stt = mine.s;
+      for (const b of this.sttBuffer.splice(0)) this.stt.write(b);
+    } catch (e) {
+      this.onSttError(e as Error, false);
+    }
+  }
+
+  private onSttError(err: Error, fatal: boolean): void {
+    console.error(`[session ${this.id.slice(0, 8)}] stt error:`, err.message);
+    this.stt?.close();
+    this.stt = null;
+    this.flushPhrase();
+    if (fatal) {
+      this.tx.sendJson({ t: 'error', code: 'stt_failed', message: 'speech recognition is not available (check the server keys)', fatal: true });
+      this.close();
+      return;
+    }
+    // transient: reopen with back-off; audio is buffered meanwhile (a few seconds at most)
+    this.sttRetry++;
+    if (this.sttRetry === 3) this.tx.sendJson({ t: 'error', code: 'provider_unavailable', message: 'speech recognition is reconnecting', fatal: false });
+    const delay = Math.min(8000, 300 * 2 ** Math.min(this.sttRetry, 5));
+    clearTimeout(this.sttTimer);
+    this.sttTimer = setTimeout(() => this.openStt(), delay);
+  }
+
+  private feed(pcm: Uint8Array): void {
+    if (!this.checkLimits()) return;
+    const seconds = pcm.length / 32000;
+    this.mem.usage.sttSeconds += seconds;
+    this.ledger.add({ sttSeconds: seconds });
+    if (this.stt) this.stt.write(pcm);
+    else {
+      this.sttBuffer.push(pcm);
+      let total = this.sttBuffer.reduce((n, b) => n + b.length, 0);
+      while (total > 32000 * 8 && this.sttBuffer.length) total -= this.sttBuffer.shift()!.length; // keep the last 8 s
+    }
+  }
+
+  /** In TV and meeting mode anything recognised as Khmer is our own voice leaking from the speaker (or
+   *  someone talking in the room) — never something to translate. */
+  private isEcho(lang: string): boolean {
+    return lang === 'km' && this.settings.mode !== 'conversation';
+  }
+
+  private noteLang(lang: string): void {
+    if (lang === 'und') return;
+    if (lang !== 'km') this.mem.partner = lang;
+    if (lang !== this.mem.lastLang) {
+      this.mem.lastLang = lang;
+      this.tx.sendJson({ t: 'lang', code: lang });
+    }
+    // verb-final languages need whole sentences; fragments would force the interpreter to guess the verb
+    this.seg.setOptions({ sentenceOnly: !!langInfo(lang)?.verbFinal });
+  }
+
+  private onPartial(text: string, lang: string, stable?: string): void {
+    if (this.paused || this.isEcho(lang)) return;
+    this.lastSpeechAt = this.now();
+    this.noteLang(lang);
+    if (text !== this.lastSrc) { this.lastSrc = text; this.tx.sendJson({ t: 'src', text: tail(text, 160), lang }); }
+    this.enqueue(this.seg.partial(text, this.now(), stable), lang);
+  }
+
+  private onFinal(text: string, lang: string): void {
+    if (this.paused || this.isEcho(lang)) { this.seg.reset(); return; }
+    this.noteLang(lang);
+    this.lastSrc = '';
+    this.enqueue(this.seg.final(text), lang);
+  }
+
+  private onTick(): void {
+    if (this.closed) return;
+    if (this.mem.lastLang && !this.paused) this.enqueue(this.seg.tick(this.now()), this.mem.lastLang);
+    const hours = (this.now() - this.mem.startedAt) / 3_600_000;
+    if (hours > this.cfg.maxSessionHours) {
+      this.tx.sendJson({ t: 'error', code: 'limit_reached', message: `session longer than ${this.cfg.maxSessionHours} hours`, fatal: true });
+      this.close();
+    }
+  }
+
+  /** Emit whatever the segmenter still holds (pause, recogniser restart). Nothing recognised is lost. */
+  private flushPhrase(): void {
+    if (this.lastSrc && this.mem.lastLang) this.enqueue(this.seg.final(this.lastSrc), this.mem.lastLang);
+    else this.seg.reset();
+    this.lastSrc = '';
+  }
+
+  private enqueue(units: Unit[], lang: string): void {
+    for (const u of units) {
+      if (!/[\p{L}\p{N}]/u.test(u.text)) continue;
+      this.queue.push({ text: u.text, lang, endOfPhrase: u.endOfPhrase, cutAt: this.now() });
+    }
+    if (units.length) void this.pump();
+  }
+
+  // ---------------------------------------------------------------- translation
+
+  private async pump(): Promise<void> {
+    if (this.translating) return;
+    this.translating = true;
+    try {
+      while (this.queue.length && !this.closed) {
+        // If we are behind, translate several waiting units in one request: fewer round trips, better sentences.
+        const first = this.queue.shift()!;
+        let text = first.text, endOfPhrase = first.endOfPhrase;
+        let tokens = tokenize(text).length;
+        while (this.queue.length && this.queue[0]!.lang === first.lang && tokens < 60) {
+          const next = this.queue.shift()!;
+          text += (langInfo(first.lang)?.unspaced ? '' : ' ') + next.text;
+          endOfPhrase = next.endOfPhrase;
+          tokens = tokenize(text).length;
+        }
+        await this.translateUnit({ ...first, text, endOfPhrase });
+      }
+    } finally {
+      this.translating = false;
+      this.refreshState();
+    }
+  }
+
+  private targetFor(srcLang: string): string {
+    if (this.settings.mode === 'conversation' && srcLang === 'km') {
+      return this.settings.partnerLang !== 'auto' ? this.settings.partnerLang : this.mem.partner || 'en';
+    }
+    return 'km';
+  }
+
+  private async translateUnit(p: Pending): Promise<void> {
+    const id = this.mem.nextId++;
+    const tgtLang = this.targetFor(p.lang);
+    const base = { t: 'tr' as const, id, srcLang: p.lang, tgtLang, src: p.text };
+    this.setState('translating');
+    const lat: Latency = { sttMs: this.lastSpeechAt ? Math.max(0, p.cutAt - this.lastSpeechAt) : undefined };
+    let acc = '', lastSent = 0, result = null;
+    for (let attempt = 0; attempt < 2 && !result && !this.closed; attempt++) {
+      acc = '';
+      try {
+        result = await this.providers.translate.translate(
+          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: [...this.mem.context], endOfPhrase: p.endOfPhrase, glossary: this.glossary },
+          (d) => {
+            if (lat.translateFirstMs === undefined) lat.translateFirstMs = this.now() - p.cutAt;
+            acc += d;
+            if (this.now() - lastSent > 120) { lastSent = this.now(); this.tx.sendJson({ ...base, text: cleanTranslation(acc), done: false }); }
+          },
+          this.abortAll.signal,
+        );
+      } catch (e) {
+        if (this.closed) return;
+        console.error(`[session ${this.id.slice(0, 8)}] translate error (attempt ${attempt + 1}):`, (e as Error).message);
+      }
+    }
+    if (this.closed) return;
+    if (!result) {
+      // Never lose content silently: the listener sees the original words and is told the translation failed.
+      this.tx.sendJson({ ...base, text: '', done: true });
+      this.tx.sendJson({ t: 'error', code: 'translate_failed', message: 'translation failed for one sentence', fatal: false });
+      return;
+    }
+    this.mem.usage.llmIn += result.inTokens; this.mem.usage.llmOut += result.outTokens;
+    this.ledger.add({ llmIn: result.inTokens, llmOut: result.outTokens });
+    const text = cleanTranslation(result.text);
+    lat.translateMs = this.now() - p.cutAt;
+    this.tx.sendJson({ ...base, text, done: true, lat });
+    if (!text) return; // filler / noise: nothing to say
+    this.mem.context.push({ src: p.text, tgt: text });
+    if (this.mem.context.length > CONTEXT_PAIRS) this.mem.context.shift();
+    if (this.settings.speak) this.speak(id, text, tgtLang, lat, p.cutAt);
+  }
+
+  // ---------------------------------------------------------------- voice
+
+  /** Estimated ms of translated audio the listener still has to hear. */
+  private lagMs(): number {
+    const sinceReport = this.clientReportAt ? this.now() - this.clientReportAt : 0;
+    const client = Math.max(0, this.clientQueuedMs + this.sentSinceReportMs - sinceReport);
+    const pending = this.jobs.reduce((n, j) => n + (j.skipped ? 0 : j.estMs), 0);
+    return client + pending;
+  }
+
+  private speak(id: number, text: string, lang: string, lat: Latency, cutAt: number): void {
+    const job: TtsJob = {
+      id, lang, text, boost: 1, started: false, chunks: [], done: false, failed: false, skipped: false, seq: 0,
+      estMs: (text.length * EST_MS_PER_CHAR) / this.settings.rate, lat, cutAt, translatedAt: this.now(), abort: new AbortController(),
+    };
+    const lag = this.lagMs();
+    if (this.settings.catchUp && this.settings.mode === 'tv' && lag > LAG_HARD_MS) {
+      // Far behind live television: the words stay on screen, the voice jumps ahead. The app shows this.
+      this.tx.sendJson({ t: 'skip', id, reason: 'catch_up' });
+      return;
+    }
+    job.boost = 1 + Math.min(MAX_BOOST, Math.max(0, (lag - LAG_SOFT_MS) / 15_000));
+    this.jobs.push(job);
+    this.runTts();
+  }
+
+  private runTts(): void {
+    for (const job of this.jobs) {
+      if (this.ttsRunning >= TTS_PARALLEL) break;
+      if (job.started || job.done) continue;
+      job.started = true;
+      this.ttsRunning++;
+      const spoken = job.lang === 'km' && this.cfg.spellNumbers ? khmerSpeakable(job.text) : job.text;
+      const signal = anySignal(job.abort.signal, this.abortAll.signal);
+      this.mem.usage.ttsChars += spoken.length;
+      this.ledger.add({ ttsChars: spoken.length });
+      this.providers.tts
+        .synthesize({ text: spoken, lang: job.lang, gender: this.settings.voice, rate: this.settings.rate * job.boost, format: this.settings.audioOut }, (audio) => {
+          if (job.lat.ttsFirstMs === undefined) { job.lat.ttsFirstMs = this.now() - job.translatedAt; job.lat.totalMs = this.now() - job.cutAt; }
+          job.chunks.push(audio);
+          this.drain();
+        }, signal)
+        .catch((e: Error) => {
+          if (this.closed) return;
+          console.error(`[session ${this.id.slice(0, 8)}] tts error:`, e.message);
+          job.failed = true;
+        })
+        .finally(() => {
+          job.done = true;
+          this.ttsRunning--;
+          this.drain();
+          this.runTts();
+        });
+    }
+  }
+
+  /** Send audio strictly in sentence order: only the oldest unfinished sentence streams; later ones wait their turn. */
+  private drain(): void {
+    while (this.jobs.length && !this.closed) {
+      const job = this.jobs[0]!;
+      if (this.settings.audioOut === 'mp3') {
+        // an MP3 can only be decoded as a whole file: send it in one frame when complete
+        if (!job.done) return;
+        if (job.chunks.length) this.sendAudio(job, concat(job.chunks), true);
+        job.chunks = [];
+      } else {
+        while (job.chunks.length) {
+          const c = job.chunks.shift()!;
+          this.sendAudio(job, c, false);
+        }
+        if (!job.done) return;
+        if (job.seq > 0) this.sendAudio(job, new Uint8Array(0), true);
+      }
+      if (job.failed && job.seq === 0) {
+        this.tx.sendJson({ t: 'skip', id: job.id, reason: 'tts_failed' });
+        this.tx.sendJson({ t: 'error', code: 'tts_failed', message: 'the voice failed for one sentence', fatal: false });
+      }
+      this.jobs.shift();
+    }
+    this.refreshState();
+  }
+
+  private sendAudio(job: TtsJob, payload: Uint8Array, last: boolean): void {
+    const ms = this.settings.audioOut === 'pcm' ? (payload.length / 2 / TTS_PCM_SAMPLE_RATE) * 1000 : job.estMs;
+    this.sentSinceReportMs += ms;
+    job.estMs = Math.max(0, job.estMs - ms);
+    const seq = job.seq++;
+    this.tx.sendAudio(
+      { id: job.id, seq, last, format: this.settings.audioOut, sampleRate: TTS_PCM_SAMPLE_RATE, lang: job.lang, lat: seq === 0 ? job.lat : undefined },
+      payload,
+    );
+  }
+
+  // ---------------------------------------------------------------- state, usage, limits
+
+  private refreshState(): void {
+    if (this.closed || this.paused) return;
+    this.setState(this.translating || this.queue.length ? 'translating' : 'listening');
+  }
+
+  private setState(s: EngineState): void {
+    if (s === this.state) return;
+    this.state = s;
+    this.tx.sendJson({ t: 'state', state: s });
+  }
+
+  private sendUsage(): void {
+    if (this.closed) return;
+    this.tx.sendJson({
+      t: 'usage',
+      sessionUsd: this.providers.simulated ? 0 : round(this.ledger.sessionUsd(this.mem.usage)),
+      dayUsd: round(this.ledger.dayUsd()),
+      dayLimitUsd: this.ledger.dayLimitUsd(),
+      sessionMinutes: Math.round((this.mem.usage.sttSeconds / 60) * 10) / 10,
+    });
+  }
+
+  private checkLimits(): boolean {
+    const reason = this.ledger.limitReached();
+    if (!reason) return true;
+    this.tx.sendJson({ t: 'error', code: 'limit_reached', message: reason, fatal: true });
+    this.close();
+    return false;
+  }
+}
+
+function normLangOrAuto(l: string): string { return l === 'auto' ? 'auto' : normLang(l); }
+function tail(s: string, n: number): string { return s.length > n ? '…' + s.slice(-n) : s; }
+
+const round = (n: number) => Math.round(n * 10000) / 10000;
+
+function newId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => ((Math.random() * 16) | (ch === 'x' ? 0 : 8)).toString(16));
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+/** AbortSignal.any with a fallback for browsers that lack it (Safari < 17.4). */
+function anySignal(...signals: AbortSignal[]): AbortSignal {
+  const any = (AbortSignal as unknown as { any?: (s: AbortSignal[]) => AbortSignal }).any;
+  if (any) return any(signals);
+  const ctl = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) { ctl.abort(); break; }
+    s.addEventListener('abort', () => ctl.abort(), { once: true });
+  }
+  return ctl.signal;
+}

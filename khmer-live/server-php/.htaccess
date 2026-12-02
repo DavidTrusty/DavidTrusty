@@ -1,0 +1,38 @@
+# Khmer Live — settings for THIS folder only. Nothing outside this folder is affected.
+Options -Indexes
+
+# The configuration holds API keys: never serve it (PHP would not show it anyway; this is a second lock).
+<FilesMatch "^(config(\.sample)?\.php|INSTALL\.txt|.*\.md)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType font/ttf .ttf
+</IfModule>
+
+<IfModule mod_headers.c>
+  # The page and the service worker must always be fresh so updates reach the phone;
+  # the hashed JavaScript and fonts can be cached for a long time.
+  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(js|ttf|png|svg)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "^sw\.js$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+</IfModule>
+
+# Always use HTTPS (the microphone only works on HTTPS).
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>

@@ -1,0 +1,135 @@
+/**
+ * Khmer Live wire protocol (phone <-> backend), one WebSocket per listening session.
+ *
+ * This file is the single source of truth. `mobile/src/protocol.ts` must be a byte-for-byte copy
+ * (`npm run sync:protocol` in mobile; a backend test fails if they drift).
+ *
+ * Text frames  : JSON, one of ClientMsg / ServerMsg.
+ * Binary frames: client -> server = raw PCM16LE mono 16 kHz microphone audio (any frame size);
+ *                server -> client = [u32 BE header length][UTF-8 JSON AudioHeader][audio payload].
+ */
+
+export const PROTOCOL_VERSION = 1;
+export const MIC_SAMPLE_RATE = 16000;
+export const TTS_PCM_SAMPLE_RATE = 24000;
+
+export type Mode = 'tv' | 'meeting' | 'conversation';
+export type Register = 'formal' | 'everyday';
+export type VoiceGender = 'female' | 'male';
+export type AudioOut = 'pcm' | 'mp3';
+
+export interface SessionSettings {
+  mode: Mode;
+  register: Register;
+  voice: VoiceGender;
+  /** Speaking speed multiplier chosen by the user, 0.7 – 1.5. */
+  rate: number;
+  /** Conversation mode: language of the other person ('auto' = detect among the major languages). */
+  partnerLang: string;
+  /** false = subtitles only (no speech is generated, nothing is billed for TTS). */
+  speak: boolean;
+  /** TV mode: may the server skip *audio* (never subtitles) of old sentences when far behind live? */
+  catchUp: boolean;
+  audioOut: AudioOut;
+}
+
+export type ClientMsg =
+  | ({ t: 'start'; v: number; token: string; resume?: string } & SessionSettings)
+  | ({ t: 'config' } & Partial<SessionSettings>)
+  | { t: 'silence' } // the phone's voice gate closed: no audio will be sent until someone speaks
+  | { t: 'playback'; queuedMs: number } // how much translated audio is still waiting to be played
+  | { t: 'pause' }
+  | { t: 'resume' }
+  | { t: 'stop' }
+  | { t: 'ping'; ts: number };
+
+export type EngineState = 'idle' | 'listening' | 'translating' | 'paused';
+
+export interface Latency {
+  /** ms from the end of the spoken words (as estimated by the recogniser) to the unit being cut. */
+  sttMs?: number;
+  /** ms from the unit being cut to the first translated characters. */
+  translateFirstMs?: number;
+  /** ms from the unit being cut to the complete translation. */
+  translateMs?: number;
+  /** ms from the translation being complete to the first audio bytes. */
+  ttsFirstMs?: number;
+  /** ms from the unit being cut to first audio bytes leaving the server. */
+  totalMs?: number;
+}
+
+export type ServerMsg =
+  | {
+      t: 'ready';
+      v: number;
+      sessionId: string;
+      /** true when the server runs the built-in demo providers: nothing is really recognised or translated. */
+      simulated: boolean;
+      providers: { stt: string; translate: string; tts: string };
+      resumed: boolean;
+    }
+  | { t: 'state'; state: EngineState }
+  | { t: 'lang'; code: string }
+  | { t: 'src'; text: string; lang: string } // live (unstable) source-language text, for display only
+  | {
+      t: 'tr';
+      id: number;
+      srcLang: string;
+      tgtLang: string;
+      src: string;
+      /** Full translation so far (replaces the previous text of this id). */
+      text: string;
+      done: boolean;
+      lat?: Latency;
+    }
+  | { t: 'skip'; id: number; reason: 'catch_up' | 'tts_failed' } // audio of this sentence will not be played; the text stays
+  | { t: 'usage'; sessionUsd: number; dayUsd: number; dayLimitUsd: number; sessionMinutes: number }
+  | { t: 'error'; code: ErrorCode; message: string; fatal: boolean }
+  | { t: 'pong'; ts: number };
+
+export type ErrorCode =
+  | 'unauthorized'
+  | 'bad_request'
+  | 'limit_reached'
+  | 'stt_failed'
+  | 'translate_failed'
+  | 'tts_failed'
+  | 'provider_unavailable'
+  | 'internal';
+
+export interface AudioHeader {
+  id: number; // the 'tr' id this audio belongs to
+  seq: number; // 0,1,2… within the id
+  last: boolean;
+  format: AudioOut;
+  sampleRate: number;
+  lang: string;
+  lat?: Latency;
+}
+
+export function encodeAudioFrame(header: AudioHeader, payload: Uint8Array): Uint8Array {
+  const h = new TextEncoder().encode(JSON.stringify(header));
+  const out = new Uint8Array(4 + h.length + payload.length);
+  new DataView(out.buffer).setUint32(0, h.length, false);
+  out.set(h, 4);
+  out.set(payload, 4 + h.length);
+  return out;
+}
+
+export function decodeAudioFrame(frame: Uint8Array): { header: AudioHeader; payload: Uint8Array } {
+  const len = new DataView(frame.buffer, frame.byteOffset, frame.byteLength).getUint32(0, false);
+  if (len <= 0 || 4 + len > frame.byteLength) throw new Error('bad audio frame');
+  const header = JSON.parse(new TextDecoder().decode(frame.subarray(4, 4 + len))) as AudioHeader;
+  return { header, payload: frame.subarray(4 + len) };
+}
+
+export const DEFAULT_SETTINGS: SessionSettings = {
+  mode: 'tv',
+  register: 'everyday',
+  voice: 'female',
+  rate: 1.0,
+  partnerLang: 'en',
+  speak: true,
+  catchUp: true,
+  audioOut: 'pcm',
+};

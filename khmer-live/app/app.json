@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Khmer Live",
+    "slug": "khmer-live",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#081425",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.khmerlive",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Khmer Live listens to the speech around you so it can translate it into Khmer.",
+        "UIBackgroundModes": ["audio"]
+      }
+    },
+    "android": {
+      "package": "com.example.khmerlive",
+      "adaptiveIcon": { "backgroundColor": "#081425", "foregroundImage": "./assets/android-icon-foreground.png" },
+      "permissions": ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MICROPHONE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "POST_NOTIFICATIONS", "WAKE_LOCK"]
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "experiments": { "baseUrl": "." },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      ["react-native-audio-api", {
+        "iosBackgroundMode": true,
+        "iosMicrophonePermission": "Khmer Live listens to the speech around you so it can translate it into Khmer.",
+        "androidPermissions": ["android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.POST_NOTIFICATIONS"],
+        "androidForegroundService": true,
+        "androidFSTypes": ["microphone", "mediaPlayback"]
+      }]
+    ]
+  }
+}

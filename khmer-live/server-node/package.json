@@ -1,0 +1,34 @@
+{
+  "name": "khmer-live-relay",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Khmer Live \u2014 optional Node relay (WebSocket) for a future native app or non-PHP hosting. The PWA does not need it.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/websocket": "^11.3.8",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.8",
+    "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "vitest": "^5.1.2"
+  }
+}

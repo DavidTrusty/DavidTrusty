@@ -1,5 +1,9 @@
 # Changelog
 
+## Repository — 2026-12-02
+
+Added `khmer-live/`, a separate project (speech-to-Khmer translation PWA). KH GoPay is unchanged. See `khmer-live/CHANGELOG.md`.
+
 ## 0.3.3 — 2026-12-02 (receipt redesign "B", share as JPG or PDF)
 
 **New iPhone build required.** Runtime version raised to `preview-2` (new native module). Expo Go is unaffected (the module is included in Expo Go). If you have not built the iPhone preview yet, simply build from this version.

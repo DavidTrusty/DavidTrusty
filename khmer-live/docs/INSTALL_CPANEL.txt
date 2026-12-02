@@ -1,0 +1,112 @@
+KHMER LIVE — INSTALLATION ON cPANEL (GoDaddy Linux hosting, PHP 8.x, HTTPS)
+===========================================================================
+
+Everything stays inside ONE new folder called "khmerlive". Nothing else on your
+hosting is read, changed or deleted. No database is used.
+
+Time needed: about 10 minutes.
+
+
+1. UPLOAD
+---------
+ a. Log in to cPanel and open "File Manager".
+ b. Open the folder  public_html  (the folder of your website).
+ c. Click "Upload" and choose  khmer-live-cpanel.zip .
+ d. Back in File Manager, right-click the zip and choose "Extract".
+    A new folder  public_html/khmerlive  appears. You may delete the zip now.
+
+    IMPORTANT: turn on "Show Hidden Files (dotfiles)" in File Manager > Settings
+    and check that  khmerlive/.htaccess  and  khmerlive/data/.htaccess  exist.
+    They protect your configuration. If they are missing, extract again.
+
+    (You can rename the folder, or point a subdomain such as
+    live.your-site.com at it. The app works from any folder name.)
+
+
+2. FIRST LOOK (no keys yet)
+---------------------------
+ Open  https://YOUR-SITE/khmerlive/api/health.php
+ You should see  "ok": true  and  "simulated": true .
+   "curl": false          -> ask GoDaddy to enable the PHP cURL extension
+   "data_writable": false -> in File Manager set the folder  khmerlive/data
+                             to permission 755 (or 775)
+   A page of PHP code     -> PHP is not enabled for this folder; choose
+                             PHP 8.3 in cPanel > "Select PHP Version"
+
+
+3. CONFIGURE
+------------
+ a. In  khmerlive , copy  config.sample.php  to  config.php
+    (right-click > Copy, new name  /public_html/khmerlive/config.php ).
+ b. Right-click  config.php  > Edit, and fill in:
+
+    'access_codes' => [ '743-218-906' => 'Papa' ],
+        Invent your own code of at least 9 characters. One line per person.
+        Whoever has a code can use the app (and your API quota).
+
+    'stt' => 'azure',   'tts' => 'azure',
+    'azure' => [ 'key' => 'YOUR-AZURE-SPEECH-KEY', 'region' => 'southeastasia', ... ],
+        Get the key at portal.azure.com: Create a resource > "Speech".
+        The free "F0" price tier is enough to try everything.
+        Use the region you chose when creating it.
+
+    'llm' => [
+        ['name' => '...', 'base_url' => 'https://.../v1', 'api_key' => '...', 'model' => '...'],
+    ],
+        Any OpenAI-compatible chat service. Add several lines: if the first
+        is busy or over its free limit, the next one is used automatically.
+
+    Details, free options and costs: see API_SETUP.md in the project.
+ c. Save.
+
+
+4. CHECK
+--------
+ Open  https://YOUR-SITE/khmerlive/api/check.php , type your access code and
+ press "Run the check". Every line should be green. It makes one tiny real
+ call to each service and shows the Khmer translation of a test sentence.
+
+
+5. PUT IT ON THE PHONE
+----------------------
+ iPhone / iPad (must be Safari):
+   1. Open  https://YOUR-SITE/khmerlive/  in Safari.
+   2. Tap the Share button, then "Add to Home Screen", then "Add".
+   3. Open "Khmer Live" from the home screen.
+ Android / Samsung (Chrome):
+   1. Open  https://YOUR-SITE/khmerlive/  in Chrome.
+   2. Tap the menu (three dots) > "Add to Home screen" / "Install app".
+   3. Open "Khmer Live" from the home screen.
+
+ First start, once per phone:
+   ការកំណត់ (Settings) > scroll to the bottom > type the access code > ភ្ជាប់.
+   Then allow the microphone when the phone asks.
+
+ After that:  open the app > press the big button > listen in Khmer.
+
+
+UPDATING
+--------
+ Upload the new zip into public_html and extract it again, choosing to
+ overwrite. Your  config.php  and the  data  folder are never part of the
+ zip, so they are kept. Phones pick up the new version the next time the
+ app is opened with an internet connection (open it twice).
+
+
+REMOVING
+--------
+ Delete the folder  public_html/khmerlive . Nothing else was installed.
+
+
+IF SOMETHING DOES NOT WORK
+--------------------------
+ "SIMULATED" banner in the app  -> a key is missing in config.php; run check.php
+ App asks for the code again     -> the code was removed/changed in config.php
+ "limit reached" message         -> the daily/monthly limit in config.php was
+                                    hit; it resets the next day/month (UTC)
+ No sound on iPhone              -> turn the ring/silent switch to ring, raise
+                                    the volume, and check the headphones
+ Translation stops when the      -> a web app cannot use the microphone with
+ screen is locked                   the screen off; the app keeps the screen
+                                    on while translating, so do not lock it
+ Server error log                -> cPanel > Metrics > Errors

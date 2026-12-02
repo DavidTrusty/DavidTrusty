@@ -1,0 +1,24 @@
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#081425" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Khmer Live — បកប្រែសំឡេងផ្ទាល់ជាភាសាខ្មែរ" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./icons/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <!-- iPhone / iPad "Add to Home Screen" -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Khmer Live" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+__SPLASH__
+    <style>
+      html, body { background: #081425; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      body { -webkit-user-select: none; user-select: none; }
+      /* shown until the app has loaded, so the first thing on screen is never a white page */
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #081425; color: #F2F7FF; font: 700 22px system-ui, sans-serif; }
+      #boot img { width: 128px; height: 128px; border-radius: 28px; }
+      #root:not(:empty) + #boot { display: none; }
+    </style>

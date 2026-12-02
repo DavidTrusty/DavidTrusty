@@ -1,0 +1,14 @@
+# Internal include files are not endpoints.
+<FilesMatch "^_">
+  Require all denied
+</FilesMatch>
+# Some hosts drop the Authorization header before PHP sees it.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+# Streamed translations must not be compressed or buffered.
+<IfModule mod_env.c>
+  SetEnv no-gzip 1
+</IfModule>

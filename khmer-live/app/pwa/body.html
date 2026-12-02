@@ -1,0 +1,6 @@
+    <div id="boot"><img src="./icons/icon-192.png" alt="" /><div>Khmer Live</div></div>
+    <script>
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {}); });
+      }
+    </script>

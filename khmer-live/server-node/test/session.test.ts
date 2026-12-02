@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { harness, until, wait } from './helpers.ts';
+
+describe('Session pipeline', () => {
+  it('translates finals in order, once each, and sends audio in sentence order', async () => {
+    const h = harness();
+    expect(h.json[0]).toMatchObject({ t: 'ready', simulated: false });
+    h.stt.cb!.onFinal('Bonjour à tous. Voici les titres.', 'fr');
+    h.stt.cb!.onFinal('Le président a parlé.', 'fr');
+    await until(() => h.done().length >= 2 && h.audio.filter((a) => a.header.last).length >= 2);
+    // waiting units are merged into as few requests as possible, never duplicated
+    const src = h.done().map((d) => d.src).join(' ');
+    expect(src).toBe('Bonjour à tous. Voici les titres. Le président a parlé.');
+    const ids = h.audio.map((a) => a.header.id);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b)); // strictly ordered although later TTS finished first
+    expect(h.json.find((m) => m.t === 'lang')).toMatchObject({ code: 'fr' });
+    expect(h.done()[0]!.tgtLang).toBe('km');
+    h.session.close();
+  });
+
+  it('starts translating from stable partials before the phrase is final', async () => {
+    const h = harness();
+    const words = 'The prime minister said today that the new budget will be presented next week. After that'.split(' ');
+    for (let i = 1; i <= words.length; i++) { h.stt.cb!.onPartial(words.slice(0, i).join(' '), 'en'); await wait(2); }
+    await until(() => h.done().length >= 1);
+    expect(h.done()[0]!.src).toMatch(/next week\.$/);
+    h.stt.cb!.onFinal(words.join(' ') + ' he left.', 'en');
+    await until(() => h.done().length >= 2);
+    expect(h.done().map((d) => d.src).join(' ')).toBe(words.join(' ') + ' he left.');
+    h.session.close();
+  });
+
+  it('gives the translator the previous sentences as context', async () => {
+    const h = harness();
+    h.stt.cb!.onFinal('First sentence here.', 'en');
+    await until(() => h.done().length === 1);
+    h.stt.cb!.onFinal('Second sentence here.', 'en');
+    await until(() => h.done().length === 2);
+    expect(h.translateCalls[1]!.context).toEqual([{ src: 'First sentence here.', tgt: 'ខ្មែរ<First sentence here.>' }]);
+    h.session.close();
+  });
+
+  it('ignores Khmer in TV mode (its own voice from the speaker) but translates it in conversation mode', async () => {
+    const tv = harness();
+    tv.stt.cb!.onPartial('សួស្តី', 'km');
+    tv.stt.cb!.onFinal('សួស្តី អ្នកទាំងអស់គ្នា។', 'km');
+    await wait(60);
+    expect(tv.translateCalls.length).toBe(0);
+    tv.session.close();
+
+    const conv = harness({ settings: { mode: 'conversation', partnerLang: 'fr' } });
+    expect(conv.stt.opens[0]).toEqual(['km', 'fr']);
+    conv.stt.cb!.onFinal('សួស្តី។', 'km');
+    conv.stt.cb!.onFinal('Bonjour.', 'fr');
+    await until(() => conv.done().length === 2);
+    expect(conv.done().map((d) => [d.srcLang, d.tgtLang])).toEqual([['km', 'fr'], ['fr', 'km']]);
+    await until(() => conv.ttsCalls.length === 2);
+    expect(conv.ttsCalls.map((c) => c.lang)).toEqual(['fr', 'km']);
+    conv.session.close();
+  });
+
+  it('spells numbers for the Khmer voice but keeps digits in subtitles', async () => {
+    const h = harness();
+    h.stt.cb!.onFinal('In 2026.', 'en');
+    await until(() => h.ttsCalls.length === 1);
+    expect(h.done()[0]!.text).toContain('2026');
+    expect(h.ttsCalls[0]!.text).toContain('ពីរពាន់ម្ភៃប្រាំមួយ');
+    h.session.close();
+  });
+
+  it('speeds the voice up when behind, and in TV mode skips audio (never text) when far behind', async () => {
+    const h = harness();
+    h.session.onMessage({ t: 'playback', queuedMs: 8000 });
+    h.stt.cb!.onFinal('Sentence one is here.', 'en');
+    await until(() => h.ttsCalls.length === 1);
+    expect(h.ttsCalls[0]!.rate).toBeGreaterThan(1.2);
+    h.session.onMessage({ t: 'playback', queuedMs: 60_000 });
+    h.stt.cb!.onFinal('Sentence two is here.', 'en');
+    await until(() => h.done().length === 2);
+    await wait(50);
+    expect(h.ttsCalls.length).toBe(1);
+    expect(h.json.some((m) => m.t === 'skip' && m.reason === 'catch_up')).toBe(true);
+    expect(h.done()[1]!.text).toContain('Sentence two');
+    h.session.close();
+  });
+
+  it('never skips audio in meeting mode', async () => {
+    const h = harness({ settings: { mode: 'meeting' } });
+    h.session.onMessage({ t: 'playback', queuedMs: 60_000 });
+    h.stt.cb!.onFinal('An important point.', 'en');
+    await until(() => h.ttsCalls.length === 1);
+    expect(h.translateCalls[0]!.mode).toBe('meeting');
+    expect(h.json.some((m) => m.t === 'skip')).toBe(false);
+    h.session.close();
+  });
+
+  it('subtitles-only mode generates no speech', async () => {
+    const h = harness({ settings: { speak: false } });
+    h.stt.cb!.onFinal('Hello there everyone.', 'en');
+    await until(() => h.done().length === 1);
+    await wait(40);
+    expect(h.ttsCalls.length).toBe(0);
+    h.session.close();
+  });
+
+  it('reports a failed translation instead of dropping the sentence silently', async () => {
+    const h = harness({ failTranslate: (r) => r.text.includes('bad') });
+    h.stt.cb!.onFinal('This is bad.', 'en');
+    await until(() => h.json.some((m) => m.t === 'error' && m.code === 'translate_failed'));
+    expect(h.translateCalls.length).toBe(2); // one retry
+    expect(h.done()[0]).toMatchObject({ src: 'This is bad.', text: '' });
+    h.stt.cb!.onFinal('This is good.', 'en');
+    await until(() => h.done().length === 2);
+    expect(h.done()[1]!.text).toContain('good');
+    h.session.close();
+  });
+
+  it('reports a failed voice and carries on', async () => {
+    const h = harness({ failTts: (r) => r.text.includes('one') });
+    h.stt.cb!.onFinal('Sentence one.', 'en');
+    await until(() => h.json.some((m) => m.t === 'skip' && m.reason === 'tts_failed'));
+    h.stt.cb!.onFinal('Sentence two.', 'en');
+    await until(() => h.audio.some((a) => a.header.last));
+    h.session.close();
+  });
+
+  it('reopens the recogniser after a transient error and keeps the words it already had', async () => {
+    const h = harness();
+    h.stt.cb!.onPartial('These words were heard before the drop', 'en');
+    h.stt.cb!.onError(new Error('socket reset'), false);
+    await until(() => h.done().length === 1);
+    expect(h.done()[0]!.src).toBe('These words were heard before the drop');
+    h.session.onAudio(Buffer.alloc(3200));
+    await until(() => h.stt.opens.length === 2, 4000);
+    await until(() => h.stt.written >= 3200);
+    expect(h.isClosed()).toBe(false);
+    h.session.close();
+  });
+
+  it('stops on a fatal recogniser error', async () => {
+    const h = harness();
+    h.stt.cb!.onError(new Error('401'), true);
+    expect(h.json.some((m) => m.t === 'error' && m.code === 'stt_failed' && m.fatal)).toBe(true);
+    expect(h.isClosed()).toBe(true);
+  });
+
+  it('pause stops listening without losing what was said; resume continues', async () => {
+    const h = harness();
+    h.stt.cb!.onPartial('Half a sentence that was', 'en');
+    h.session.onMessage({ t: 'pause' });
+    await until(() => h.done().length === 1);
+    const before = h.stt.written;
+    h.session.onAudio(Buffer.alloc(3200));
+    expect(h.stt.written).toBe(before);
+    h.session.onMessage({ t: 'resume' });
+    h.session.onAudio(Buffer.alloc(3200));
+    expect(h.stt.written).toBe(before + 3200);
+    h.session.close();
+  });
+
+  it('enforces the daily spending limit', async () => {
+    const h = harness({ cfg: { DAILY_LIMIT_USD: '0.001', PRICE_STT_PER_HOUR_USD: '3600' } }); // $1 per second
+    h.session.onAudio(Buffer.alloc(32000)); // 1 s
+    h.session.onAudio(Buffer.alloc(3200));
+    expect(h.json.some((m) => m.t === 'error' && m.code === 'limit_reached' && m.fatal)).toBe(true);
+    expect(h.isClosed()).toBe(true);
+  });
+
+  it('changing mode restarts the recogniser with the right languages', () => {
+    const h = harness();
+    expect(h.stt.opens[0]!.length).toBe(10);
+    expect(h.stt.opens[0]).not.toContain('km');
+    h.session.onMessage({ t: 'config', mode: 'conversation', partnerLang: 'vi' });
+    expect(h.stt.opens[1]).toEqual(['km', 'vi']);
+    h.session.close();
+  });
+});

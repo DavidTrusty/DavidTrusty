@@ -46,3 +46,7 @@ What was and was not actually executed is recorded honestly in `TEST_REPORT.md`.
 ## Documentation map
 
 `START_HERE.md` (run it on your phone) · `IPHONE_PREVIEW.md` (install as a private standalone iPhone app + over-the-air updates) · `CLAUDE.md` (working rules) · `PROJECT_HANDOVER.md` (state, decisions, next steps) · `ARCHITECTURE.md` · `BANKING_INTEGRATION.md` (what we need from banks) · `SECURITY.md` · `API_DOCUMENTATION.md` · `TEST_REPORT.md` · `DEVICE_TESTING_GUIDE.md` · `CHANGELOG.md` · `docs/BANKING_MEETING_DEMO.md` (demo script).
+
+## Also in this repository: Khmer Live
+
+`khmer-live/` is a separate, self-contained project (a real-time speech-to-Khmer translation PWA with a PHP backend). It shares nothing with KH GoPay: its own dependencies, tests and rules (`khmer-live/README.md`, `khmer-live/CLAUDE.md`).
