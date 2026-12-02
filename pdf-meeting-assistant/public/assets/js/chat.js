@@ -141,7 +141,7 @@ export class Chat {
     this.setInputMode(this.inputMode, true);
     this.render();
   }
-  _padDefault() { return this.store.get('hwH', 0) || Math.max(170, Math.min(240, Math.round(window.innerHeight * 0.27))); }
+  _padDefault() { return this.store.get('hwH', 0) || (window.innerHeight < 700 ? 150 : Math.max(170, Math.min(240, Math.round(window.innerHeight * 0.27)))); }
   _setPadHeight(h) {
     const max = Math.max(200, Math.round(window.innerHeight * 0.62));
     $('hw-pad').style.height = Math.max(150, Math.min(max, Math.round(h))) + 'px';

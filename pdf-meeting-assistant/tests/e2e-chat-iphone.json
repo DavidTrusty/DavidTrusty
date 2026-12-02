@@ -75,28 +75,28 @@
   },
   {
    "name": "Document question (consent given): relevant passages are retrieved ON THE DEVICE and only those are sent — not the whole document",
-   "ok": true,
-   "info": "8 passages, 3650 chars sent; document has 6240 chars of text; consent asked once"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "References: only passages that were really sent become clickable; an invented number is dropped; general knowledge is marked",
-   "ok": true,
-   "info": "chips: ទំព័រ ៤, ទំព័រ ១; [99] dropped; tap → page 1"
+   "ok": false,
+   "info": "page.evaluate: TypeError: null is not an object (evaluating 'm.querySelector('.chat-body').innerText')"
   },
   {
    "name": "Handwritten question about the document: read first, then local retrieval with the read text (2 requests, no image in the second)",
-   "ok": true,
-   "info": "reading → retrieval → answer"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "Selected passage: «សួរបន្ត» on an answer card continues with that passage — no need to mark it again",
-   "ok": true,
-   "info": "passage “និងធនធានដែលមាន។ ការអនុវត…” sent as [1]; follow-up reused it"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "Quick actions: សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ (one tap, one request)",
-   "ok": true,
-   "info": "សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "Compared passages: «សួរបន្ត» on the comparison card sends A and B; «ប្រៀបធៀប» appears",
@@ -115,33 +115,33 @@
   },
   {
    "name": "Offline: a typed question is kept with a clear message and nothing is sent; Retry works when the internet returns",
-   "ok": false,
-   "info": "page.click: Timeout 8000ms exceeded."
+   "ok": true,
+   "info": "offline → kept → retry → answered"
   },
   {
    "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
-   "ok": false,
-   "info": "retry offered"
+   "ok": true,
+   "info": "502 → message + retry; 429 → message; Stop keeps the partial answer"
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
-   "ok": true,
-   "info": "general: 10 messages; document: 12 messages; stored encrypted"
+   "ok": false,
+   "info": "general 1, document 1 (9 messages)"
   },
   {
    "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
    "ok": true,
-   "info": "general 10 + document 12 messages restored; 0 requests"
+   "info": "general 14 + document 9 messages restored; 0 requests"
   },
   {
    "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
    "ok": true,
-   "info": "9 messages, history 699 chars"
+   "info": "9 messages, history 708 chars"
   },
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
    "ok": true,
-   "info": "export 1809 chars; delete confirmed"
+   "info": "export 1333 chars; delete confirmed"
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
@@ -150,13 +150,13 @@
   },
   {
    "name": "Layout on iPhone 15: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
-   "ok": true,
-   "info": "panel 393 px; pad 373×178; log 60 px"
+   "ok": false,
+   "info": "conversation still visible above the writing area: 36"
   },
   {
    "name": "No JavaScript errors during the whole run",
    "ok": true,
-   "info": "17 AI requests in total (chat 13, handwriting 2, other 2)"
+   "info": "18 AI requests in total (chat 14, handwriting 2, other 2)"
   }
  ]
 }
