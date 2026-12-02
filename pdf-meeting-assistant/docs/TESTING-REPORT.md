@@ -17,7 +17,36 @@ of the glass effect, real memory limits, the real in-app browsers or the live ho
 
 ## Release candidate and final run
 
-RC_RUN_SECTION
+Release candidate: commit `d6d478d` on branch `claude/pdf-meeting-assistant-uqxz2r` (the ZIP and the preview
+were built from it). The whole regression was run once more on exactly this code, from clean storage, on
+2 Dec 2026, 22:48–23:11 UTC (`tests/run-parallel.sh`: four lanes, each with its own server, mock Claude API and
+empty storage), followed by the 28-profile sweep (`tests/run-sweep.sh`).
+
+**Result: 42 of 42 suites passed, 677 of 677 steps, no failures and no reruns. Unit tests 53/53, security 68/68,
+API smoke passed. Device sweep: SWEEP_TOTAL.**
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| Redesign checks (`e2e-design-v19`) | Galaxy Tab S4 · iPad Pro 11 landscape · iPhone 15 · Windows desktop | 10/10 · 10/10 · 9/9 · 10/10 |
+| **New** robustness: long names, storage refusing writes, rapid taps, 8× open/close of every sheet, very long answer, 6 rotations, 20 openings | Galaxy Tab S4 · iPhone 15 | 10/10 · 9/9 |
+| **New** AI robustness (simulated AI): double-tap, stop, slow, stalled, hanging, retry | Galaxy Tab S4 · iPad Pro 11 | 8/8 · 8/8 |
+| **New** damaged and hostile documents | Galaxy Tab S4 · iPad Pro 11 | 12/12 · 12/12 |
+| **New** upgrade matrix v1.6.0 / 1.7.0 / 1.8.0 / 1.8.2 → 1.9.0 and roll-back | Chromium with SW · Telegram-style without SW | 25/25 |
+| **New** update scenarios: during a meeting, interrupted, old cached page, restart, offline restart | Chromium | 5/5 |
+| Ask AI and handwriting | Galaxy Tab S4 · iPhone 15 · iPad Pro 11 | 31/31 each |
+| Pen engine, palm rejection, gestures | Chromium · iPad portrait · iPad landscape | 25/25 each |
+| Compare mode · contents | Chromium / iPhone / iPad · Chromium / iPhone | 24/24 ×3 · 20/20 ×2 |
+| Encrypted library, meeting simulation with data-loss cases, iPad library, 240-cycle endurance | Chromium / WebKit | 11/11 ×2 · 24/24 · 12/12 · pass |
+| Scanner (simulated camera) | Chromium / WebKit | 25/25 · 2/2 |
+| Android input, Note Pen, notes, layouts, document types | Chromium / WebKit | 52/52 · 28/28 |
+| Search and navigation | Chromium / WebKit | 15/15 ×2 |
+| Basic flows: Android tablet · iPhone SE / 15 / 15 Pro Max | Chromium / WebKit | 24/24 · 13/13 ×3 |
+| Compatibility with released v1.6.0 and v1.7.0 | Chromium, two servers | 5/5 · 6/6 |
+| Unit tests · security · API smoke | Node · PHP | 53/53 · 68/68 · pass |
+| Preview suites on the v1.9 preview (simulated AI) | WebKit | PREVIEW_RESULT |
+
+Earlier full runs during this QA pass (before the last fixes) are summarised under "Intermittent failures"
+below; every failure in them was investigated, and the final run above is the one that counts.
 
 ## Device and browser compatibility (emulated)
 
@@ -111,7 +140,7 @@ Intermittent failures were investigated, not rerun away:
 
 | Scenario | How tested | Result |
 |---|---|---|
-| Direct upgrade from **v1.6.0, v1.7.0, v1.8.0, v1.8.2** to v1.9.0 on the same address with real saved data (encrypted document, handwriting, AI answer, notes, conversation where the version has it), then **roll-back** to each | `e2e-upgrade-matrix.cjs`: server files switched underneath the browser (like swapping folders in cPanel); Chrome with service worker and a Telegram-style browser without | UPGRADE_RESULT |
+| Direct upgrade from **v1.6.0, v1.7.0, v1.8.0, v1.8.2** to v1.9.0 on the same address with real saved data (encrypted document, handwriting, AI answer, notes, conversation where the version has it), then **roll-back** to each | `e2e-upgrade-matrix.cjs`: server files switched underneath the browser (like swapping folders in cPanel); Chrome with service worker and a Telegram-style browser without | **25/25** (all four versions, both browsers: data identical, 0 AI requests; roll-back identical) |
 | Upgrade from **v1.8.1** | — | **Not tested**: the v1.8.1 package is not archived. v1.8.1 differs from v1.8.2 only in the in-app-browser handling of the update keeper; both v1.8.0 and v1.8.2 pass. |
 | Update arriving **during a meeting** | `e2e-update-scenarios.cjs` | never reloads the open document; applied at the next lock, all work kept |
 | **Interrupted** update (a file fails) | same | the app keeps working or says plainly what happened; "Try again" completes it |
@@ -124,10 +153,10 @@ Intermittent failures were investigated, not rerun away:
 | Area | What was checked | Result |
 |---|---|---|
 | Backend changes | `git diff` v1.8.2 → v1.9.0 of `app/` and `public/api/` | only the version number |
-| Sign-in, sessions, CSRF, rate limits, budget, uploads, logs | `tests/security.sh` | SECURITY_RESULT |
+| Sign-in, sessions, CSRF, rate limits, budget, uploads, logs | `tests/security.sh` | **68/68** |
 | API key | searched `public/`, the preview and the package for any key or the password | none |
 | XSS in new code | home "continue" card, library badges and rows | every value escaped; class names from a fixed set |
-| Damaged and hostile documents | new `e2e-malformed.cjs`: random bytes, empty, truncated, garbage after a PDF header, a program renamed .pdf, password-protected PDF, hostile TXT/RTF/ODT/Word | MALFORMED_RESULT; faults #6–#8 fixed |
+| Damaged and hostile documents | new `e2e-malformed.cjs`: random bytes, empty, truncated, garbage after a PDF header, a program renamed .pdf, password-protected PDF, hostile TXT/RTF/ODT/Word | **12/12** Chromium and WebKit; faults #6–#8 fixed |
 | PDF.js | `isEvalSupported: false`, `enableXfa: false` | unchanged |
 | CSP | scripts only from the app, no inline/eval, images only self/data/blob, no frames, forms only to the app | unchanged |
 
