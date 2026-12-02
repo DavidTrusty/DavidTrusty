@@ -1,0 +1,162 @@
+{
+ "device": "iPad Pro 11 landscape",
+ "engine": "webkit",
+ "note": "EMULATED device, synthetic pointer events, MOCK AI (canned answers and canned handwriting reading)",
+ "results": [
+  {
+   "name": "[iPad Pro 11 landscape] Sign in; «សួរ AI» opens from the home screen with no document; only \"General question\" is available",
+   "ok": true,
+   "info": "visible toolbar buttons 0; scopes selection(off) document(off) general"
+  },
+  {
+   "name": "Typing, editing and clearing a question sends nothing (0 AI requests)",
+   "ok": true,
+   "info": "0 requests"
+  },
+  {
+   "name": "Typed Khmer general question → answer; the request carries no document content",
+   "ok": true,
+   "info": "1 request; 1 message(s)"
+  },
+  {
+   "name": "English follow-up question: earlier turns are sent as short history, answer continues the conversation",
+   "ok": true,
+   "info": "messages sent: user, assistant, user"
+  },
+  {
+   "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
+   "ok": true,
+   "info": "pad 337×225 px; 3 finger strokes; clear + undo"
+  },
+  {
+   "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
+   "ok": true,
+   "info": "5 strokes, 36 points in the first, 25 distinct widths; 0 requests"
+  },
+  {
+   "name": "Palm rejection in the writing area: a resting hand while the stylus is in use leaves no ink",
+   "ok": true,
+   "info": "wide contact and stray finger ignored"
+  },
+  {
+   "name": "Several lines: the writing area grows near the bottom edge, can be resized, and full-screen writing keeps the ink",
+   "ok": true,
+   "info": "auto-grow 225→289 px; full-screen; 10 strokes kept"
+  },
+  {
+   "name": "Workflow B — «បម្លែងជាអក្សរ»: ONE reading request, editable text, unclear words flagged, nothing answered yet",
+   "ok": true,
+   "info": "text “តើរបាយការណ៍ត្រូវដាក់ជូន[?] នៅពេលណា”; warning “សូមពិនិត្យ និងកែ មុនផ្ញើ — ពាក្យដែលមិនច្…”"
+  },
+  {
+   "name": "Workflow B — correct the text, then send: the corrected text is the question (no image, 1 request)",
+   "ok": true,
+   "info": "1 request, text only"
+  },
+  {
+   "name": "Workflow A — «ផ្ញើសំណួរ»: handwriting read AND answered in ONE request; the reading is shown and flagged as unclear",
+   "ok": true,
+   "info": "1 request with 1 image; reading shown with the unclear-word notice"
+  },
+  {
+   "name": "Unreadable handwriting: the user is told, nothing is invented, the ink stays for another try",
+   "ok": true,
+   "info": "message shown; ink kept; text box empty"
+  },
+  {
+   "name": "Open a Khmer document: \"Current document\" becomes available; the general conversation stays separate",
+   "ok": true,
+   "info": "selection:true document:false general:false"
+  },
+  {
+   "name": "Document question asks for consent first; declining sends nothing",
+   "ok": true,
+   "info": "declined → 0 requests"
+  },
+  {
+   "name": "Document question (consent given): relevant passages are retrieved ON THE DEVICE and only those are sent — not the whole document",
+   "ok": true,
+   "info": "8 passages, 3650 chars sent; document has 6240 chars of text; consent asked once"
+  },
+  {
+   "name": "References: only passages that were really sent become clickable; an invented number is dropped; general knowledge is marked",
+   "ok": true,
+   "info": "chips: ទំព័រ ៤, ទំព័រ ១; [99] dropped; tap → page 1"
+  },
+  {
+   "name": "Handwritten question about the document: read first, then local retrieval with the read text (2 requests, no image in the second)",
+   "ok": true,
+   "info": "reading → retrieval → answer"
+  },
+  {
+   "name": "Selected passage: «សួរបន្ត» on an answer card continues with that passage — no need to mark it again",
+   "ok": true,
+   "info": "passage “និងធនធានដែលមាន។ ការអនុវត…” sent as [1]; follow-up reused it"
+  },
+  {
+   "name": "Quick actions: សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ (one tap, one request)",
+   "ok": true,
+   "info": "សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ"
+  },
+  {
+   "name": "Compared passages: «សួរបន្ត» on the comparison card sends A and B; «ប្រៀបធៀប» appears",
+   "ok": true,
+   "info": "passages 1:A —, 2:B —"
+  },
+  {
+   "name": "General question while a document is open: no document title, passage or outline leaves the device",
+   "ok": true,
+   "info": "request contains only the conversation"
+  },
+  {
+   "name": "Copy an answer and add it to the meeting notes (no AI request)",
+   "ok": true,
+   "info": "notes updated; clipboard not readable in WebKit automation"
+  },
+  {
+   "name": "Offline: a typed question is kept with a clear message and nothing is sent; Retry works when the internet returns",
+   "ok": true,
+   "info": "offline → kept → retry → answered"
+  },
+  {
+   "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
+   "ok": true,
+   "info": "502 → message + retry; 429 → message; Stop keeps the partial answer"
+  },
+  {
+   "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
+   "ok": true,
+   "info": "general: 14 messages; document: 12 messages; stored encrypted"
+  },
+  {
+   "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
+   "ok": true,
+   "info": "general 14 + document 12 messages restored; 0 requests"
+  },
+  {
+   "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
+   "ok": true,
+   "info": "9 messages, history 699 chars"
+  },
+  {
+   "name": "New conversation, list of saved conversations, export, and delete with confirmation",
+   "ok": true,
+   "info": "export 1809 chars; delete confirmed"
+  },
+  {
+   "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
+   "ok": true,
+   "info": "locked → 0 requests"
+  },
+  {
+   "name": "Layout on iPad Pro 11 landscape: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
+   "ok": true,
+   "info": "panel 357 px; pad 337×225; log 203 px"
+  },
+  {
+   "name": "No JavaScript errors during the whole run",
+   "ok": true,
+   "info": "19 AI requests in total (chat 15, handwriting 2, other 2)"
+  }
+ ]
+}
