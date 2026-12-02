@@ -1,95 +1,206 @@
-# Testing report — v1.9.0 (premium interface redesign)
+# Testing report — v1.9.0 (premium interface redesign + full quality-assurance pass)
 
-## Read this first: automated versus physical (v1.9.0)
+## Read this first: what was tested, and how
 
-| Kind | Done for v1.9? |
+| Kind of testing | Done for v1.9.0? |
 |---|---|
-| **Automated, emulated devices** — Chromium / WebKit with device profiles (Galaxy Tab S4, Pixel 7, Galaxy S9+, iPad Pro 11, iPhone SE / 15 / 15 Pro Max, Windows desktop size), synthetic pen and finger events, a local **mock** Claude API | **Yes — everything below** |
-| **Real Claude API** | **No.** The redesign does not change any AI request; none was made for this release. |
-| **Physical devices** (Samsung tablet + S Pen, iPad + Apple Pencil, phones, the real Telegram app) | **No.** The checklist at the end of this section is for that. |
+| **Automated, emulated devices**: real browser engines (Chromium = Chrome/Edge/Samsung Internet engine, WebKit = Safari engine, Firefox) with device profiles (screen size, touch, user agent), synthetic pen/finger events, a local copy of the server | **Yes — everything in this report** |
+| **Simulated AI**: every AI answer in these tests comes from a local **mock** of the Claude API (`tests/mock-anthropic.mjs`) or, in the preview, from `preview/mock-ai.js`. No AI credit was used. | **Yes** |
+| **Real Claude API** | **No.** v1.9.0 does not change what is sent to Claude or how answers are read, except the client-side timing fix in `ai.js` (below). The production app has no simulated answers. |
+| **Physical devices** (Samsung tablet + S Pen, Galaxy phones and foldables, Pixel, iPhone, iPad + Apple Pencil, Windows/Mac computers) | **No.** See the physical-device checklist at the end of this section. |
+| **Real in-app browsers** (Telegram, Facebook, Messenger apps) | **No.** Emulated by their user agents, without service worker; the real apps may differ. |
+| **Live server** (chandyhack.com) | **No.** Not touched, not deployed. |
 
-v1.9.0 was built on the **released v1.8.2 package** (the ZIP that is live), verified file by file
-against v1.8.0: its only differences were the update keeper (`update.js`), the service worker,
-`.htaccess`, `index.php`, `app.js` and the version — all kept unchanged in v1.9.0 apart from the version.
-v1.8.0 and v1.8.2 packages are archived in `dist/archive/`. The live site was not touched.
+Nothing in this report claims universal compatibility or zero bugs. Emulation checks layout, logic and
+browser-engine behaviour; it cannot check S Pen/Apple Pencil hardware, real touch latency, real GPU speed
+of the glass effect, real memory limits, the real in-app browsers or the live host's caching.
 
-## v1.9.0 summary (2 Dec 2026)
+## Release candidate and final run
 
-| Suite | Engine / profile | Result |
+RC_RUN_SECTION
+
+## Device and browser compatibility (emulated)
+
+Every profile ran the same sweep (`tests/e2e-sweep.cjs`, 6 steps):
+1. home, library and a document: open, AI Pen answer, Note Pen stroke, Compare, search, notes;
+2. Ask AI: a typed question answered; the handwriting area opens; split screen or full screen as the device allows;
+3. settings, scanner (opens, or explains why not), dark theme on every screen;
+4. an audit of every screen in light and dark: no sideways scrolling, no covered or off-screen control,
+   no clipped Khmer text, touch targets checked;
+5. (in-app / PWA profiles) the in-app note, standalone display;
+6. no JavaScript errors.
+
+| Group | Profile (engine) | Result | Physically tested? |
+|---|---|---|---|
+| Samsung tablets | Galaxy Tab S9 landscape · portrait · split screen 640×800 (Chromium, Samsung Internet UA) | SWEEP_TAB | No |
+| Samsung phones | Galaxy S24 portrait · landscape, Galaxy A55 (Chromium) | SWEEP_PHONE | No |
+| Foldables | Galaxy Z Fold 7 open · cover screen, Z Flip 7 (Chromium) | SWEEP_FOLD | No |
+| Other Android | Pixel 9, Moto G4 (small, older), Nexus 7 tablet (Chromium) | SWEEP_ANDROID | No |
+| Computers | Windows Chrome 1366×768 · Windows Edge 1920×1080 · Windows Firefox · Firefox narrow · Mac Safari (Chromium / Firefox / WebKit) | SWEEP_DESK | No |
+| iPad | iPad Pro 11 landscape, iPad mini portrait, iPad 7th gen landscape (WebKit) | SWEEP_IPAD | No |
+| iPhone | iPhone SE (1st gen), iPhone 17 Pro Max (WebKit) | SWEEP_IPHONE | No |
+| Home-screen app (PWA) | iPhone 16e standalone (WebKit), Android Pixel 9 standalone (Chromium) | SWEEP_PWA | No |
+| In-app browsers | Telegram Android · Telegram iOS · Messenger Android · Facebook iOS (no service worker) | SWEEP_INAPP | No |
+
+Not emulated at all: Samsung Internet's own engine changes (its Chromium base is emulated), older iOS
+versions (WebKit here is current), Android WebView quirks of specific phone makers, keyboards of real devices.
+
+## Every fault found in the QA pass, and what was done
+
+All were found by tests in this pass and fixed; each fix was re-tested.
+
+| # | Area | Fault (how it showed) | Fix |
+|---|---|---|---|
+| 1 | Library | Opening a saved document while storage refused writes showed "could not open" although it had opened (found under load in the meeting suite) | The "last opened" bookkeeping no longer fails the opening |
+| 2 | Sign-in | A password typed while the app was still starting could be wiped (scanner suite under load) | Button disabled until the app is ready; the first typed value is kept |
+| 3 | Firefox | Library never appeared on some machines: the storage-permission question could wait forever | Waits at most 4 s |
+| 4 | Ask AI | Double-tap on Send = Send + Stop: the answer was discarded (new AI robustness suite) | Stop ignored for 0.8 s after sending |
+| 5 | AI answers | Silent server reported as "connection interrupted" after 40 s instead of "took too long" | Opening padding no longer counts as an answer; 45 s "too slow" message |
+| 6 | Documents | Word file could place a `javascript:` link in the page (blocked by CSP, but present) | Sanitiser for all converted documents |
+| 7 | Documents | ODT style values and picture names written into the page unchecked | Whitelisted |
+| 8 | Documents | Empty file opened as a blank page | Clear "file is empty" message |
+| 9 | Notes (iPhone) | Editor squeezed to one line | At least three lines on tall phones |
+| 10 | Notes (phones) | Tools and export buttons squeezed or scrolled away | Fixed rows; the sheet scrolls |
+| 11 | Answer cards | Quote cut mid-line; very long web addresses widened the panel | Line clamp; long words wrap |
+| 12 | Pen bar (iPad) | Overlapped the side panel while Ask AI widened | Repositioned immediately |
+| 13 | Pen bar | Visible above the full-screen panel | Hidden whenever the document is hidden |
+| 14 | Pen bar | Covered document text at the page edge | A strip beside the page is kept free |
+| 15 | iPad mini portrait | Ask AI writing area partly below the screen | Panel height for Ask AI on portrait tablets |
+| 16 | Galaxy S24 landscape | Writing area did not fit | Full panel and full-screen writing area on short screens |
+| 17 | Full-screen writing | Appeared under the toolbar | Stacking fixed |
+| 18 | Scanner | "Try again" covered on short screens | Scrolls |
+| 19 | Small phones | Favourite star overlapped titles in the grid | Star moved before the title |
+| 20 | Pen bar | Grip and fold buttons too small (under 36 px) | 36 px |
+| 21 | Tablets | Compare bar too wide beside the pen bar; toolbar labels missing at 900–1240 px | Width limit; labels shown |
+| 22 | Theme | "Automatic" theme could miss a device change made while the app was in the background | Checked again when the app returns to the screen |
+| 23 | Speed | Glass blur repaint on Ask AI opening | Blur 12 px, one re-layout, frame-rate-aware "automatic" effects |
+
+Intermittent failures were investigated, not rerun away:
+- the "could not open" dialog (#1) and the wiped password (#2) were reproduced at 6× CPU slowdown and
+  root-caused before fixing;
+- the iPad design suite failed once in the run before the final one: the test looked at the sign-in screen
+  before the app had decided that a remembered session opens directly (a test race made visible by fix #2;
+  the app was ready in 140–330 ms in 12 reloads). The test now waits for that decision;
+- the automatic-theme check failed once while the machine was fully loaded: WebKit passed the device change
+  between its processes in more than the test's fixed 200 ms (5–50 ms when idle). The test now waits up to
+  5 s; the app also got fix #22.
+
+### Tests that were changed, and why (none was weakened)
+- `e2e-design-v19.cjs`, `e2e-update-scenarios.cjs`, `e2e-upgrade-matrix.cjs`: wait for the app's sign-in
+  decision before checking the sign-in screen (see above). The checks themselves are unchanged.
+- `e2e-design-v19.cjs`: waits up to 5 s for the automatic theme instead of a fixed 200 ms; the expected
+  result is unchanged.
+- `e2e-pen.cjs` (streaming step): switches mode inside the page so the precondition cannot race the mock answer.
+- `e2e-v13.cjs` (Note Pen eraser): the test's eraser line is 2 % of the page area's height instead of 4 %;
+  with the floating toolbar the page area is slightly shorter and the longer line also touched a stroke below it.
+- `e2e-robustness.cjs`: the long Khmer file name is passed as file data, because Playwright in this
+  container cannot pass non-Latin file paths; the app's handling of the name is what is tested.
+- `e2e-ai-robustness.cjs` runs PHP's built-in server with 4 workers: it otherwise handles one request at a
+  time, so a Retry queued behind the stalled request's 60 s server timeout, which cannot happen on the real host.
+- `tests/mock-anthropic.mjs`: new test-only modes (hang, stall, slow), switched by a file.
+- `e2e-upgrade-v182.cjs` was replaced by the wider `e2e-upgrade-matrix.cjs`.
+
+## Data preservation, updates and roll-back
+
+| Scenario | How tested | Result |
 |---|---|---|
-| **New** upgrade from the released v1.8.2 on the same address with real saved data, and roll-back (`tests/e2e-upgrade-v182.cjs`) | Chromium with service worker · Telegram-style in-app browser without service worker | **7/7** |
-| **New** redesign checks (`tests/e2e-design-v19.cjs`): same layout in both themes, PDF colours, home, library grid/list, continue card, Ask AI split, effects fallback, reduced motion, Khmer clipping | Galaxy Tab S4 · iPad Pro 11 landscape · iPhone 15 · Windows desktop 1366×768 | **10/10 · 10/10 · 9/9 · 10/10** |
-| Ask AI and handwriting (v1.8) | Galaxy Tab S4 / iPhone 15 / iPad Pro 11 | **31/31** each |
-| Pen engine, palm rejection, gesture confirmation (v1.7) | Chromium · iPad portrait · iPad landscape | **25/25** each (see below) |
-| Compatibility with released v1.6.0 and v1.7.0, both directions | Chromium, two servers | **5/5 · 6/6** |
-| Compare mode · contents (v1.6) | Chromium / WebKit iPhone / WebKit iPad | **24/24 ×3 · 20/20 ×2** |
-| Encrypted library: vault · meeting simulation with data-loss cases · iPad library · 240-cycle endurance (v1.5) | Chromium / WebKit | **11/11 ×2 · 24/24 · 12/12 · PASS** |
-| Scanner, simulated camera (v1.4) | Chromium / WebKit | **25/25 · 2/2** |
-| Android input, Note Pen, notes, layouts, document types (v1.3) | Chromium / WebKit | **52/52 · 28/28** |
-| Search and navigation (v1.2) | Chromium / WebKit | **15/15 ×2** |
-| Basic flows: Android tablet · iPhone SE / 15 / 15 Pro Max (v1.0–1.1) | Chromium / WebKit | **24/24 · 13/13 ×3** |
-| Unit tests (gestures, index and outline, annotations, scan processing, ink) | Node | **53/53** |
-| Security · API smoke | PHP | **68/68 · pass** |
-| Preview suites v1.0–v1.8 on the v1.9 preview | WebKit / Chromium | **14 · 8 · 22 · 10 · 8 · 11 · 11 · 15 — all pass (99/99)** |
+| Direct upgrade from **v1.6.0, v1.7.0, v1.8.0, v1.8.2** to v1.9.0 on the same address with real saved data (encrypted document, handwriting, AI answer, notes, conversation where the version has it), then **roll-back** to each | `e2e-upgrade-matrix.cjs`: server files switched underneath the browser (like swapping folders in cPanel); Chrome with service worker and a Telegram-style browser without | UPGRADE_RESULT |
+| Upgrade from **v1.8.1** | — | **Not tested**: the v1.8.1 package is not archived. v1.8.1 differs from v1.8.2 only in the in-app-browser handling of the update keeper; both v1.8.0 and v1.8.2 pass. |
+| Update arriving **during a meeting** | `e2e-update-scenarios.cjs` | never reloads the open document; applied at the next lock, all work kept |
+| **Interrupted** update (a file fails) | same | the app keeps working or says plainly what happened; "Try again" completes it |
+| **Old cached HTML** with new scripts, no service worker | same | starts and signs in |
+| **Browser restart**, and restart **offline** | same | documents and settings survive; offline opens the saved document |
+| Users never asked to clear storage or reinstall | all of the above | no step needed it |
 
-### How the run was done, and what did not pass first time
-- New `tests/run-parallel.sh` runs the suites in three lanes, each with its own app server, mock Claude
-  API and empty storage, then the fixed-port suites. The final full run took about 35 minutes.
-- In that run, on this 4-core machine, three suites failed **only under the three-lane load**: the
-  scanner suites (the app had not started within the time limit on the very first suite of a lane),
-  the meeting simulation (16/24, controls not yet visible within 30 s) and one timing step of the
-  iPad pen suite ("strokes drawn while the answer was in progress": the mock answer finished first).
-  Each passed in full when rerun straight afterwards with two lanes: **25/25, 2/2, 24/24, 25/25**.
-  I changed no app code for them; the lane start now waits 2 s more. Treat three lanes on a 4-core
-  machine as too many for these timing-sensitive suites.
-- Earlier runs during development found real faults, all fixed (next section).
+## Security review
 
-### Older tests that were changed, and why
-- `e2e-v13.cjs` (Note Pen eraser): the test's eraser line was shortened from 4 % to 2 % of the page
-  area's height. With the floating toolbar the page area is slightly shorter, and the longer line also
-  reached a stroke drawn just below it — the eraser behaved correctly.
-- `e2e-scan.cjs`, `e2e-library-ipad.cjs`, `e2e-longrun.cjs`: now honour `BASE` so they can run in a lane.
-- `e2e-compat-v17.cjs`: accepts 1.9 as "the current build".
+| Area | What was checked | Result |
+|---|---|---|
+| Backend changes | `git diff` v1.8.2 → v1.9.0 of `app/` and `public/api/` | only the version number |
+| Sign-in, sessions, CSRF, rate limits, budget, uploads, logs | `tests/security.sh` | SECURITY_RESULT |
+| API key | searched `public/`, the preview and the package for any key or the password | none |
+| XSS in new code | home "continue" card, library badges and rows | every value escaped; class names from a fixed set |
+| Damaged and hostile documents | new `e2e-malformed.cjs`: random bytes, empty, truncated, garbage after a PDF header, a program renamed .pdf, password-protected PDF, hostile TXT/RTF/ODT/Word | MALFORMED_RESULT; faults #6–#8 fixed |
+| PDF.js | `isEvalSupported: false`, `enableXfa: false` | unchanged |
+| CSP | scripts only from the app, no inline/eval, images only self/data/blob, no frames, forms only to the app | unchanged |
 
-### Faults found by testing and fixed
-- The floating pen bar drifted over the side panel when Ask AI widened it (now follows the page area).
-- In Compare mode the pen bar covered the right end of the A/B bar on tablets.
-- On phones the new page spacing replaced the compact one, so pages sat further apart than before.
-- On iPhone the conversation shrank to 20 px above an open writing area (now at least 60 px).
-- The search / contents drawer let the page show through; it is solid now (it lies over the document).
-- Settings and dialogs let text behind them show through; the backdrop is blurred and the sheet more opaque.
-- A browser that briefly loads the old page with the new script could stop on missing elements before
-  the update keeper repairs it; the new code now tolerates that.
-- The home-screen date fell back to English in browsers without Khmer date names; written out in Khmer.
+Nothing was weakened. Known limitation (unchanged from v1.8): when Claude stops sending in the middle of an
+answer, the server side of that request waits up to the configured 60 s timeout (and the SDK's retries before
+any text) before it ends; the app itself gives up after 40–45 s and offers Retry. On shared hosting this holds
+one PHP process for that time.
 
-### Upgrade and roll-back, as tested (`e2e-upgrade-v182.cjs`)
-- Chrome with service worker: data made in v1.8.2 (encrypted document, handwriting, AI answer, notes,
-  conversation) → server switched to v1.9.0 → reopened: still signed in, so (as designed in v1.8.1) the
-  update waited and was applied at the next lock; afterwards every program file was v1.9.0, the old
-  `mas-v1.8.2` cache was gone, all data identical, 0 AI requests. Switched back to v1.8.2: same data.
-- Telegram-style built-in browser (no service worker): updated at once on the sign-in screen, all data
-  identical; roll-back the same.
-- Not tested: the real Telegram app, real phones, the live server's caching.
+## AI behaviour under failure (simulated AI only)
 
-### Known limitations of v1.9
-- Document thumbnails are drawn page sketches with a file-type badge; real page previews would need new
-  stored data (a storage change), which this release avoids.
-- If the app is reopened while still signed in, the new design appears after the next lock (unchanged
-  update policy: never reload while the user works).
-- Fonts: Noto Sans Khmer as before (bundled, works offline); no new font was added.
-- Glass blur is only on surfaces beside the document; on very old devices "automatic" may still choose
-  "full" — the setting can be changed by hand (⚙ → បែបផែនរូបភាព → សាមញ្ញ).
+`e2e-ai-robustness.cjs` (Galaxy Tab S4 Chromium and iPad WebKit) plus the earlier Ask AI and security suites:
 
-### Physical-device checklist (please do on the device before approving deployment)
-1. Samsung tablet, landscape and portrait: home shortcuts, library grid/list, open a document.
-2. S Pen: AI Pen circle → answer; Note Pen writing with the hand resting; colours/thickness/eraser; the
-   feel of ink must be unchanged from v1.8.2.
-3. Switch ⚙ → ពណ៌ផ្ទៃ light ⇄ dark: buttons stay in place; text comfortable; PDF colours unchanged.
-4. Ask AI: document and conversation side by side; drag the handle; handwrite a question.
-5. Scanner, notes export, backup.
-6. Phone (Samsung or iPhone): home, reader, Ask AI full screen.
-7. Telegram link to the app on the phone: it opens and signs in.
-8. If anything feels slow, set ⚙ → បែបផែនរូបភាព → សាមញ្ញ and compare.
+| Case | Result |
+|---|---|
+| Double-tap Send | one request, one answer (fault #4 fixed) |
+| Stop during an answer | partial answer kept |
+| Slow answer (a piece every 3 s) | completes; the app stays usable meanwhile |
+| Answer stops half-way | "connection interrupted" + Retry after 40 s; Retry gives a full answer |
+| Server never answers | "took too long" + Retry after 45 s (fault #5 fixed); Retry gives a full answer |
+| Offline when sending; 502; 429 rate limit | message + Retry; kept (Ask AI suite) |
+| 401 key rejected; 529 overloaded; refusal; daily budget; per-minute limit | mapped to clear messages (security suite) |
+| Duplicate comparison within 15 s | refused, no double charge |
+
+## Performance compared with v1.8.2 (emulated)
+
+Same machine, same 121-page Khmer PDF, Galaxy Tab S4 profile, medians of 3 runs (`tests/perf-ui.cjs`,
+results in `tests/perf/`). "4× slower CPU" stands in for an older tablet; real devices will differ.
+
+| Measure | v1.8.2 | v1.9.0 | v1.8.2, 4× slower CPU | v1.9.0, 4× slower CPU |
+|---|---|---|---|---|
+| Start to sign-in screen | 155 ms | 163 ms | 368 ms | 406 ms |
+| Open the 121-page PDF, first page shown | 247 ms | 242 ms | 687 ms | 635 ms |
+| Scrolling: average frame | 30 ms | 22 ms | 137 ms | 110 ms |
+| Scrolling: slowest 5 % of frames | 52 ms | 40 ms | 233 ms | 188 ms |
+| Five page jumps | 460 ms | 406 ms | 930 ms | 738 ms |
+| Switching panel tabs | 36 ms | 39 ms | 162 ms | 335 ms |
+| Memory (JS heap) | 26 MB | 27 MB | 19 MB | 19 MB |
+| Downloaded on first start | 1262 KB, 35 requests | 1306 KB, 35 requests | | |
+
+Tab switching on a slow CPU is slower because opening «សួរ AI» now widens the panel (the approved split
+screen) and the document re-fits. With Ask AI kept at the normal width it is 142–151 ms, same as v1.8.2.
+The blur is not the cause (tested with effects off). Long sessions: the 240-cycle endurance run ended
+with heap 18 → 13 MB, no growth in canvases, every note entry saved; 20 openings of the same 4 documents
+kept memory and page elements bounded (robustness suite).
+
+## Known limitations and what is still unverified
+- **Physical hardware**: none tested. S Pen and Apple Pencil pressure, palm rejection, hover and the feel of
+  ink are only emulated.
+- **Real Claude API**: not called for v1.9.0.
+- **Real Telegram / Facebook / Messenger apps**: only emulated by user agent.
+- **Live hosting**: caching, HTTPS and LiteSpeed/Apache behaviour of chandyhack.com not tested.
+- **Upgrade from v1.8.1**: not tested (package not archived).
+- **Older iOS / Android versions**: the engines here are current; very old Safari may lack features (the app
+  falls back to solid surfaces without backdrop blur).
+- Opening «សួរ AI» re-fits the document (split screen); on slow tablets this takes about 0.3 s.
+- When the pen bar is docked at the bottom of the page (it is draggable), it lies over the lowest strip of
+  the page view; side docking keeps a free strip instead.
+- Document thumbnails are drawn sketches with a type badge, not real page images.
+- The glass effect's real GPU cost on old tablets is unknown; "automatic" switches to simple surfaces when
+  idle frames are slow, and ⚙ → បែបផែនរូបភាព → សាមញ្ញ forces it.
+
+## Physical-device checklist (please do before approving deployment)
+On each device, open the preview or a test copy of the site (not the live site) and tick:
+
+1. **Samsung tablet with S Pen** (landscape, portrait, split screen with another app):
+   - [ ] home shortcuts, library grid ⇄ list, continue card;
+   - [ ] AI Pen: circle a paragraph → answer; underline → answer;
+   - [ ] Note Pen: write with the hand resting on the screen (palm rejection), colours, eraser, undo;
+   - [ ] S Pen side button shortcut;
+   - [ ] the pen bar never covers text you need; drag it to each side;
+   - [ ] Ask AI: split screen, drag the divider, handwrite a question, Send, Stop.
+2. **iPad with Apple Pencil**: same as 1; also rotate during an answer.
+3. **Galaxy phone and a foldable** (open and closed): home, reader, notes (three lines visible), Ask AI full screen.
+4. **iPhone** (an older one if available, e.g. SE): same as 3; Add to Home Screen and open from the icon.
+5. **Windows and Mac computer** (Chrome, Edge, Safari, Firefox): sign in, open a Word file and a PDF, notes export.
+6. **Telegram, Facebook, Messenger**: send yourself the link, open it inside each app; sign in; open a document.
+7. **Light ⇄ dark** (⚙ → ពណ៌ផ្ទៃ, and "automatic" with the device's own dark mode): nothing moves; PDF colours unchanged.
+8. **Slow device feel**: if scrolling or the panel feels slow, set ⚙ → បែបផែនរូបភាព → សាមញ្ញ and compare.
+9. **One real AI answer** on the test copy, only with an authorised document, to confirm the timing fix shows answers normally.
+10. **Update**: with v1.8.2 open on a device, switch the test copy to v1.9.0; the update bar appears, applied at the next lock; data kept.
 
 ## Read this first: three kinds of testing (v1.8.0)
 
