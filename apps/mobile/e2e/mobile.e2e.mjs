@@ -10,7 +10,7 @@
  * Prerequisites: API on :4000 (demo, seeded), `npm run export:web`, `node e2e/serve.mjs`.
  */
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -217,6 +217,24 @@ try {
   check('receipt carries the DEMO stamp and notice', (await $('demo-stamp').count()) === 1 && (await $('demo-notice').count()) === 1);
   const reference = await $('receipt-reference').innerText();
   await shot('10-receipt');
+
+  // ---------------------------------------------------------------- share receipt: phone-size JPG or PDF
+  await tap('receipt-share');
+  await waitFor('share-sheet');
+  await waitFor('share-preview');
+  const preview = await $('share-preview').innerText();
+  check('share sheet offers image (JPG) and PDF', (await $('share-jpg').count()) === 1 && (await $('share-pdf').count()) === 1);
+  check('JPG preview is built from the server receipt: amount, total, card, reference', ['$48.50', 'A$75.20', 'AUD', 'Visa •••• 4242', reference, 'Includes A$1.11 service fee'].every((s) => preview.includes(s)), preview.slice(0, 160));
+  check('JPG preview keeps demo marking: simulated chip, DEMO stamp, watermark, not-paid notice', preview.includes('Payment simulated') && (await $('receipt-image-stamp').count()) === 1 && preview.includes('DEMONSTRATION') && (await $('receipt-image-notice').innerText()).includes('NOT been paid'));
+  await shot('10b-share-sheet');
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), tap('share-jpg')]);
+  const jpgPath = join(shots, '10c-receipt-image.jpg');
+  await download.saveAs(jpgPath);
+  const jpg = readFileSync(jpgPath);
+  const jpgWidth = (() => { for (let i = 2; i < jpg.length - 9;) { if (jpg[i] !== 0xff) return 0; const m = jpg[i + 1]; if (m >= 0xc0 && m <= 0xc2) return jpg.readUInt16BE(i + 7); i += 2 + jpg.readUInt16BE(i + 2); } return 0; })();
+  check('Share as image produces a JPG named after the receipt, 1170 px wide', download.suggestedFilename() === `KH-GoPay-DEMO-${reference}.jpg` && jpg[0] === 0xff && jpg[1] === 0xd8 && jpgWidth === 1170, `${download.suggestedFilename()} ${jpgWidth}px`);
+  await page.mouse.click(195, 30);
+  await page.waitForTimeout(500);
 
   // ---------------------------------------------------------------- static KHR code with amount entry
   await go('/lab', 'lab-screen');

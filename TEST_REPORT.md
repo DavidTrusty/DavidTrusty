@@ -7,11 +7,11 @@ Last full run: **2026-11-30**, Linux cloud container (Node 22.23, PostgreSQL 16,
 | Suite | Kind | Result | Command |
 |---|---|---|---|
 | `packages/core` | Automated unit | **31 / 31 passed** | `npm test -w @khgopay/core` |
-| `apps/api` | Automated integration (real PostgreSQL) | **99 / 99 passed** (25 new: rates table, stale rates, all 18 display currencies, card billing currency, receipts) | `npm test -w @khgopay/api` |
+| `apps/api` | Automated integration (real PostgreSQL) | **100 / 100 passed** (0.3.3: receipt model test added; 25 from 0.3.0: rates table, stale rates, all 18 display currencies, card billing currency, receipts) | `npm test -w @khgopay/api` |
 | `apps/mobile` unit | Automated unit (jest-expo) | **27 / 27 passed** (18 new: server-address parsing and server check) | `npm test -w @khgopay/mobile` |
-| `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **96 / 96 checks passed** (0.3.2: server address and app-update checks added) | `npm run e2e -w @khgopay/mobile` |
+| `apps/mobile` e2e | Automated browser end-to-end (Expo **web** build in Chromium vs. live demo API) | **100 / 100 checks passed** (0.3.3: share sheet, JPG preview content, demo marking and a downloaded 1170 px JPG; 0.3.2: server address and app updates) | `npm run e2e -w @khgopay/mobile` |
 | `apps/mobile` gallery | Screenshots of the main screens: en light iPhone, km light iPhone, zh dark iPhone, en light 320 px, en dark tablet | **5 / 5 variants captured and reviewed** | `node apps/mobile/e2e/gallery.mjs` |
-| Receipt PDFs | Server receipt → real PDF (Chromium print) → `pdftotext` | **6 / 6 passed** (en/km/zh × A4/compact) | `node apps/api/scripts/receipt-pdf-check.mjs` |
+| Receipt PDFs | Server receipt → real PDF (Chromium print) → `pdftotext` | **6 / 6 passed** (en/km/zh × A4/compact; 0.3.3 design B, every A4 is one page) | `node apps/api/scripts/receipt-pdf-check.mjs` |
 | `apps/admin` | Unit + browser e2e | **23 / 23** and **100 / 100 passed** | `npm test -w @khgopay/admin`, `npm run e2e -w @khgopay/admin` |
 | Typecheck | `tsc --noEmit` in all workspaces | **0 errors** | `npm run typecheck` |
 | Upgrade without reset | Existing demo database migrated to 0.3.0 | **passed** — `002_cards_billing_currency.sql` applied, demo data untouched, new currencies' rates added | `npm run demo` (or `api:migrate` + `api:seed`) |
@@ -25,6 +25,7 @@ Last full run: **2026-11-30**, Linux cloud container (Node 22.23, PostgreSQL 16,
 - **NOT RUN:** `eas build`, installation, Developer Mode, Local Network prompt, or receiving an EAS Update on an iPhone (they need the owner's Apple Developer and Expo accounts).
 
 ### Not verified (needs a phone)
+- **JPG receipt on a phone (0.3.3):** the browser tests capture the image with html2canvas. On iPhone/Android, `react-native-view-shot` captures it natively. That path, plus the "Save Image" to Photos permission prompt, has **not** been run on a device.
 - Native share sheet with the PDF into Telegram, WhatsApp, Messenger, Mail, AirDrop; iOS "Save to Files"; Android folder picker; AirPrint / Android printing. PDF **content** is verified; **delivery to apps is not**.
 - Whether iOS/Android print engines render the embedded Khmer font in the PDF exactly like Chromium did.
 - Face ID / fingerprint, haptics, card carousel swipe feel, 60 fps animations, reduced-motion behaviour, camera scanning with the redesigned overlay.

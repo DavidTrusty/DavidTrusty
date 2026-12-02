@@ -39,6 +39,9 @@ See the table in `ARCHITECTURE.md`. Additional ones:
 - **Home shows no balance** — card-funded model.
 - **Web build** is a dev/test artefact only (insecure storage).
 
+## 0.3.3 (2026-12-02)
+Receipt redesign "B" (board: `docs/design/receipt-design-b.jpg`): black top band, one lime card-total box, three rows. Share as image (phone JPG, 1170 px) or PDF (A4, one page). Runtime raised to `preview-2` (react-native-view-shot added), so the first iPhone build should be made from this version or later. Not yet seen on a phone.
+
 ## 0.3.2 (2026-12-01)
 Private standalone iPhone preview prepared: EAS `preview` profile (internal distribution, channel `preview`), EAS Update (runtime `preview-1`), in-app server address, App updates panel, `npm run server`, `npm run preview:check`, guide `IPHONE_PREVIEW.md`. Waiting on the owner to run `eas init`, `eas update:configure`, `eas device:create` and the first build; nothing has been built or installed yet. **Raise `runtimeVersion` whenever a change needs a new native build** (new native module, icon, splash, permissions, SDK) and say "new iPhone build required" in the CHANGELOG.
 

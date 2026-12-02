@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.3 — 2026-12-02 (receipt redesign "B", share as JPG or PDF)
+
+**New iPhone build required.** Runtime version raised to `preview-2` (new native module). Expo Go is unaffected (the module is included in Expo Go). If you have not built the iPhone preview yet, simply build from this version.
+- New receipt design "B" (approved): black top band with a lime edge holding the amount and merchant, one lime "card total" box (fee and rate in one line under it), then only card, reference and merchant bank. A4 keeps the full detail rows and fits on one page. Manrope is now embedded in the PDF so it matches the app.
+- **Share receipt** (result screen and receipt screen) now opens a sheet with **Share as image (JPG)**, phone size at 1170 px (best for Telegram/WhatsApp/Photos), and **Share as PDF**, with a live preview of the image.
+- One server-side `ReceiptModel` feeds both: `GET /v1/payments/:id/receipt?format=model` returns it, and the app lays it out (`ReceiptImage`) and captures it with `react-native-view-shot` 6.1.1. Receipt content is still never computed on the phone.
+- Demo marking on both formats: "Payment simulated" chip, DEMO stamp, DEMONSTRATION watermark, and "The merchant has NOT been paid. Not proof of payment."
+- iOS: added the photo-library "add" text so "Save Image" from the share sheet works.
+- Web build: `html2canvas-pro` for the image capture, so the browser tests can download and check the JPG.
+
 ## 0.3.2 — 2026-12-01 (private standalone iPhone preview)
 
 **New iPhone build required** for the standalone app (first build). Runtime version: `preview-1`. Expo Go keeps working unchanged. No API or database change.

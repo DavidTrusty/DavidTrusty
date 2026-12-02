@@ -129,6 +129,7 @@ export const zh: Dictionary = {
   connect: { title: '无法连接 KH GoPay', body: '应用无法连接到您电脑上的演示服务器。请确认手机和电脑连接同一 Wi-Fi，并且服务器正在运行。', trying: '正在尝试：{{url}}', address: '服务器地址', addressHint: '显示在电脑的终端中，例如 http://192.168.1.20:4000', retry: '重试' },
   server: { title: '服务器地址', address: '演示服务器地址', addressHint: '运行 KH GoPay 的电脑，例如 192.168.1.20:4000（启动时显示在终端中）', testAndSave: '测试并保存', saveAnyway: '不测试直接保存', useAutomatic: '使用自动地址', connected: '已连接到 {{url}}（{{env}}），已保存在此手机上。', invalid: '地址无效。请输入电脑的 IP，例如 192.168.1.20:4000。', unreachable: '该地址没有响应。请检查 IP、服务器是否在运行，以及手机是否连接同一 Wi-Fi。', not_khgopay: '有响应，但不是 KH GoPay 服务器。', localNetwork: '如果安装的应用始终无法连接：iPhone 设置 → KH GoPay → 打开“本地网络”。' },
   updates: { title: '应用更新', version: '应用版本', channel: '更新渠道', runtime: '运行时版本', running: '当前运行', builtIn: '内置版本', check: '检查更新', latest: '已是最新版本。', ready: '更新已下载。', restart: '重启以更新', failed: '无法检查更新：{{reason}}', notEnabled: '无线更新仅在已安装的预览版应用中可用。在 Expo Go 中，应用会从您的电脑重新加载。', devLabel: '版本 {{v}} · 开发', builtInLabel: '版本 {{v}} · 内置', updateLabel: '版本 {{v}} · 更新 {{id}}' },
+  share: { title: '分享收据', image: '以图片分享 (JPG)', imageHint: '手机尺寸 — 适合 Telegram、WhatsApp 和相册', pdf: '以 PDF 分享', pdfHint: '文档 — 适合邮件和打印', preview: '图片预览' },
   rates: { title: '汇率', convert: '换算', swap: '交换货币', search: '搜索货币', favourites: '收藏', featured: '主要游客货币', all: '全部货币', yours: '您的货币', updated: '更新于 {{time}}', demo: '固定演示汇率 — 非实时市场数据', indicative: '参考中间价。付款前会显示准确汇率和费用。', stale: '这些汇率已过期。付款只使用最新汇率。', offline: '离线 — 显示保存于 {{time}} 的汇率', choose: '选择货币', favourite: '收藏', per: '每 1 {{base}}', base: '显示汇率：1',
   },
   errors: {

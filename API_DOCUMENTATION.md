@@ -52,7 +52,7 @@ Base URL (dev): `http://localhost:4000`. JSON only. Every response carries `x-kh
 | GET | `/v1/payments` | filters `status, currency, q, from, to, minUsdMinor, maxUsdMinor, limit, before` |
 | GET | `/v1/payments/:id` | `{payment, timeline[]}` — poll while `status = pending` |
 | GET | `/v1/payments/summary?period=daily\|weekly\|monthly` | spending analytics |
-| GET | `/v1/payments/:id/receipt?lang=en\|km\|zh&layout=a4\|compact` | `{html, filename}` — receipt document rendered on the server from the payment record; the app prints it to PDF. Payer only (others → 404). |
+| GET | `/v1/payments/:id/receipt?lang=en\|km\|zh&layout=a4\|compact&format=html\|model` | `format=html` (default): `{html, filename}`, the receipt document the app prints to PDF. `format=model`: `{model}`, the same receipt as data (`chip`, `amount`, `merchant`, `when`, `total{label,value,currency,note,charged}`, `rows[]`, `notice`, `watermark`, `stamp`, `imageFilename`…), which the app lays out as the phone-size JPG. Built on the server from the payment record. Payer only (others → 404). |
 
 `payment.status`: `pending | succeeded | failed | declined | reversed | refunded`. `payment.charged` is true only for succeeded/refunded. `payment.simulated` is true in demo.
 

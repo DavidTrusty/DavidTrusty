@@ -6,7 +6,8 @@ import { formatMoney } from '@khgopay/core';
 import { useConfig } from '@/features/config';
 import { DemoNotice, DemoStamp } from '@/features/DemoStamp';
 import { STATUS_ICON, STATUS_TONE, bpsToPercent, formatDateTime, networkName, type PaymentStatus } from '@/features/format';
-import { printReceipt, saveReceipt, shareReceipt, type ReceiptLayout } from '@/features/receipt';
+import { ShareReceiptSheet } from '@/features/ShareReceipt';
+import { printReceipt, saveReceipt, type ReceiptLayout } from '@/features/receipt';
 import { errorMessage } from '@/i18n';
 import { api } from '@/lib/api';
 import { invalidate, useApi } from '@/lib/query';
@@ -28,6 +29,7 @@ export default function Receipt() {
   const [saved, setSaved] = useState(false);
   const [layout, setLayout] = useState<ReceiptLayout>('a4');
   const [more, setMore] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const p = data?.payment;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
@@ -97,7 +99,7 @@ export default function Receipt() {
       {saved ? <View style={{ marginTop: space.lg }}><Notice tone="success" body={t('receipt.saved')} /></View> : null}
       <View style={{ marginTop: space.lg, gap: space.sm }}>
         <Segmented testID="receipt-layout" value={layout} onChange={setLayout} options={[{ value: 'a4', label: t('receipt.standard') }, { value: 'compact', label: t('receipt.compact') }]} />
-        <Button label={t('result.shareReceipt')} icon="share" loading={busy === 'share'} onPress={() => void run('share', () => shareReceipt(p.id, lang, layout))} testID="receipt-share" />
+        <Button label={t('result.shareReceipt')} icon="share" onPress={() => setSharing(true)} testID="receipt-share" />
         <View style={{ flexDirection: narrow ? 'column' : 'row', gap: space.sm }}>
           <View style={narrow ? undefined : { flex: 1 }}><Button label={t('result.savePdf')} icon="download" variant="outline" size="md" loading={busy === 'save'} onPress={() => void run('save', () => saveReceipt(p.id, lang, layout))} testID="receipt-save" /></View>
           <View style={narrow ? undefined : { flex: 1 }}><Button label={t('receipt.print')} icon="printer" variant="outline" size="md" loading={busy === 'print'} onPress={() => void run('print', () => printReceipt(p.id, lang, layout))} testID="receipt-print" /></View>
@@ -131,6 +133,7 @@ export default function Receipt() {
         </Section>
       ) : null}
       <View style={{ height: radius.sm }} />
+      <ShareReceiptSheet paymentId={p.id} visible={sharing} onClose={() => setSharing(false)} pdfLayout={layout} />
     </Screen>
   );
 }

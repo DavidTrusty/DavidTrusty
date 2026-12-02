@@ -7,7 +7,8 @@ import { formatMoney } from '@khgopay/core';
 import { DemoNotice, DemoStamp } from '@/features/DemoStamp';
 import { STATUS_ICON, formatDateTime, type PaymentStatus } from '@/features/format';
 import { resetPayFlow } from '@/features/payFlow';
-import { saveReceipt, shareReceipt } from '@/features/receipt';
+import { ShareReceiptSheet } from '@/features/ShareReceipt';
+import { saveReceipt } from '@/features/receipt';
 import { errorMessage } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useApi } from '@/lib/query';
@@ -55,7 +56,8 @@ export default function Result() {
   const p = data?.payment;
   const status = p?.status as PaymentStatus | undefined;
   const announced = useRef<string | null>(null);
-  const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  const [busy, setBusy] = useState<'save' | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,10 +69,10 @@ export default function Result() {
   }, [status]);
 
   const done = () => { resetPayFlow(); router.dismissAll(); router.replace('/(tabs)'); };
-  const act = async (kind: 'share' | 'save') => {
+  const act = async (kind: 'save') => {
     setBusy(kind);
     setError(null);
-    try { await (kind === 'share' ? shareReceipt(p.id, lang) : saveReceipt(p.id, lang)); } catch (e) { setError(e instanceof Error && !(e as any).code ? e.message : errorMessage(e)); } finally { setBusy(null); }
+    try { await saveReceipt(p.id, lang); } catch (e) { setError(e instanceof Error && !(e as any).code ? e.message : errorMessage(e)); } finally { setBusy(null); }
   };
 
   if (!p || !status) {
@@ -87,7 +89,7 @@ export default function Result() {
       <View style={{ gap: space.sm }}>
         {ok || status === 'refunded' ? (
           <View style={{ flexDirection: narrow ? 'column' : 'row', gap: space.sm }}>
-            <View style={narrow ? undefined : { flex: 1 }}><Button label={t('result.shareReceipt')} icon="share" variant="outline" size="md" loading={busy === 'share'} onPress={() => void act('share')} testID="result-share" /></View>
+            <View style={narrow ? undefined : { flex: 1 }}><Button label={t('result.shareReceipt')} icon="share" variant="outline" size="md" onPress={() => setSharing(true)} testID="result-share" /></View>
             <View style={narrow ? undefined : { flex: 1 }}><Button label={t('result.savePdf')} icon="download" variant="outline" size="md" loading={busy === 'save'} onPress={() => void act('save')} testID="result-save" /></View>
           </View>
         ) : null}
@@ -122,6 +124,7 @@ export default function Result() {
         <Text variant="caption" weight="bold" color="accentText">{t('result.viewReceipt')}</Text><Icon name="chevron-right" size={15} color="accentText" />
       </Tap>
       <View style={{ height: radius.sm }} />
+      <ShareReceiptSheet paymentId={p.id} visible={sharing} onClose={() => setSharing(false)} />
     </Screen>
   );
 }

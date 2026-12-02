@@ -34,7 +34,7 @@ Install from the build link, enable *Settings → Privacy & Security → Develop
 
 ## 2b. Standalone iPhone preview (internal distribution + over-the-air updates)
 
-The owner's chosen route. Step-by-step Windows instructions: **`IPHONE_PREVIEW.md`**. The app is installed from an EAS `preview` build (ad hoc, registered iPhones only). It opens without Expo Go or Metro, talks to the server on the PC (`npm run server`) at an address set in the app, and receives JavaScript updates from the EAS Update channel `preview` (runtime `preview-1`).
+The owner's chosen route. Step-by-step Windows instructions: **`IPHONE_PREVIEW.md`**. The app is installed from an EAS `preview` build (ad hoc, registered iPhones only). It opens without Expo Go or Metro, talks to the server on the PC (`npm run server`) at an address set in the app, and receives JavaScript updates from the EAS Update channel `preview` (runtime `preview-2`).
 
 Standalone iPhone preview checklist:
 - [ ] App icon on the home screen; opening it shows the obsidian splash, then the app. Expo Go is not involved.
@@ -43,7 +43,9 @@ Standalone iPhone preview checklist:
 - [ ] Demo pill, DEMO stamp, "Payment simulated" and receipt watermark all visible; a full scan → pay → receipt works.
 - [ ] Face ID prompt says "KH GoPay uses Face ID…" and works (this does not work in Expo Go).
 - [ ] Camera scanning works; "Choose photo" asks for photo access; nothing asks for the microphone.
-- [ ] Profile → App → **App updates** shows channel `preview`, runtime `preview-1`, "Built-in version".
+- [ ] Profile → App → **App updates** shows channel `preview`, runtime `preview-2`, "Built-in version".
+- [ ] Receipt → **Share** → **Share as image (JPG)**: the share sheet shows the receipt picture. **Save Image** puts it in Photos (iOS asks once for permission to add photos). Sending it in Telegram/WhatsApp shows the black-top receipt with the DEMO stamp and the not-paid notice.
+- [ ] **Share as PDF** sends the A4 document, which fits on one page.
 - [ ] After `eas update --channel preview …`: close and reopen the app twice (or Check for updates → Restart). The change appears and the row shows "update xxxxxxxx".
 - [ ] Existing accounts and payment history are present.
 

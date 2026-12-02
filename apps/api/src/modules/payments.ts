@@ -5,7 +5,7 @@ import { many, one, type Queryable } from '../lib/db';
 import { badRequest, notFound, unauthorized } from '../lib/errors';
 import { consumeStepUp } from './auth';
 import { createQuote, decodeAndVerify, qrSummary } from './quotes';
-import { renderReceiptHtml } from './receipts';
+import { buildReceiptModel, renderReceiptHtml } from './receipts';
 
 const SELECT = `
   SELECT p.*, q.recipient_name, q.recipient_city, q.recipient_account, q.recipient_institution, q.recipient_verification, q.category,
@@ -163,12 +163,16 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
     };
   });
 
-  /** Receipt document rendered from authoritative records; the app converts it to a PDF file. */
+  /**
+   * Receipt built from authoritative records. `format=html` (default): document the app prints to a
+   * PDF. `format=model`: the same content as data, which the app lays out as the phone-size JPG.
+   */
   app.get('/v1/payments/:id/receipt', async (req) => {
     const user = await requireUser(ctx, req);
     const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
-    const q = parse(z.object({ lang: z.enum(['en', 'km', 'zh']).default('en'), layout: z.enum(['a4', 'compact']).default('a4') }), req.query);
+    const q = parse(z.object({ lang: z.enum(['en', 'km', 'zh']).default('en'), layout: z.enum(['a4', 'compact']).default('a4'), format: z.enum(['html', 'model']).default('html') }), req.query);
     const row = await loadPayment(db, id, user.id);
+    if (q.format === 'model') return { model: buildReceiptModel(row, { lang: q.lang }) };
     return renderReceiptHtml(row, { lang: q.lang, layout: q.layout });
   });
 

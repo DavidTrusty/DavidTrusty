@@ -97,7 +97,7 @@ Answer **Yes** to *create a project* (the name `kh-gopay` is fine). This writes 
 eas update:configure
 ```
 
-This adds the EAS Update address to `app.json`. If it asks about the runtime version, keep **`preview-1`**.
+This adds the EAS Update address to `app.json`. If it asks about the runtime version, keep the value already there (currently **`preview-2`**).
 
 Now check everything, then save the change in git:
 
@@ -221,7 +221,7 @@ The **App updates** row shows what is running. "built-in" means the version from
 | New or upgraded **native** package (`npx expo install …` of a module with native code), app icon, splash screen, permissions, app name, bundle identifier, Expo SDK upgrade | **New build** (Part D), then install it (Part E) |
 | A new iPhone | Part C for that iPhone, then a **new build** (Part D) |
 
-**Rule:** the build and its updates must have the same **runtime version** (`"runtimeVersion"` in `apps\mobile\app.json`, currently `preview-1`). Whenever a change needs a new build, the runtime version is raised (to `preview-2`, and so on) and the CHANGELOG says **"new iPhone build required"**. An update with a different runtime version is never sent to an older build, so it cannot break it.
+**Rule:** the build and its updates must have the same **runtime version** (`"runtimeVersion"` in `apps\mobile\app.json`, currently `preview-2`). Whenever a change needs a new build, the runtime version is raised (to `preview-3`, and so on) and the CHANGELOG says **"new iPhone build required"**. An update with a different runtime version is never sent to an older build, so it cannot break it.
 
 If `git pull` ever reports a **conflict** in `apps/mobile/app.json`, run `git merge --abort` and send me your project ID (the `projectId` line in `app.json`; it is not a secret). I will add it to the project so future pulls are clean.
 
@@ -258,7 +258,8 @@ Then scan the QR code with the iPhone Camera app.
   - camera, Face ID, photo library and local-network permission texts;
   - no microphone permission;
   - local-network ATS;
-  - EAS Update enabled with runtime `preview-1`.
+  - EAS Update enabled with runtime `preview-2`;
+  - the photo-library "add" text needed when you save a receipt image from the share sheet.
 - The production iOS JavaScript bundle builds.
 - The in-app server address and update screens pass the automated browser tests.
 

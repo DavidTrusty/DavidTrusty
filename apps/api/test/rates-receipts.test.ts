@@ -97,13 +97,36 @@ describe('receipts', () => {
     expect(r.status).toBe(200);
     expect(r.body.filename).toBe(`KH-GoPay-DEMO-${payment.reference}.pdf`);
     const html: string = r.body.html;
-    for (const s of ['KH GoPay', 'DEMO Angkor Hotel', 'Demo Bank', payment.reference, '$48.50 USD', '1 USD = 1.5276 AUD', 'A$74.09 AUD', 'A$1.11 AUD', 'A$75.20 AUD', 'Visa •••• 4242', 'INV-2048', 'Cambodia time (UTC+7)', 'The merchant has NOT been paid', 'Payment simulated']) expect(html, s).toContain(s);
-    expect(html.match(/DEMONSTRATION/g)!.length).toBeGreaterThanOrEqual(2);
+    for (const s of ['KH GoPay', 'DEMO Angkor Hotel', 'Demo Bank', payment.reference, '$48.50 USD', '1 USD = 1.5276 AUD', 'A$74.09 AUD', 'A$1.11 AUD', 'A$75.20<small>AUD</small>', 'Includes A$1.11 service fee · 1 USD = 1.5276 AUD', 'Visa •••• 4242', 'INV-2048', 'Cambodia time (UTC+7)', 'The merchant has NOT been paid', 'Payment simulated']) expect(html, s).toContain(s);
+    expect(html).toContain('class="wm"');
+    expect(html).toContain('DEMONSTRATION');
+    expect(html).toContain('<span class="stamp">DEMO</span>');
     expect(html).toContain("font-family:'KHG Khmer'"); // embedded Khmer font
+    expect(html).toContain("font-family:'KHG Sans'"); // embedded Manrope
     // No personal data on the receipt.
     expect(html).not.toContain(u.email);
     expect(html).not.toContain('Test Traveller');
     expect(html).not.toMatch(/4242 ?4242|tok_demo/);
+  });
+  it('returns the same receipt as data (format=model) for the phone-size JPG', async () => {
+    const u = await registerUser(h, { homeCurrency: 'AUD' });
+    const { payment } = await pay(h, u, await linkCard(h, u), { code: 'dynamic-usd-hotel' });
+    const r = await h.api('GET', `/v1/payments/${payment.id}/receipt?format=model`, { token: u.token });
+    expect(r.status).toBe(200);
+    const m = r.body.model;
+    expect(r.body.html).toBeUndefined();
+    expect(m).toMatchObject({
+      demo: true, amount: '$48.50', merchant: 'DEMO Angkor Hotel', chip: { label: 'Payment simulated', tone: 'demo' }, stamp: 'DEMO', watermark: 'DEMONSTRATION',
+      total: { label: 'Card total (simulated)', value: 'A$75.20', currency: 'AUD', note: 'Includes A$1.11 service fee · 1 USD = 1.5276 AUD', charged: true },
+      imageFilename: `KH-GoPay-DEMO-${payment.reference}.jpg`, filename: `KH-GoPay-DEMO-${payment.reference}.pdf`,
+    });
+    expect(m.rows).toEqual([{ label: 'Paid with', value: 'Visa •••• 4242' }, { label: 'Reference', value: payment.reference }, { label: 'Merchant bank', value: 'Demo Bank' }]);
+    expect(m.notice).toContain('The merchant has NOT been paid');
+    expect(JSON.stringify(m)).not.toContain(u.email);
+    const km = (await h.api('GET', `/v1/payments/${payment.id}/receipt?format=model&lang=km`, { token: u.token })).body.model;
+    expect(km.chip.label).toBe('ការបង់ប្រាក់សាកល្បង');
+    expect(km.watermarkLocal).toBe('សាកល្បង');
+    expect((await h.api('GET', `/v1/payments/${payment.id}/receipt?format=jpg`, { token: u.token })).status).toBe(400);
   });
   it('renders Khmer and Chinese, compact layout, and escapes merchant-controlled text', async () => {
     const u = await registerUser(h, { homeCurrency: 'CNY' });

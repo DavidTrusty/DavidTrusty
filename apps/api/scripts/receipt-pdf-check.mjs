@@ -59,7 +59,9 @@ for (const lang of ['en', 'km', 'zh']) {
     // with whitespace removed; the rotated watermark is checked in the HTML and in the PNG preview.
     const squash = (v) => v.normalize('NFC').replace(/\s+/g, '').toLowerCase();
     const has = (v) => squash(text).includes(squash(v));
-    const missing = expect[lang].filter((v) => !has(v));
+    // The compact (phone) layout shows the merchant amount without the currency code.
+    const wanted = layout === 'compact' ? expect[lang].map((v) => (v === '$48.50 USD' ? '$48.50' : v)) : expect[lang];
+    const missing = wanted.filter((v) => !has(v));
     if (!html.includes('class="wm"') || !html.includes('DEMONSTRATION')) missing.push('watermark in document');
     const replacement = /�/.test(text);
     const ok = missing.length === 0 && !replacement;

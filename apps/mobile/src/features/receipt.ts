@@ -1,5 +1,5 @@
 /**
- * PDF receipts.
+ * Receipts: PDF documents and phone-size JPG images.
  *
  * The receipt document is rendered by the SERVER from the authoritative payment record
  * (GET /v1/payments/:id/receipt). This module only turns that HTML into a real PDF file and hands
@@ -10,6 +10,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 import { api } from '@/lib/api';
 import type { Language } from '@/lib/settings';
 
@@ -72,4 +73,38 @@ export async function saveReceipt(id: string, lang: Language, layout: ReceiptLay
 export async function printReceipt(id: string, lang: Language, layout: ReceiptLayout = 'a4'): Promise<void> {
   const { html } = await fetchReceipt(id, lang, layout);
   await Print.printAsync({ html, ...(Platform.OS === 'web' ? {} : PAGE[layout]) });
+}
+
+/** Width of the shared JPG in pixels (phone width at 3×). */
+export const RECEIPT_IMAGE_WIDTH = 1170;
+
+/**
+ * Capture the on-screen phone receipt (`ReceiptImage`, laid out from the server's receipt model) as a
+ * JPG and share the file. iOS offers "Save Image" (Photos), Messages, Telegram, WhatsApp, AirDrop…;
+ * Android its share targets. On the web build the image is downloaded instead.
+ */
+export async function shareReceiptImage(view: Parameters<typeof captureRef>[0], size: { width: number; height: number }, filename: string): Promise<void> {
+  const height = Math.round((size.height * RECEIPT_IMAGE_WIDTH) / size.width);
+  if (Platform.OS === 'web') {
+    const dataUri = await captureRef(view, { format: 'jpg', quality: 0.92, result: 'data-uri', width: RECEIPT_IMAGE_WIDTH, height });
+    const a = document.createElement('a');
+    a.href = dataUri;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return;
+  }
+  const uri = await captureRef(view, { format: 'jpg', quality: 0.92, result: 'tmpfile', width: RECEIPT_IMAGE_WIDTH, height });
+  let shareUri = uri;
+  try {
+    const target = new File(Paths.cache, filename);
+    if (target.exists) target.delete();
+    new File(uri).move(target);
+    shareUri = target.uri;
+  } catch {
+    // keep the temporary name if renaming is not possible
+  }
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(shareUri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: filename });
 }

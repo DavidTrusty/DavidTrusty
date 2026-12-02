@@ -2,12 +2,12 @@
   "expo": {
     "name": "KH GoPay",
     "slug": "kh-gopay",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "khgopay",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": "preview-1",
+    "runtimeVersion": "preview-2",
     "updates": {
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
@@ -24,7 +24,8 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSLocalNetworkUsageDescription": "KH GoPay connects to the demo server on your local network during testing."
+        "NSLocalNetworkUsageDescription": "KH GoPay connects to the demo server on your local network during testing.",
+        "NSPhotoLibraryAddUsageDescription": "KH GoPay saves a receipt image to your photos when you choose Save Image."
       }
     },
     "android": {
