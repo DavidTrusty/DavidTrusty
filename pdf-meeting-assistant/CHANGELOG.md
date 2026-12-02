@@ -44,8 +44,51 @@ Built on the released v1.8.2 package (verified against the ZIP that is live).
 - Animations are short colour changes only, and are switched off when the system asks for reduced motion.
 - No new libraries and no new fonts to download (Noto Sans Khmer, bundled, as before). AI usage unchanged.
 
+### Quality-assurance pass before release (all found by testing, all fixed)
+Reliability
+- Opening a saved document while the device's storage refused writes showed a false "could not open"
+  message (the document had opened; only the "last opened" bookkeeping failed). It now opens quietly.
+- Sign-in under a slow start: a password typed before the app had finished loading could be wiped. The
+  sign-in button now stays disabled until the app is ready, and what was typed is kept.
+- Firefox: the library never appeared on some machines, because the browser's storage-permission question
+  could wait forever. The app now waits at most 4 s for it and carries on.
+- Ask AI: a quick double-tap on Send became Send + Stop (the second tap landed on the Stop button), so
+  the answer was thrown away. A Stop tap within 0.8 s of sending is now ignored.
+- AI answers: when the server never began answering, the app reported "connection interrupted" after
+  40 s. That was misleading, because the server's opening padding counted as the start of an answer.
+  Now the app reports "took too long" after 45 s, and only real answer text starts the stall timer.
+- An empty (0-byte) file opened as a blank page; it now says the file is empty (failed download).
+
+Security (defence in depth; the strict Content-Security-Policy already blocked script)
+- Word, ODT, RTF and text documents are now cleaned after conversion: script, frames, forms and `on…`
+  handlers are removed, and so are links that are not web, mail or page-internal addresses. A Word file
+  could previously place a `javascript:` link in the page. It could not run (CSP), but it is now removed.
+- ODT conversion: font sizes, alignment and picture types from the file must be well-formed before they
+  are written into the page (a crafted file could close the style attribute).
+
+Layout (found by the 28-profile device sweep and the robustness suite)
+- Pen bar overlapping the side panel on iPad (WebKit) while Ask AI widened; pen bar shown above the
+  full-screen panel; pen bar now also keeps a strip beside the page free so it never covers text.
+- iPad mini portrait and Galaxy S24 landscape: the handwriting area was partly off-screen; small
+  landscape screens now use the full panel and a full-screen writing area.
+- Full-screen writing area appeared under the toolbar (a stacking-context mistake).
+- Notes: tools and export buttons could be squeezed or scrolled away on phones; on tall phones the
+  editor was only one line high — now at least three lines.
+- Quotes in answer cards were cut mid-line; very long web addresses in an answer widened the panel.
+- Scanner "Try again" covered on short screens; favourite star overlapping titles on small phones;
+  pen-bar grip and fold buttons too small to tap (now 36 px).
+- Compare bar too wide beside the pen bar on mid-size tablets; tablet toolbar labels now shown from 900 px.
+
+Performance
+- Glass blur reduced from 18 px with saturation to 12 px; one page re-layout instead of two when Ask AI
+  opens; "automatic" effects now also switch to solid surfaces when the device cannot keep about 45
+  frames per second while idle.
+
 ### Developer
-- `tests/run-parallel.sh`: the whole regression in three parallel lanes, each with its own app server,
+- New suites: device sweep over 28 profiles (`e2e-sweep.cjs`, `run-sweep.sh`), upgrade matrix from
+  v1.6.0/1.7.0/1.8.0/1.8.2 (`e2e-upgrade-matrix.cjs`), update scenarios, robustness, AI robustness
+  (simulated AI), malformed and hostile documents, interface speed (`perf-ui.cjs`).
+- `tests/run-parallel.sh`: the whole regression in parallel lanes, each with its own app server,
   mock Claude API and empty storage (`tests/run-local-port.sh`); compatibility, security and API-smoke
   suites afterwards.
 

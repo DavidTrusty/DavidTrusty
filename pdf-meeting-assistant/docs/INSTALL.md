@@ -195,8 +195,11 @@ they are. The update keeper from v1.8.1/1.8.2 moves every device (including Tele
 2. Open the app on each device with internet: the update keeper treats the changed files as a new version
    and moves the device back to 1.8.2 the same way (sign-in screen: at once; unlocked: at the next lock).
    If a device still shows v1.9.0 in ⚙ afterwards, close the app completely and open it again. Documents, notes and conversations saved under
-   1.9.0 open unchanged in 1.8.2 — 1.9.0 stores nothing new except two display preferences (library
-   grid/list and visual effects), which 1.8.2 ignores.
+   1.9.0 open unchanged in 1.8.2 — 1.9.0 stores nothing new except a few display preferences (library
+   grid/list, visual effects, the width of the Ask AI split screen), which 1.8.2 ignores. This roll-back
+   was tested automatically from 1.9.0 back to 1.6.0, 1.7.0, 1.8.0 and 1.8.2, in Chrome with the service
+   worker and in a Telegram-style browser without it (`tests/e2e-upgrade-matrix.cjs`); not yet on the live
+   server or on the real devices.
 3. If you need it, the backup ZIP from step 1 restores the exact previous folder.
 
 **Updating a live v1.7.0 (or v1.6.0) site to v1.8.0** — only after you approve, and after docs/ASK-AI-CHECKLIST.md:
