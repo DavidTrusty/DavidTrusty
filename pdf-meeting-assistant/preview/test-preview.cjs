@@ -5,7 +5,7 @@ const { webkit, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.8.html');
+const FILE = path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.9.html');
 const URL_ = process.argv[2] || 'file://' + FILE;
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 const SHOTS = path.join(__dirname, 'screenshots');

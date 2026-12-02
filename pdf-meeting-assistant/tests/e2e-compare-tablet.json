@@ -10,7 +10,7 @@
   {
    "name": "The four modes are present; AI Pen is still the default; Compare is off until chosen",
    "ok": true,
-   "info": "pen 93×52, note 52×52, compare 52×52, scroll 52×52"
+   "info": "pen 84×50, note 100×50, compare 104×50, scroll 91×50"
   },
   {
    "name": "Select A (S Pen underline): highlighted blue, labelled A, instruction to select B, NO AI request",

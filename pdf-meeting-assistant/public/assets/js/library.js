@@ -343,8 +343,8 @@ export class Library {
     const view = ls.get('lib.view', 'grid') === 'list' ? 'list' : 'grid';
     $('lib-list').classList.toggle('grid', view === 'grid');
     $('lib-list').classList.toggle('list', view === 'list');
-    $('lib-view').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
-    $('lib-view').hidden = this.docs.length < 2;
+    const lv = $('lib-view');
+    if (lv) { lv.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view))); lv.hidden = this.docs.length < 2; }
     this._renderContinue();
     $('lib-list').innerHTML = list.map((d) => {
       const pages = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
@@ -363,7 +363,7 @@ export class Library {
     if (!el) return;
     const curId = (this.c.currentDoc() || {}).libId;
     const d = this.docs.filter((x) => x.id !== curId).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0))[0];
-    $('home-secure').hidden = !this.active;
+    if ($('home-secure')) $('home-secure').hidden = !this.active;
     if (!this.active || !d || this.docs.length < 1) { el.hidden = true; el.innerHTML = ''; return; }
     const pct = d.pageCount ? Math.round(((d.lastPage || 0) + 1) / d.pageCount * 100) : 0;
     const where = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
@@ -521,8 +521,8 @@ export class Library {
       if (b.dataset.a === 'open') this.open(id);
       else if (b.dataset.a === 'fav') { const d = this.docs.find((x) => x.id === id); if (d) this._patch(id, { fav: !d.fav }); } else this._menu(id);
     });
-    $('lib-view').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) { ls.set('lib.view', b.dataset.v); this.render(); } });
-    $('home-continue').addEventListener('click', (e) => { if (e.target.closest('[data-a="open"], .hc-page, .hc-main')) this.open($('home-continue').dataset.id); });
+    $('lib-view')?.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) { ls.set('lib.view', b.dataset.v); this.render(); } });
+    $('home-continue')?.addEventListener('click', (e) => { if (e.target.closest('[data-a="open"], .hc-page, .hc-main')) this.open($('home-continue').dataset.id); });
     $('lib-warn').addEventListener('click', (e) => {
       if (e.target.id === 'lib-relock' && this.c.relock) this.c.relock();
       if (e.target.id === 'lib-lost-restore') $('restore-input').click();

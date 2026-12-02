@@ -151,6 +151,7 @@ function applySettingsUI() {
   input.fingerSetting = settings.finger;
   document.documentElement.classList.toggle('is-phone', input.isPhone);
   for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx']]) {
+    if (!$(id)) continue;
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
   }
   $('lock-lang').textContent = getLang() === 'km' ? 'English' : 'ខ្មែរ';
@@ -1385,8 +1386,8 @@ $('tab-answers').addEventListener('click', () => { setPanelTab('answers'); if (s
 $('tab-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); });
 $('home-chat').addEventListener('click', () => chat.show());
 // v1.9 home shortcuts
-$('home-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); expandPanelIfCollapsed(); });
-$('home-lib').addEventListener('click', () => {
+$('home-notes')?.addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); expandPanelIfCollapsed(); });
+$('home-lib')?.addEventListener('click', () => {
   const lib = $('lib');
   const target = !lib.hidden ? lib : ($('lib-consent').hidden ? $('lib-warn') : $('lib-consent'));
   if (target && !target.hidden) target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -1544,7 +1545,7 @@ $('btn-settings').addEventListener('click', async () => {
 $('settings-close').addEventListener('click', () => { $('settings').hidden = true; });
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').hidden = true; });
 for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx']]) {
-  $(id).addEventListener('click', (e) => {
+  $(id)?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');
     if (!b) return;
     settings[key] = b.dataset.v;

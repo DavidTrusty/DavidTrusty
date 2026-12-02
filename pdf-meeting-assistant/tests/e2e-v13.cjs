@@ -304,7 +304,7 @@ async function setFinger(page, v) {
       n = await page.evaluate(() => window.__mas.annotations.count);
       assert(n === 3, `redo → 3 (got ${n})`);
       await page.click('#np-eraser');
-      await ptrs(page, stroke(line(b.x + b.w * 0.5, b.y + b.h * 0.28, b.x + b.w * 0.5, b.y + b.h * 0.32), 'pen', 53, 1));
+      await ptrs(page, stroke(line(b.x + b.w * 0.5, b.y + b.h * 0.29, b.x + b.w * 0.5, b.y + b.h * 0.31), 'pen', 53, 1));   // v1.9: shorter, so it cannot reach the finger stroke below on the slightly shorter page area
       await page.waitForTimeout(200);
       n = await page.evaluate(() => window.__mas.annotations.count);
       assert(n === 2, `eraser removed highlighter stroke (got ${n})`);

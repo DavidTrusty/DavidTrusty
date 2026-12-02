@@ -1,10 +1,10 @@
 # Installation guide (GoDaddy cPanel)
 
-## The short version (v1.8.0) — about 15 minutes
+## The short version (v1.9.0) — about 15 minutes
 Nothing here touches **Dneth Apartment** or any other site: the app gets its own subdomain, its own folder outside `public_html`, and no database.
 
 1. **cPanel → Domains → Create A New Domain**: e.g. `meeting.yourdomain.com`, *untick* "Share document root", document root `meeting-assistant/public`. Then **SSL/TLS Status → Run AutoSSL** for it, and **MultiPHP Manager → PHP 8.3** for that subdomain only.
-2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.8.0.zip` → Extract → rename the folder to `meeting-assistant`.
+2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.9.0.zip` → Extract → rename the folder to `meeting-assistant`.
 3. **cPanel → Terminal**: `/opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php`
    It asks — on your screen only — for the **Claude API key**, the spending limits and the **app password** (typed twice, not shown, at least 10 characters). It writes `app/config.php` (permission 600), stores only the password *hash*, and makes one real test call to Claude. The password is never written to any file, page or log.
    *(No Terminal on your plan? Follow sections 3–4 below: edit `config.php` in File Manager, then open `/setup.php` once.)*
@@ -166,9 +166,42 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 
 Upload the new ZIP, extract it next to the old folder, copy over `app/config.php` and the `storage/` folder, then swap folder names. The service worker picks up new versions automatically.
 
+**Updating the live v1.8.2 site to v1.9.0 (new design)** — only after you have approved the preview.
+v1.9.0 changes only the app's program files (HTML, CSS, JavaScript, service worker). No server file under
+`public/api/` or `app/lib/` behaves differently, there is no new setting, no database, and nothing on the
+devices is migrated: the encrypted library, notes, conversations, annotations and settings stay exactly as
+they are. The update keeper from v1.8.1/1.8.2 moves every device (including Telegram's built-in browser) to
+1.9.0 by itself.
+
+*Deploy*
+1. **Back up first.** cPanel → File Manager → select the live app folder (e.g. `meeting-assistant`) →
+   Compress → ZIP, named with today's date, kept in your home folder (outside `public_html`). Download a
+   copy to your computer too. It contains `app/config.php` (API key, limits) and `storage/` (password hash,
+   usage log). On the tablet: ⚙ → **បម្រុងទុក (Backup)** and keep the file.
+2. Upload `pdf-meeting-assistant-v1.9.0.zip` next to the live folder and extract it (it creates
+   `pdf-meeting-assistant`).
+3. Copy `app/config.php` and the whole `storage/` folder from the live folder into the new one, without
+   opening or editing them.
+4. Rename the live folder to `meeting-assistant-v1.8.2` and the new one to `meeting-assistant`. Do not change
+   the subdomain's document root or any other domain.
+5. Check from any browser: `https://<app address>/api/session.php` shows `"version":"1.9.0"`; the sign-in
+   screen has the new look; `/assets/js/update.js` and `/sw.js` load (HTTP 200).
+6. On each device: open the app with internet. On the sign-in screen it updates by itself; if it was open
+   and unlocked, a bar offers the update, applied at the next lock. ⚙ shows **កំណែកម្មវិធី v1.9.0**.
+
+*Roll back* (if anything looks wrong)
+1. Rename `meeting-assistant` to `meeting-assistant-v1.9.0-off` and `meeting-assistant-v1.8.2` back to
+   `meeting-assistant`.
+2. Open the app on each device with internet: the update keeper treats the changed files as a new version
+   and moves the device back to 1.8.2 the same way (sign-in screen: at once; unlocked: at the next lock).
+   If a device still shows v1.9.0 in ⚙ afterwards, close the app completely and open it again. Documents, notes and conversations saved under
+   1.9.0 open unchanged in 1.8.2 — 1.9.0 stores nothing new except two display preferences (library
+   grid/list and visual effects), which 1.8.2 ignores.
+3. If you need it, the backup ZIP from step 1 restores the exact previous folder.
+
 **Updating a live v1.7.0 (or v1.6.0) site to v1.8.0** — only after you approve, and after docs/ASK-AI-CHECKLIST.md:
 1. Back up first. In cPanel File Manager, compress the live folder to a ZIP and download it — it contains `app/config.php` (the API key and settings) and `storage/` (the password hash and usage log). On each device: ⚙ → **បម្រុងទុក (Backup)** and keep the file.
-2. Upload `pdf-meeting-assistant-v1.8.0.zip` next to the live folder and extract it (it creates `pdf-meeting-assistant`).
+2. Upload `pdf-meeting-assistant-v1.9.0.zip` next to the live folder and extract it (it creates `pdf-meeting-assistant`).
 3. Copy `app/config.php` and the whole `storage/` folder from the live folder into the new one. Do not edit them: the API key, limits and password stay exactly as they are. There is no new setting.
 4. Rename the live folder (for example to `meeting-assistant-v1.7`) and the new one to the live name.
 5. Open the app once with internet on each device; ⚙ shows **v1.8.0** and the panel has a third tab **សួរ AI**. If it does not, close the app completely and open it again.

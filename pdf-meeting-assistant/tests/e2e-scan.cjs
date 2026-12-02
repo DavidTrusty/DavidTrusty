@@ -434,7 +434,7 @@ const cur = (page) => page.evaluate(() => { const c = window.__mas.scanner.cur; 
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     await step('Site opened over plain http (not HTTPS) → live camera not offered; Khmer explanation + native camera', async () => {
-      await page.goto('http://insecure-site.test:8099/');
+      await page.goto('http://insecure-site.test:' + new URL(BASE).port + '/');
       await page.fill('#lock-password', PW); await page.click('#lock-submit');
       await page.waitForSelector('#app:not([hidden])');
       const secure = await page.evaluate(() => window.isSecureContext);

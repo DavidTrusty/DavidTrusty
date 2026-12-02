@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 320×192 px; 3 finger strokes; clear + undo"
+   "info": "pad 492×192 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -151,7 +151,7 @@
   {
    "name": "Layout on Galaxy Tab S4 landscape: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
    "ok": true,
-   "info": "panel 340 px; pad 320×192; log 115 px"
+   "info": "panel 512 px; pad 492×192; log 80 px"
   },
   {
    "name": "No JavaScript errors during the whole run",

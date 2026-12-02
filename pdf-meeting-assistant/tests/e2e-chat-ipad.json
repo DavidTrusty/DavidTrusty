@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 337×225 px; 3 finger strokes; clear + undo"
+   "info": "pad 518×225 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -151,7 +151,7 @@
   {
    "name": "Layout on iPad Pro 11 landscape: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
    "ok": true,
-   "info": "panel 357 px; pad 337×225; log 203 px"
+   "info": "panel 538 px; pad 518×225; log 169 px"
   },
   {
    "name": "No JavaScript errors during the whole run",

@@ -1,5 +1,54 @@
 # Changelog
 
+## v1.9.0 — Premium interface redesign
+
+Not deployed: the live site stays on v1.8.2 until you approve. **No storage migration**: the encrypted
+library (IndexedDB), notes, conversations, annotations, settings, sign-in and the server configuration
+are not read differently or changed. Only the app's program files change; the v1.8.1/1.8.2 update
+keeper (`update.js`) and service worker are kept as they are and simply move every copy to 1.9.0.
+Built on the released v1.8.2 package (verified against the ZIP that is live).
+
+### One layout, two themes
+- **Light — "Frosted Executive"**: white and lavender frosted-glass surfaces, soft depth.
+- **Dark — "Midnight Intelligence"**: deep navy, translucent panels, restrained blue-lavender glow.
+- Both share exactly the same layout: switching theme (⚙ → ពណ៌ផ្ទៃ: ភ្លឺ / ងងឹត / ស្វ័យប្រវត្តិ) changes colours
+  only, never the position of a button. "Automatic" follows the device's light/dark setting.
+- PDF pages keep their original colours in dark mode (the small dimming filter of earlier versions is gone).
+- Clearly written Khmer labels on all four pen modes on tablets (ប៊ិច AI · ប៊ិចកត់ត្រា · ប្រៀបធៀប · អូសទំព័រ);
+  each mode has its own colour (indigo, teal, blue/red, grey), on the toolbar, the floating pen bar and the
+  frame around the page.
+
+### Screens
+- **Home**: date and title, five large shortcuts (បញ្ចូលឯកសារ · ស្កេនឯកសារ · សួរ AI · កំណត់ត្រា · បណ្ណាល័យ),
+  a "continue reading" card for the last document (page, progress), and the encrypted-storage status.
+- **Library**: grid of document cards (page preview, file-type badge, name, date, pages) or a compact list
+  for large collections — one tap to switch, remembered on the device. Search, folders, favourites,
+  rename / move / delete work as before.
+- **Reader**: floating rounded toolbar, the document in a rounded frame with more space around the page,
+  solid floating pen bar (no blur over the page, so drawing is not slowed).
+- **AI answers and comparison**: rounded cards, coloured section labels (សេចក្តីសង្ខេប / អត្ថន័យ), quotes in a
+  tinted box, passages A and B in blue and red, «សួរបន្ត» highlighted.
+- **Ask AI**: opens as a resizable split screen — document on the left, conversation on the right
+  (wider than the answers panel; drag the handle; its width is remembered separately). Scope buttons,
+  bubbles, typed / handwritten input and the writing area restyled; functions unchanged.
+- **Notes**: notebook-style lined page, rounded tools and export buttons.
+- **Scanner, sign-in, settings, dialogs, notifications**: same style; settings in grouped sections; the
+  version is shown clearly ("កំណែកម្មវិធី v1.9.0").
+
+### Performance and accessibility
+- Glass blur only on surfaces that never cover the document (toolbar, side panel, home, sign-in,
+  dialog backdrop). Everything floating over a page is solid.
+- New setting ⚙ → **បែបផែនរូបភាព** (ស្វ័យប្រវត្តិ / ពេញលេញ / សាមញ្ញ): "Automatic" switches to simple solid surfaces
+  on devices with little memory or few processor cores, in browsers without blur, and when the system
+  asks for reduced transparency.
+- Animations are short colour changes only, and are switched off when the system asks for reduced motion.
+- No new libraries and no new fonts to download (Noto Sans Khmer, bundled, as before). AI usage unchanged.
+
+### Developer
+- `tests/run-parallel.sh`: the whole regression in three parallel lanes, each with its own app server,
+  mock Claude API and empty storage (`tests/run-local-port.sh`); compatibility, security and API-smoke
+  suites afterwards.
+
 ## v1.8.2 — Updates also reach Telegram / Facebook / Instagram built-in browsers
 
 No storage migration; as in 1.8.1 only the app's own program files are refreshed.

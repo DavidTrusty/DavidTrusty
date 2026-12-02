@@ -12,7 +12,7 @@ suite() { # lane name cmd...
   bash tests/run-local-port.sh "$L" > /dev/null 2>&1
   ( BASE=http://127.0.0.1:$((8300 + L * 10))/ STORE=/tmp/mas-lane-$L "$@" ) > "$OUT/$name.log" 2>&1
   local code=$?
-  { echo "=== $name (lane $L)"; grep -aE "passed|PASS \(|^# pass|^# fail|^FAIL" "$OUT/$name.log" | grep -v "^PASS  " | tail -6; echo "exit $code"; } >> "$OUT/summary.txt"
+  { echo "=== $name (lane $L)"; grep -aE "passed|PASS \(|PASS  long-run|^# pass|^# fail|^FAIL" "$OUT/$name.log" | grep -v "^PASS  [^l]" | tail -6; echo "exit $code"; } >> "$OUT/summary.txt"
 }
 lane1() {
   suite 1 e2e-tablet            node tests/e2e.cjs
@@ -51,7 +51,7 @@ echo "=== unit" >> "$OUT/summary.txt"; cat "$OUT/unit.log" >> "$OUT/summary.txt"
 lane1 & lane2 & lane3 & wait
 # fixed-port suites, one after another
 (setsid bash tests/run-local.sh > "$OUT/server.log" 2>&1 &); sleep 3
-for s in "e2e-compat-v16:node tests/e2e-compat-v16.cjs" "e2e-compat-v17:node tests/e2e-compat-v17.cjs" "security:bash tests/security.sh"; do
+for s in "e2e-upgrade-v182:node tests/e2e-upgrade-v182.cjs" "e2e-compat-v16:node tests/e2e-compat-v16.cjs" "e2e-compat-v17:node tests/e2e-compat-v17.cjs" "security:bash tests/security.sh"; do
   name=${s%%:*}; cmd=${s#*:}
   $cmd > "$OUT/$name.log" 2>&1; code=$?
   { echo "=== $name"; grep -aE "passed|^FAIL" "$OUT/$name.log" | tail -6; echo "exit $code"; } >> "$OUT/summary.txt"

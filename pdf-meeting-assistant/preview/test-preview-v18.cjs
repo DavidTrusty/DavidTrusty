@@ -4,7 +4,7 @@
 // Usage: PLAYWRIGHT_BROWSERS_PATH=<webkit dir> node preview/test-preview-v18.cjs
 const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.8.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.9.html');
 const SHOTS = path.join(__dirname, 'screenshots');
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
@@ -23,9 +23,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const write = (type = 'pen', k = 4) => M(([type, k]) => { const el = document.querySelector('.hw-canvas'); const b = el.getBoundingClientRect(); const ev = (t, x, y, p) => el.dispatchEvent(new PointerEvent(t, { pointerType: type, pointerId: 7, isPrimary: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, width: type === 'touch' ? 22 : 1, height: type === 'touch' ? 22 : 1, pressure: p, bubbles: true, cancelable: true })); for (let s = 0; s < k; s++) { const x0 = b.left + 24 + s * 50, y0 = b.top + b.height * 0.4; ev('pointerdown', x0, y0, 0.3); for (let i = 1; i < 30; i++) ev('pointermove', x0 + 14 * Math.sin(i / 4) + i * 0.6, y0 + 15 * Math.cos(i / 5) - 15, 0.3 + 0.4 * Math.abs(Math.sin(i / 7))); ev('pointerup', x0 + 22, y0, 0); } }, [type, k]);
 
     await page.goto(FILE);
-    await step('Preview notice names v1.8.0, Ask AI and handwriting, and says the AI and the handwriting reading are simulated', async () => {
+    await step('Preview notice names v1.9.0, Ask AI and handwriting, and says the AI and the handwriting reading are simulated', async () => {
       const t = await page.textContent('.preview-card');
-      assert(/v1\.8\.0/.test(t) && /simulated/i.test(t) && /សួរ AI/.test(t) && /does not actually read handwriting/.test(t) && /មិនអានអក្សរដៃពិតទេ/.test(t), t.slice(0, 80));
+      assert(/v1\.9\.0/.test(t) && /simulated/i.test(t) && /សួរ AI/.test(t) && /does not actually read handwriting/.test(t) && /មិនអានអក្សរដៃពិតទេ/.test(t), t.slice(0, 80));
       await page.click('.preview-card button');
       await page.waitForSelector('#app:not([hidden])');
     });

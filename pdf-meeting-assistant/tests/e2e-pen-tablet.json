@@ -20,7 +20,7 @@
   {
    "name": "Annotations stay aligned after zooming in, zooming out and rotating the screen",
    "ok": true,
-   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (54/62/41/41/54 px hits)"
+   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (53/61/40/40/53 px hits)"
   },
   {
    "name": "Highlighter, undo / redo, stroke eraser (works while moving, one undo restores) and precise eraser (cuts a stroke)",
@@ -45,7 +45,7 @@
   {
    "name": "Fingers still navigate: a resting hand that only wobbles does not scroll, a real swipe and a two-finger pinch do",
    "ok": true,
-   "info": "wobble ±6 px ignored; swipe scrolled 3718 px; pinch ×2.50; no ink from fingers"
+   "info": "wobble ±6 px ignored; swipe scrolled 3676 px; pinch ×2.50; no ink from fingers"
   },
   {
    "name": "Settings keep working: “Stylus only” (fingers never draw), “Finger drawing” (finger draws at once), “Automatic” (finger draws again after a pause)",
@@ -65,7 +65,7 @@
   {
    "name": "An unfinished circle (70 % of a loop) and a circle made of three separate strokes still select the intended lines",
    "ok": true,
-   "info": "70 % loop → intended line (sent directly); 3-stroke circle → intended line"
+   "info": "70 % loop → intended line (asked first); 3-stroke circle → intended line"
   },
   {
    "name": "Uncertain mark (a line drawn through the middle of the text): highlighted preview, NO request until confirmed; “wider” / “as drawn” change it; confirm sends exactly one",
@@ -100,32 +100,32 @@
   {
    "name": "Practice area: handwriting and AI-style marks work without a document, without any network request",
    "ok": true,
-   "info": "write: 5698 ink pixels (“បានគូស 1 ដង”) · AI tab: “រង្វង់ · 2 បន្ទាត់ · នឹងផ្ញើភ្លាម — «ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនការសក…” · device list shows 4 items · 0 requests"
+   "info": "write: 5335 ink pixels (“បានគូស 1 ដង”) · AI tab: “រង្វង់ · 2 បន្ទាត់ · នឹងផ្ញើភ្លាម — «ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនការសក…” · device list shows 4 items · 0 requests"
   },
   {
    "name": "Saving: new pen strokes (with width data) come back exactly after closing and reopening; a v1.3–v1.6 style stroke still loads and draws",
    "ok": true,
-   "info": "2 strokes byte-identical after reopen (2115 chars); old-format stroke rendered; saved state has the same fields as v1.6"
+   "info": "2 strokes byte-identical after reopen (2119 chars); old-format stroke rendered; saved state has the same fields as v1.6"
   },
   {
    "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
    "ok": true,
-   "info": "stroke 1,501 drawn and committed in 12 ms (cached layer in use); saved"
+   "info": "stroke 1,501 drawn and committed in 9 ms (cached layer in use); saved"
   },
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
    "ok": true,
-   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 0.8 ms; answer completed"
+   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 0.6 ms; answer completed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",
    "ok": true,
-   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 8 ms, 9 live canvases (25.8 megapixels in total)"
+   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 5 ms, 9 live canvases (24 megapixels in total)"
   },
   {
    "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",
    "ok": true,
-   "info": "requests this run — ask: 7, compare: 1"
+   "info": "requests this run — ask: 6, compare: 1"
   }
  ]
 }

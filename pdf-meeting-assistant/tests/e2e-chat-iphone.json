@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 373×150 px; 3 finger strokes; clear + undo"
+   "info": "pad 360×150 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -151,7 +151,7 @@
   {
    "name": "Layout on iPhone 15: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
    "ok": true,
-   "info": "panel 393 px; pad 373×150; log 64 px"
+   "info": "panel 380 px; pad 360×150; log 63 px"
   },
   {
    "name": "No JavaScript errors during the whole run",
