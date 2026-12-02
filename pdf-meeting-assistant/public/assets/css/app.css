@@ -1363,3 +1363,6 @@ html.fx-lite .lib-list.list { background: var(--surface); }
   .workspace { padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
   .chat.hw-mode .hw-actions { margin-top: 6px; }
 }
+/* long unbroken text (links, codes, file paths) wraps instead of pushing answers and notes sideways */
+.card-body, .card-quote, .notes-editor, .lib-main b, .hc-main b, .cmp-msg, .dialog #dialog-body, .toast { overflow-wrap: anywhere; }
+.card-body table { display: block; max-width: 100%; overflow-x: auto; }

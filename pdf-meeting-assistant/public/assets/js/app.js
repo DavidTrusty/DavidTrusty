@@ -265,6 +265,7 @@ async function resolveVaultMismatch(newPw) {
   } finally { $('dialog').classList.remove('over-lock'); $('lock-msg').textContent = ''; }
 }
 
+let lockShownBefore = false;
 function showLock(message, disabled = false) {
   state.locked = true;
   if (!state.lockedAt) state.lockedAt = Date.now();
@@ -272,7 +273,10 @@ function showLock(message, disabled = false) {
   $('app').classList.add('locked');
   $('lock-sub').textContent = message || t('signInPrompt');
   $('lock-msg').textContent = '';
-  $('lock-password').value = '';
+  // v1.9: the first sign-in screen keeps what was typed while the app was still loading (slow devices);
+  // every later lock clears the field, as before.
+  if (lockShownBefore) $('lock-password').value = '';
+  lockShownBefore = true;
   $('lock-password').disabled = disabled;
   $('lock-submit').disabled = disabled;
   input.cancelPending();
@@ -326,7 +330,7 @@ async function lockNow() {
 $('lock-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pw = $('lock-password').value;
-  if (!pw) return;
+  if (!pw) { $('lock-password').focus(); return; }
   $('lock-submit').disabled = true;
   $('lock-msg').textContent = '';
   try {

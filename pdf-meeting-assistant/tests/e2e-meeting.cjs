@@ -17,7 +17,7 @@ const results = []; let failures = 0;
 async function step(name, fn) {
   const t0 = Date.now();
   try { const info = await fn(); results.push({ name, ok: true, ms: Date.now() - t0, info: info || '' }); console.log(`PASS  ${name}${info ? '  — ' + info : ''}`); }
-  catch (e) { failures++; results.push({ name, ok: false, info: e.message }); console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 16).join(' / ')}`); }
+  catch (e) { failures++; results.push({ name, ok: false, info: e.message }); console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 16).join(' / ')}`); if (global.__diag) console.log('      state: ' + await global.__diag().catch((x) => x.message)); }
 }
 const assert = (c, m) => { if (!c) throw new Error(m); };
 const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).length : 0; };
@@ -27,6 +27,8 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
   const ctx = await browser.newContext({ ...devices['Galaxy Tab S4 landscape'], acceptDownloads: true, permissions: ['camera'] });
   await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); /* v1.7: these older suites accept the new "is this the text?" prompt automatically */ document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const b = document.querySelector('#sel-confirm:not([hidden]) button[data-k="ok"]'); if (b && !window.__noAutoConfirm) { window.__autoConfirmed = (window.__autoConfirmed || 0) + 1; b.click(); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
   let page = await ctx.newPage();
+  // diagnostics printed after a failed step (what is on screen), so an intermittent failure can be understood
+  global.__diag = () => page.evaluate(() => JSON.stringify({ dialog: !document.getElementById('dialog').hidden && (document.getElementById('dialog-title').textContent + ' | ' + document.getElementById('dialog-body').textContent.slice(0, 160)), lock: !document.getElementById('lock').hidden, msg: document.getElementById('lock-msg').textContent, toast: !document.getElementById('toast').hidden && document.getElementById('toast').textContent, lib: window.__mas && window.__mas.library && { active: window.__mas.library.active, status: window.__mas.library.status } }));
   const errors = [];
   const api = [];
   const wire = (p) => { p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (r) => { if (/\/api\/(ask|search-|overview|transcribe)/.test(r.url())) api.push(r.url()); }); };

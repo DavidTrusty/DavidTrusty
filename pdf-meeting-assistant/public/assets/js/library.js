@@ -401,9 +401,13 @@ export class Library {
       const state = await this.vault.loadState(id);
       const ok = await this.c.openStored(doc, files, state);
       if (ok) {
-        const d = await this.vault.updateDoc(id, { openedAt: Date.now(), updatedAt: false });
-        const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) { this.docs.splice(i, 1); this.docs.unshift(d); }
-        this._setStatus('saved');
+        // v1.9: recording "last opened" is bookkeeping only. If that write fails (e.g. storage full), the
+        // document is already open and intact: keep it open and let the normal save path report the problem.
+        try {
+          const d = await this.vault.updateDoc(id, { openedAt: Date.now(), updatedAt: false });
+          const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) { this.docs.splice(i, 1); this.docs.unshift(d); }
+          this._setStatus('saved');
+        } catch (_) { /* not fatal: the next save retries and shows its own status */ }
       }
       return ok;
     } catch (e) {

@@ -30,6 +30,8 @@ lane1() {
   suite 1 e2e-design-ipad       env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-design-v19.cjs
   suite 1 e2e-design-iphone     env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-design-v19.cjs
   suite 1 e2e-design-desktop    env DEVICE=desktop node tests/e2e-design-v19.cjs
+  suite 1 e2e-robust-tablet     node tests/e2e-robustness.cjs
+  suite 1 e2e-robust-iphone     env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-robustness.cjs
 }
 lane2() {
   suite 2 e2e-scan-chromium     node tests/e2e-scan.cjs

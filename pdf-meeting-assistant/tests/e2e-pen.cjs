@@ -641,11 +641,15 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     const l = await bodyLine(1, 4);
     const c0 = await answers();
     await draw(ellipse((l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2, (l.x1 - l.x0) / 2 + 8, l.h * 0.5 + 5, 1.05, 60));
-    await page.waitForFunction(() => [...window.__mas.panel.cards.values()].some((c) => c.status === 'loading' || c.status === 'streaming'), null, { timeout: 8000 });
-    await page.click('#btn-note');
     const r = await pageRect(1);
+    // v1.9: the switch to Note Pen happens inside the page, the moment the answer is in progress — a separate
+    // automation click could take longer than the short mock answer on a loaded machine, and then the
+    // scenario ("write while it streams") would not be exercised at all. The checks below are unchanged.
     const res = await M(async ([x, y, w]) => {
       const m = window.__mas, el = document.getElementById('viewer');
+      const t0w = performance.now();
+      while (![...m.panel.cards.values()].some((c) => c.status === 'loading' || c.status === 'streaming') && performance.now() - t0w < 8000) await new Promise((q) => requestAnimationFrame(q));
+      document.getElementById('btn-note').click();
       const ev = (t, px, py) => el.dispatchEvent(new PointerEvent(t, { pointerType: 'pen', pointerId: 4, isPrimary: true, clientX: px, clientY: py, buttons: t === 'pointerup' ? 0 : 1, pressure: 0.5, bubbles: true, cancelable: true }));
       let streaming = 0; const times = [];
       for (let s = 0; s < 6; s++) {

@@ -185,7 +185,7 @@ $v = rawurlencode(APP_VERSION);
     <h1 id="lock-title" data-i18n="appName">ជំនួយការឯកសារ AI</h1>
     <p class="lock-sub" id="lock-sub" data-i18n="signInPrompt">សូមបញ្ចូលពាក្យសម្ងាត់ ដើម្បីបន្ត</p>
     <input id="lock-password" type="password" inputmode="text" autocomplete="current-password" required aria-label="Password" data-i18n-placeholder="password" placeholder="ពាក្យសម្ងាត់">
-    <button type="submit" class="btn-primary btn-lg" id="lock-submit" data-i18n="unlock">ចូល</button>
+    <button type="submit" class="btn-primary btn-lg" id="lock-submit" data-i18n="unlock" disabled>ចូល</button><!-- enabled by the app once it can sign in -->
     <p class="lock-msg" id="lock-msg" role="alert"></p>
     <button type="button" class="link-btn" id="lock-lang">English</button>
   </form>
