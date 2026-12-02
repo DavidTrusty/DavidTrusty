@@ -1073,9 +1073,9 @@ body { background: var(--app-bg); background-attachment: fixed; }
 .toolbar, .panel { position: relative; background: transparent; border: 1px solid var(--glass-line); }
 .toolbar { isolation: isolate; }   /* never on .panel: it would trap the full-screen writing area (position: fixed) under the toolbar */
 .toolbar::before, .panel::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); pointer-events: none; }
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); pointer-events: none; }
 .home-continue, .lock-card { background: var(--glass); border: 1px solid var(--glass-line);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .sheet, .dialog { background: var(--sheet-bg); border: 1px solid var(--glass-line); }
 .sheet-backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 html.fx-lite .sheet-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1237,7 +1237,7 @@ html.fx-lite .sheet, html.fx-lite .dialog { background: var(--surface); }
 .home-tiles .tile { flex: none; min-height: 116px; height: auto; margin: 0; padding: 16px 18px; border-radius: 24px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: 18px; text-align: left; white-space: normal; line-height: 1.5; }
 .home-tiles .tile svg { width: 30px; height: 30px; color: var(--accent); }
 .home-tiles .tile-main svg { color: inherit; }
-.home-tiles .btn-secondary { background: var(--glass); border-color: var(--glass-line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.home-tiles .btn-secondary { background: var(--glass); border-color: var(--glass-line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 html.fx-lite .home-tiles .btn-secondary { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
 .home-continue { display: flex; align-items: center; gap: 20px; padding: 18px 20px; border-radius: var(--r-lg); box-shadow: var(--shadow); margin-bottom: 18px; cursor: pointer; }
 .hc-page { position: relative; flex: none; width: 92px; height: 122px; border-radius: 8px; background: #fff; box-shadow: 0 8px 22px rgba(30, 34, 70, .16); padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }

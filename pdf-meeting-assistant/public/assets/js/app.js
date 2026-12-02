@@ -127,10 +127,26 @@ function applyFx() {
   if (settings.fx === 'auto') {
     const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
     const noBlur = !(window.CSS && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)')));
-    lite = !!(weak || noBlur || matchMedia('(prefers-reduced-transparency: reduce)').matches);
+    lite = !!(weak || noBlur || slowFrames || matchMedia('(prefers-reduced-transparency: reduce)').matches);
   }
   document.documentElement.classList.toggle('fx-lite', lite);
 }
+/** v1.9 QA: "automatic" also watches how fast this device really draws: if it cannot keep ~45 frames per
+ *  second while idle, the glass effects give way to solid surfaces for this session. */
+let slowFrames = false;
+function sampleFrameRate() {
+  if (settings.fx !== 'auto' || slowFrames || document.hidden) return;
+  const times = []; let last = 0;
+  const tick = (now) => {
+    if (last) times.push(now - last);
+    last = now;
+    if (times.length < 45) { requestAnimationFrame(tick); return; }
+    const sorted = times.slice().sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
+    if (median > 22) { slowFrames = true; applyFx(); }
+  };
+  requestAnimationFrame(tick);
+}
+setTimeout(sampleFrameRate, 2500);
 function updateHomeDate() {
   const el = document.getElementById('home-date');
   if (!el) return;

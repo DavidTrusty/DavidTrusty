@@ -105,17 +105,17 @@
   {
    "name": "Saving: new pen strokes (with width data) come back exactly after closing and reopening; a v1.3–v1.6 style stroke still loads and draws",
    "ok": true,
-   "info": "2 strokes byte-identical after reopen (2115 chars); old-format stroke rendered; saved state has the same fields as v1.6"
+   "info": "2 strokes byte-identical after reopen (2118 chars); old-format stroke rendered; saved state has the same fields as v1.6"
   },
   {
    "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
    "ok": true,
-   "info": "stroke 1,501 drawn and committed in 9 ms (cached layer in use); saved"
+   "info": "stroke 1,501 drawn and committed in 11 ms (cached layer in use); saved"
   },
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
    "ok": true,
-   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 1.6 ms; answer completed"
+   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 0.8 ms; answer completed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",

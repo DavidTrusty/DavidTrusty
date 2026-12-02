@@ -311,11 +311,9 @@ export class Viewer extends EventTarget {
     this.pagesEl.style.paddingLeft = left ? `calc(16px + ${left}px)` : '';
     this.pagesEl.style.paddingRight = right ? `calc(16px + ${right}px)` : '';
     if (!this.pages.length) return;
-    const anchor = this._anchorAtViewerTop();
-    if (this.fitMode) this.scale = this._fitScale(this.fitMode);
-    this._layout();
-    this._restoreAnchor(anchor);
-    this._emit('scalechange');
+    // v1.9 QA: one re-layout for a reserve change and a size change arriving together (e.g. opening «សួរ AI»)
+    this._lastSize = { w: -1, h: -1 };
+    this._onResize();
   }
 
   _anchorAtViewerTop() {
