@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 373×150 px; 3 finger strokes; clear + undo"
+   "info": "pad 373×178 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -41,7 +41,7 @@
   {
    "name": "Several lines: the writing area grows near the bottom edge, can be resized, and full-screen writing keeps the ink",
    "ok": true,
-   "info": "auto-grow 150→242 px; full-screen; 10 strokes kept"
+   "info": "auto-grow 178→242 px; full-screen; 10 strokes kept"
   },
   {
    "name": "Workflow B — «បម្លែងជាអក្សរ»: ONE reading request, editable text, unclear words flagged, nothing answered yet",
@@ -60,8 +60,8 @@
   },
   {
    "name": "Unreadable handwriting: the user is told, nothing is invented, the ink stays for another try",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 8000ms exceeded."
+   "ok": true,
+   "info": "message shown; ink kept; text box empty"
   },
   {
    "name": "Open a Khmer document: \"Current document\" becomes available; the general conversation stays separate",
@@ -85,18 +85,18 @@
   },
   {
    "name": "Handwritten question about the document: read first, then local retrieval with the read text (2 requests, no image in the second)",
-   "ok": false,
-   "info": "page.click: Timeout 30000ms exceeded."
+   "ok": true,
+   "info": "reading → retrieval → answer"
   },
   {
    "name": "Selected passage: «សួរបន្ត» on an answer card continues with that passage — no need to mark it again",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 25000ms exceeded."
+   "ok": true,
+   "info": "passage “និងធនធានដែលមាន។ ការអនុវត…” sent as [1]; follow-up reused it"
   },
   {
    "name": "Quick actions: សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ (one tap, one request)",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 25000ms exceeded."
+   "ok": true,
+   "info": "សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ"
   },
   {
    "name": "Compared passages: «សួរបន្ត» on the comparison card sends A and B; «ប្រៀបធៀប» appears",
@@ -115,28 +115,28 @@
   },
   {
    "name": "Offline: a typed question is kept with a clear message and nothing is sent; Retry works when the internet returns",
-   "ok": true,
-   "info": "offline → kept → retry → answered"
+   "ok": false,
+   "info": "page.click: Timeout 30000ms exceeded."
   },
   {
    "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
    "ok": false,
-   "info": "server error surfaced: {\"role\":\"assistant\",\"text\":\"ចម្លើយទី 5៖ នេះជាចម្លើយទូទៅ ដោយមិនប្រើឯកសារ។\",\"scope\":\"general\",\"err\":\"\",\"hw\":false,\"unc\":false,\"action\":\"\",\"refs\":0}"
+   "info": "server error surfaced: {\"role\":\"assistant\",\"text\":\"\",\"scope\":\"general\",\"err\":\"offline\",\"hw\":false,\"unc\":false,\"action\":\"\",\"refs\":0}"
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
-   "ok": false,
-   "info": "general 1, document 1 (8 messages)"
+   "ok": true,
+   "info": "general: 10 messages; document: 12 messages; stored encrypted"
   },
   {
    "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
-   "ok": true,
-   "info": "general 14 + document 8 messages restored; 0 requests"
+   "ok": false,
+   "info": "page.goto: WebKit encountered an internal error"
   },
   {
    "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
    "ok": false,
-   "info": "page.click: Timeout 30000ms exceeded."
+   "info": "page.evaluate: TypeError: undefined is not an object (evaluating 'window.__mas.chat')"
   },
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
@@ -145,13 +145,13 @@
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
-   "ok": true,
-   "info": "locked → 0 requests"
+   "ok": false,
+   "info": "page.evaluate: TypeError: null is not an object (evaluating 'document.getElementById('btn-lock-now').click')"
   },
   {
    "name": "Layout on iPhone 15: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
    "ok": false,
-   "info": "page.click: Timeout 30000ms exceeded."
+   "info": "page.evaluate: TypeError: undefined is not an object (evaluating 'window.__mas.state')"
   },
   {
    "name": "No JavaScript errors during the whole run",

@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const pace = async (n = 1) => { for (;;) { const recent = api.filter((x) => Date.now() - x.t < 63000); if (recent.length + n <= 10) return; await sleep(recent[0].t + 63500 - Date.now()); } };
   const M = (fn, arg) => page.evaluate(fn, arg);
   const chat = () => M(() => { const c = window.__mas.chat; const v = c.conv; return { scope: c.scope, kind: c.kind, n: c.requestCount, busy: !!c.busy, mode: c.inputMode, msgs: v ? v.msgs.map((m) => ({ role: m.role, text: m.text || '', scope: m.scope, err: m.error || '', hw: !!m.hw, unc: !!m.uncertain, action: m.action || '', refs: (m.refs || []).length })) : [], general: c.general.length, doc: c.docConvs.length, strokes: c.pad.strokes.length, padH: document.getElementById('hw-pad').offsetHeight, full: c.root.classList.contains('hw-full') }; });
-  global.__diag = async () => JSON.stringify({ ...(await chat()), online: await M(() => navigator.onLine), api: api.map((x) => x.k).join(',') });
+  global.__diag = async () => JSON.stringify({ send: await M(() => { const b = document.getElementById('hw-send'); const r = b.getBoundingClientRect(); const c = window.__mas.chat; return { dis: b.disabled, r: [r.left, r.top, r.width, r.height].map(Math.round), vh: innerHeight, strokes: c.pad.strokes.length, cur: !!c.pad.cur, layout: document.getElementById('workspace').className, dlg: !document.getElementById('dialog').hidden }; }), ...(await chat()), online: await M(() => navigator.onLine), api: api.map((x) => x.k).join(',') });
   const answered = (n) => page.waitForFunction((n) => { const c = window.__mas.chat; return !c.busy && c.conv && c.conv.msgs.filter((m) => m.role === 'assistant' && m.text && !m.error).length >= n; }, n, { timeout: 25000 });
   const idle = () => page.waitForFunction(() => !window.__mas.chat.busy, null, { timeout: 25000 });
   const saved = () => page.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.dirty && !l.saving && !l.chatsDirty; }, null, { timeout: 20000 });
@@ -458,7 +458,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(/គ្មានអ៊ីនធឺណិត/.test(await page.textContent('.chat-msg.err')), 'Khmer offline message');
     // handwriting offline: the ink is not lost
     await hwMode(); await page.waitForTimeout(200); await write({ type: ENGINE === 'webkit' ? 'pen' : 'pen', n: 2 });
-    await page.click('#hw-send'); await page.waitForTimeout(400);
+    try { await page.click('#hw-send', { timeout: 8000 }); } catch (e) { await ctx.setOffline(false); throw e; }
+    await page.waitForTimeout(400);
     c = await chat();
     assert(c.strokes === 2 && count() === a0, 'handwriting kept offline, nothing sent');
     await page.click('#hw-clear'); await M(() => window.__mas.chat.setInputMode('type'));
