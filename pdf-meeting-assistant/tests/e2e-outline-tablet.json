@@ -75,7 +75,7 @@
   {
    "name": "Current section is highlighted while scrolling",
    "ok": true,
-   "info": "១.២. សារៈសំខាន់ → ២.២. ទំនាក់ទំនងរវា → ៤. ការត្រួតពិនិត្យ"
+   "info": "១.២. សារៈសំខាន់ → ២.២. ទំនាក់ទំនងរវា → ៣.៣. ការរាយការណ៍"
   },
   {
    "name": "Manual corrections: rename, hide, change level — saved with the document and restored after reopening",
@@ -95,7 +95,7 @@
   {
    "name": "219-page law: outline stays responsive (collapsed by default, search, jump)",
    "ok": true,
-   "info": "1626 headings detected in 23 ms (indexing 6843 ms total), 125 rows shown collapsed, render 12 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
+   "info": "1626 headings detected in 55 ms (indexing 4777 ms total), 125 rows shown collapsed, render 8 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
   },
   {
    "name": "No JavaScript errors",
