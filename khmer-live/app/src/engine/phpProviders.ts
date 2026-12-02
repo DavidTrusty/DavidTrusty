@@ -1,12 +1,16 @@
 import { normLang } from '../core/languages';
+import type { SpendMode } from '../core/protocol';
 import type { Counters, Meter } from '../core/session';
-import type { SttCallbacks, SttProvider, SttStream, TranslateRequest, TranslateResult, Translator } from '../core/providers/types';
+import { ProviderError, type SttCallbacks, type SttProvider, type SttStream, type TranslateRequest, type TranslateResult, type Translator } from '../core/providers/types';
 
 /**
  * Client side of the PHP backend (server-php/api). The phone never holds a provider key: it only
  * has its own device token, which the PHP backend checks on every call.
  */
 export class Api {
+  /** Spending mode and confidentiality of the running session; sent with every engine request. */
+  ctx: { spend: SpendMode; confidential: boolean } = { spend: 'free', confidential: false };
+
   constructor(private base: () => string, private token: () => Promise<string | null>) {}
 
   url(path: string): string { return this.base().replace(/\/+$/, '') + '/api/' + path; }
@@ -21,42 +25,47 @@ export class Api {
     const res = await fetch(this.url(path), {
       method, signal, cache: 'no-store',
       headers: await this.headers(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      body: body !== undefined ? JSON.stringify(body) : method === 'POST' ? '' : undefined,
+      body: body !== undefined ? JSON.stringify(body) : method === 'POST' ? '{}' : undefined,
     });
     if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
     return (await res.json()) as T;
   }
 }
 
-export class ApiError extends Error {
-  code: string;
+/** A refusal from the backend. `code` is what the app explains to the user. */
+export class ApiError extends ProviderError {
   constructor(public status: number, body: string) {
-    let code = 'http_' + status;
-    try { code = (JSON.parse(body) as { error?: string }).error ?? code; } catch { /* not JSON */ }
-    super(code);
-    this.code = code;
+    let code = 'http_' + status, resetAt: number | undefined;
+    try {
+      const j = JSON.parse(body) as { error?: string; resetAt?: number };
+      code = j.error ?? code;
+      resetAt = j.resetAt || undefined;
+    } catch { /* not JSON */ }
+    super(code, code, resetAt);
   }
 }
 
 export interface SessionInfo {
   v: number;
   simulated: boolean;
+  mode: SpendMode;
+  modeCeiling: SpendMode;
+  confidential: boolean;
   stt: 'azure' | 'whisper' | 'demo';
-  tts: 'azure' | 'none' | 'demo';
   translate: 'server' | 'demo';
+  /** voice engines the server permits, best first */
+  tts: ('azure' | 'device' | 'demo')[];
   azure: { region: string; voiceFemale: string; voiceMale: string };
   spellNumbers: boolean;
-  usage: UsageStatus;
 }
-export interface UsageStatus { dayUsd: number; dayLimitUsd: number; blocked: string | null; }
 
 /** Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced. */
-export function tokenSource(api: Api): () => Promise<string> {
+export function tokenSource(api: Api, purpose: 'stt' | 'tts'): () => Promise<string> {
   let cached: { token: string; at: number } | null = null;
   let pending: Promise<string> | null = null;
   return () => {
     if (cached && Date.now() - cached.at < 8 * 60_000) return Promise.resolve(cached.token);
-    pending ??= api.json<{ token: string }>('token.php', 'POST')
+    pending ??= api.json<{ token: string }>('token.php', 'POST', { purpose, mode: api.ctx.spend, confidential: api.ctx.confidential })
       .then((r) => { cached = { token: r.token, at: Date.now() }; return r.token; })
       .finally(() => { pending = null; });
     return pending;
@@ -74,7 +83,10 @@ export class PhpTranslator implements Translator {
     const res = await fetch(this.api.url('translate.php'), {
       method: 'POST', signal, cache: 'no-store',
       headers: await this.api.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ text: req.text, srcLang: req.srcLang, tgtLang: req.tgtLang, mode: req.mode, register: req.register, endOfPhrase: req.endOfPhrase, context: req.context }),
+      body: JSON.stringify({
+        text: req.text, srcLang: req.srcLang, tgtLang: req.tgtLang, mode: req.mode, register: req.register, endOfPhrase: req.endOfPhrase, context: req.context,
+        spend: this.api.ctx.spend, confidential: this.api.ctx.confidential,
+      }),
     });
     if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
     let all = '', emitted = 0;
@@ -103,33 +115,37 @@ export class PhpTranslator implements Translator {
   }
 }
 
-/** Usage is accumulated here and reported to the server, which enforces the spending limits. */
+/**
+ * Reports to the server what the phone used at Azure directly (the server cannot see that), plus
+ * listening time. The server keeps the allowances and refuses at the source when one is spent.
+ */
 export class PhpMeter implements Meter {
-  private pending = { sttSeconds: 0, ttsChars: 0 };
-  private status: UsageStatus;
+  private pending = { listenSeconds: 0, azureSttSeconds: 0, azureTtsChars: 0 };
   private timer: ReturnType<typeof setInterval>;
+  /** set by the link: which engines are Azure right now */
+  azureStt = false;
+  azureTts = false;
 
-  constructor(private api: Api, initial: UsageStatus, private simulated: boolean, private serverCountsStt: boolean) {
-    this.status = initial;
-    this.timer = setInterval(() => this.flush(), 20_000);
-  }
+  constructor(private api: Api) { this.timer = setInterval(() => this.flush(), 20_000); }
 
   add(d: Partial<Counters>): void {
-    if (!this.serverCountsStt) this.pending.sttSeconds += d.sttSeconds ?? 0;
-    this.pending.ttsChars += d.ttsChars ?? 0;
+    this.pending.listenSeconds += d.sttSeconds ?? 0;
+    if (this.azureStt) this.pending.azureSttSeconds += d.sttSeconds ?? 0;
+    if (this.azureTts) this.pending.azureTtsChars += d.ttsChars ?? 0;
   }
-  limitReached(): string | null { return this.status.blocked; }
-  sessionUsd(): number { return 0; } // prices are known only to the server; the day total is shown instead
-  dayUsd(): number { return this.simulated ? 0 : this.status.dayUsd; }
-  dayLimitUsd(): number { return this.status.dayLimitUsd; }
+  limitReached(): string | null { return null; } // the server refuses at the source
+  sessionUsd(): number { return 0; }
+  dayUsd(): number { return 0; }
+  dayLimitUsd(): number { return 0; }
 
   flush(): void {
     const body = this.pending;
-    if (!body.sttSeconds && !body.ttsChars) return;
-    this.pending = { sttSeconds: 0, ttsChars: 0 };
-    this.api.json<UsageStatus>('usage.php', 'POST', body)
-      .then((s) => { this.status = s; })
-      .catch(() => { this.pending.sttSeconds += body.sttSeconds; this.pending.ttsChars += body.ttsChars; }); // offline: report later
+    if (!body.listenSeconds && !body.azureSttSeconds && !body.azureTtsChars) return;
+    this.pending = { listenSeconds: 0, azureSttSeconds: 0, azureTtsChars: 0 };
+    this.api.json('usage.php', 'POST', body).catch(() => {
+      // offline: report later
+      this.pending.listenSeconds += body.listenSeconds; this.pending.azureSttSeconds += body.azureSttSeconds; this.pending.azureTtsChars += body.azureTtsChars;
+    });
   }
 
   stop(): void { clearInterval(this.timer); this.flush(); }
@@ -156,52 +172,120 @@ function energy(pcm: Uint8Array, from: number, to: number): number {
   return n ? Math.sqrt(s / n) : 0;
 }
 
+function b64utf8(s: string): string {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
 const BYTES_PER_SEC = 32000;
 const WINDOW = 3200; // 100 ms
 
 /**
- * Speech recognition through an OpenAI-compatible /audio/transcriptions service, via
- * api/transcribe.php. It is not a streaming recogniser: speech is cut into short recordings at
- * pauses (or after `maxSeconds` when nobody pauses) and each one is transcribed as a whole, so the
- * translation comes several seconds after the words — the price of using a free tier.
+ * How long a recording may get before it is sent even though nobody paused.
+ * Shorter = the Khmer voice follows sooner; longer = fewer requests, so the daily free allowance
+ * lasts more hours (free tiers count requests, and bill a minimum length per request).
+ */
+export type Pace = 'fast' | 'balanced' | 'saver';
+export const PACE: Record<Pace, { max: number; min: number; pauseMs: number }> = {
+  fast: { max: 4, min: 1.5, pauseMs: 300 },
+  balanced: { max: 6, min: 2.5, pauseMs: 400 },
+  saver: { max: 9, min: 4, pauseMs: 500 },
+};
+
+interface TranscribeReply { text: string; language: string; provider: string; remainingRequests: number | null; rpm: number; }
+
+/**
+ * Speech recognition through an OpenAI-compatible /audio/transcriptions service (e.g. a free
+ * Whisper tier), via api/transcribe.php. It is not a streaming recogniser: speech is cut into
+ * short recordings and each is transcribed as a whole. What keeps the delay and the request count
+ * down:
+ *  - a recording ends at the first pause once it has a minimum length, or at the quietest moment
+ *    near the maximum length when nobody pauses (never in the middle of a loud syllable);
+ *  - up to two recordings are transcribed at the same time, results are delivered in order;
+ *  - the previous words are sent as context, so names and spelling stay consistent across cuts;
+ *  - once the language is clear it is sent as a hint (faster, fewer wrong-language guesses), and
+ *    re-checked regularly so a change of language is still noticed;
+ *  - when the day's remaining requests run low, recordings get longer by themselves.
  */
 export class WhisperHttpStt implements SttProvider {
   readonly name = 'whisper-http';
-  constructor(private api: Api, private maxSeconds = 7, private minSeconds = 1) {}
+  constructor(private api: Api, private pace: () => Pace = () => 'balanced') {}
 
   open(_languages: string[], cb: SttCallbacks): SttStream {
     let chunks: Uint8Array[] = [];
-    let bytes = 0, quietMs = 0, voicedMs = 0, closed = false;
-    let chain: Promise<void> = Promise.resolve();
-    let failures = 0;
+    let bytes = 0, quietMs = 0, voicedMs = 0, closed = false, failures = 0;
+    let seq = 0, nextDeliver = 0, inFlight = 0;
+    const done = new Map<number, { text: string; lang: string } | null>();
+    const waiting: (() => void)[] = [];
+    let tail = '';              // last recognised words, as context for the next recording
+    let lang = '', langRuns = 0, sinceCheck = 0;
+    let stretch = 1;            // >1 when the daily allowance is running low
+
+    const limits = () => {
+      const p = PACE[this.pace()];
+      return { max: Math.min(25, p.max * stretch), min: Math.min(10, p.min * stretch), pauseMs: p.pauseMs };
+    };
+
+    const deliver = () => {
+      while (done.has(nextDeliver)) {
+        const r = done.get(nextDeliver)!;
+        done.delete(nextDeliver++);
+        if (r && r.text && !closed) cb.onFinal(r.text, r.lang);
+      }
+    };
+
+    const send = async (id: number, body: Uint8Array) => {
+      if (inFlight >= 2) await new Promise<void>((r) => waiting.push(r));
+      inFlight++;
+      try {
+        if (closed) return;
+        // hint the language when it has been stable; every 6th recording goes without, as a re-check
+        const useHint = lang !== '' && langRuns >= 2 && sinceCheck < 5;
+        sinceCheck = useHint ? sinceCheck + 1 : 0;
+        const res = await fetch(this.api.url('transcribe.php'), {
+          method: 'POST', cache: 'no-store', body: body as unknown as BodyInit,
+          headers: await this.api.headers({
+            'Content-Type': 'audio/wav', 'X-KL-Spend': this.api.ctx.spend, 'X-KL-Confidential': this.api.ctx.confidential ? '1' : '0',
+            ...(useHint ? { 'X-KL-Lang': lang } : {}), ...(tail ? { 'X-KL-Prompt': b64utf8(tail) } : {}),
+          }),
+        });
+        if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
+        const j = (await res.json()) as TranscribeReply;
+        failures = 0;
+        const l = normLang(j.language) === 'und' ? lang : normLang(j.language);
+        if (j.text) {
+          if (l === lang) langRuns++; else { lang = l; langRuns = 1; }
+          tail = (tail + ' ' + j.text).slice(-200);
+        }
+        if (typeof j.remainingRequests === 'number') stretch = j.remainingRequests > 900 ? 1 : j.remainingRequests > 400 ? 1.4 : j.remainingRequests > 150 ? 2 : 3;
+        done.set(id, j.text ? { text: j.text, lang: l || 'und' } : null);
+      } catch (e) {
+        done.set(id, null);
+        failures++;
+        const err = e as ApiError;
+        const stop = ['free_exhausted', 'limit_reached', 'not_approved', 'unauthorized'].includes(err.code ?? '');
+        if (!closed) cb.onError(err.code ? err : new ProviderError('transcription: ' + err.message), stop || failures >= 6);
+      } finally {
+        inFlight--;
+        waiting.shift()?.();
+        deliver();
+      }
+    };
 
     const flush = (upTo?: number) => {
       const all = new Uint8Array(bytes);
       let off = 0;
       for (const c of chunks) { all.set(c, off); off += c.length; }
       const cut = upTo ?? all.length;
-      const send = all.subarray(0, cut);
+      const part = all.subarray(0, cut);
       const rest = all.slice(cut);
       chunks = rest.length ? [rest] : []; bytes = rest.length;
       const hadVoice = voicedMs >= 300;
       voicedMs = 0; quietMs = 0;
-      if (!hadVoice || send.length < BYTES_PER_SEC * 0.4) return; // silence or noise: nothing to transcribe
-      const body = wav(send);
-      // strictly one after another, so sentences can never arrive out of order
-      chain = chain.then(async () => {
-        if (closed) return;
-        try {
-          const res = await fetch(this.api.url('transcribe.php'), { method: 'POST', cache: 'no-store', headers: await this.api.headers({ 'Content-Type': 'audio/wav' }), body: body as unknown as BodyInit });
-          if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
-          const j = (await res.json()) as { text: string; language: string };
-          failures = 0;
-          if (!closed && j.text) cb.onFinal(j.text, normLang(j.language));
-        } catch (e) {
-          failures++;
-          const err = e as ApiError;
-          if (!closed) cb.onError(new Error('transcription: ' + err.message), err.status === 401 || err.status === 402 || failures >= 6);
-        }
-      });
+      if (!hadVoice || part.length < BYTES_PER_SEC * 0.4) return; // silence or noise: nothing to transcribe
+      void send(seq++, wav(part));
     };
 
     return {
@@ -211,16 +295,19 @@ export class WhisperHttpStt implements SttProvider {
         for (let o = 0; o < pcm.length; o += WINDOW) {
           if (energy(pcm, o, Math.min(pcm.length, o + WINDOW)) > 0.008) { voicedMs += 100; quietMs = 0; } else quietMs += 100;
         }
+        const L = limits();
         const seconds = bytes / BYTES_PER_SEC;
-        if (quietMs >= 500 && seconds >= this.minSeconds) flush(); // a pause: send what we have
-        else if (seconds >= this.maxSeconds) {
-          // nobody paused: cut at the quietest moment of the last two seconds, to avoid splitting a word
+        // a pause once the recording is long enough — or a long pause whatever its length, so the
+        // last words before a silence are never left waiting
+        if ((quietMs >= L.pauseMs && seconds >= L.min) || quietMs >= 1500) flush();
+        else if (seconds >= L.max) {
+          // nobody paused: cut at the quietest moment of the last 1.5 seconds, to avoid splitting a word
           const all = new Uint8Array(bytes);
           let off = 0;
           for (const c of chunks) { all.set(c, off); off += c.length; }
           chunks = [all];
           let best = all.length, bestE = Infinity;
-          for (let o = Math.max(0, all.length - 2 * BYTES_PER_SEC); o + WINDOW <= all.length - WINDOW; o += WINDOW) {
+          for (let o = Math.max(0, all.length - 1.5 * BYTES_PER_SEC); o + WINDOW <= all.length - WINDOW; o += WINDOW) {
             const e = energy(all, o, o + WINDOW);
             if (e < bestE) { bestE = e; best = o + WINDOW / 2; }
           }
@@ -229,7 +316,7 @@ export class WhisperHttpStt implements SttProvider {
           voicedMs = Math.min(keepVoice, 300); // the remainder is the start of the next recording
         }
       },
-      close: () => { closed = true; chunks = []; bytes = 0; },
+      close: () => { closed = true; chunks = []; bytes = 0; for (const w of waiting.splice(0)) w(); },
     };
   }
 }

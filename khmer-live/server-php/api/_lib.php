@@ -22,12 +22,17 @@ function kl_config(): array {
     if ($cfg !== null) return $cfg;
     $defaults = [
         'access_codes' => [], 'token_days' => 180, 'require_https' => true,
-        'stt' => 'demo', 'tts' => 'demo',
-        'azure' => ['key' => '', 'region' => 'southeastasia', 'voice_female' => 'km-KH-SreymomNeural', 'voice_male' => 'km-KH-PisethNeural'],
-        'llm' => [], 'whisper' => ['base_url' => '', 'api_key' => '', 'model' => ''],
+        'spending_mode' => 'free',
+        'azure' => [
+            'key' => '', 'region' => 'southeastasia', 'plan' => 'F0', 'recognition' => false, 'voice' => true, 'confidential_ok' => false,
+            'voice_female' => 'km-KH-SreymomNeural', 'voice_male' => 'km-KH-PisethNeural',
+            'free_stt_seconds_per_month' => 18000, 'free_tts_chars_per_month' => 500000,
+            'stt_per_hour_usd' => 1.0, 'tts_per_million_chars_usd' => 15.0,
+        ],
+        'whisper' => [], 'llm' => [], 'device_voice' => true,
         'glossary' => '', 'spell_numbers' => true,
-        'limits' => ['daily_usd' => 2.0, 'monthly_usd' => 20.0, 'daily_minutes' => 0],
-        'prices' => ['stt_per_hour_usd' => 1.0, 'tts_per_million_chars_usd' => 15.0, 'llm_input_per_mtok_usd' => 0.1, 'llm_output_per_mtok_usd' => 0.5],
+        'budget' => ['daily_usd' => 1.0, 'monthly_usd' => 10.0],
+        'daily_minutes' => 0,
     ];
     $file = getenv('KHMERLIVE_CONFIG') ?: kl_root() . '/config.php';
     $user = is_file($file) ? (require $file) : [];
@@ -38,17 +43,8 @@ function kl_config(): array {
             ? array_merge($defaults[$k], $v) : $v;
     }
     $cfg['_configured'] = is_file($file);
-    // an engine without its key falls back to the simulated one, so a half-filled config never breaks the app
-    if ($cfg['stt'] === 'azure' && $cfg['azure']['key'] === '') $cfg['stt'] = 'demo';
-    if ($cfg['tts'] === 'azure' && $cfg['azure']['key'] === '') $cfg['tts'] = 'demo';
-    if ($cfg['stt'] === 'whisper' && ($cfg['whisper']['base_url'] === '' || $cfg['whisper']['model'] === '')) $cfg['stt'] = 'demo';
-    $cfg['llm'] = array_values(array_filter($cfg['llm'], fn($p) => is_array($p) && !empty($p['base_url']) && !empty($p['model'])));
+    foreach (['whisper', 'llm'] as $k) if (!is_array($cfg[$k]) || !array_is_list($cfg[$k])) $cfg[$k] = [];
     return $cfg;
-}
-
-/** True when any stage is simulated: the result is then NOT a real translation and the app says so. */
-function kl_simulated(array $cfg): bool {
-    return $cfg['stt'] === 'demo' || $cfg['tts'] === 'demo' || count($cfg['llm']) === 0;
 }
 
 function kl_json(mixed $body, int $status = 200): never {
@@ -170,48 +166,6 @@ function kl_rate(string $bucket, int $max, int $windowSeconds, bool $record = tr
     });
 }
 
-// ---- usage and limits ------------------------------------------------------------------------------
-
-function kl_cost(array $c, array $cfg): float {
-    $p = $cfg['prices'];
-    return ($c['sttSeconds'] ?? 0) / 3600 * $p['stt_per_hour_usd']
-        + ($c['ttsChars'] ?? 0) / 1e6 * $p['tts_per_million_chars_usd']
-        + ($c['llmIn'] ?? 0) / 1e6 * $p['llm_input_per_mtok_usd']
-        + ($c['llmOut'] ?? 0) / 1e6 * $p['llm_output_per_mtok_usd'];
-}
-
-/** Add to today's counters and return the updated status. Simulated use is never counted. */
-function kl_usage_add(array $cfg, array $delta): array {
-    $sim = kl_simulated($cfg);
-    return kl_store('usage', function (array &$d) use ($cfg, $delta, $sim) {
-        $day = gmdate('Y-m-d');
-        $d[$day] ??= ['sttSeconds' => 0, 'ttsChars' => 0, 'llmIn' => 0, 'llmOut' => 0];
-        if (!$sim) foreach ($delta as $k => $v) if (isset($d[$day][$k])) $d[$day][$k] += max(0, $v);
-        // keep 13 months
-        foreach (array_keys($d) as $k) if ($k < gmdate('Y-m-d', time() - 400 * 86400)) unset($d[$k]);
-        $month = substr($day, 0, 7);
-        $monthUsd = 0.0;
-        foreach ($d as $k => $c) if (str_starts_with($k, $month)) $monthUsd += kl_cost($c, $cfg);
-        $dayUsd = kl_cost($d[$day], $cfg);
-        $minutes = $d[$day]['sttSeconds'] / 60;
-        $lim = $cfg['limits'];
-        $blocked = null;
-        if ($lim['daily_usd'] > 0 && $dayUsd >= $lim['daily_usd']) $blocked = 'daily spending limit reached';
-        elseif ($lim['monthly_usd'] > 0 && $monthUsd >= $lim['monthly_usd']) $blocked = 'monthly spending limit reached';
-        elseif ($lim['daily_minutes'] > 0 && $minutes >= $lim['daily_minutes']) $blocked = 'daily listening time reached';
-        return [
-            'dayUsd' => round($dayUsd, 4), 'monthUsd' => round($monthUsd, 4), 'dayMinutes' => round($minutes, 1),
-            'dayLimitUsd' => (float) $lim['daily_usd'], 'blocked' => $blocked,
-        ];
-    });
-}
-
-function kl_guard_limit(array $cfg): array {
-    $u = kl_usage_add($cfg, []);
-    if ($u['blocked']) kl_fail(402, 'limit_reached', $u['blocked']);
-    return $u;
-}
-
 /** Start of every authenticated endpoint. */
 function kl_begin(string $method): array {
     $cfg = kl_config();
@@ -232,4 +186,27 @@ function kl_curl(string $url, array $headers, ?string $body, int $timeout = 20):
     $err = curl_error($ch);
     curl_close($ch);
     return [$status, $out === false ? '' : (string) $out, $err];
+}
+
+require_once __DIR__ . '/_router.php';
+
+/** Which recognition engines exist at all (regardless of today's allowance). */
+function kl_has_stt(array $cfg): bool {
+    return count(kl_providers($cfg, 'whisper')) > 0 || ($cfg['azure']['key'] !== '' && !empty($cfg['azure']['recognition']));
+}
+/** True when a stage has no real provider configured: the result is then NOT a real translation. */
+function kl_simulated(array $cfg): bool {
+    return !kl_has_stt($cfg) || count(kl_providers($cfg, 'llm')) === 0;
+}
+
+/** Reads the session parameters every engine endpoint receives. */
+function kl_ctx(array $cfg, array $src): array {
+    return ['mode' => kl_mode($cfg, isset($src['mode']) ? (string) $src['mode'] : null), 'confidential' => !empty($src['confidential']) && $src['confidential'] !== '0'];
+}
+
+/** Optional cap on listening time per day, whatever it costs. */
+function kl_guard_minutes(array $cfg): void {
+    if ($cfg['daily_minutes'] <= 0) return;
+    $used = kl_store('router', fn(array &$d) => kl_day_state($d)['listenSeconds']);
+    if ($used / 60 >= $cfg['daily_minutes']) kl_json(['error' => 'limit_reached', 'message' => 'daily listening time reached', 'resetAt' => kl_next_day('UTC')], 402);
 }

@@ -1,4 +1,4 @@
-import { Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
+import { AutoGain, Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
 import type { AudioCallbacks, AudioDevice, AudioIO, OutputKind, RouteInfo } from './types';
 
 /**
@@ -31,6 +31,10 @@ class WebAudioIO implements AudioIO {
   private hint: OutputKind | null = null;
   private running = false;
   private reopening = false;
+  private autoInputId = '';
+  private fake: ReturnType<typeof setInterval> | undefined;
+
+  constructor(private synthetic = false) {}
 
   /**
    * Must be called directly inside the tap on Start: browsers (Safari above all) only allow audio
@@ -50,6 +54,7 @@ class WebAudioIO implements AudioIO {
   }
 
   async requestPermission(): Promise<boolean> {
+    if (this.synthetic) return true;
     if (!navigator.mediaDevices?.getUserMedia) return false;
     try {
       // keep this stream: on iPhone every new getUserMedia call can ask the user again
@@ -62,11 +67,16 @@ class WebAudioIO implements AudioIO {
     return navigator.mediaDevices.getUserMedia({
       audio: {
         channelCount: 1,
-        // Echo cancellation is tuned for a voice close to the phone and treats a distant television
-        // as noise, so it stays off; our own voice is kept out of the microphone by other means.
+        // ALL browser sound processing is off, for two reasons:
+        //  1. echo cancellation and noise suppression are tuned for a voice close to the phone and
+        //     treat a distant television as noise;
+        //  2. in Chrome for Android, any processing switches the phone into "call" audio mode, which
+        //     moves Bluetooth headphones to their low-quality hands-free profile (Chromium source:
+        //     audio_manager_android.cc). Not verified on a device.
+        // A quiet, distant television is raised by our own gain instead (AutoGain).
         echoCancellation: false,
         noiseSuppression: false,
-        autoGainControl: true, // a television across the room is quiet: let the device raise it
+        autoGainControl: false,
         ...(this.inputId ? { deviceId: { exact: this.inputId } } : {}),
       },
       video: false,
@@ -80,12 +90,48 @@ class WebAudioIO implements AudioIO {
     this.gain = ctx.createGain();
     this.gain.gain.value = this.volume;
     this.gain.connect(ctx.destination);
-    this.stream ??= await this.getStream();
-    this.wire();
+    if (this.synthetic) this.startSynthetic();
+    else {
+      this.stream ??= await this.getStream();
+      await this.preferPhoneMic();
+      this.wire();
+    }
     this.running = true;
-    navigator.mediaDevices.addEventListener?.('devicechange', this.onDevices);
+    navigator.mediaDevices?.addEventListener?.('devicechange', this.onDevices);
     document.addEventListener('visibilitychange', this.onVisible);
     cb.onRoute(await this.getRoute());
+  }
+
+  /**
+   * Chrome on Android lists its inputs as "Speakerphone", "Headset earpiece", "Bluetooth headset"…
+   * and by default picks the Bluetooth headset when one is connected. For a television across the
+   * room the phone's own microphone ("Speakerphone") is the one we want, so it is chosen unless the
+   * user picked another. (From Chromium's source; to be confirmed on a device.)
+   */
+  private async preferPhoneMic(): Promise<void> {
+    if (this.inputId) return;
+    try {
+      const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+      const bt = inputs.some((d) => /bluetooth/i.test(d.label));
+      const phone = inputs.find((d) => /speakerphone/i.test(d.label));
+      const using = this.stream?.getAudioTracks()[0]?.getSettings().deviceId;
+      if (!bt || !phone || phone.deviceId === using) return;
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false, deviceId: { exact: phone.deviceId } }, video: false });
+      this.stream?.getTracks().forEach((t) => t.stop());
+      this.stream = s;
+      this.autoInputId = phone.deviceId;
+    } catch { /* keep the default microphone */ }
+  }
+
+  /** Interface preview only: pretend someone is speaking, without touching the microphone. */
+  private startSynthetic(): void {
+    let n = 0;
+    this.fake = setInterval(() => {
+      const f = new Int16Array(1600);
+      const t0 = n++ * 0.1;
+      if (t0 % 5 < 3.8) for (let i = 0; i < f.length; i++) { const t = t0 + i / 16000; f[i] = Math.sin(2 * Math.PI * (170 + 50 * Math.sin(t * 7)) * t) * (0.5 + 0.5 * Math.sin(t * 19)) * 7000; }
+      this.cb?.onFrame(f);
+    }, 100);
   }
 
   private wire(): void {
@@ -93,7 +139,8 @@ class WebAudioIO implements AudioIO {
     this.node?.disconnect(); this.source?.disconnect();
     const src = ctx.createMediaStreamSource(stream);
     const resampler = new Resampler(ctx.sampleRate, MIC_RATE);
-    const framer = new Framer(1600, (f) => cb.onFrame(f));
+    const gain = new AutoGain();
+    const framer = new Framer(1600, (f) => cb.onFrame(gain.apply(f)));
     // ScriptProcessor is old but is the one capture path that behaves the same in every mobile browser.
     const node = ctx.createScriptProcessor(4096, 1, 1);
     node.onaudioprocess = (e) => framer.push(floatToInt16(resampler.process(e.inputBuffer.getChannelData(0))));
@@ -155,9 +202,15 @@ class WebAudioIO implements AudioIO {
     src.onended = () => this.sources.delete(src);
   }
 
-  queuedMs(): number { return this.ctx ? Math.max(0, (this.nextTime - this.ctx.currentTime) * 1000) : 0; }
+  queuedMs(): number {
+    const own = this.ctx ? Math.max(0, (this.nextTime - this.ctx.currentTime) * 1000) : 0;
+    // the phone's own voice does not go through our player, but it is just as audible to the microphone
+    const device = typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending) ? 600 : 0;
+    return Math.max(own, device);
+  }
 
   flush(): void {
+    try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch { /* not supported */ }
     for (const s of this.sources) { try { s.stop(); } catch { /* not started */ } }
     this.sources.clear();
     this.nextTime = 0;
@@ -186,7 +239,7 @@ class WebAudioIO implements AudioIO {
       if (hp) { guess = /bluetooth|airpods|buds/i.test(hp.label) ? 'bluetooth' : 'wired'; name = hp.label.replace(/\s*\(.*\)\s*$/, ''); }
     } catch { /* not allowed yet */ }
     const output = this.hint ?? guess;
-    return { output, outputName: output === guess ? name : '', inputs, inputId: this.inputId };
+    return { output, outputName: output === guess ? name : '', inputs, inputId: this.inputId || this.autoInputId };
   }
 
   async setInput(id: string): Promise<void> {
@@ -204,7 +257,8 @@ class WebAudioIO implements AudioIO {
 
   async stop(): Promise<void> {
     this.running = false;
-    navigator.mediaDevices.removeEventListener?.('devicechange', this.onDevices);
+    clearInterval(this.fake);
+    navigator.mediaDevices?.removeEventListener?.('devicechange', this.onDevices);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.flush();
     this.node?.disconnect(); this.node = null;
@@ -221,4 +275,4 @@ class WebAudioIO implements AudioIO {
   }
 }
 
-export function createAudioIO(): AudioIO { return new WebAudioIO(); }
+export function createAudioIO(opts?: { synthetic?: boolean }): AudioIO { return new WebAudioIO(!!opts?.synthetic); }

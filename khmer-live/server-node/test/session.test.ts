@@ -174,4 +174,37 @@ describe('Session pipeline', () => {
     expect(h.stt.opens[1]).toEqual(['km', 'vi']);
     h.session.close();
   });
+
+  it('free recording-based recognition: one translation request per recording, not per sentence', async () => {
+    const h = harness({ session: { wholeFinals: true } });
+    h.stt.cb!.onFinal('Bonsoir à tous. Voici les titres. Le président a parlé.', 'fr');
+    await until(() => h.done().length === 1);
+    await wait(30);
+    expect(h.translateCalls.length).toBe(1);
+    expect(h.done()[0]!.src).toBe('Bonsoir à tous. Voici les titres. Le président a parlé.');
+    expect(h.translateCalls[0]!.endOfPhrase).toBe(true);
+    h.stt.cb!.onFinal('et il a ajouté que', 'fr'); // cut mid-sentence by the recording length
+    await until(() => h.translateCalls.length === 2);
+    expect(h.translateCalls[1]!.endOfPhrase).toBe(false);
+    h.session.close();
+  });
+
+  it('a used-up allowance ends the session with its reason and reset time — it is never retried on another service', async () => {
+    const stt = harness();
+    stt.stt.cb!.onError(Object.assign(new Error('free_exhausted'), { code: 'free_exhausted', resetAt: 1900000000 }), true);
+    expect(stt.json.find((m) => m.t === 'error')).toMatchObject({ code: 'free_exhausted', fatal: true, resetAt: 1900000000 });
+    expect(stt.isClosed()).toBe(true);
+
+    const tr = harness({ translateError: () => Object.assign(new Error('free_exhausted'), { code: 'free_exhausted', resetAt: 1900000001 }) });
+    tr.stt.cb!.onFinal('Some words that were heard.', 'en');
+    await until(() => tr.isClosed());
+    expect(tr.translateCalls.length).toBe(1); // no retry
+    expect(tr.done()[0]).toMatchObject({ src: 'Some words that were heard.', text: '' }); // the words are still shown
+    expect(tr.json.find((m) => m.t === 'error')).toMatchObject({ code: 'free_exhausted', fatal: true, resetAt: 1900000001 });
+
+    const na = harness({ translateError: () => Object.assign(new Error('not_approved'), { code: 'not_approved' }) });
+    na.stt.cb!.onFinal('Confidential words.', 'en');
+    await until(() => na.isClosed());
+    expect(na.json.find((m) => m.t === 'error')).toMatchObject({ code: 'not_approved', fatal: true });
+  });
 });

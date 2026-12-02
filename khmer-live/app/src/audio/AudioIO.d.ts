@@ -1,3 +1,3 @@
 // Metro picks AudioIO.native.ts or AudioIO.web.ts; this file gives TypeScript one signature for both.
 import type { AudioIO } from './types';
-export function createAudioIO(): AudioIO;
+export function createAudioIO(opts?: { synthetic?: boolean }): AudioIO;

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createAudioIO } from './audio/AudioIO';
 import { TranslatorClient, type Snapshot } from './engine/TranslatorClient';
 import { wsLink } from './engine/link';
-import { localLink } from './engine/localLink';
+import { localLink, previewLink } from './engine/localLink';
+import { Api } from './engine/phpProviders';
+import { isConfidential } from './core/protocol';
 import { loadSpeechSdk } from './engine/sdkLoader';
 import { strings } from './i18n';
 import { keepScreenOn } from './wakeLock';
-import { BACKEND, DEFAULT_APP_SETTINGS, appendHistory, autoLogin, clearToken, getToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
+import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, appendHistory, autoLogin, clearToken, getToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
 
 /** Wires settings, the audio device and the streaming client together for the screens. */
 export function useApp() {
@@ -18,9 +20,10 @@ export function useApp() {
   const client = useMemo(
     () =>
       new TranslatorClient({
-        audio: createAudioIO(),
-        link: BACKEND === 'php'
-          ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl) })
+        audio: createAudioIO({ synthetic: PREVIEW }),
+        link: PREVIEW ? previewLink()
+          : BACKEND === 'php'
+          ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace })
           : wsLink(() => ref.current.serverUrl),
         getToken,
         clearToken,
@@ -42,8 +45,11 @@ export function useApp() {
 
   // optional history: only finished sentences, only text, only when switched on
   useEffect(() => {
-    client.onLineDone(settings.historyEnabled ? appendHistory : null);
-  }, [client, settings.historyEnabled]);
+    // a confidential meeting is never written to the history, whatever the history switch says
+    client.onLineDone(settings.historyEnabled && !isConfidential(settings) ? appendHistory : null);
+  }, [client, settings.historyEnabled, settings.mode, settings.confidential]);
+
+  const api = useMemo(() => new Api(() => ref.current.serverUrl, getToken), []);
 
   // keep the screen on while translating
   const active = snap.phase !== 'off';
@@ -78,5 +84,5 @@ export function useApp() {
 
   const onLevel = useCallback((fn: (l: number) => void) => client.onLevel(fn), [client]);
 
-  return { settings, update, snap, client, toggle, onLevel, loaded, setOutputHint };
+  return { settings, update, snap, client, toggle, onLevel, loaded, setOutputHint, api };
 }

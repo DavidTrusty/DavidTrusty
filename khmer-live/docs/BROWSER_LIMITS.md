@@ -18,7 +18,11 @@ Sources: MDN browser-compat data (read directly), WebKit and Chromium bug report
    - with AirPods: the television is heard through the AirPods' microphones (designed for the wearer's voice, not a TV across the room) and the Khmer voice has telephone quality;
    - alternative: **wired earphones** (Lightning/USB-C without a microphone) keep the phone's microphone and normal sound quality — likely the best iPhone setup for the PWA;
    - a native app does not have this limit (see `NATIVE_APP.md`); this is the main reason to build one later.
-2. **⚠ Android: which microphone is used with Bluetooth earbuds is not documented.** Using a Bluetooth microphone makes Chrome switch the earbuds to the call profile. The app asks for the default microphone without echo cancellation, which is expected (not confirmed) to stay on the phone's microphone with normal Bluetooth sound. Settings → Microphone lets the user pick another input if the phone lists several.
+2. **⚠ Android: by default Chrome picks the Bluetooth microphone — the app works around it, unverified.** Reading Chromium's source (`audio_manager_android.cc`, `aaudio_stream_wrapper.cc`):
+   - Chrome lists its inputs as "Speakerphone", "Headset earpiece", "Wired headset", "Bluetooth headset"; for the default it prefers wired, then USB, then **Bluetooth**, then the phone;
+   - it switches the phone to "call" audio mode — which moves Bluetooth earbuds to their low-quality hands-free profile — only when echo cancellation, noise suppression or gain control is requested.
+
+   So the app (a) asks for the microphone with **all three turned off**, (b) when a Bluetooth input is listed, selects the input named **"Speakerphone"** (the phone's own microphone) by itself, and (c) raises a quiet television with its own gain instead. *This is an inference from source code. Whether Galaxy Buds then stay in normal quality while the phone's microphone records has to be confirmed on a device* — test 2 in the matrix below. Settings → Microphone lets the user choose any listed input.
 3. **No microphone with the screen off or the app in the background** (both platforms; WebKit bug 226620). A home-screen web app is suspended. The app therefore keeps the screen on while translating, and when the app is opened again it reconnects the microphone by itself. Lock-screen and background operation need a native app.
 4. **The app cannot know whether headphones are connected.** Browsers do not report the output device (iOS reports nothing; Android Chrome sometimes reveals it through device names). The chip under the language line shows the app's guess and can be **tapped to switch between "headphones" and "phone speaker"**. It matters in two cases: on the speaker the microphone is closed while the Khmer voice plays (so it does not hear itself), and a hint to use headphones is shown.
 5. **iPhone may ask for microphone permission again** each time the app is opened (permission is not always remembered for home-screen apps). The app requests it only when Start is pressed and keeps the same stream.
@@ -42,3 +46,22 @@ Sources: MDN browser-compat data (read directly), WebKit and Chromium bug report
 | Node.js | Not needed. |
 
 If recognition latency with the free Whisper option is not acceptable and Azure's price is, nothing else needs to change. A VPS is only needed for things PHP hosting cannot do: running FreeLLMAPI, or the optional Node relay for a future native app. Cheapest reliable options if that day comes: a free-tier cloud VM or a ~$4–6/month VPS.
+
+## Device test page and test matrix
+
+Settings → សាកល្បងឧបករណ៍ (Device test) is made for trying one phone with one pair of headphones. It lists the microphones the browser offers, lets you pick one and switch the browser's sound processing on or off, **records five seconds and plays them back** (so you hear whether the microphone picked up the television, and whether the headphones stayed in good quality), tries the phone's own Khmer voice, and produces a text report to copy and send back. It reports what the browser exposes; the two yes/no questions are answered by the person.
+
+Nothing below has been run on a device.
+
+| # | Device | Setting on the Device test page | What to note |
+|---|---|---|---|
+| 1 | Samsung phone + Bluetooth earbuds, Chrome | microphone "Default", processing **on** | expected: earbuds drop to call quality, their microphone is used |
+| 2 | same | microphone "Speakerphone", processing **off** | does the earbud sound stay good? did the phone hear the TV? (this is what the app does by itself) |
+| 3 | same | microphone "Headset earpiece", processing off | same questions |
+| 4 | same, Samsung Internet browser | repeat 1–3 | any difference |
+| 5 | iPhone + AirPods, Safari tab and home-screen app | microphone "Default" | expected: AirPods in call quality, AirPods microphone |
+| 6 | same | microphone "iPhone Microphone" | where does the sound come out? |
+| 7 | same | processing off vs on | crackling, route, volume |
+| 8 | iPhone / iPad / Samsung tablet, wired or USB-C earphones without microphone | microphone "Default", processing off | the expected best case for a web app |
+| 9 | Android | "Try the phone's Khmer voice" | is a Khmer voice listed (`khmerVoices` in the report)? how does it sound? |
+| 10 | every device | Start in the app with the headphones on, 10 minutes of television | subtitles, voice, delay; then Settings → Usage |

@@ -10,7 +10,7 @@ export interface SttCallbacks {
   /** The phrase is finished (a pause followed). */
   onFinal(text: string, lang: string): void;
   /** The stream died. The session reopens a new one (with back-off) unless `fatal`. */
-  onError(err: Error, fatal: boolean): void;
+  onError(err: Error & { code?: string; resetAt?: number }, fatal: boolean): void;
 }
 
 export interface SttStream {
@@ -65,3 +65,8 @@ export interface TtsProvider {
 }
 
 export interface Providers { stt: SttProvider; translate: Translator; tts: TtsProvider; simulated: boolean; }
+
+/** Providers throw this when the reason matters to the user (allowance used up, not approved…). */
+export class ProviderError extends Error {
+  constructor(message: string, public code?: string, public resetAt?: number) { super(message); }
+}

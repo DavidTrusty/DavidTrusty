@@ -114,3 +114,28 @@ export class VoiceGate {
 
   reset(): void { this.open = false; this.hang = 0; this.pre = []; }
 }
+
+/**
+ * Slow automatic gain for far-away sound (a television across the room), used instead of the
+ * browser's own gain control so that no browser "call mode" processing is switched on.
+ * Raises quiet input up to 12x, never clips, and reacts slowly so speech keeps its natural dynamics.
+ */
+export class AutoGain {
+  private gain = 1;
+  constructor(private target = 0.12, private maxGain = 12) {}
+  apply(frame: Int16Array): Int16Array {
+    let peak = 0;
+    for (let i = 0; i < frame.length; i++) { const a = Math.abs(frame[i]!); if (a > peak) peak = a; }
+    const level = rms(frame);
+    if (level > 0.003) {
+      // only learn from frames that contain sound; silence must not push the gain to the maximum
+      const want = Math.min(this.maxGain, Math.max(1, this.target / level));
+      this.gain += (want - this.gain) * (want < this.gain ? 0.3 : 0.04);
+    }
+    const g = Math.min(this.gain, peak > 0 ? 30000 / peak : this.gain); // never clip
+    if (g <= 1.02) return frame;
+    const out = new Int16Array(frame.length);
+    for (let i = 0; i < frame.length; i++) out[i] = frame[i]! * g;
+    return out;
+  }
+}

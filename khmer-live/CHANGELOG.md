@@ -1,5 +1,22 @@
 # Changelog — Khmer Live
 
+## 0.2.0 — 2026-12-02 (free-tier operation)
+
+Goal: $0 a month for personal television use. Interface, PHP architecture and cPanel compatibility unchanged; `config.php` has a new layout (see `config.sample.php`).
+
+- **Spending modes** FREE (default), AUTOMATIC, PREMIUM. The server's `spending_mode` is the ceiling. In FREE mode no paid provider and no paid Azure plan is ever used; when allowances are used up the app stops with a Khmer message and the time they return.
+- **Provider switching in PHP** (`api/_router.php`), the FreeLLMAPI idea without a Node process: ordered providers, daily and per-minute counters, hold-off after a refusal using the provider's own retry time, provider-reported rate-limit headers, automatic return after the reset.
+- **Free speech recognition** through Whisper-style services (Groq first): recordings end at pauses or at the quietest moment near a pace limit; two transcribed at once and delivered in order; previous words as context; language hint with regular re-check; non-speech segments dropped; recordings lengthen when the allowance runs low. Pace setting Fast / Balanced / Saver. One translation request per recording.
+- **Free Khmer voice chain:** Azure free plan → the phone's own Khmer voice → subtitles only, with a notice when it changes.
+- **Usage page** in Settings: remaining recognition, voice and translation allowance, providers and their state, reset times, today/month use, each figure marked estimated or provider-reported. Backed by `api/dashboard.php`.
+- **Confidential meetings:** Meeting mode is confidential by default; only providers marked `confidential_ok` are used; refused when none; never saved to history.
+- **Device test page:** microphone list and choice, processing on/off, five-second record and playback, device Khmer voice test, copyable report.
+- **Android microphone:** all browser sound processing off and the phone's "Speakerphone" input chosen automatically when a Bluetooth input is present (from Chromium's source; unverified on devices); own automatic gain for distant sound.
+- **Interface preview build** (`npm run build:preview`): simulated engines, no server.
+- `check.php` tests every recognition and translation provider and shows what each reports.
+- Protocol version 2 (`spend`, `confidential`, new stop reasons).
+- Tests: 93 unit/integration (was 72), 60 browser checks (was 38). Still no real services and no physical devices.
+
 ## 0.1.0 — 2026-12-02
 
 First version.

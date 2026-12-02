@@ -3,7 +3,7 @@
 //   node tools/build-pwa.mjs && node tools/e2e.mjs
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -211,8 +211,9 @@ console.log('\n2. Configured server: free-tier style engines (whisper transcript
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
   const up = `http://127.0.0.1:${upstream.address().port}/v1`;
   const cfg = join(tmp, 'config2.php');
-  writeFileSync(cfg, `<?php return ['access_codes' => ['246-813-579' => 'Papa'], 'stt' => 'whisper', 'tts' => 'none',
-    'whisper' => ['base_url' => '${up}', 'api_key' => 'k', 'model' => 'w'], 'llm' => [['name' => 'a', 'base_url' => '${up}', 'api_key' => 'k', 'model' => 'm']]];`);
+  writeFileSync(cfg, `<?php return ['access_codes' => ['246-813-579' => 'Papa'],
+    'whisper' => [['name' => 'free-whisper', 'tier' => 'free', 'base_url' => '${up}', 'api_key' => 'k', 'model' => 'w', 'limits' => ['rpd' => 2000]]],
+    'llm' => [['name' => 'free-llm', 'tier' => 'free', 'base_url' => '${up}', 'api_key' => 'k', 'model' => 'm', 'limits' => ['rpd' => 500]]]];`);
   const php = await startPhp({ KHMERLIVE_DATA: join(tmp, 'd2'), KHMERLIVE_CONFIG: cfg });
   const { ctx, page, errors } = await newPage(php.url, devices['iPad Pro 11 landscape']);
   await page.screenshot({ path: join(shots, '08-tablet-landscape.png') });
@@ -221,7 +222,7 @@ console.log('\n2. Configured server: free-tier style engines (whisper transcript
   await page.waitForFunction((sel) => /ប្រធានាធិបតី|សួស្តី/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitles'), { timeout: 30000 });
   check('microphone -> transcribe.php -> translate.php -> Khmer subtitle', true, `${transcribed} recordings transcribed, ${translated} translations`);
   check('not marked SIMULATED when real engines are configured', (await page.$(id('simulated-banner'))) === null);
-  check('subtitles-only server (tts none) plays no audio', (await page.evaluate(() => window.__kl.played)) === 0);
+  check('no Azure voice and no Khmer voice on this device: subtitles only, and the app says so', (await page.evaluate(() => window.__kl.played)) === 0);
   await page.waitForTimeout(6000);
   await page.screenshot({ path: join(shots, '09-tablet-translating.png') });
   await page.click(id('main-button'));
@@ -237,9 +238,9 @@ console.log('\n3. Azure engines selected: token exchange and SDK wiring (the Azu
   const upstream = createServer((req, res) => { req.resume(); req.on('end', () => { if (req.url === '/issueToken') { tokens++; return res.end('FAKE.TOKEN'); } res.statusCode = 404; res.end(); }); });
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
   const cfg = join(tmp, 'config3.php');
-  writeFileSync(cfg, `<?php return ['access_codes' => ['135-792-468' => 'Papa'], 'stt' => 'azure', 'tts' => 'azure',
-    'azure' => ['key' => 'SECRET-AZURE-KEY', 'region' => 'southeastasia', 'token_url' => 'http://127.0.0.1:${upstream.address().port}/issueToken'],
-    'llm' => [['name' => 'a', 'base_url' => 'http://127.0.0.1:1/v1', 'api_key' => 'k', 'model' => 'm']]];`);
+  writeFileSync(cfg, `<?php return ['access_codes' => ['135-792-468' => 'Papa'],
+    'azure' => ['key' => 'SECRET-AZURE-KEY', 'region' => 'southeastasia', 'plan' => 'F0', 'voice' => true, 'recognition' => true, 'token_url' => 'http://127.0.0.1:${upstream.address().port}/issueToken'],
+    'llm' => [['name' => 'a', 'tier' => 'free', 'base_url' => 'http://127.0.0.1:1/v1', 'api_key' => 'k', 'model' => 'm']]];`);
   const php = await startPhp({ KHMERLIVE_DATA: join(tmp, 'd3'), KHMERLIVE_CONFIG: cfg });
   const { ctx, page, errors } = await newPage(php.url, devices['iPhone 14']);
   const bodies = [];
@@ -263,11 +264,133 @@ console.log('\n3. Azure engines selected: token exchange and SDK wiring (the Azu
   // owner self-test page
   const res = await ctx.request.post(php.url + '/api/check.php', { form: { code: '135-792-468' } });
   const html = await res.text();
-  check('check.php reports each service and hides keys', /Azure Speech key \(southeastasia\)/.test(html) && /Translation: a/.test(html) && !html.includes('SECRET-AZURE-KEY'));
+  check('check.php reports each service and hides keys', /Azure Speech key \(southeastasia, plan F0\)/.test(html) && /Translation \(free\): a/.test(html) && /Spending mode: FREE/.test(html) && !html.includes('SECRET-AZURE-KEY'));
   const bad = await (await ctx.request.post(php.url + '/api/check.php', { form: { code: 'nope-nope' } })).text();
   check('check.php refuses a wrong code', /Wrong access code/.test(bad) && !/Azure Speech key \(/.test(bad));
   await ctx.close();
   php.proc.kill(); upstream.close();
+}
+
+// ====================================================================================================
+console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting, device test');
+{
+  let translated = 0;
+  const upstream = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      if (req.url.endsWith('/audio/transcriptions')) { res.setHeader('content-type', 'application/json'); res.setHeader('x-ratelimit-remaining-requests', '1234'); res.setHeader('x-ratelimit-reset-requests', '3h'); return res.end(JSON.stringify({ text: 'Bonsoir à tous, voici les titres.', language: 'french' })); }
+      if (req.url.endsWith('/chat/completions')) {
+        translated++;
+        res.setHeader('content-type', 'text/event-stream');
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'សួស្តីអ្នកទាំងអស់គ្នា នេះជាព័ត៌មានសំខាន់ៗ។' } }] })}\n\n`);
+        return res.end('data: [DONE]\n\n');
+      }
+      res.statusCode = 404; res.end();
+    });
+  });
+  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  const up = `http://127.0.0.1:${upstream.address().port}`;
+  const cfg = join(tmp, 'config4.php');
+  writeFileSync(cfg, `<?php return ['access_codes' => ['864-209-753' => 'Papa'],
+    'whisper' => [['name' => 'free-whisper', 'tier' => 'free', 'base_url' => '${up}/v1', 'api_key' => 'k', 'model' => 'w', 'limits' => ['rpd' => 2000]]],
+    'llm' => [['name' => 'tiny-free', 'tier' => 'free', 'base_url' => '${up}/v1', 'api_key' => 'k', 'model' => 'm', 'limits' => ['rpd' => 2]],
+              ['name' => 'paid-model', 'tier' => 'paid', 'base_url' => '${up}/paid/v1', 'api_key' => 'k', 'model' => 'p', 'price_in' => 1, 'price_out' => 1]]];`);
+  const php = await startPhp({ KHMERLIVE_DATA: join(tmp, 'd4'), KHMERLIVE_CONFIG: cfg });
+  const { ctx, page, errors } = await newPage(php.url, devices['Galaxy S9+']);
+  await signIn(page, '864-209-753');
+
+  // settings: FREE is the default and the only mode this server allows
+  await page.click(id('open-settings'));
+  await page.waitForSelector(id('spend-locked'));
+  check('spending mode defaults to FREE (ឥតគិតថ្លៃ) with its explanation', (await page.textContent(id('spend-hint')))?.includes('មិនបង់ប្រាក់'));
+  await page.click(id('spend-premium'));
+  check('a mode the server does not allow cannot be selected', (await page.textContent(id('spend-hint')))?.includes('មិនបង់ប្រាក់'));
+  await page.screenshot({ path: join(shots, '10-settings-spending.png') });
+
+  // usage dashboard before any use
+  await page.click(id('usage-open'));
+  await page.waitForSelector(id('prov-tiny-free'));
+  check('dashboard lists translation providers with their tier', (await page.textContent(id('prov-tiny-free')))?.includes('ឥតគិតថ្លៃ') && (await page.textContent(id('prov-paid-model')))?.includes('មិនប្រើក្នុងរបៀបឥតគិតថ្លៃ'));
+  check('dashboard shows estimated remaining recognition time', /ម៉ោង|នាទី/.test(await page.textContent(id('usage-stt-left'))));
+  check('dashboard labels its own counts as estimates', (await page.textContent(id('prov-free-whisper')))?.includes('ប៉ាន់ស្មាន'));
+  check('dashboard says whether the device has a Khmer voice', (await page.textContent(id('usage-device-voice')))?.includes('គ្មានសំឡេងខ្មែរ'));
+  await page.click(id('usage-close'));
+  await page.click(id('settings-close'));
+
+  // translate until the 2-request free allowance is gone
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('problem'), { timeout: 60000 });
+  const problem = await page.textContent(id('problem'));
+  check('used-up free allowance: clear Khmer message, and it stops', problem.includes('ឥតគិតថ្លៃអស់ហើយ') && (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
+  check('the message says when it is available again', (await page.textContent(id('problem-reset')))?.includes('អាចប្រើវិញនៅ'));
+  check('the paid provider was never called', translated === 2, `${translated} translation requests reached providers`);
+  await page.screenshot({ path: join(shots, '11-free-exhausted.png') });
+  await page.click(id('problem-usage'));
+  await page.waitForSelector(id('prov-tiny-free'));
+  check('dashboard shows the provider as used up for today', (await page.textContent(id('prov-tiny-free')))?.includes('អស់សម្រាប់ថ្ងៃនេះ'));
+  check('dashboard shows provider-reported numbers as such', (await page.textContent(id('prov-free-whisper')))?.includes('តួលេខពីសេវា'));
+  check('dashboard shows today and month usage', /ថ្ងៃនេះ/.test(await page.textContent(id('usage-today'))) && /\$0\.00/.test(await page.textContent(id('usage-month'))));
+  await page.screenshot({ path: join(shots, '12-usage-dashboard.png'), fullPage: false });
+  await page.click(id('usage-close'));
+
+  // confidential meeting: nothing is approved on this server, so nothing is sent
+  const before = translated;
+  await page.click(id('mode-meeting'));
+  check('meeting mode shows the confidential banner', (await page.textContent(id('confidential-banner')))?.includes('សម្ងាត់'));
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('problem'), { timeout: 15000 });
+  check('confidential meeting without an approved service is refused, in Khmer', (await page.textContent(id('problem')))?.includes('ការប្រជុំសម្ងាត់') && translated === before);
+  await page.click(id('problem-ok'));
+  await page.click(id('mode-tv'));
+
+  // device test page
+  await page.click(id('open-settings'));
+  await page.click(id('devtest-open'));
+  await page.waitForSelector(id('devtest-record'));
+  await page.click(id('devtest-record'));
+  await page.waitForFunction((sel) => /recordedSeconds: [45]/.test(document.querySelector(sel)?.textContent ?? ''), id('devtest-report'), { timeout: 15000 });
+  const report = await page.textContent(id('devtest-report'));
+  check('device test records 5 seconds and reports what the browser used', /micUsed: /.test(report) && /echoCancellation: false/.test(report) && /peakLevel: 0\.[0-9]/.test(report) && /khmerVoices: none/.test(report));
+  await page.click(id('devtest-tv-yes'));
+  check('the tester records what they heard', (await page.textContent(id('devtest-report'))).includes('micHeardTv: yes'));
+  await page.screenshot({ path: join(shots, '13-device-test.png') });
+  check('no JavaScript errors', errors.filter((e) => !/stt error|translate error/.test(e)).length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+  php.proc.kill(); upstream.close();
+}
+
+// ====================================================================================================
+console.log('\n5. Interface preview build (no server, no microphone)');
+{
+  const dir = join(root, 'release', 'preview');
+  if (!existsSync(join(dir, 'index.html'))) check('preview build exists (run: node tools/build-pwa.mjs --preview)', false);
+  else {
+    const port = 21000 + Math.floor(Math.random() * 20000);
+    const proc = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', dir], { stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 600));
+    const ctx = await browser.newContext({ ...devices['iPhone 14'] }); // no microphone permission at all
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const requests = [];
+    page.on('request', (r) => requests.push(r.url()));
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
+    await page.waitForSelector(id('main-button'));
+    await page.click(id('main-button'));
+    await page.waitForSelector(id('simulated-banner'), { timeout: 10000 });
+    await page.waitForFunction((sel) => /[\u1780-\u17FF]{6,}/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitle-latest'), { timeout: 20000 });
+    check('preview runs with no server and no microphone, always marked SIMULATED', true);
+    check('preview makes no API calls', !requests.some((u) => u.includes('/api/')));
+    await page.click(id('main-button'));
+    await page.click(id('open-settings'));
+    await page.click(id('usage-open'));
+    await page.waitForSelector(id('usage-example'));
+    check('preview dashboard is labelled as example figures', (await page.textContent(id('usage-example')))?.includes('ឧទាហរណ៍'));
+    check('preview has no service worker and no manifest', await page.evaluate(() => !document.querySelector('link[rel=manifest]') && !document.documentElement.innerHTML.includes('serviceWorker.register')));
+    check('no JavaScript errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+    proc.kill();
+  }
 }
 
 await browser.close();

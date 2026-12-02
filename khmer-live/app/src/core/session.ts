@@ -1,7 +1,7 @@
 import { SOURCE_LANGS, langInfo, normLang } from './languages';
 import {
   DEFAULT_SETTINGS, PROTOCOL_VERSION, TTS_PCM_SAMPLE_RATE,
-  type AudioHeader, type ClientMsg, type EngineState, type Latency, type ServerMsg, type SessionSettings,
+  type AudioHeader, type ClientMsg, type EngineState, type ErrorCode, type Latency, type ServerMsg, type SessionSettings,
 } from './protocol';
 import type { Providers, SttStream } from './providers/types';
 
@@ -24,6 +24,12 @@ export interface SessionConfig {
   /** Convert digits to Khmer number words in the text sent to the voice. */
   spellNumbers: boolean;
   maxSessionHours: number;
+  /**
+   * Translate each finished recognition result as ONE request instead of sentence by sentence.
+   * Used with recording-based recognition on free tiers, where every request counts against a
+   * daily allowance and the text arrives in complete chunks anyway.
+   */
+  wholeFinals?: boolean;
 }
 import { khmerSpeakable } from './khmerNumbers';
 import { cleanTranslation } from './prompt';
@@ -61,6 +67,8 @@ export interface Memory { context: { src: string; tgt: string }[]; nextId: numbe
 
 const CONTEXT_PAIRS = 6;
 const TICK_MS = 250;
+/** Provider error codes that end the session with their own explanation. */
+const STOP_CODES: Record<string, ErrorCode> = { free_exhausted: 'free_exhausted', limit_reached: 'limit_reached', not_approved: 'not_approved', unauthorized: 'unauthorized' };
 /** Start speeding the voice up once this much audio is waiting… */
 const LAG_SOFT_MS = 2500;
 /** …and (TV mode with catch-up on) drop the *audio* of the oldest sentences beyond this. Subtitles are never dropped. */
@@ -195,6 +203,8 @@ export class Session {
       speak: s.speak !== false,
       catchUp: s.catchUp !== false,
       audioOut: s.audioOut === 'mp3' ? 'mp3' : 'pcm',
+      spend: s.spend === 'automatic' || s.spend === 'premium' ? s.spend : 'free',
+      confidential: s.confidential !== false,
     };
     const before = this.listenLanguages().join();
     this.settings = clean;
@@ -237,13 +247,13 @@ export class Session {
     }
   }
 
-  private onSttError(err: Error, fatal: boolean): void {
+  private onSttError(err: Error & { code?: string; resetAt?: number }, fatal: boolean): void {
     console.error(`[session ${this.id.slice(0, 8)}] stt error:`, err.message);
     this.stt?.close();
     this.stt = null;
     this.flushPhrase();
     if (fatal) {
-      this.tx.sendJson({ t: 'error', code: 'stt_failed', message: 'speech recognition is not available (check the server keys)', fatal: true });
+      this.tx.sendJson({ t: 'error', code: STOP_CODES[err.code ?? ''] ?? 'stt_failed', message: err.message || 'speech recognition is not available', fatal: true, resetAt: err.resetAt });
       this.close();
       return;
     }
@@ -297,7 +307,11 @@ export class Session {
     if (this.paused || this.isEcho(lang)) { this.seg.reset(); return; }
     this.noteLang(lang);
     this.lastSrc = '';
-    this.enqueue(this.seg.final(text), lang);
+    if (this.cfg.wholeFinals) {
+      this.seg.reset();
+      this.lastSpeechAt = this.now();
+      this.enqueue([{ text: text.trim(), endOfPhrase: /[.!?。！？…។]["'”’»)\]]*$/.test(text.trim()) }], lang);
+    } else this.enqueue(this.seg.final(text), lang);
   }
 
   private onTick(): void {
@@ -378,7 +392,17 @@ export class Session {
         );
       } catch (e) {
         if (this.closed) return;
-        console.error(`[session ${this.id.slice(0, 8)}] translate error (attempt ${attempt + 1}):`, (e as Error).message);
+        const err = e as Error & { code?: string; resetAt?: number };
+        console.error(`[session ${this.id.slice(0, 8)}] translate error (attempt ${attempt + 1}):`, err.message);
+        const stop = STOP_CODES[err.code ?? ''];
+        if (stop) {
+          // An allowance is used up (or the session is not permitted): retrying or silently
+          // switching service would be wrong. Show the words that were heard, then stop and say why.
+          this.tx.sendJson({ ...base, text: '', done: true });
+          this.tx.sendJson({ t: 'error', code: stop, message: err.message, fatal: true, resetAt: err.resetAt });
+          this.close();
+          return;
+        }
       }
     }
     if (this.closed) return;

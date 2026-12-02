@@ -1,15 +1,54 @@
 <?php
-/** GET -> which engines this server offers. Called when the user presses Start. No secrets. */
+/**
+ * GET ?mode=free|automatic|premium&confidential=0|1
+ * Decides which engines this session may use — within the spending mode the owner allows and,
+ * for confidential sessions, only with approved providers. Called when the user presses Start.
+ */
 require __DIR__ . '/_lib.php';
 [$cfg] = kl_begin('GET');
-$u = kl_guard_limit($cfg);
+kl_guard_minutes($cfg);
+$ctx = kl_ctx($cfg, $_GET);
+$mode = $ctx['mode']; $conf = $ctx['confidential'];
+$sim = kl_simulated($cfg);
+
+// ---- recognition ----------------------------------------------------------------------------------
+$whyW = null;
+$whisper = kl_candidates($cfg, 'whisper', $mode, $conf, $whyW);
+[$azStt, $azTts, $budget] = kl_store('router', fn(array &$d) => [kl_azure($cfg, $d, 'stt'), kl_azure($cfg, $d, 'tts'), kl_budget_block($cfg, $d)]);
+$azureOk = fn(array $a) => $a['enabled'] && (!$conf || $a['confidential_ok']) && $a['left'] > 0
+    && ($a['tier'] === 'free' || ($mode !== 'free' && $budget === null));
+$stt = 'demo';
+if (kl_has_stt($cfg)) {
+    $az = $azureOk($azStt);
+    // premium: live streaming first. Otherwise the free recording-based recogniser first.
+    if ($mode === 'premium' && $az) $stt = 'azure';
+    elseif ($whisper) $stt = 'whisper';
+    elseif ($az) $stt = 'azure';
+    else {
+        $anyApproved = !$conf || $azStt['confidential_ok'] && $azStt['enabled'] || array_filter(kl_providers($cfg, 'whisper'), fn($p) => $p['confidential_ok']);
+        if (!$anyApproved) kl_refuse(['reason' => 'not_approved']);
+        $reset = array_filter([$whyW['resetAt'] ?? 0, $azStt['enabled'] && $azStt['left'] <= 0 ? $azStt['resetAt'] : 0]);
+        kl_refuse(['reason' => ($whyW['reason'] ?? '') === 'budget' ? 'budget' : 'exhausted', 'resetAt' => $reset ? min($reset) : 0]);
+    }
+}
+
+// ---- translation ----------------------------------------------------------------------------------
+$whyL = null;
+$translate = 'demo';
+if (count(kl_providers($cfg, 'llm'))) {
+    if (!kl_candidates($cfg, 'llm', $mode, $conf, $whyL)) kl_refuse($whyL);
+    $translate = 'server';
+}
+
+// ---- voice: every engine the phone may use, best first. The phone drops what it cannot do. ---------
+$tts = [];
+if ($azureOk($azTts)) $tts[] = 'azure';
+if (!empty($cfg['device_voice'])) $tts[] = 'device';
+if ($sim && !$tts) $tts[] = 'demo';
+
 kl_json([
-    'v' => KL_VERSION,
-    'simulated' => kl_simulated($cfg),
-    'stt' => $cfg['stt'],
-    'tts' => $cfg['tts'],
-    'translate' => count($cfg['llm']) ? 'server' : 'demo',
+    'v' => KL_VERSION, 'simulated' => $sim, 'mode' => $mode, 'modeCeiling' => $cfg['spending_mode'], 'confidential' => $conf,
+    'stt' => $stt, 'translate' => $translate, 'tts' => $sim && $stt === 'demo' ? ['demo'] : $tts,
     'azure' => ['region' => $cfg['azure']['region'], 'voiceFemale' => $cfg['azure']['voice_female'], 'voiceMale' => $cfg['azure']['voice_male']],
     'spellNumbers' => (bool) $cfg['spell_numbers'],
-    'usage' => $u,
 ]);

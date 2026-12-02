@@ -197,4 +197,4 @@ class NativeAudioIO implements AudioIO {
   }
 }
 
-export function createAudioIO(): AudioIO { return new NativeAudioIO(); }
+export function createAudioIO(_opts?: { synthetic?: boolean }): AudioIO { return new NativeAudioIO(); }

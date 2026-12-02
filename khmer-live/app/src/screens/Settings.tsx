@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import type { SpendMode } from '../core/protocol';
 import type { Snapshot } from '../engine/TranslatorClient';
 import { PARTNER_LANGS, langLabel, useT } from '../i18n';
 import { FIXED_SERVER, clearToken, getToken, login, type AppSettings } from '../store';
 import { TOUCH, font, useTheme } from '../theme';
 import { Button, Label, Section, Segmented, Stepper, ToggleRow, Txt } from '../ui/kit';
 
-export function Settings({ settings, update, snap, onClose, onOpenHistory, setInput }: { settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; setInput: (id: string) => void }) {
+export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling }: { settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
   const th = useTheme();
   const { t, ui } = useT();
   const [url, setUrl] = useState(settings.serverUrl);
@@ -26,6 +27,8 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, setIn
   const input = { minHeight: TOUCH, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.bg, color: th.text, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 17 } as const;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const inputs = snap.route?.inputs ?? [];
+  const rank = { free: 0, automatic: 1, premium: 2 } as const;
+  const allowed = (m: SpendMode) => !ceiling || rank[m] <= rank[ceiling];
 
   return (
     <View style={{ flex: 1, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
@@ -36,6 +39,21 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, setIn
         <Txt size={26} weight="bold">{t.settings}</Txt>
       </View>
       <ScrollView contentContainerStyle={{ padding: 18, gap: 22, paddingBottom: 48 }}>
+        <Section title={t.s_spend}>
+          <Segmented<SpendMode>
+            testID="spend"
+            value={settings.spend}
+            onChange={(spend) => { if (allowed(spend)) update({ spend }); }}
+            options={[{ value: 'free', label: t.s_spendFree, icon: 'shield-checkmark-outline' }, { value: 'automatic', label: t.s_spendAuto }, { value: 'premium', label: t.s_spendPremium }]}
+          />
+          <Txt testID="spend-hint" size={13} color={th.textDim}>{settings.spend === 'free' ? t.s_spendFreeHint : settings.spend === 'automatic' ? t.s_spendAutoHint : t.s_spendPremiumHint}</Txt>
+          {ceiling && ceiling !== 'premium' && <Txt testID="spend-locked" size={12} color={th.textFaint}>{t.s_spendLocked}: {ceiling === 'free' ? t.s_spendFree : `${t.s_spendFree}, ${t.s_spendAuto}`}</Txt>}
+          <Label>{t.s_pace}</Label>
+          <Segmented testID="pace" value={settings.pace} onChange={(pace) => update({ pace })} options={[{ value: 'fast', label: t.s_paceFast }, { value: 'balanced', label: t.s_paceBalanced }, { value: 'saver', label: t.s_paceSaver }]} />
+          <Txt size={12} color={th.textFaint}>{t.s_paceHint}</Txt>
+          <Button testID="usage-open" kind="ghost" icon="speedometer-outline" label={t.viewUsage} onPress={onOpenUsage} />
+        </Section>
+
         <Section title={t.s_voice}>
           <Segmented testID="voice" value={settings.voice} onChange={(voice) => update({ voice })} options={[{ value: 'female', label: t.s_female, icon: 'woman-outline' }, { value: 'male', label: t.s_male, icon: 'man-outline' }]} />
           <Label>{t.s_speed}</Label>
@@ -58,6 +76,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, setIn
               );
             })}
           </View>
+          <ToggleRow testID="confidential" label={t.s_confidential} hint={t.s_confidentialHint} value={settings.confidential} onChange={(confidential) => update({ confidential })} />
           <ToggleRow testID="catchup" label={t.s_catchUp} hint={t.s_catchUpHint} value={settings.catchUp} onChange={(catchUp) => update({ catchUp })} />
         </Section>
 
@@ -82,6 +101,10 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, setIn
             })}
           </Section>
         )}
+
+        <Section title={t.d_title}>
+          <Button testID="devtest-open" kind="ghost" icon="hardware-chip-outline" label={t.d_open} onPress={onOpenDeviceTest} />
+        </Section>
 
         <Section title={t.s_appearance}>
           <Segmented testID="theme" value={settings.theme} onChange={(theme) => update({ theme })} options={[{ value: 'dark', label: t.s_dark, icon: 'moon-outline' }, { value: 'light', label: t.s_light, icon: 'sunny-outline' }]} />

@@ -1,7 +1,7 @@
 {
   "name": "khmer-live-relay",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Khmer Live \u2014 optional Node relay (WebSocket) for a future native app or non-PHP hosting. The PWA does not need it.",
   "type": "module",
   "engines": {

@@ -11,7 +11,7 @@ export const testConfig = (over: Record<string, string> = {}): Config =>
   loadConfig({ DATA_DIR: mkdtempSync(join(tmpdir(), 'khl-')), ...over } as NodeJS.ProcessEnv);
 
 /** Scriptable providers: the test plays the recogniser by hand. */
-export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Record<string, string>; translateDelay?: number; ttsDelay?: number; failTranslate?: (r: TranslateRequest) => boolean; failTts?: (r: TtsRequest) => boolean } = {}) {
+export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Record<string, string>; translateDelay?: number; ttsDelay?: number; failTranslate?: (r: TranslateRequest) => boolean; failTts?: (r: TtsRequest) => boolean; translateError?: (r: TranslateRequest) => Error | null; session?: { wholeFinals?: boolean } } = {}) {
   const cfg = testConfig(opts.cfg);
   const json: ServerMsg[] = [];
   const audio: { header: AudioHeader; bytes: number }[] = [];
@@ -28,6 +28,8 @@ export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Recor
         translateCalls.push(req);
         await new Promise((r) => setTimeout(r, opts.translateDelay ?? 5));
         if (opts.failTranslate?.(req)) throw new Error('boom');
+        const te = opts.translateError?.(req);
+        if (te) throw te;
         const text = `ខ្មែរ<${req.text}>`;
         onDelta(text.slice(0, 3)); onDelta(text.slice(3));
         return { text, inTokens: 100, outTokens: 20 };
@@ -50,7 +52,7 @@ export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Recor
     close: () => { transportClosed = true; },
   };
   const ledger = new UsageLedger(cfg, false);
-  const session = new Session({ spellNumbers: cfg.TTS_SPELL_NUMBERS, maxSessionHours: cfg.MAX_SESSION_HOURS }, providers, ledger, tx, '');
+  const session = new Session({ spellNumbers: cfg.TTS_SPELL_NUMBERS, maxSessionHours: cfg.MAX_SESSION_HOURS, ...opts.session }, providers, ledger, tx, '');
   session.start({ ...DEFAULT_SETTINGS, ...opts.settings }, false);
   const done = () => json.filter((m): m is Extract<ServerMsg, { t: 'tr' }> => m.t === 'tr' && m.done);
   return { session, json, audio, translateCalls, ttsCalls, stt, ledger, cfg, done, isClosed: () => transportClosed };

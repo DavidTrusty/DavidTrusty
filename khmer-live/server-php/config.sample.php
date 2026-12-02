@@ -3,12 +3,17 @@
  * Khmer Live — server configuration.
  *
  * 1. Copy this file to "config.php" (same folder).
- * 2. Fill in your access code(s) and API keys below.
- * 3. Open  https://your-site/khmerlive/api/health.php  to check the installation.
+ * 2. Fill in your access code and the API keys you have (see API_SETUP.md for where to get them).
+ * 3. Open  https://your-site/khmerlive/api/check.php  to test every key.
  *
  * API keys stay in this file on the server. They are never sent to the phone.
  * This file cannot be downloaded: it is PHP (the server runs it, it does not show it) and the
  * included .htaccess also blocks it.
+ *
+ * Provider entries below are EXAMPLES, commented out. Model names and free limits were collected
+ * on 2 December 2026 from public sources and change often: confirm each model name in the
+ * provider's own console before use. The 'limits' are only this server's estimate — when a provider
+ * refuses a request, the server notices and moves on regardless of what is written here.
  */
 return [
 
@@ -18,61 +23,105 @@ return [
         // '743-218-906' => 'Papa',
     ],
     'token_days'    => 180,      // how long a phone stays signed in after entering its code
-    'require_https' => true,     // keep true on the internet
+    'require_https' => true,
 
-    // ---- Engines ---------------------------------------------------------------------------------
-    // stt (speech recognition):  'azure'   = live streaming, automatic language detection, lowest delay
-    //                            'whisper' = any OpenAI-compatible /audio/transcriptions endpoint
-    //                                        (e.g. a free tier). Sends short recordings: simpler and
-    //                                        can be free, but the Khmer voice is several seconds later.
-    //                            'demo'    = SIMULATED, nothing is really recognised
-    // tts (Khmer voice):         'azure'   = Khmer neural voices Sreymom (female) and Piseth (male)
-    //                            'none'    = subtitles only
-    //                            'demo'    = SIMULATED hum
-    'stt' => 'demo',
-    'tts' => 'demo',
+    // ---- Spending -------------------------------------------------------------------------------
+    // The MOST any phone may use. The app's own setting can only choose this or lower.
+    //   'free'      = never use a provider marked 'tier' => 'paid', never use Azure on a paid plan.
+    //                 When the free allowances are used up the app stops and says so, in Khmer.
+    //   'automatic' = free first; paid providers only within the budget below.
+    //   'premium'   = fastest/most accurate (paid) first, within the budget below.
+    // Changing this line is the ONLY way a paid service is ever used.
+    'spending_mode' => 'free',
+    'budget' => ['daily_usd' => 1.00, 'monthly_usd' => 10.00],   // paid usage only; 0 = no cap
+    'daily_minutes' => 0,        // optional cap on listening time per day (0 = none)
 
-    // Azure AI Speech (portal.azure.com -> create a "Speech" resource -> Keys and Endpoint).
+    // ---- Speech recognition: free recording-based services (OpenAI-compatible /audio/transcriptions)
+    // Tried in order; when one's allowance is spent the next is used.
+    // 'confidential_ok' => true ONLY for services you have approved for confidential meetings.
+    'whisper' => [
+        // [
+        //     'name' => 'groq-whisper-turbo', 'tier' => 'free',
+        //     'base_url' => 'https://api.groq.com/openai/v1', 'api_key' => 'gsk_...',
+        //     'model' => 'whisper-large-v3-turbo',
+        //     'limits' => ['rpm' => 20, 'rpd' => 2000, 'audio_seconds_per_day' => 28800],
+        //     'min_billed_seconds' => 10, 'reset_tz' => 'UTC', 'confidential_ok' => false,
+        // ],
+        // [   // same key, second model: Groq counts its limits per model
+        //     'name' => 'groq-whisper-v3', 'tier' => 'free',
+        //     'base_url' => 'https://api.groq.com/openai/v1', 'api_key' => 'gsk_...',
+        //     'model' => 'whisper-large-v3',
+        //     'limits' => ['rpm' => 20, 'rpd' => 2000, 'audio_seconds_per_day' => 28800],
+        //     'min_billed_seconds' => 10, 'reset_tz' => 'UTC', 'confidential_ok' => false,
+        // ],
+    ],
+
+    // ---- Translation: OpenAI-compatible chat services, tried in order ------------------------------
+    // Put the service with the best Khmer first. 'limits': rpm = requests/minute, rpd = requests/day.
+    'llm' => [
+        // [   // Google Gemini (AI Studio key). Best Khmer of the free options; small daily allowance.
+        //     // Its free tier may use your text to improve Google products: never mark it confidential_ok.
+        //     'name' => 'gemini-flash-lite', 'tier' => 'free',
+        //     'base_url' => 'https://generativelanguage.googleapis.com/v1beta/openai', 'api_key' => '...',
+        //     'model' => 'gemini-3.5-flash-lite',
+        //     'limits' => ['rpm' => 15, 'rpd' => 500], 'reset_tz' => 'America/Los_Angeles', 'confidential_ok' => false,
+        // ],
+        // [   // Groq
+        //     'name' => 'groq-gpt-oss', 'tier' => 'free',
+        //     'base_url' => 'https://api.groq.com/openai/v1', 'api_key' => 'gsk_...',
+        //     'model' => 'openai/gpt-oss-120b',
+        //     'limits' => ['rpm' => 30, 'rpd' => 1000, 'tokens_per_day' => 200000], 'reset_tz' => 'UTC', 'confidential_ok' => false,
+        // ],
+        // [   // SEA-LION (AI Singapore): tuned for Southeast Asian languages, no published daily cap
+        //     'name' => 'sea-lion', 'tier' => 'free',
+        //     'base_url' => 'https://api.sea-lion.ai/v1', 'api_key' => '...',
+        //     'model' => 'aisingapore/Qwen-SEA-LION-v4.5-27B-IT',
+        //     'limits' => ['rpm' => 10], 'confidential_ok' => false,
+        // ],
+        // [   // Cloudflare Workers AI: put your account id in the URL. 10,000 "neurons" a day.
+        //     'name' => 'cloudflare-gemma', 'tier' => 'free',
+        //     'base_url' => 'https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1', 'api_key' => '...',
+        //     'model' => '@cf/google/gemma-4-26b-a4b-it',
+        //     'limits' => ['rpd' => 3000], 'reset_tz' => 'UTC', 'confidential_ok' => false,
+        // ],
+        // [   // OpenRouter free models: only 50 requests a day unless you once bought $10 of credit
+        //     'name' => 'openrouter-free', 'tier' => 'free',
+        //     'base_url' => 'https://openrouter.ai/api/v1', 'api_key' => 'sk-or-...',
+        //     'model' => 'google/gemma-4-31b-it:free',
+        //     'limits' => ['rpm' => 20, 'rpd' => 50], 'reset_tz' => 'UTC', 'confidential_ok' => false,
+        // ],
+        // [   // Example of a PAID provider. Ignored unless 'spending_mode' is 'automatic' or 'premium'.
+        //     'name' => 'paid-model', 'tier' => 'paid',
+        //     'base_url' => 'https://.../v1', 'api_key' => '...', 'model' => '...',
+        //     'price_in' => 0.10, 'price_out' => 0.50,   // USD per million tokens, from the provider's price page
+        //     'confidential_ok' => false,
+        // ],
+    ],
+
+    // ---- Azure AI Speech (optional): the natural Khmer voices, and live streaming recognition -------
+    // 'plan' => 'F0'  free tier: 0.5 million voice characters and 5 recognition hours per month,
+    //                 Azure stops by itself at the limit and never bills.
+    // 'plan' => 'S0'  paid: only ever used when 'spending_mode' is 'automatic' or 'premium'.
     'azure' => [
-        'key'          => '',
-        'region'       => 'southeastasia',
+        'key'    => '',
+        'region' => 'southeastasia',
+        'plan'   => 'F0',
+        'voice'       => true,    // use Azure for the Khmer voice (Sreymom / Piseth)
+        'recognition' => false,   // use Azure for live recognition (lowest delay). With F0 that is
+                                  // only 5 hours a month; the free services above are used first.
+        'confidential_ok' => false,
         'voice_female' => 'km-KH-SreymomNeural',
         'voice_male'   => 'km-KH-PisethNeural',
+        // list prices, used only to estimate cost on the paid plan: check Azure's price page
+        'stt_per_hour_usd' => 1.00, 'tts_per_million_chars_usd' => 15.00,
     ],
 
-    // Translation: one or more OpenAI-compatible chat-completions services, tried in order.
-    // If the first one fails or is rate-limited (common on free tiers) the next one is used.
-    // Copy base_url and model from the provider's own documentation.
-    // Leave the list empty for SIMULATED translation.
-    'llm' => [
-        // ['name' => 'my-provider', 'base_url' => 'https://.../v1', 'api_key' => '...', 'model' => '...'],
-    ],
-
-    // Only used when 'stt' => 'whisper'.
-    'whisper' => [
-        'base_url' => '',
-        'api_key'  => '',
-        'model'    => '',
-    ],
+    // Allow the phone's own Khmer voice (free, unlimited) when Azure's voice is not available.
+    // Most Android phones have one; iPhones and iPads do not.
+    'device_voice' => true,
 
     // ---- Translation behaviour -------------------------------------------------------------------
     // Fixed terminology, one "source = Khmer" per line. Example:  "Élysée = វិមានអេលីហ្សេ"
     'glossary'      => '',
     'spell_numbers' => true,   // the voice reads digits as Khmer number words
-
-    // ---- Spending limits ---------------------------------------------------------------------------
-    // When a limit is reached the server stops issuing speech tokens and translations until the
-    // next day/month. 0 = no limit. On Azure's free "F0" tier Azure itself also stops at the free quota.
-    'limits' => [
-        'daily_usd'     => 2.00,
-        'monthly_usd'   => 20.00,
-        'daily_minutes' => 0,      // e.g. 180 = at most 3 hours of listening per day
-    ],
-    // List prices used for the estimate. Check your providers' price pages and adjust (0 for free tiers).
-    'prices' => [
-        'stt_per_hour_usd'          => 1.00,
-        'tts_per_million_chars_usd' => 15.00,
-        'llm_input_per_mtok_usd'    => 0.10,
-        'llm_output_per_mtok_usd'   => 0.50,
-    ],
 ];

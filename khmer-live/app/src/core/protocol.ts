@@ -9,7 +9,7 @@
  *                server -> client = [u32 BE header length][UTF-8 JSON AudioHeader][audio payload].
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
@@ -17,6 +17,14 @@ export type Mode = 'tv' | 'meeting' | 'conversation';
 export type Register = 'formal' | 'everyday';
 export type VoiceGender = 'female' | 'male';
 export type AudioOut = 'pcm' | 'mp3';
+/**
+ * How much the session may cost.
+ *  free      — never use a paid service. When the free allowances are used up, it stops and says so.
+ *  automatic — free first; paid services only within the budget the owner approved on the server.
+ *  premium   — fastest and most accurate services first, within the same approved budget.
+ * The server has the last word: it never goes above the mode set in its own configuration.
+ */
+export type SpendMode = 'free' | 'automatic' | 'premium';
 
 export interface SessionSettings {
   mode: Mode;
@@ -31,7 +39,13 @@ export interface SessionSettings {
   /** TV mode: may the server skip *audio* (never subtitles) of old sentences when far behind live? */
   catchUp: boolean;
   audioOut: AudioOut;
+  spend: SpendMode;
+  /** Meeting mode only: the meeting is confidential, so only providers the owner approved may see it. */
+  confidential: boolean;
 }
+
+/** True when this session's audio and text may only go to approved providers. */
+export const isConfidential = (s: Pick<SessionSettings, 'mode' | 'confidential'>): boolean => s.mode === 'meeting' && s.confidential;
 
 export type ClientMsg =
   | ({ t: 'start'; v: number; token: string; resume?: string } & SessionSettings)
@@ -84,13 +98,16 @@ export type ServerMsg =
     }
   | { t: 'skip'; id: number; reason: 'catch_up' | 'tts_failed' } // audio of this sentence will not be played; the text stays
   | { t: 'usage'; sessionUsd: number; dayUsd: number; dayLimitUsd: number; sessionMinutes: number }
-  | { t: 'error'; code: ErrorCode; message: string; fatal: boolean }
+  | { t: 'error'; code: ErrorCode; message: string; fatal: boolean; /** unix seconds when the allowance comes back, if known */ resetAt?: number }
   | { t: 'pong'; ts: number };
 
 export type ErrorCode =
   | 'unauthorized'
   | 'bad_request'
   | 'limit_reached'
+  | 'free_exhausted' // the free allowance is used up; nothing switches to a paid service by itself
+  | 'not_approved' // confidential session and no approved provider
+  | 'voice_fallback' // the cloud voice is unavailable; the device's own voice (or subtitles only) is used
   | 'stt_failed'
   | 'translate_failed'
   | 'tts_failed'
@@ -132,4 +149,6 @@ export const DEFAULT_SETTINGS: SessionSettings = {
   speak: true,
   catchUp: true,
   audioOut: 'pcm',
+  spend: 'free',
+  confidential: true,
 };

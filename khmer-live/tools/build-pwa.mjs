@@ -8,18 +8,21 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// --preview: the interface preview (simulated engines, no PHP, no service worker) into release/preview/
+const PREVIEW = process.argv.includes('--preview');
 const app = join(root, 'app');
-const out = join(root, 'release', 'khmerlive');
+const out = join(root, 'release', PREVIEW ? 'preview' : 'khmerlive');
 const zip = join(root, 'release', 'khmer-live-cpanel.zip');
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 if (!process.argv.includes('--no-export')) {
   rmSync(join(app, 'dist'), { recursive: true, force: true });
-  execFileSync(npx, ['expo', 'export', '--platform', 'web'], { cwd: app, stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_BACKEND: 'php' }, shell: process.platform === 'win32' });
+  execFileSync(npx, ['expo', 'export', '--platform', 'web'], { cwd: app, stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_BACKEND: PREVIEW ? 'preview' : 'php' }, shell: process.platform === 'win32' });
 }
 if (!existsSync(join(app, 'dist', 'index.html'))) throw new Error('app/dist is missing: run without --no-export');
 
-rmSync(join(root, 'release'), { recursive: true, force: true });
+rmSync(out, { recursive: true, force: true });
+if (!PREVIEW) rmSync(zip, { force: true });
 mkdirSync(out, { recursive: true });
 
 // 1. the web app. Only the icon font that is used is shipped (the export contains every icon set).
@@ -29,6 +32,7 @@ cpSync(join(app, 'dist'), out, {
     const rel = relative(join(app, 'dist'), src).replace(/\\/g, '/');
     if (rel === 'metadata.json' || rel === 'favicon.ico') return false;
     if (/vector-icons.*\.ttf$/.test(rel) && !/Ionicons\./.test(rel)) return false;
+    if (/kantumruy-pro.*\.ttf$/.test(rel) && !/KantumruyPro_(400Regular|500Medium|600SemiBold|700Bold)\./.test(rel)) return false;
     return true;
   },
 });
@@ -53,6 +57,24 @@ html = html
   .replace('<div id="root"></div>', '<div id="root"></div>\n' + readFileSync(join(app, 'pwa', 'body.html'), 'utf8').trimEnd());
 if (!html.includes('rel="manifest"') || !html.includes('id="boot"')) throw new Error('index.html was not patched: the export format changed');
 writeFileSync(join(out, 'index.html'), html);
+
+if (PREVIEW) {
+  // no backend, no installability: just the interface. The viewer's frame forbids service workers.
+  let h = readFileSync(join(out, 'index.html'), 'utf8');
+  h = h.replace(/<script>\s*if \('serviceWorker'[\s\S]*?<\/script>/, '').replace(/\s*<link rel="manifest"[^>]*>/, '').replace(/\s*<link rel="apple-touch-startup-image"[^>]*>/g, '').replace('viewport-fit=cover, ', '');
+  writeFileSync(join(out, 'index.html'), h);
+  rmSync(join(out, 'splash'), { recursive: true, force: true });
+  rmSync(join(out, 'vendor'), { recursive: true, force: true });
+  rmSync(join(out, 'manifest.webmanifest'), { force: true });
+  // the preview host reserves names starting with "_": move the bundle to app/app.js
+  const js = /src="\.\/(_expo\/[^"]+\.js)"/.exec(h)[1];
+  mkdirSync(join(out, 'app'));
+  cpSync(join(out, js), join(out, 'app', 'app.js'));
+  rmSync(join(out, '_expo'), { recursive: true, force: true });
+  writeFileSync(join(out, 'index.html'), h.replace('./' + js, './app/app.js'));
+  console.log('Preview built in release/preview');
+  process.exit(0);
+}
 
 // 4. PHP backend (config.php is never created or overwritten: the installer copies the sample once)
 const php = join(root, 'server-php');

@@ -201,6 +201,60 @@ describe('TranslatorClient', () => {
   });
 });
 
+describe('spending protection in the client', () => {
+  it('shows a used-up free allowance with the time it comes back, and stops', async () => {
+    const s = setup();
+    await s.client.start(DEFAULT_SETTINGS); await s.tick();
+    s.ws().open(); s.ws().server(ready);
+    s.ws().server({ t: 'error', code: 'free_exhausted', message: 'x', fatal: true, resetAt: 1900000000 });
+    await s.tick();
+    expect(s.client.snapshot).toMatchObject({ phase: 'off', problem: 'free_exhausted', resetAt: 1900000000 });
+    s.client.clearProblem();
+    expect(s.client.snapshot).toMatchObject({ problem: null, resetAt: null });
+  });
+
+  it('a confidential meeting with no approved service is refused with its own message', async () => {
+    const s = setup();
+    await s.client.start({ ...DEFAULT_SETTINGS, mode: 'meeting' }); await s.tick();
+    s.ws().open();
+    expect(s.ws().sentJson[0]).toMatchObject({ t: 'start', mode: 'meeting', confidential: true, spend: 'free' });
+    s.ws().server({ t: 'error', code: 'not_approved', message: 'x', fatal: true });
+    await s.tick();
+    expect(s.client.snapshot).toMatchObject({ phase: 'off', problem: 'not_approved' });
+  });
+
+  it('changing the spending mode, or entering a confidential meeting, rebuilds the session instead of quietly carrying on', async () => {
+    const s = setup();
+    await s.client.start(DEFAULT_SETTINGS); await s.tick();
+    const first = s.ws();
+    first.open(); first.server(ready);
+    s.client.updateSettings({ ...DEFAULT_SETTINGS, mode: 'meeting' }); // confidential by default
+    expect(first.readyState).toBe(3);
+    await new Promise((r) => setTimeout(r, 650));
+    const second = s.ws();
+    expect(second).not.toBe(first);
+    second.open();
+    expect(second.sentJson[0]).toMatchObject({ t: 'start', mode: 'meeting', confidential: true, resume: 's1' });
+    second.server(ready);
+    s.client.updateSettings({ ...DEFAULT_SETTINGS, mode: 'meeting', voice: 'male' }); // an ordinary change does not
+    expect(second.readyState).toBe(1);
+    expect(second.sentJson.at(-1)).toEqual({ t: 'config', voice: 'male' });
+    await s.client.stop();
+  });
+
+  it('tells the user when the voice changes to the device voice or to subtitles only', async () => {
+    const s = setup();
+    await s.client.start(DEFAULT_SETTINGS); await s.tick();
+    s.ws().open(); s.ws().server(ready);
+    s.ws().server({ t: 'error', code: 'voice_fallback', message: 'device', fatal: false });
+    expect(s.client.snapshot.notice).toBe('voice_device');
+    s.ws().server({ t: 'error', code: 'voice_fallback', message: 'none', fatal: false });
+    expect(s.client.snapshot.notice).toBe('voice_none');
+    expect(s.client.snapshot.phase).toBe('listening'); // translation carries on
+    await s.client.stop();
+  });
+});
+
 describe('audio helpers', () => {
   it('VoiceGate opens on speech with pre-roll and closes after the hang time', () => {
     const g = new VoiceGate(100, 300, 200);

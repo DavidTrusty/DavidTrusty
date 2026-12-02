@@ -22,6 +22,8 @@ const settingsShape = {
   speak: z.boolean(),
   catchUp: z.boolean(),
   audioOut: z.enum(['pcm', 'mp3']),
+  spend: z.enum(['free', 'automatic', 'premium']),
+  confidential: z.boolean(),
 };
 const clientMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('start'), v: z.number(), token: z.string().max(600), resume: z.string().max(64).optional(), ...settingsShape }),

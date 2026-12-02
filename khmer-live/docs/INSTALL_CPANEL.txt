@@ -38,25 +38,25 @@ Time needed: about 10 minutes.
 ------------
  a. In  khmerlive , copy  config.sample.php  to  config.php
     (right-click > Copy, new name  /public_html/khmerlive/config.php ).
- b. Right-click  config.php  > Edit, and fill in:
+ b. Right-click  config.php  > Edit. The file explains every setting.
+    The minimum:
 
     'access_codes' => [ '743-218-906' => 'Papa' ],
         Invent your own code of at least 9 characters. One line per person.
-        Whoever has a code can use the app (and your API quota).
 
-    'stt' => 'azure',   'tts' => 'azure',
-    'azure' => [ 'key' => 'YOUR-AZURE-SPEECH-KEY', 'region' => 'southeastasia', ... ],
-        Get the key at portal.azure.com: Create a resource > "Speech".
-        The free "F0" price tier is enough to try everything.
-        Use the region you chose when creating it.
+    'whisper' => [ ... ]     remove the // in front of the Groq example and
+                             paste your Groq key (free, no bank card)
+    'llm' => [ ... ]         remove the // in front of the Gemini and Groq
+                             examples and paste the keys (free, no bank card)
 
-    'llm' => [
-        ['name' => '...', 'base_url' => 'https://.../v1', 'api_key' => '...', 'model' => '...'],
-    ],
-        Any OpenAI-compatible chat service. Add several lines: if the first
-        is busy or over its free limit, the next one is used automatically.
+    Optional, for the natural Khmer voice:
+    'azure' => [ 'key' => '...', 'region' => 'southeastasia', 'plan' => 'F0', ... ]
 
-    Details, free options and costs: see API_SETUP.md in the project.
+    Leave  'spending_mode' => 'free'  as it is: paid services are then
+    never used.
+
+    Where to get each key, what is free, what it covers: API_SETUP.md
+    (in this folder).
  c. Save.
 
 
@@ -102,8 +102,13 @@ IF SOMETHING DOES NOT WORK
 --------------------------
  "SIMULATED" banner in the app  -> a key is missing in config.php; run check.php
  App asks for the code again     -> the code was removed/changed in config.php
- "limit reached" message         -> the daily/monthly limit in config.php was
-                                    hit; it resets the next day/month (UTC)
+ "Free allowance used up"        -> today's free quota is spent; the message
+                                    shows when it returns. Settings > Usage
+                                    shows every provider. Add another free
+                                    provider in config.php to get more hours.
+ Meeting mode refuses to start   -> meeting mode is confidential by default
+                                    and no provider is approved for that;
+                                    see API_SETUP.md section 6
  No sound on iPhone              -> turn the ring/silent switch to ring, raise
                                     the volume, and check the headphones
  Translation stops when the      -> a web app cannot use the microphone with

@@ -33,21 +33,32 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $region = preg_replace('/[^a-z0-9]/', '', strtolower($cfg['azure']['region']));
             $t0 = microtime(true);
             [$st, $out, $err] = kl_curl($cfg['azure']['token_url'] ?? "https://{$region}.api.cognitive.microsoft.com/sts/v1.0/issueToken", ['Ocp-Apim-Subscription-Key: ' . $cfg['azure']['key'], 'Content-Length: 0'], '', 10);
-            $rows[] = ["Azure Speech key ({$region})", $st === 200 && $out !== '', $st === 200 ? round((microtime(true) - $t0) * 1000) . ' ms' : "HTTP {$st} {$err} — check the key and the region"];
-        } else $rows[] = ['Azure Speech key', false, 'not set: speech recognition and the Khmer voice are SIMULATED'];
-        if (!count($cfg['llm'])) $rows[] = ['Translation service', false, 'none configured: translation is SIMULATED'];
-        foreach ($cfg['llm'] as $p) {
-            $t0 = microtime(true);
-            [$st, $out, $err] = kl_curl(rtrim($p['base_url'], '/') . '/chat/completions', ['Content-Type: application/json', 'Authorization: Bearer ' . ($p['api_key'] ?? '')], json_encode([
+            $rows[] = ["Azure Speech key ({$region}, plan " . strtoupper((string) $cfg['azure']['plan']) . ')', $st === 200 && $out !== '', $st === 200 ? round((microtime(true) - $t0) * 1000) . ' ms' : "HTTP {$st} {$err} — check the key and the region"];
+        } else $rows[] = ['Azure Speech key', true, 'not set (optional): the Khmer voice will be the phone\'s own voice, or subtitles only'];
+        $rows[] = ['Spending mode: ' . strtoupper((string) $cfg['spending_mode']), true, $cfg['spending_mode'] === 'free' ? 'paid services are never used' : 'paid services may be used within the budget'];
+        // one tiny real request to every provider, whatever its tier: this page is run by the owner on purpose
+        $silence = 'RIFF' . pack('V', 36 + 32000) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16) . 'data' . pack('V', 32000) . str_repeat("\0", 32000);
+        foreach (kl_providers($cfg, 'whisper') as $p) {
+            $bd = 'kl' . bin2hex(random_bytes(8));
+            $body = "--{$bd}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{$p['model']}\r\n--{$bd}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n{$silence}\r\n--{$bd}--\r\n";
+            $r = kl_post(rtrim($p['base_url'], '/') . '/audio/transcriptions', ['Authorization: Bearer ' . ($p['api_key'] ?? ''), 'Content-Type: multipart/form-data; boundary=' . $bd], $body, 25);
+            $rep = kl_reported($r['headers'], time());
+            $rows[] = ["Recognition ({$p['tier']}): {$p['name']}", $r['status'] === 200, $r['status'] === 200 ? round($r['ms']) . ' ms' . (isset($rep['remainingRequests']) ? ' — provider reports ' . $rep['remainingRequests'] . ' requests left' : '') : "HTTP {$r['status']} {$r['error']} " . mb_substr(strip_tags($r['body']), 0, 160)];
+        }
+        if (!kl_has_stt($cfg)) $rows[] = ['Speech recognition', false, 'none configured: recognition is SIMULATED'];
+        if (!count(kl_providers($cfg, 'llm'))) $rows[] = ['Translation service', false, 'none configured: translation is SIMULATED'];
+        foreach (kl_providers($cfg, 'llm') as $p) {
+            $r = kl_post(rtrim($p['base_url'], '/') . '/chat/completions', ['Content-Type: application/json', 'Authorization: Bearer ' . ($p['api_key'] ?? '')], json_encode([
                 'model' => $p['model'],
                 'messages' => [['role' => 'system', 'content' => kl_system_prompt('tv', 'everyday', 'km', '')], ['role' => 'user', 'content' => kl_user_prompt('Bonsoir à tous, voici les titres de ce soir.', 'fr', true, [])]],
             ]), 25);
-            $j = json_decode($out, true);
+            $j = json_decode($r['body'], true);
             $text = is_array($j) ? ($j['choices'][0]['message']['content'] ?? '') : '';
-            $rows[] = ['Translation: ' . ($p['name'] ?? $p['model']), $st === 200 && $text !== '', $st === 200 ? round((microtime(true) - $t0) * 1000) . ' ms — ' . $text : "HTTP {$st} {$err} " . mb_substr(strip_tags($out), 0, 160)];
+            $rep = kl_reported($r['headers'], time());
+            $rows[] = ["Translation ({$p['tier']}): {$p['name']}", $r['status'] === 200 && $text !== '', $r['status'] === 200 ? round($r['ms']) . ' ms — ' . $text . (isset($rep['remainingRequests']) ? ' — provider reports ' . $rep['remainingRequests'] . ' requests left' : '') : "HTTP {$r['status']} {$r['error']} " . mb_substr(strip_tags($r['body']), 0, 160)];
         }
-        $u = kl_usage_add($cfg, []);
-        $rows[] = ['Spending today', !$u['blocked'], '$' . number_format($u['dayUsd'], 2) . ' of $' . number_format($u['dayLimitUsd'], 2) . ' · this month $' . number_format($u['monthUsd'], 2) . ($u['blocked'] ? ' — ' . $u['blocked'] : '')];
+        [$day, $month] = kl_store('router', fn(array &$d) => [kl_day_state($d), kl_month_state($d)]);
+        $rows[] = ['Paid spending', true, 'today $' . number_format($day['paidUsd'], 2) . ' of $' . number_format((float) $cfg['budget']['daily_usd'], 2) . ' · this month $' . number_format($month['paidUsd'], 2) . ' of $' . number_format((float) $cfg['budget']['monthly_usd'], 2)];
     }
 }
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

@@ -7,3 +7,4 @@ server-php/data/*.json
 server-node/.env
 server-node/data/
 *.log
+release/preview/

@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import type { Line } from './engine/TranslatorClient';
 import type { UiLang } from './i18n';
 import { DEFAULT_SETTINGS, type SessionSettings } from './core/protocol';
+import type { Pace } from './engine/phpProviders';
 
 export interface AppSettings extends SessionSettings {
   volume: number; // 0.2 – 1.5
@@ -16,10 +17,15 @@ export interface AppSettings extends SessionSettings {
   serverUrl: string;
   /** Browser only: whether the user says headphones are worn ('auto' = whatever the device reports). */
   outputHint: 'auto' | 'bluetooth' | 'speaker';
+  /** Recording length for free (recording-based) recognition: sooner voice vs more hours per day. */
+  pace: Pace;
 }
 
 /** 'php' = the engine runs in the app with the PHP backend (the PWA). 'relay' = Node WebSocket relay. */
-export const BACKEND: 'php' | 'relay' = process.env.EXPO_PUBLIC_BACKEND === 'relay' ? 'relay' : 'php';
+export const BACKEND: 'php' | 'relay' | 'preview' =
+  process.env.EXPO_PUBLIC_BACKEND === 'relay' ? 'relay' : process.env.EXPO_PUBLIC_BACKEND === 'preview' ? 'preview' : 'php';
+/** Interface preview: simulated engines, no server, nothing saved to a server. */
+export const PREVIEW = BACKEND === 'preview';
 
 function defaultServer(): string {
   const env = process.env.EXPO_PUBLIC_SERVER_URL;
@@ -33,7 +39,7 @@ function defaultServer(): string {
 }
 
 /** The PWA always talks to the folder it was served from; there is no address to type. */
-export const FIXED_SERVER = BACKEND === 'php' && Platform.OS === 'web';
+export const FIXED_SERVER = (BACKEND === 'php' && Platform.OS === 'web') || BACKEND === 'preview';
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   ...DEFAULT_SETTINGS,
@@ -46,6 +52,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   historyEnabled: false, // privacy first: nothing is kept unless the user asks
   serverUrl: defaultServer(),
   outputHint: 'auto',
+  pace: 'balanced',
 };
 
 const K_SETTINGS = 'khmerlive.settings.v1';
@@ -66,12 +73,13 @@ export async function saveSettings(s: AppSettings): Promise<void> {
 }
 
 export function sessionSettings(s: AppSettings): SessionSettings {
-  return { mode: s.mode, register: s.register, voice: s.voice, rate: s.rate, partnerLang: s.partnerLang, speak: s.speak, catchUp: s.catchUp, audioOut: s.audioOut };
+  return { mode: s.mode, register: s.register, voice: s.voice, rate: s.rate, partnerLang: s.partnerLang, speak: s.speak, catchUp: s.catchUp, audioOut: s.audioOut, spend: s.spend, confidential: s.confidential };
 }
 
 // ---- device token (never a provider key: those live only on the server) --------------------------
 
 export async function getToken(): Promise<string | null> {
+  if (PREVIEW) return 'preview';
   try {
     if (Platform.OS === 'web') return globalThis.localStorage?.getItem(K_TOKEN) ?? null;
     return await SecureStore.getItemAsync(K_TOKEN);
@@ -88,6 +96,7 @@ export async function setToken(token: string | null): Promise<void> {
 
 /** Exchange the access code for a device token. */
 export async function login(serverUrl: string, code: string): Promise<boolean> {
+  if (PREVIEW) return true;
   try {
     const r = await fetch(serverUrl.trim().replace(/\/+$/, '') + (BACKEND === 'php' ? '/api/auth.php' : '/v1/auth'), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code.trim() }),

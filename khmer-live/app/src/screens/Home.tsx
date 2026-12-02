@@ -8,6 +8,8 @@ import { TOUCH, useTheme } from '../theme';
 import { BigButton } from '../ui/BigButton';
 import { Button, Chip, IconButton, Segmented, Txt, type IconName } from '../ui/kit';
 import { Subtitles } from '../ui/Subtitles';
+import { isConfidential } from '../core/protocol';
+import { when } from './Usage';
 import { Waveform } from '../ui/Waveform';
 
 export interface HomeProps {
@@ -19,7 +21,7 @@ export interface HomeProps {
   onResume: () => void;
   onReplay: () => void;
   onLevel: (fn: (l: number) => void) => () => void;
-  open: (screen: 'settings' | 'fullscreen' | 'transcript') => void;
+  open: (screen: 'settings' | 'fullscreen' | 'transcript' | 'usage') => void;
   dismissProblem: () => void;
   /** Browser only: lets the user say whether headphones are worn. */
   setOutputHint?: (kind: 'bluetooth' | 'speaker') => void;
@@ -33,6 +35,7 @@ export function Home(p: HomeProps) {
   const { snap, settings } = p;
   const on = snap.phase !== 'off';
   const compact = height < 720 && !wide;
+  const narrow = width < 380;
 
   const stateLabel =
     snap.phase === 'listening' ? t.listening
@@ -60,16 +63,16 @@ export function Home(p: HomeProps) {
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: narrow ? 6 : 10, flexShrink: 1 }}>
+        <View style={{ width: narrow ? 34 : 40, height: narrow ? 34 : 40, borderRadius: 12, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="language" size={24} color={th.accentText} />
         </View>
         <View>
-          <Txt size={24} weight="bold" style={{ lineHeight: 30 }} testID="app-name">Khmer Live</Txt>
-          {!compact && <Txt size={13} color={th.textDim} style={{ lineHeight: 20 }}>{t.tagline}</Txt>}
+          <Txt size={narrow ? 20 : 24} weight="bold" style={{ lineHeight: 30 }} testID="app-name" numberOfLines={1}>Khmer Live</Txt>
+          {!compact && !narrow && <Txt size={13} color={th.textDim} style={{ lineHeight: 20 }}>{t.tagline}</Txt>}
         </View>
       </View>
-      <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel={t.settings} onPress={() => p.open('settings')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: TOUCH, paddingHorizontal: 14, borderRadius: 16, backgroundColor: th.surface, borderWidth: 1, borderColor: th.border, opacity: pressed ? 0.7 : 1 })}>
+      <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel={t.settings} onPress={() => p.open('settings')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: TOUCH, paddingHorizontal: narrow ? 10 : 14, borderRadius: 16, backgroundColor: th.surface, borderWidth: 1, borderColor: th.border, opacity: pressed ? 0.7 : 1 })}>
         <Ionicons name="settings-outline" size={22} color={th.text} />
         <Txt size={16} weight="medium">{t.settings}</Txt>
       </Pressable>
@@ -86,6 +89,12 @@ export function Home(p: HomeProps) {
         <Chip testID="route-chip" icon={routeChip.icon} label={routeChip.label} tone={on ? routeChip.tone : 'neutral'} onPress={p.setOutputHint ? () => p.setOutputHint!(out === 'bluetooth' || out === 'wired' ? 'speaker' : 'bluetooth') : undefined} />
         {on && <Chip testID="net-chip" icon={net.icon} label={net.label} tone={net.tone} />}
       </View>
+      {isConfidential(settings) && (
+        <View testID="confidential-banner" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accentSoft, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 12 }}>
+          <Ionicons name="lock-closed" size={14} color={th.accent} />
+          <Txt size={13} weight="semibold" color={th.accent}>{t.confidentialOn}</Txt>
+        </View>
+      )}
       {snap.simulated && on && (
         <View testID="simulated-banner" style={{ backgroundColor: th.warnSoft, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 12 }}>
           <Txt size={13} weight="semibold" color={th.warn} center>{t.simulated}</Txt>
@@ -150,10 +159,14 @@ export function Home(p: HomeProps) {
     <View testID="problem" style={{ backgroundColor: th.dangerSoft, borderRadius: 18, padding: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <Ionicons name="alert-circle" size={24} color={th.danger} style={{ marginTop: 3 }} />
-        <Txt size={16} weight="medium" style={{ flex: 1 }}>{t[`p_${snap.problem}` as const]}</Txt>
+        <View style={{ flex: 1 }}>
+          <Txt size={16} weight="medium">{t[`p_${snap.problem}` as const]}</Txt>
+          {snap.resetAt ? <Txt testID="problem-reset" size={15} weight="semibold" color={th.warn}>{t.availableAgain} {when(snap.resetAt)}</Txt> : null}
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
+      <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {(snap.problem === 'need_code' || snap.problem === 'no_server') && <Button testID="problem-settings" kind="ghost" icon="settings-outline" label={t.openSettings} onPress={() => { p.dismissProblem(); p.open('settings'); }} />}
+        {(snap.problem === 'free_exhausted' || snap.problem === 'limit') && <Button testID="problem-usage" kind="ghost" icon="speedometer-outline" label={t.viewUsage} onPress={() => { p.dismissProblem(); p.open('usage'); }} />}
         <Button testID="problem-ok" label={t.ok} onPress={p.dismissProblem} />
       </View>
     </View>

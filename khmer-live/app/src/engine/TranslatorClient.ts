@@ -1,7 +1,7 @@
 import { VoiceGate } from '../audio/pcm';
 import type { AudioIO, RouteInfo } from '../audio/types';
 import {
-  DEFAULT_SETTINGS, PROTOCOL_VERSION,
+  DEFAULT_SETTINGS, PROTOCOL_VERSION, isConfidential,
   type AudioHeader, type ClientMsg, type ErrorCode, type Latency, type ServerMsg, type SessionSettings,
 } from '../core/protocol';
 import type { LinkFactory, Link } from './link';
@@ -23,7 +23,7 @@ export interface Line {
 }
 
 /** Things the app shows to the user; each maps to one Khmer sentence in i18n. */
-export type Problem = 'mic_denied' | 'need_code' | 'no_server' | 'limit' | 'server_busy' | 'provider' | 'update' | 'audio' | null;
+export type Problem = 'mic_denied' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | null;
 
 export interface Snapshot {
   phase: Phase;
@@ -34,7 +34,9 @@ export interface Snapshot {
   liveSrc: string;
   problem: Problem;
   /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
-  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | null;
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | null;
+  /** unix seconds at which a used-up allowance comes back (with problem 'free_exhausted' / 'limit') */
+  resetAt: number | null;
   online: boolean;
   pingMs: number | null;
   sessionUsd: number;
@@ -58,7 +60,7 @@ const PING_MS = 5000;
 export class TranslatorClient {
   private snap: Snapshot = {
     phase: 'off', simulated: false, lang: '', route: null, lines: [], liveSrc: '', problem: null, notice: null,
-    online: true, pingMs: null, sessionUsd: 0, canReplay: false,
+    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null,
   };
   private listeners = new Set<(s: Snapshot) => void>();
   private levelListeners = new Set<(level: number) => void>();
@@ -95,7 +97,7 @@ export class TranslatorClient {
     if (this.active) return;
     this.deps.audio.prime?.(); // must happen inside the tap, before the first await
     this.settings = { ...settings };
-    this.set({ problem: null, notice: null, phase: 'connecting', lines: [], liveSrc: '', lang: '', canReplay: false });
+    this.set({ problem: null, resetAt: null, notice: null, phase: 'connecting', lines: [], liveSrc: '', lang: '', canReplay: false });
     if (!(await this.deps.getToken())) { this.set({ phase: 'off', problem: 'need_code' }); return; }
     if (!(await this.deps.audio.requestPermission())) { this.set({ phase: 'off', problem: 'mic_denied' }); return; }
     this.active = true; this.paused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset();
@@ -144,10 +146,19 @@ export class TranslatorClient {
 
   /** Voice, speed, mode… can change while listening. */
   updateSettings(s: SessionSettings): void {
-    const changed = (Object.keys(s) as (keyof SessionSettings)[]).filter((k) => s[k] !== this.settings[k]);
+    const old = this.settings;
+    const changed = (Object.keys(s) as (keyof SessionSettings)[]).filter((k) => s[k] !== old[k]);
     this.settings = { ...s };
     if (!changed.length || !this.active) return;
     if (changed.includes('audioOut') || changed.includes('speak')) this.deps.audio.flush();
+    // A different spending mode, or entering/leaving a confidential meeting, changes which services
+    // may be used at all: the session is rebuilt (the server decides again), keeping its context.
+    if (changed.includes('spend') || isConfidential(old) !== isConfidential(s)) {
+      this.deps.audio.flush();
+      const l = this.link;
+      if (l) { this.retry = 0; l.close(); }
+      return;
+    }
     this.sendJson({ t: 'config', ...Object.fromEntries(changed.map((k) => [k, s[k]])) } as ClientMsg);
   }
 
@@ -168,7 +179,7 @@ export class TranslatorClient {
     for (const m of a.mp3) void this.deps.audio.playEncoded(m.slice(0));
   }
 
-  clearProblem(): void { this.set({ problem: null }); }
+  clearProblem(): void { this.set({ problem: null, resetAt: null }); }
 
   // ------------------------------------------------------------ microphone
 
@@ -256,7 +267,7 @@ export class TranslatorClient {
       }
       case 'usage': this.set({ sessionUsd: m.sessionUsd }); break;
       case 'pong': this.lastPong = this.now(); this.set({ pingMs: Math.max(0, this.now() - m.ts), online: true }); break;
-      case 'error': this.onError(m.code, m.fatal); break;
+      case 'error': this.onError(m.code, m.fatal, m.message, m.resetAt); break;
     }
   }
 
@@ -295,8 +306,9 @@ export class TranslatorClient {
     if (!this.snap.canReplay) this.set({ canReplay: true });
   }
 
-  private onError(code: ErrorCode, fatal: boolean): void {
+  private onError(code: ErrorCode, fatal: boolean, message = '', resetAt?: number): void {
     if (!fatal) {
+      if (code === 'voice_fallback') { this.deps.audio.flush(); this.notify(message === 'device' ? 'voice_device' : 'voice_none', 9000); return; }
       if (code === 'translate_failed') this.notify('translate_failed');
       else if (code === 'tts_failed') this.notify('tts_failed');
       else if (code === 'provider_unavailable') this.notify('reconnecting_stt');
@@ -305,15 +317,17 @@ export class TranslatorClient {
     const problem: Problem =
       code === 'unauthorized' ? 'need_code'
       : code === 'limit_reached' ? 'limit'
+      : code === 'free_exhausted' ? 'free_exhausted'
+      : code === 'not_approved' ? 'not_approved'
       : code === 'bad_request' ? 'update'
       : 'provider';
     if (code === 'unauthorized') void this.deps.clearToken();
-    void this.fatal(problem);
+    void this.fatal(problem, resetAt);
   }
 
-  private async fatal(problem: Problem): Promise<void> {
+  private async fatal(problem: Problem, resetAt?: number): Promise<void> {
     await this.stop();
-    this.set({ problem });
+    this.set({ problem, resetAt: resetAt ?? null });
   }
 
   private heartbeat(): void {
@@ -329,10 +343,10 @@ export class TranslatorClient {
 
   // ------------------------------------------------------------ plumbing
 
-  private notify(n: Snapshot['notice']): void {
+  private notify(n: Snapshot['notice'], ms = 4000): void {
     this.set({ notice: n });
     clearTimeout(this.noticeTimer);
-    this.noticeTimer = setTimeout(() => this.set({ notice: null }), 4000);
+    this.noticeTimer = setTimeout(() => this.set({ notice: null }), ms);
   }
 
   private emitLevel(l: number): void { for (const fn of this.levelListeners) fn(l); }

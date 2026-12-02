@@ -12,6 +12,9 @@ kl_json([
     'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'https' => kl_is_https(),
     'config_file' => $cfg['_configured'], 'data_writable' => $writable, 'data_protected' => $dataProtected,
     'access_codes' => count($cfg['access_codes']),
-    'stt' => $cfg['stt'], 'tts' => $cfg['tts'], 'llm_providers' => count($cfg['llm']),
+    'spending_mode' => $cfg['spending_mode'],
+    'recognition_providers' => count(kl_providers($cfg, 'whisper')) + (int) ($cfg['azure']['key'] !== '' && !empty($cfg['azure']['recognition'])),
+    'translation_providers' => count(kl_providers($cfg, 'llm')),
+    'azure_voice' => $cfg['azure']['key'] !== '' && !empty($cfg['azure']['voice']), 'device_voice' => !empty($cfg['device_voice']),
     'simulated' => kl_simulated($cfg),
 ]);
