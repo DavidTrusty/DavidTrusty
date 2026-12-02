@@ -372,7 +372,7 @@ export class Nav {
     this.tocEdits = tocEdits && typeof tocEdits === 'object' ? tocEdits : {};
     this.history = Array.isArray(history) ? history.filter((h) => h && h.kind) : [];
     this.bookmarks = Array.isArray(bookmarks) ? bookmarks.filter((b) => b && Number.isInteger(b.page)) : [];
-    if (consent && typeof consent === 'object') this.consent = { search: !!consent.search };
+    if (consent && typeof consent === 'object') this.consent = { search: !!consent.search, chat: !!consent.chat };
   }
 
   // ------------------------------------------------------------ outline (v1.6)

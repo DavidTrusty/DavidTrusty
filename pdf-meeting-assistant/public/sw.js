@@ -2,15 +2,15 @@
  * fonts, icons, PDF.js, document libraries) so the installed app starts and
  * opens saved documents without internet. It never caches API calls, AI answers
  * or documents — documents live in the encrypted on-device library, not here. */
-const VERSION = 'mas-v1.7.0';
+const VERSION = 'mas-v1.8.0';
 const SHELL = [
   './',
   'manifest.webmanifest',
-  'assets/css/app.css?v=1.7.0',
-  'assets/js/app.js?v=1.7.0',
+  'assets/css/app.css?v=1.8.0',
+  'assets/js/app.js?v=1.8.0',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
   'assets/js/ai.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
-  'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js',
+  'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js',
   'assets/vendor/doclibs/doclibs.min.js', 'assets/vendor/heic/heic-worker.js', 'assets/vendor/heic/libheif-bundle.js',
   'assets/vendor/pdfjs/pdf.min.js', 'assets/vendor/pdfjs/pdf.worker.min.js',
   'assets/fonts/noto-sans-khmer-khmer-400-normal.woff2', 'assets/fonts/noto-sans-khmer-khmer-600-normal.woff2',

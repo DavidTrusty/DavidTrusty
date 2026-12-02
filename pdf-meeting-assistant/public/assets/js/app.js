@@ -5,6 +5,7 @@ import { Viewer, pdfjsLib } from './viewer.js';
 import { InputController, isIOS } from './input.js';
 import { classifyGroup, selectFromGesture, selectLines } from './gestures.js';
 import { PenUI } from './penui.js';
+import { Chat } from './chat.js';
 import { buildTextModel, headingBefore } from './textmodel.js';
 import { askStream, postJson, getJson, setCsrf, ApiError } from './ai.js';
 import { Panel } from './panel.js';
@@ -66,10 +67,11 @@ const panel = new Panel($('cards'), $('panel-hint'), {
   onNote: (card) => addCardToNotes(card),
   onShowSide: (card, k) => { if (isNarrowPanel()) { /* keep the page visible on phones */ } compare.showSide(card.id, k); },
   onCopy: (card) => copyText(compare.textOf(card)),
+  onAsk: (card) => chat.askAbout(card.id),
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
-let compare = null, penui = null;
+let compare = null, penui = null, chat = null;
 let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null;
 
 // ------------------------------------------------------------------ helpers
@@ -281,6 +283,7 @@ async function lockNow() {
   for (const [id, r] of state.requests) { r.abort(); const c = panel.cards.get(id); if (c) panel.fail(c, c.part || 'brief', 'cancelled'); }
   state.requests.clear();
   if (compare) compare.sync();
+  if (chat) chat.onLock();
   state.lockedAt = Date.now();
   showLock(t('lockedPrompt'));
   $('settings').hidden = true;
@@ -469,6 +472,7 @@ function afterOpen() {
   updatePageIndicator();
   updateModeUI(true);
   nav.onDocument(); // starts local indexing in the background
+  if (chat) chat.onDocument(true);
   updateDocUI();
   if (!state.restoring) saveCurrent();
 }
@@ -477,7 +481,7 @@ function afterOpen() {
 function updateDocUI() {
   $('app').classList.toggle('has-doc', !!state.doc);
   $('app').classList.toggle('lib-on', library.active);
-  $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab !== 'notes');
+  $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab === 'answers');
   if (!state.doc) library.render();
   library.updateIndicator();
   if (penui) penui.sync();
@@ -545,6 +549,7 @@ function collectState() {
     bookmarks: nav.bookmarks, history: nav.serializeHistory(), consent: nav.consent, tocEdits: nav.tocEdits,
     comparisons: compare.serialize(),
     transcripts: indexer.serializeTranscripts(),
+    chats: chat ? chat.serializeDoc() : [],                 // v1.8 (optional; older versions ignore it)
     marks: state.selections.length + annotations.count,
   };
 }
@@ -568,6 +573,7 @@ function applyState(st) {
     panel.restore(card, o.brief, '');
   }
   compare.load(st.comparisons, ok);       // v1.6 (absent in older saves)
+  if (chat) chat.loadDoc(st.chats);       // v1.8 (absent in older saves)
   if (state.selections.length) state.selections[state.selections.length - 1].current = true;
   nav.loadState(st);
   if (Array.isArray(st.transcripts) && st.transcripts.length) indexer.pendingTranscripts = st.transcripts.filter((x) => ok(x.page));
@@ -701,6 +707,7 @@ function clearDocument() {
   state.preview = null; if ($('sel-confirm')) $('sel-confirm').hidden = true;
   state.doc = null;
   if (compare) { compare.reset(); compare.render(); }
+  if (chat) chat.onDocument(false);
   panel.clear();
   $('file-input').value = '';
   $('empty').hidden = false;
@@ -1191,8 +1198,81 @@ for (const id of ['np-color', 'np-size', 'np-hl', 'np-eraser']) $(id).addEventLi
 $('np-swatches').addEventListener('click', () => { penui.rememberStyle(); penui.sync(); });
 updatePalette();
 
+// ------------------------------------------------------------------ v1.8 "សួរ AI" conversation panel
+function chatPassage(id, s, prefix = '') {
+  const p = viewer.pages[s.page];
+  const section = s.section !== undefined ? s.section : (p ? nav.sectionLabel(s.page, s.regionN.y0 * p.hPts + 2) : '');
+  const pageL = `${t('page')} ${num(s.page + 1)}`;
+  const where = [pageL, s.heading && !String(section).replace(/\s+/g, '').includes(String(s.heading).replace(/\s+/g, '')) ? s.heading : '', section].filter(Boolean).join(' · ');
+  return { id, label: (prefix + where).slice(0, 200), short: prefix ? prefix.trim().replace(/[—-]\s*$/, '').trim() + ' · ' + pageL : pageL, text: (s.text || '').slice(0, 2800), page: s.page, rectN: s.regionN };
+}
+/** What "selected passage" means right now: the card the user chose, else the current comparison, else the current mark. */
+function chatSelectionContext(cardId) {
+  if (!state.doc) return null;
+  const cmpItem = cardId ? compare.items.get(cardId) : (input.mode === 'compare' && compare.cur.a && compare.cur.b ? compare.cur : (compare.shown ? compare.items.get(compare.shown) : null));
+  if (cmpItem && cmpItem.a && cmpItem.b) {
+    return { title: t('cmpTitle'), passages: [chatPassage(1, cmpItem.a, 'A — '), chatPassage(2, cmpItem.b, 'B — ')], getImage: null };
+  }
+  const s = cardId ? state.selections.find((x) => x.id === cardId) : (state.selections.find((x) => x.current) || state.selections[state.selections.length - 1]);
+  if (!s) return null;
+  const pas = chatPassage(1, s);
+  return {
+    title: pas.label, passages: [pas],
+    getImage: s.reliable && s.text ? null : async () => { try { return await viewer.renderRegion(s.page, s.regionN); } catch (_) { return null; } },
+  };
+}
+/** Passages for a question about the whole document, found on the device with the local index. */
+function chatRetrieve(query) {
+  const out = [];
+  const q = String(query || '').trim();
+  let found = [];
+  try { found = q ? indexer.search(q, { limit: 8 }) : []; } catch (_) { found = []; }
+  if (found && !Array.isArray(found)) found = found.results || [];
+  let paras = found.map((r) => r.para).filter(Boolean);
+  if (paras.length < 3) {
+    // nothing (or little) matched: the beginning of the document gives the AI at least the subject
+    const first = [...indexer.idx.paras.values()].filter((p) => p.text && p.text.length > 40).slice(0, 6 - paras.length);
+    paras = [...paras, ...first.filter((p) => !paras.includes(p))];
+  }
+  paras.slice(0, 8).forEach((p, i) => {
+    const pg = viewer.pages[p.page];
+    if (!pg) return;
+    const W = pg.wPts, H = pg.hPts;
+    const section = nav.sectionLabel(p.page, p.y0 + 2);
+    const pageL = `${t('page')} ${num(p.page + 1)}`;
+    out.push({ id: i + 1, label: [pageL, section].filter(Boolean).join(' · ').slice(0, 200), short: pageL, text: p.text.slice(0, 1100), page: p.page, rectN: { x0: Math.max(0, p.x0 / W), y0: Math.max(0, p.y0 / H), x1: Math.min(1, p.x1 / W), y1: Math.min(1, p.y1 / H) } });
+  });
+  const outline = nav.tocEntries().filter((e) => !e.leaf).slice(0, 60).map((e) => `${'  '.repeat(Math.max(0, Math.min(3, e.level - 1)))}${e.label} ${e.title} (${t('page')} ${e.page + 1})`.trim()).join('\n').slice(0, 2400);
+  return { passages: out, outline };
+}
+chat = new Chat({
+  askStream, postJson, store, notes: null, uid: () => uid(),
+  toast: (m) => toast(m), dialog: (o) => dialog(o), actionSheet: (a, b, c) => actionSheet(a, b, c),
+  locked: () => state.locked, lockNow: () => lockNow(),
+  doc: () => (state.doc ? { title: state.doc.title || '', libId: state.doc.libId || null } : null),
+  selectionContext: (cardId) => chatSelectionContext(cardId),
+  retrieve: (q) => chatRetrieve(q),
+  consent: () => !!nav.consent.chat,
+  giveConsent: () => { nav.consent.chat = true; library.markDirty(); },
+  goToRef: (r) => {
+    if (!viewer.pages[r.page]) return;
+    nav.pushBack();
+    const prev = input.searchHighlight;
+    input.searchHighlight = { page: r.page, rectsN: [r.rectN] };
+    if (prev && prev.page !== r.page) input.redrawPage(prev.page);
+    if (window.innerWidth < 700 && settings.layout === 'panel') setLayout('split');
+    requestAnimationFrame(() => { viewer.scrollToRect(r.page, r.rectN, 0.25); input.redrawPage(r.page); });
+  },
+  registerRequest: (id, r) => { if (r) state.requests.set(id, r); updateBusy(); },
+  unregisterRequest: (id) => { state.requests.delete(id); updateBusy(); },
+  changed: (kind) => (kind === 'general' ? library.markChatsDirty() : library.markDirty(300)),
+  pen: () => input.pen, finger: () => settings.finger,
+  show: () => { setPanelTab('chat'); if (settings.layout === 'doc') setLayout('split'); expandPanelIfCollapsed(); },
+});
+
 // ------------------------------------------------------------------ Meeting notes + panel layout
 notes = new Notes({ dialog, toast });
+chat.notes = notes;
 library = new Library({
   dialog, toast, actionSheet, busy,
   online: () => navigator.onLine && !state.offline,
@@ -1202,6 +1282,8 @@ library = new Library({
   showDoc: () => { /* already open */ },
   goHome: (skip) => goHome(skip),
   relock: () => lockNow(),
+  chatsGet: () => (chat ? chat.serializeGeneral() : []),
+  chatsSet: (list) => (chat ? chat.loadGeneral(list) : false),
   notesGet: () => notes.cleanHtml,
   notesSet: (html) => notes.setHtml(html),
   onChange: () => { notes.setVaultMode(library.active); updateDocUI(); },
@@ -1240,10 +1322,14 @@ function setPanelTab(tab) {
   store.set('panelTab', tab);
   $('tab-answers').setAttribute('aria-selected', String(tab === 'answers'));
   $('tab-notes').setAttribute('aria-selected', String(tab === 'notes'));
+  $('tab-chat').setAttribute('aria-selected', String(tab === 'chat'));
   $('cards').hidden = tab !== 'answers';
   $('notes').hidden = tab !== 'notes';
+  $('chat').hidden = tab !== 'chat';
   $('offline-bar').classList.toggle('in-notes', tab === 'notes');
-  $('workspace').classList.toggle('home-min', !state.doc && tab !== 'notes');
+  // on the home screen the answers tab has nothing to show; notes and "សួរ AI" work without a document
+  $('workspace').classList.toggle('home-min', !state.doc && tab === 'answers');
+  if (tab === 'chat' && chat) { chat.render(); requestAnimationFrame(() => chat.pad.resize()); }
   if (settings.collapsed) { settings.collapsed = false; store.set('collapsed', false); applySettingsUI(); }
 }
 /** layout: 'split' (document + panel) | 'doc' (full-screen document) | 'panel' (full-screen panel). */
@@ -1258,6 +1344,8 @@ function setLayout(layout) {
 }
 $('tab-answers').addEventListener('click', () => { setPanelTab('answers'); if (settings.layout === 'doc') setLayout('split'); });
 $('tab-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); });
+$('home-chat').addEventListener('click', () => chat.show());
+$('tab-chat').addEventListener('click', () => { setPanelTab('chat'); if (settings.layout === 'doc') setLayout('split'); });
 $('panel-expand').addEventListener('click', () => setLayout(settings.layout === 'panel' ? 'split' : 'panel'));
 setPanelTab(store.get('panelTab', 'answers'));
 setLayout(store.get('layout', 'split') === 'panel' ? 'split' : store.get('layout', 'split'));
@@ -1509,6 +1597,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat };
 
 boot();

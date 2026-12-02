@@ -37,6 +37,35 @@ final class Claude
         $cfg = app_config();
         $detail = ($req['mode'] ?? 'brief') === 'detail';
         $compare = !empty($req['compare']);
+        if (!empty($req['chat'])) {
+            // "សួរ AI" conversation turn: earlier turns as real messages, the new question last
+            $messages = [];
+            foreach ($req['chat']['history'] as $h) {
+                $n = count($messages);
+                if ($n && $messages[$n - 1]['role'] === $h['role']) {
+                    $messages[$n - 1]['content'] .= "\n\n" . $h['text'];
+                } elseif ($n || $h['role'] === 'user') {
+                    $messages[] = ['role' => $h['role'], 'content' => $h['text']];
+                }
+            }
+            if ($messages && $messages[count($messages) - 1]['role'] === 'user') {
+                array_pop($messages);                 // an unanswered earlier question: the new turn replaces it
+            }
+            $messages[] = ['role' => 'user', 'content' => Prompt::chatContent($req, $images)];
+            $p = [
+                'model' => (string) $cfg['model'],
+                'maxTokens' => 7000,
+                'system' => [['type' => 'text', 'text' => Prompt::chatSystem(), 'cacheControl' => ['type' => 'ephemeral']]],
+                'messages' => $messages,
+                'thinking' => ['type' => 'adaptive'],
+                'outputConfig' => ['effort' => (string) $cfg['effort_brief']],
+            ];
+            if (!empty($cfg['use_fallbacks'])) {
+                $p['fallbacks'] = 'default';
+                $p['betas'] = ['server-side-fallback-2026-07-01'];
+            }
+            return $p;
+        }
         $params = [
             'model' => (string) $cfg['model'],
             // Thinking tokens count towards max_tokens; keep headroom.

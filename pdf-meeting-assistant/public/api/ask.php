@@ -107,7 +107,70 @@ $clean['mode'] = in_array($req['mode'] ?? '', ['brief', 'detail'], true) ? $req[
 $clean['docTitle'] = str_field($req, 'docTitle', 300);
 $clean['previousAnswer'] = str_field($req, 'previousAnswer', 4000);
 
-if ($isCompare) {
+$isChat = defined('MAS_CHAT');
+if ($isChat) {
+    // "សួរ AI": a typed and/or handwritten question, the earlier turns, and (only for the selected-passage
+    // and current-document scopes) the passages the device chose. General questions carry no document content.
+    $scope = in_array($req['scope'] ?? '', ['general', 'selection', 'document'], true) ? $req['scope'] : 'general';
+    $chat = ['scope' => $scope];
+    $chat['question'] = str_field($req, 'question', 4000);
+    $chat['action'] = in_array($req['action'] ?? '', ['summarise', 'explain', 'compare', 'examples', 'meeting'], true) ? $req['action'] : '';
+    $hist = [];
+    $budget = 16000;
+    foreach (array_reverse(array_slice(is_array($req['history'] ?? null) ? $req['history'] : [], -12)) as $h) {
+        if (!is_array($h) || !in_array($h['role'] ?? '', ['user', 'assistant'], true) || !is_string($h['text'] ?? null)) {
+            json_out(['error' => 'bad_field', 'field' => 'history'], 400);
+        }
+        $t = mb_substr($h['text'], 0, 6000);
+        if (trim($t) === '') {
+            continue;
+        }
+        if (mb_strlen($t) > $budget) {
+            break;
+        }
+        $budget -= mb_strlen($t);
+        array_unshift($hist, ['role' => $h['role'], 'text' => $t]);
+    }
+    $chat['history'] = $hist;
+    $pass = [];
+    if ($scope !== 'general') {
+        $seen = [];
+        foreach (array_slice(is_array($req['passages'] ?? null) ? $req['passages'] : [], 0, 12) as $p) {
+            $id = (int) ($p['id'] ?? 0);
+            if (!is_array($p) || $id < 1 || $id > 99 || isset($seen[$id]) || !is_string($p['text'] ?? null) || !is_string($p['label'] ?? '')) {
+                json_out(['error' => 'bad_field', 'field' => 'passages'], 400);
+            }
+            if (mb_strlen($p['text']) > 3000 || mb_strlen($p['label'] ?? '') > 240) {
+                json_out(['error' => 'field_too_long', 'field' => 'passages'], 413);
+            }
+            $seen[$id] = true;
+            $pass[] = ['id' => $id, 'label' => (string) ($p['label'] ?? ''), 'text' => $p['text']];
+        }
+        $chat['outline'] = $scope === 'document' ? str_field($req, 'outline', 3000) : '';
+    } else {
+        $clean['docTitle'] = '';                      // a general question never carries the document's name
+        $chat['outline'] = '';
+    }
+    $chat['passages'] = $pass;
+    $images = [];
+    foreach (read_images($req, 2) as $img) {
+        if (!in_array($img['role'], ['handwriting', 'selection'], true) || ($img['role'] === 'selection' && $scope !== 'selection')) {
+            json_out(['error' => 'bad_image'], 400);
+        }
+        $images[] = $img;
+    }
+    $chat['handwriting'] = count(array_filter($images, static fn ($i) => $i['role'] === 'handwriting')) > 0;
+    if (count(array_filter($images, static fn ($i) => $i['role'] === 'handwriting')) > 1) {
+        json_out(['error' => 'bad_image'], 400);
+    }
+    if (trim($chat['question']) === '' && !$chat['handwriting'] && $chat['action'] === '') {
+        json_out(['error' => 'empty_selection'], 400);
+    }
+    $clean['chat'] = $chat;
+    $clean['page'] = 1;
+    $clean['pageCount'] = 1;
+    $clean['selectedText'] = $scope . '|' . $chat['action'] . '|' . $chat['question'] . '|' . count($hist) . '|' . count($pass);
+} elseif ($isCompare) {
     // Two passages, one request. Each side: text and/or ONE cropped region image.
     $sides = [];
     $images = [];
@@ -141,7 +204,7 @@ if ($isCompare) {
 }
 
 // ------------------------------------------------------- duplicate protection
-$fp = hash('sha256', ($isCompare ? 'compare|' : '') . $clean['mode'] . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
+$fp = hash('sha256', ($isChat ? 'chat|' : '') . ($isCompare ? 'compare|' : '') . $clean['mode'] . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
 $recent = array_filter($_SESSION['recent'] ?? [], static fn ($t) => $t > time() - 15);
 if (isset($recent[$fp])) {
     json_out(['error' => 'duplicate'], 409);
@@ -192,7 +255,7 @@ $state = [
 ];
 
 // Always account for spend, even if the tablet disconnects mid-answer.
-$logMode = ($isCompare ? 'compare_' : '') . $clean['mode'];
+$logMode = $isChat ? 'chat_' . $clean['chat']['scope'] . ($clean['chat']['handwriting'] ? '_hw' : '') : ($isCompare ? 'compare_' : '') . $clean['mode'];
 register_shutdown_function(static function () use (&$state, $t0, $logMode, $images) {
     if ($state['recorded']) {
         return;

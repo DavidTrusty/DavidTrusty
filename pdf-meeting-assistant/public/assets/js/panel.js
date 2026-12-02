@@ -105,6 +105,7 @@ export class Panel {
         <button class="more-btn" data-a="more" type="button">${esc(t('explainMore'))}</button>
         <button class="more-btn note-btn" data-a="note" type="button">${svg('i-notes')} ${esc(t('toNotes'))}</button>
         ${cmp ? `<button class="more-btn copy-btn" data-a="copy" type="button">${esc(t('cmpCopy'))}</button>` : ''}
+        ${sel.kind === 'overview' ? '' : `<button class="more-btn ask-btn" data-a="ask" type="button">${svg('i-chat')} ${esc(t('chatAskAbout'))}</button>`}
         <span class="card-meta"></span>
       </div>`;
     if (cmp) for (const k of ['a', 'b']) el.querySelector(`.cmp-${k} .cmp-quote`).textContent = (sel[k] && sel[k].text) ? sel[k].text : t('selectedImage');
@@ -132,6 +133,7 @@ export class Panel {
       else if (a === 'show') this.h.onShow(card);
       else if ((a === 'show-a' || a === 'show-b') && this.h.onShowSide) this.h.onShowSide(card, a.slice(-1));
       else if (a === 'copy' && this.h.onCopy) this.h.onCopy(card);
+      else if (a === 'ask' && this.h.onAsk) this.h.onAsk(card);
       else if (a === 'remove') this.h.onRemove(card);
       else if (a === 'note' && this.h.onNote) this.h.onNote(card);
     });

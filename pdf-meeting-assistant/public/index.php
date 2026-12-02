@@ -52,6 +52,8 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 8h7M8.5 11.5h4.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 8.5l3 3M14 20h6"/></symbol>
   <symbol id="i-notes" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
@@ -238,6 +240,7 @@ $v = rawurlencode(APP_VERSION);
           <div class="home-actions">
             <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
             <button class="btn-secondary btn-lg empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
+            <button class="btn-secondary btn-lg home-chat" id="home-chat" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
           </div>
           <div class="home-warn" id="lib-warn" hidden></div>
           <div class="lib-consent" id="lib-consent" hidden>
@@ -299,6 +302,7 @@ $v = rawurlencode(APP_VERSION);
         <div class="panel-tabs" role="tablist">
           <button type="button" role="tab" id="tab-answers" aria-selected="true"><svg><use href="#i-answers"/></svg><span data-i18n="answers">ចម្លើយ AI</span></button>
           <button type="button" role="tab" id="tab-notes" aria-selected="false"><svg><use href="#i-notes"/></svg><span data-i18n="notesTab">កំណត់ត្រា</span></button>
+          <button type="button" role="tab" id="tab-chat" aria-selected="false"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
         </div>
         <span class="panel-status" id="panel-status"></span>
         <button class="panel-toggle" id="panel-expand" type="button" aria-label="Full screen"><svg><use href="#i-expand"/></svg></button>
@@ -324,6 +328,7 @@ $v = rawurlencode(APP_VERSION);
         </div>
         <div class="notes-foot"><span id="notes-status"></span><button type="button" class="link-btn" id="notes-forget" data-cmd="forget" hidden data-i18n="notesForget">លុបពីឧបករណ៍</button></div>
       </div>
+      <div class="chat" id="chat" hidden></div>
       <div class="cards" id="cards">
         <div class="panel-hint" id="panel-hint">
           <p data-i18n="hint1">គូសរង្វង់ជុំវិញអត្ថបទ</p>

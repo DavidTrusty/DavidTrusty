@@ -189,21 +189,27 @@ export class Library {
     if (this.status !== 'failed') this._setStatus('saving');
     this._schedule(900);
   }
+  markChatsDirty() {
+    if (!this.active) return;
+    this.chatsDirty = true;
+    if (this.status !== 'failed') this._setStatus('saving');
+    this._schedule(700);
+  }
   _schedule(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), ms); }
 
   /** Write pending changes now. Resolves when they are committed (or the failure is shown). */
   async flush() {
     clearTimeout(this.timer);
     if (this.saving) { await this.saving.catch(() => {}); }
-    if (!this.active || (!this.dirty && !this.notesDirty)) return this.status !== 'failed';
+    if (!this.active || (!this.dirty && !this.notesDirty && !this.chatsDirty)) return this.status !== 'failed';
     this.saving = this._save();
     try { return await this.saving; } finally { this.saving = null; }
   }
 
   async _save() {
     const cur = this.c.currentDoc();
-    const doDoc = this.dirty && cur && cur.libId, doNotes = this.notesDirty;
-    this.dirty = false; this.notesDirty = false;
+    const doDoc = this.dirty && cur && cur.libId, doNotes = this.notesDirty, doChats = !!this.chatsDirty && !!this.c.chatsGet;
+    this.dirty = false; this.notesDirty = false; this.chatsDirty = false;
     try {
       if (doDoc) {
         const st = this.c.collectState();
@@ -215,12 +221,15 @@ export class Library {
         }
       }
       if (doNotes) await this.vault.kvSet('notes', { html: this.c.notesGet(), at: Date.now() });
+      // v1.8: general "សួរ AI" conversations (not tied to a document) are kept next to the notes, encrypted the same way
+      if (doChats) await this.vault.kvSet('chats', { list: this.c.chatsGet(), at: Date.now() });
       this.retry = 0;
       this._setStatus('saved');
       return true;
     } catch (e) {
       if (doDoc) this.dirty = true;
       if (doNotes) this.notesDirty = true;
+      if (doChats) this.chatsDirty = true;
       this._fail(e);
       // keep trying: the work stays in memory and is retried, the indicator stays red until it succeeds
       this.retry = Math.min(60000, (this.retry || 4000) * 2);
@@ -274,6 +283,9 @@ export class Library {
       if (old) { try { const o = JSON.parse(old); if (o.html && !this.c.notesGet().trim()) { this.c.notesSet(o.html); this.notesDirty = true; } } catch (_) { /* ignore */ } localStorage.removeItem('mas.notes.saved.v1'); }
       if (this.notesDirty) this._schedule(200);
     } catch (_) { /* notes stay in memory */ }
+    try {
+      if (this.c.chatsSet) { const ch = await this.vault.kvGet('chats'); if (this.c.chatsSet(ch && Array.isArray(ch.list) ? ch.list : [])) { this.chatsDirty = true; this._schedule(200); } }
+    } catch (_) { /* conversations stay in memory */ }
     this._setStatus(this.status === 'idle' ? 'saved' : this.status);
   }
 

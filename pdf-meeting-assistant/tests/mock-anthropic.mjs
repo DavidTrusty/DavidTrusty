@@ -28,6 +28,7 @@ http.createServer((req, res) => {
       else if (props.results) {
         const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);
         out = { results: ids.map((id, i) => ({ id, relevance: i === 0 ? 'high' : (i < 3 ? 'medium' : 'low'), why_km: 'និយាយអំពីរបាយការណ៍ប្រចាំឆ្នាំ' })), answer_km: ids.length ? `ក្រសួងត្រូវដាក់របាយការណ៍ប្រចាំឆ្នាំ [${ids[0]}] [999]` : '' };
+      } else if (props.uncertain && props.readable) { out = { readable: true, text: 'តើរបាយការណ៍ត្រូវដាក់ជូន[?] នៅពេលណា', uncertain: ['ដាក់ជូន'], language: 'km' };
       } else if (props.paragraphs) out = { readable: true, paragraphs: [{ text: 'មាត្រា ២.- អនុក្រឹត្យនេះមានវិសាលភាពអនុវត្តចំពោះគ្រប់ក្រសួង ស្ថាប័នសាធារណៈ', y0: 420, y1: 470, heading: 3 }, { text: 'ជំពូកទី ២ ការគ្រប់គ្រងឯកសារអេឡិចត្រូនិក', y0: 500, y1: 540, heading: 1 }, { text: 'គោលការណ៍ទូទៅនៃការរក្សាទុក', y0: 560, y1: 590, heading: 2 }, { text: 'ឯកសារទាំងអស់ត្រូវរក្សាទុកក្នុងប្រព័ន្ធដែលមានសុវត្ថិភាព។', y0: 600, y1: 640, heading: 0 }] };
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ id: 'msg_mock_json', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 120 } }));
@@ -37,7 +38,21 @@ http.createServer((req, res) => {
     send('message_start', { type: 'message_start', message: { id: 'msg_mock', type: 'message', role: 'assistant', model: JSON.parse(body).model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } });
     send('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
     const isCompare = JSON.stringify(b.messages || []).includes('<passage_a>');
-    const chunks = (isCompare ? compareAnswer : answer).match(/[\s\S]{1,12}/g);
+    // v1.8 "សួរ AI": canned turns that exercise the client (reading line for handwriting, valid and invented references, general-knowledge paragraph)
+    const isChat = JSON.stringify(b.system || '').includes('សួរ AI');
+    let chatAnswer = '';
+    if (isChat) {
+      const last = b.messages[b.messages.length - 1].content;
+      const txt = last.filter((x) => x.type === 'text').map((x) => x.text).join('\n');
+      const hw = last.some((x) => x.type === 'image') && /handwritten question/.test(txt);
+      const hasPass = /<passages>\n\[1\]/.test(txt);
+      const turn = b.messages.filter((m) => m.role === 'user').length;
+      chatAnswer = (hw ? '**សំណួរដែលអានបាន៖** តើរបាយការណ៍ត្រូវដាក់ជូន[?] នៅពេលណា\n\n' : '')
+        + (/prepare a short verbal response/.test(txt) ? '### សម្រាប់លើកឡើងក្នុងអង្គប្រជុំ\nសូមគោរពជម្រាបជូនអង្គប្រជុំថា របាយការណ៍នឹងដាក់ជូនតាមកាលកំណត់។'
+          : hasPass ? `ចម្លើយទី ${turn}៖ ក្រសួងត្រូវរៀបចំផែនការសកម្មភាព [1]។ របាយការណ៍ត្រូវដាក់ជូនរៀងរាល់ត្រីមាស [2] [99]។\n\n**ចំណេះដឹងទូទៅ (មិនមែនពីឯកសារ)៖** ជាទូទៅ ស្ថាប័នរដ្ឋរាយការណ៍ជាប្រចាំ។`
+            : `ចម្លើយទី ${turn}៖ នេះជាចម្លើយទូទៅ ដោយមិនប្រើឯកសារ។`);
+    }
+    const chunks = (isChat ? chatAnswer : isCompare ? compareAnswer : answer).match(/[\s\S]{1,12}/g);
     let i = 0;
     const iv = setInterval(() => {
       if (i < chunks.length) { send('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: chunks[i++] } }); return; }
