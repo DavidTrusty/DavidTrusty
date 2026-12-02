@@ -59,6 +59,9 @@ const STR = {
     selConfirm: 'តើនេះជាអត្ថបទដែលលោកចង់សួរ?', selConfirmCompare: 'តើនេះជាខ្លឹមសារដែលលោកចង់ប្រៀបធៀប?',
     selAsk: 'សួរ AI', selUse: 'យកខ្លឹមសារនេះ', selWider: 'ពង្រីក', selNarrower: 'បង្រួម', selOriginal: 'ដូចដែលគូស',
     // v1.8 សួរ AI
+    homeSecure: 'អ៊ិនគ្រីប · រក្សាទុកក្នុងឧបករណ៍', homeLibrary: 'បណ្ណាល័យ', libGrid: 'ក្រឡា', libList: 'បញ្ជី',
+    continueReading: 'បន្តអាន', continueOpen: 'បើកអានបន្ត', fxSetting: 'បែបផែនរូបភាព', fxHelp: '«សាមញ្ញ» លឿនជាងលើឧបករណ៍ចាស់',
+    fxFull: 'ពេញលេញ', fxLite: 'សាមញ្ញ', appVersion: 'កំណែកម្មវិធី', typeScan: 'ស្កេន', typeImage: 'រូបភាព',
     chatTab: 'សួរ AI', chatNew: 'ការសន្ទនាថ្មី', chatMenu: 'ជម្រើស', chatScope: 'សួរអំពី',
     chatScope_selection: 'ខ្លឹមសារដែលបានជ្រើសរើស', chatScope_document: 'ឯកសារបច្ចុប្បន្ន', chatScope_general: 'សំណួរទូទៅ',
     chatQ_summarise: 'សង្ខេប', chatQ_explain: 'ពន្យល់បន្ថែម', chatQ_compare: 'ប្រៀបធៀប', chatQ_examples: 'ផ្តល់ឧទាហរណ៍', chatQ_meeting: 'រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ',
@@ -425,6 +428,9 @@ const STR = {
     selConfirm: 'Is this the text you want to ask about?', selConfirmCompare: 'Is this the passage you want to compare?',
     selAsk: 'Ask AI', selUse: 'Use this', selWider: 'Wider', selNarrower: 'Narrower', selOriginal: 'As drawn',
     // v1.8 Ask AI
+    homeSecure: 'Encrypted · stored on this device', homeLibrary: 'Library', libGrid: 'Grid', libList: 'List',
+    continueReading: 'Continue reading', continueOpen: 'Continue', fxSetting: 'Visual effects', fxHelp: '“Simple” is faster on older devices',
+    fxFull: 'Full', fxLite: 'Simple', appVersion: 'App version', typeScan: 'Scan', typeImage: 'Image',
     chatTab: 'Ask AI', chatNew: 'New conversation', chatMenu: 'Options', chatScope: 'Ask about',
     chatScope_selection: 'Selected passage', chatScope_document: 'Current document', chatScope_general: 'General question',
     chatQ_summarise: 'Summarise', chatQ_explain: 'Explain further', chatQ_compare: 'Compare', chatQ_examples: 'Give examples', chatQ_meeting: 'Prepare a short response for the meeting',

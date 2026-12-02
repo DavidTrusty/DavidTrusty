@@ -19,7 +19,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const login = async () => { await page.waitForSelector('#lock:not([hidden])'); await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden', timeout: 20000 }); };
     const saved = () => page.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.dirty && !l.notesDirty && !l.saving; }, null, { timeout: 20000 });
     const draw = (mode) => M((mode) => { const el = document.getElementById('viewer'); const r = el.getBoundingClientRect(); const ev = (t, x, y, b) => el.dispatchEvent(new PointerEvent(t, { pointerType: 'touch', pointerId: 5, isPrimary: true, clientX: x, clientY: y, buttons: b, width: 40, height: 40, bubbles: true, cancelable: true })); const y = r.top + r.height * 0.5; ev('pointerdown', r.left + r.width * 0.25, y, 1); for (let i = 1; i < 20; i++) ev('pointermove', r.left + r.width * (0.25 + i * 0.02), y + i, 1); ev('pointerup', r.left + r.width * 0.65, y + 20, 0); }, mode);
-    await page.goto('http://127.0.0.1:8099/');
+    await page.goto((process.env.BASE || 'http://127.0.0.1:8099/'));
     await login();
     let ids = [];
     await step('permission → library on; PDF and Word document saved', async () => {

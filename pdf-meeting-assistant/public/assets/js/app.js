@@ -35,6 +35,8 @@ const settings = {
   panelW: store.get('panelW', null),   // default depends on device (see applySettingsUI)
   panelH: store.get('panelH', 38),
   collapsed: store.get('collapsed', false),
+  fx: store.get('fx', 'auto'),            // v1.9: visual effects (auto | full | lite)
+  chatW: store.get('chatW', 46),          // v1.9: panel width while «សួរ AI» is open (split screen)
 };
 
 const state = {
@@ -106,18 +108,49 @@ function applyTheme() {
   if (typeof input !== 'undefined' && input && input.themeChanged) input.themeChanged();
 }
 
+/** v1.9: «សួរ AI» opens as a wider split screen (document | conversation); each keeps its own width. */
+function chatSplit() { return settings.panelTab === 'chat' && !input.isPhone; }
+function applyPanelWidth() {
+  document.documentElement.style.setProperty('--panel-w', (chatSplit() ? settings.chatW : settings.panelW) + '%');
+}
+/** v1.9: glass effects only where the device can afford them (never over the document while drawing). */
+function applyFx() {
+  let lite = settings.fx === 'lite';
+  if (settings.fx === 'auto') {
+    const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+    const noBlur = !(window.CSS && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)')));
+    lite = !!(weak || noBlur || matchMedia('(prefers-reduced-transparency: reduce)').matches);
+  }
+  document.documentElement.classList.toggle('fx-lite', lite);
+}
+function updateHomeDate() {
+  const el = document.getElementById('home-date');
+  if (!el) return;
+  const d = new Date();
+  if (getLang() === 'km') {
+    // written out here: not every browser carries Khmer date names
+    const days = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
+    const months = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+    el.textContent = `ថ្ងៃ${days[d.getDay()]} ទី${num(d.getDate())} ខែ${months[d.getMonth()]} ឆ្នាំ${num(d.getFullYear())}`;
+  } else {
+    try { el.textContent = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch (_) { el.textContent = ''; }
+  }
+}
+
 function applySettingsUI() {
   setLang(settings.lang);
   applyTheme();
   const sizes = { m: '18px', l: '20px', xl: '23px' };
   document.documentElement.style.setProperty('--answer-size', sizes[settings.size] || '18px');
   if (settings.panelW == null) settings.panelW = input.isPhone ? 38 : 30;
-  document.documentElement.style.setProperty('--panel-w', settings.panelW + '%');
+  applyPanelWidth();
   document.documentElement.style.setProperty('--panel-h', settings.panelH + '%');
+  applyFx();
+  updateHomeDate();
   $('workspace').classList.toggle('panel-collapsed', !!settings.collapsed);
   input.fingerSetting = settings.finger;
   document.documentElement.classList.toggle('is-phone', input.isPhone);
-  for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger']]) {
+  for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx']]) {
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
   }
   $('lock-lang').textContent = getLang() === 'km' ? 'English' : 'ខ្មែរ';
@@ -1334,6 +1367,7 @@ function setPanelTab(tab) {
     if (tab === 'chat' && settings.layout !== 'panel') { chatAutoFull = true; setLayout('panel'); store.set('layout', 'split'); }
     else if (tab !== 'chat' && chatAutoFull) { chatAutoFull = false; if (settings.layout === 'panel') setLayout('split'); }
   }
+  if (typeof input !== 'undefined' && input) applyPanelWidth();
   if (tab === 'chat' && chat) { chat.render(); requestAnimationFrame(() => chat.pad.resize()); }
   if (settings.collapsed) { settings.collapsed = false; store.set('collapsed', false); applySettingsUI(); }
 }
@@ -1350,6 +1384,14 @@ function setLayout(layout) {
 $('tab-answers').addEventListener('click', () => { setPanelTab('answers'); if (settings.layout === 'doc') setLayout('split'); });
 $('tab-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); });
 $('home-chat').addEventListener('click', () => chat.show());
+// v1.9 home shortcuts
+$('home-notes').addEventListener('click', () => { setPanelTab('notes'); if (settings.layout === 'doc') setLayout('split'); expandPanelIfCollapsed(); });
+$('home-lib').addEventListener('click', () => {
+  const lib = $('lib');
+  const target = !lib.hidden ? lib : ($('lib-consent').hidden ? $('lib-warn') : $('lib-consent'));
+  if (target && !target.hidden) target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  if (!lib.hidden && !$('lib-search').hidden) setTimeout(() => $('lib-search').focus({ preventScroll: true }), 350);
+});
 $('tab-chat').addEventListener('click', () => { setPanelTab('chat'); if (settings.layout === 'doc') setLayout('split'); });
 $('panel-expand').addEventListener('click', () => { chatAutoFull = false; setLayout(settings.layout === 'panel' ? 'split' : 'panel'); });
 setPanelTab(window.innerWidth < 700 && store.get('panelTab', 'answers') === 'chat' ? 'answers' : store.get('panelTab', 'answers'));   // a phone never starts inside the full-screen conversation
@@ -1480,12 +1522,13 @@ $('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ?
       settings.panelH = Math.round(Math.max(18, Math.min(70, ((ws.bottom - e.clientY) / ws.height) * 100)));
       document.documentElement.style.setProperty('--panel-h', settings.panelH + '%');
     } else {
-      settings.panelW = Math.round(Math.max(20, Math.min(55, ((ws.right - e.clientX) / ws.width) * 100)));
-      if (settings.panelW == null) settings.panelW = input.isPhone ? 38 : 30;
-  document.documentElement.style.setProperty('--panel-w', settings.panelW + '%');
+      const w = ((ws.right - e.clientX) / ws.width) * 100;
+      if (chatSplit()) settings.chatW = Math.round(Math.max(28, Math.min(70, w)));
+      else settings.panelW = Math.round(Math.max(20, Math.min(55, w)));
+      applyPanelWidth();
     }
   });
-  const end = () => { if (!drag) return; drag = null; store.set('panelW', settings.panelW); store.set('panelH', settings.panelH); };
+  const end = () => { if (!drag) return; drag = null; store.set('panelW', settings.panelW); store.set('chatW', settings.chatW); store.set('panelH', settings.panelH); };
   sp.addEventListener('pointerup', end);
   sp.addEventListener('pointercancel', end);
 })();
@@ -1500,7 +1543,7 @@ $('btn-settings').addEventListener('click', async () => {
 });
 $('settings-close').addEventListener('click', () => { $('settings').hidden = true; });
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').hidden = true; });
-for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger']]) {
+for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx']]) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');
     if (!b) return;

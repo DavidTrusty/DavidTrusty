@@ -6,6 +6,16 @@ import { saveFile } from './scanner.js';
 import { t, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+/** File-type badge for a stored document (from what was saved; nothing is opened). */
+function typeOf(d) {
+  if (d.scan) return { k: 'scan', label: t('typeScan') };
+  if (d.kind === 'image') return { k: 'img', label: t('typeImage') };
+  const ext = String(d.name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+  const e = ext ? ext[1] : 'pdf';
+  if (e === 'docx' || e === 'doc') return { k: 'word', label: 'Word' };
+  if (e === 'pdf') return { k: 'pdf', label: 'PDF' };
+  return { k: 'other', label: e.toUpperCase().slice(0, 4) };
+}
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = {
   get(k, d) { try { const v = localStorage.getItem('mas.' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
@@ -329,15 +339,40 @@ export class Library {
     $('lib-search').hidden = this.docs.length < 4 && !q;
     $('lib-empty').hidden = this.docs.length > 0;
     const curId = (this.c.currentDoc() || {}).libId;
+    // v1.9: grid (cards) or compact list, remembered on this device
+    const view = ls.get('lib.view', 'grid') === 'list' ? 'list' : 'grid';
+    $('lib-list').classList.toggle('grid', view === 'grid');
+    $('lib-list').classList.toggle('list', view === 'list');
+    $('lib-view').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
+    $('lib-view').hidden = this.docs.length < 2;
+    this._renderContinue();
     $('lib-list').innerHTML = list.map((d) => {
       const pages = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
       const meta = [pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ');
       return `<li class="lib-item${d.id === curId ? ' current' : ''}" data-id="${esc(d.id)}">
-        <button type="button" class="lib-open" data-a="open"><svg class="lib-ico"><use href="#${d.scan ? 'i-scan' : d.kind === 'image' ? 'i-image' : 'i-doc'}"/></svg>
+        <button type="button" class="lib-open" data-a="open"><span class="lib-thumb" aria-hidden="true"><i></i><i></i><i></i><i></i><svg class="lib-ico"><use href="#${d.scan ? 'i-scan' : d.kind === 'image' ? 'i-image' : 'i-doc'}"/></svg><span class="lib-type t-${typeOf(d).k}">${esc(typeOf(d).label)}</span></span>
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
         <button type="button" class="lib-star${d.fav ? ' on' : ''}" data-a="fav" aria-label="${esc(t('libFav'))}" aria-pressed="${d.fav ? 'true' : 'false'}"><svg><use href="#i-star"/></svg></button>
         <button type="button" class="lib-more" data-a="more" aria-label="${esc(t('libMore'))}"><svg><use href="#i-more"/></svg></button></li>`;
     }).join('') || (this.docs.length ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
+  }
+
+  /** v1.9 home: the most recently used document, ready to continue (no AI, nothing loaded until tapped). */
+  _renderContinue() {
+    const el = $('home-continue');
+    if (!el) return;
+    const curId = (this.c.currentDoc() || {}).libId;
+    const d = this.docs.filter((x) => x.id !== curId).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0))[0];
+    $('home-secure').hidden = !this.active;
+    if (!this.active || !d || this.docs.length < 1) { el.hidden = true; el.innerHTML = ''; return; }
+    const pct = d.pageCount ? Math.round(((d.lastPage || 0) + 1) / d.pageCount * 100) : 0;
+    const where = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
+    el.hidden = false;
+    el.dataset.id = d.id;
+    el.innerHTML = `<span class="hc-page" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span class="lib-type t-${typeOf(d).k}">${esc(typeOf(d).label)}</span></span>
+      <span class="hc-main"><small>${esc(t('continueReading'))}</small><b>${esc(d.title || d.name || '?')}</b><small>${esc([where, fmtDate(d.updatedAt || d.createdAt || 0)].filter(Boolean).join(' · '))}</small>
+      ${pct ? `<span class="hc-bar"><span style="width:${Math.min(100, pct)}%"></span></span>` : ''}</span>
+      <button type="button" class="btn-primary hc-open" data-a="open">${esc(t('continueOpen'))}</button>`;
   }
 
   async _renderStatus() {
@@ -486,6 +521,8 @@ export class Library {
       if (b.dataset.a === 'open') this.open(id);
       else if (b.dataset.a === 'fav') { const d = this.docs.find((x) => x.id === id); if (d) this._patch(id, { fav: !d.fav }); } else this._menu(id);
     });
+    $('lib-view').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) { ls.set('lib.view', b.dataset.v); this.render(); } });
+    $('home-continue').addEventListener('click', (e) => { if (e.target.closest('[data-a="open"], .hc-page, .hc-main')) this.open($('home-continue').dataset.id); });
     $('lib-warn').addEventListener('click', (e) => {
       if (e.target.id === 'lib-relock' && this.c.relock) this.c.relock();
       if (e.target.id === 'lib-lost-restore') $('restore-input').click();

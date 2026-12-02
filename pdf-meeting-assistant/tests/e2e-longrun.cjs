@@ -17,7 +17,7 @@ const CYCLES = +(process.env.CYCLES || 240);
   const saved = () => page.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.dirty && !l.notesDirty && !l.saving; }, null, { timeout: 30000 });
   const stats = () => M(async () => { if (window.gc) window.gc(); const e = await navigator.storage.estimate(); return { heap: Math.round(performance.memory.usedJSHeapSize / 1048576), canvases: document.querySelectorAll('canvas').length, dom: document.querySelectorAll('*').length, storage: Math.round(e.usage / 1048576) }; });
   const stroke = (pts, type = 'pen') => M(([pts, type]) => { const el = document.getElementById('viewer'); const ev = (t, [x, y], b) => el.dispatchEvent(new PointerEvent(t, { pointerType: type, pointerId: 3, isPrimary: true, clientX: x, clientY: y, buttons: b, bubbles: true, cancelable: true })); ev('pointerdown', pts[0], 1); pts.slice(1).forEach((p) => ev('pointermove', p, 1)); ev('pointerup', pts[pts.length - 1], 0); }, [pts, type]);
-  await page.goto('http://127.0.0.1:8099/');
+  await page.goto((process.env.BASE || 'http://127.0.0.1:8099/'));
   await login();
   await page.click('#lib-enable'); await page.waitForSelector('#lib:not([hidden])');
   const ids = [];

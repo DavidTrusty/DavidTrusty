@@ -63,6 +63,9 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
   <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="M9 15l-3 3v2h6l2-2M9 15l7.5-7.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L12 18M9 15l3 3"/></symbol>
   <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.2 3.8l4 4a1.8 1.8 0 0 1 0 2.5L11 19.5H6.5l-2.7-2.7a1.8 1.8 0 0 1 0-2.5L13.7 3.8a1.8 1.8 0 0 1 2.5 0zM9 9l6 6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="16" rx="1.5"/><rect x="12" y="4" width="8" height="7" rx="1.5"/><rect x="12" y="13" width="8" height="7" rx="1.5"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H14v-6h-4v6H5.5A1.5 1.5 0 0 1 4 19.5z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
@@ -237,12 +240,21 @@ $v = rawurlencode(APP_VERSION);
       <div class="pages" id="pages"></div>
       <div class="empty" id="empty">
         <div class="empty-card home">
-          <h2 class="home-title"><svg><use href="#i-home"/></svg><span data-i18n="myDocs">ឯកសាររបស់ខ្ញុំ</span></h2>
-          <div class="home-actions">
-            <button class="btn-primary btn-lg" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
-            <button class="btn-secondary btn-lg empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
-            <button class="btn-secondary btn-lg home-chat" id="home-chat" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
+          <div class="home-head">
+            <div class="home-head-text">
+              <p class="home-date" id="home-date"></p>
+              <h2 class="home-title"><svg><use href="#i-home"/></svg><span data-i18n="myDocs">ឯកសាររបស់ខ្ញុំ</span></h2>
+            </div>
+            <span class="home-secure" id="home-secure" hidden><svg><use href="#i-lock"/></svg><span data-i18n="homeSecure">អ៊ិនគ្រីប · រក្សាទុកក្នុងឧបករណ៍</span></span>
           </div>
+          <div class="home-actions home-tiles">
+            <button class="btn-primary btn-lg tile tile-main" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
+            <button class="btn-secondary btn-lg tile empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
+            <button class="btn-secondary btn-lg tile home-chat" id="home-chat" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
+            <button class="btn-secondary btn-lg tile" id="home-notes" type="button"><svg><use href="#i-notes"/></svg><span data-i18n="notesTab">កំណត់ត្រា</span></button>
+            <button class="btn-secondary btn-lg tile" id="home-lib" type="button"><svg><use href="#i-library"/></svg><span data-i18n="homeLibrary">បណ្ណាល័យ</span></button>
+          </div>
+          <div class="home-continue" id="home-continue" hidden></div>
           <div class="home-warn" id="lib-warn" hidden></div>
           <div class="lib-consent" id="lib-consent" hidden>
             <p data-i18n="libConsentText">រក្សាទុកឯកសារ ការគូស ចម្លើយ AI និងកំណត់ត្រា ក្នុងឧបករណ៍នេះ ដើម្បីបើកវិញពេលក្រោយ។ ទិន្នន័យត្រូវបានអ៊ិនគ្រីប និងការពារដោយពាក្យសម្ងាត់ ហើយមិនផ្ញើទៅណាទេ។</p>
@@ -250,8 +262,13 @@ $v = rawurlencode(APP_VERSION);
           </div>
           <div class="lib" id="lib" hidden>
             <div class="lib-tools">
+              <h3 class="lib-h" data-i18n="homeLibrary">បណ្ណាល័យ</h3>
               <input type="search" id="lib-search" autocomplete="off" data-i18n-placeholder="libSearch" placeholder="ស្វែងរកតាមឈ្មោះឯកសារ…">
               <div class="lib-chips" id="lib-chips"></div>
+              <div class="lib-view" id="lib-view" role="group" aria-label="បង្ហាញ">
+                <button type="button" data-v="grid" aria-pressed="true"><svg><use href="#i-grid"/></svg><span data-i18n="libGrid">ក្រឡា</span></button>
+                <button type="button" data-v="list" aria-pressed="false"><svg><use href="#i-list"/></svg><span data-i18n="libList">បញ្ជី</span></button>
+              </div>
             </div>
             <ul class="lib-list" id="lib-list"></ul>
             <p class="lib-empty muted" id="lib-empty" hidden data-i18n="libEmpty">មិនទាន់មានឯកសារដែលបានរក្សាទុកទេ។ បញ្ចូល ឬស្កេនឯកសារ ដើម្បីចាប់ផ្តើម។</p>
@@ -365,6 +382,8 @@ $v = rawurlencode(APP_VERSION);
       <div class="seg" id="set-lang"><button type="button" data-v="km">ខ្មែរ</button><button type="button" data-v="en">English</button></div></div>
     <div class="set-row"><span data-i18n="theme">ពណ៌ផ្ទៃ</span>
       <div class="seg" id="set-theme"><button type="button" data-v="light" data-i18n="light">ភ្លឺ</button><button type="button" data-v="dark" data-i18n="dark">ងងឹត</button><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button></div></div>
+    <div class="set-row"><span><span data-i18n="fxSetting">បែបផែនរូបភាព</span><small data-i18n="fxHelp">«សាមញ្ញ» លឿនជាងលើឧបករណ៍ចាស់</small></span>
+      <div class="seg" id="set-fx"><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button><button type="button" data-v="full" data-i18n="fxFull">ពេញលេញ</button><button type="button" data-v="lite" data-i18n="fxLite">សាមញ្ញ</button></div></div>
     <div class="set-row"><span data-i18n="answerSize">ទំហំអក្សរចម្លើយ</span>
       <div class="seg" id="set-size"><button type="button" data-v="m">A</button><button type="button" data-v="l">A+</button><button type="button" data-v="xl">A++</button></div></div>
     <div class="set-row"><span><span data-i18n="inputSetting">ការគូស</span><small data-i18n="inputHelp">ម្រាមដៃមួយគូស · ម្រាមដៃពីរអូស/ពង្រីក</small></span>
@@ -402,7 +421,7 @@ $v = rawurlencode(APP_VERSION);
       <button class="btn-secondary" id="btn-lock-now" type="button"><svg><use href="#i-lock"/></svg><span data-i18n="lockNow">ចាក់សោឥឡូវ</span></button>
       <button class="btn-danger" id="btn-logout" type="button" data-i18n="logout">ចាកចេញ</button>
     </div>
-    <p class="version muted">v<?= htmlspecialchars(APP_VERSION) ?></p>
+    <p class="version"><span data-i18n="appVersion">កំណែកម្មវិធី</span> <b>v<?= htmlspecialchars(APP_VERSION) ?></b></p>
   </div>
 </div>
 

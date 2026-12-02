@@ -39,6 +39,8 @@ export class PenUI {
     this._buildPaletteExtras();
     this._buildSheet();
     window.addEventListener('resize', () => this._placeFloat());
+    // v1.9: the document area also changes size when the side panel is resized or «សួរ AI» widens it
+    if (typeof ResizeObserver !== 'undefined') { const v = document.getElementById('viewer'); if (v) new ResizeObserver(() => this._placeFloat()).observe(v); }
     // while a stroke is being drawn the toolbar steps back: it cannot be hit by accident and what is under it shows through
     this.input.addEventListener('strokestart', () => this.floatEl.classList.add('ghost'));
     this.input.addEventListener('strokeend', () => this.floatEl.classList.remove('ghost'));

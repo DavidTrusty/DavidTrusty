@@ -11,13 +11,13 @@
  *    SKIP_WAITING), so an open document is never reloaded under the user.
  *  - Only this app's own "mas-…" caches are ever deleted. IndexedDB, localStorage and
  *    cookies are never touched. */
-const VERSION = 'mas-v1.8.2';
+const VERSION = 'mas-v1.9.0';
 const SHELL = [
   './',
   'manifest.webmanifest',
-  'assets/css/app.css?v=1.8.2',
-  'assets/js/app.js?v=1.8.2',
-  'assets/js/update.js?v=1.8.2',
+  'assets/css/app.css?v=1.9.0',
+  'assets/js/app.js?v=1.9.0',
+  'assets/js/update.js?v=1.9.0',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
   'assets/js/ai.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
   'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js',
