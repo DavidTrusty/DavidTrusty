@@ -179,9 +179,7 @@ async function boot() {
   applySettingsUI();
   setupInstallHint();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => settings.theme === 'auto' && applyTheme());
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* optional */ });
-  }
+  // The service worker is registered and kept up to date by assets/js/update.js.
   await library.init();
   await refreshSession();
 }
@@ -1606,4 +1604,7 @@ window.addEventListener('keydown', (e) => {
 // Test instrumentation hooks (read-only state, no document content).
 if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat };
 
+// Tells assets/js/update.js that every module loaded (no mixed versions) and whether a
+// waiting update can be applied without interrupting work (lock / sign-in screen showing).
+window.__masApp = { booted: true, isLocked: () => state.locked !== false };
 boot();

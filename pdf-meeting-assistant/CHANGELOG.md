@@ -1,5 +1,70 @@
 # Changelog
 
+## v1.8.2 — Updates also reach Telegram / Facebook / Instagram built-in browsers
+
+No storage migration; as in 1.8.1 only the app's own program files are refreshed.
+
+### The problem in v1.8.1
+Links opened inside Telegram (and Facebook, Messenger, Instagram, LINE…) load in that app's built-in
+browser. On iPhone these have no service worker, and 1.8.1's repair only ran through the service
+worker, so a built-in browser that had cached the old JavaScript (kept 7 days under v1.8.0's
+settings) still loaded mixed versions: the app never started and the password form only reloaded
+the page.
+
+### What changed (assets/js/update.js)
+- The repair works with or without a service worker: it fetches every program file again into the
+  browser's own cache and reloads (at most twice in 2 minutes; afterwards a "Try again" message).
+- On the first start of each new version, every program file — also those loaded only later
+  (scanner, Google Drive, Word/Excel import) — is re-checked with the server in the background.
+- The reload limit is reset once the app has started, so two updates in a row are both applied.
+- In a chat/social app's built-in browser, a short notice explains that documents saved in
+  Safari/Chrome are not visible there and how to open the app in Safari/Chrome (Android: one button).
+
+### Tested (local copy of the site)
+In-app browser without service worker (Telegram iPhone user agent): 1.6.0 → 1.8.0 → 1.8.1 (both
+broken, reproduced) → 1.8.2 (repaired by itself, sign-in and encrypted document OK) → 1.8.3 (clean);
+1.6.0 → 1.8.2 directly. Normal Chrome with service worker: 1.6.0 → 1.8.0 → 1.8.1 → 1.8.2 (applied on
+the lock screen) → 1.8.3 while unlocked (bar, applied after locking) → restart; 1.6.0 → 1.8.2.
+IndexedDB identical throughout. Not tested inside the real Telegram app or on physical phones.
+## v1.8.1 — Automatic, safe updates (fixes v1.8.0 not opening in normal Chrome)
+
+No storage migration: IndexedDB (encrypted documents, notes, conversations), settings, sign-in and
+the server configuration are not read or changed by the update. Only the app's own static-file caches
+("mas-…" in Cache Storage) are replaced.
+
+### The problem in v1.8.0
+After upgrading from v1.6, the app stayed on a blank start screen in normal Chrome but worked in
+Incognito. Console: `The requested module './gestures.js' does not provide an export named 'selectLines'`.
+- JavaScript files were sent with `Cache-Control: max-age=604800`, and the modules are imported without
+  a version in their address, so the browser kept v1.6's `gestures.js` for up to 7 days.
+- The new service worker filled its cache with `cache.addAll()`, which goes through that HTTP cache, so
+  the old `gestures.js` was stored inside the *v1.8.0* cache and then served "cache-first" for good.
+- Incognito has an empty HTTP cache, which is why it worked there.
+
+### What changed
+- `sw.js`: every file of a new version is downloaded straight from the server (unique query string +
+  `cache: 'reload'`), files are served only from the current version's cache, and only `mas-` caches
+  are ever deleted. A new version no longer takes over by itself (`skipWaiting`) while a page is open;
+  the page decides when (below).
+- New `assets/js/update.js` (loaded before the app): registers the service worker with
+  `updateViaCache: 'none'`, checks for a new version on every start, every time the app comes back to
+  the screen and every 30 minutes, and
+  - if the app could not start because of mixed old/new files: repairs itself (new version, or app
+    caches deleted and files fetched again) and reloads — at most 2 automatic reloads in 2 minutes;
+  - on the lock / sign-in screen: applies the new version at once;
+  - while unlocked and in use: never reloads; shows "a new version is ready — tap to update" and applies
+    it the next time the app locks.
+- `.htaccess`: `.js`/`.css` are now `Cache-Control: no-cache` (re-checked each time, a 304 when
+  unchanged); fonts and images keep 7 days.
+- `app.js`: service-worker registration moved to `update.js`; reports when it started and whether it is
+  locked (`window.__masApp`).
+
+### Tested (local copy of the site, real Chrome profile with populated storage)
+1.6.0 → 1.8.0 (bug reproduced) → 1.8.1 (repaired itself after one failed start, about 1.5 s) →
+simulated 1.8.2 while unlocked (bar shown, no reload; applied after locking) → Chrome restart; and
+1.6.0 → 1.8.1 directly. IndexedDB contents identical before and after every upgrade; the existing
+password still unlocks the vault and the stored document decrypts byte-for-byte. Not tested on a
+physical iPhone, iPad or Android device.
 ## v1.8.0 — Ask AI: conversation panel and handwritten questions
 
 Not deployed: the live site is not touched until you approve. No storage migration — documents,

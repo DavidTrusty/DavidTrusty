@@ -44,8 +44,14 @@ ServerSignature Off
   Header always set Referrer-Policy "no-referrer"
   Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
   Header always set X-Robots-Tag "noindex, nofollow"
-  <FilesMatch "\.(js|css|woff2|png|svg|bcmap|pfb|ttf)$">
+  # Fonts, images and PDF.js data never change between versions: cache for 7 days.
+  <FilesMatch "\.(woff2|png|svg|bcmap|pfb|ttf)$">
     Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  # Code and styles must be re-checked with the server every time (a cheap 304 when
+  # unchanged), so an update can never mix old and new files (the 1.8.0 problem).
+  <FilesMatch "\.(js|mjs|css)$">
+    Header set Cache-Control "no-cache"
   </FilesMatch>
   <FilesMatch "(sw\.js|manifest\.webmanifest)$">
     Header set Cache-Control "no-cache"

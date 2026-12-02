@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Included by every PHP entry point in public/.
  */
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.2';
 define('APP_DIR', __DIR__);
 
 ini_set('display_errors', '0');

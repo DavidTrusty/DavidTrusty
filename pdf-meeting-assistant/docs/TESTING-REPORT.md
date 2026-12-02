@@ -53,12 +53,6 @@ server.
   fixed; one iPhone run failed only because I had not restarted the test server and its
   per-minute request limit was still counting the previous run.
 
-### The deployment ZIP itself
-`dist/pdf-meeting-assistant-v1.8.0.zip` (9.0 MB) was unpacked into an empty folder and served from
-there with the mock AI: version reports 1.8.0, sign-in works, the new front-end files are served,
-`api/chat.php` streams an answer and `api/handwriting.php` returns a reading. The ZIP contains no
-`config.php`, no key and no password.
-
 ### Ask AI suite — what each requested case showed (same 31 steps on all three profiles)
 | Requested test | What the emulated test showed |
 |---|---|

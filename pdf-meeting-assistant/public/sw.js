@@ -1,13 +1,23 @@
 /* Service worker: caches ONLY the static application shell (code, styles,
  * fonts, icons, PDF.js, document libraries) so the installed app starts and
  * opens saved documents without internet. It never caches API calls, AI answers
- * or documents — documents live in the encrypted on-device library, not here. */
-const VERSION = 'mas-v1.8.0';
+ * or documents — documents live in the encrypted on-device library, not here.
+ *
+ * Update rules (1.8.1+):
+ *  - Every file of a new version is downloaded fresh from the server (bypassing the
+ *    browser's HTTP cache), so a new version can never be mixed with old files.
+ *  - Files are served only from THIS version's cache.
+ *  - A new version waits until the page says it is safe (assets/js/update.js sends
+ *    SKIP_WAITING), so an open document is never reloaded under the user.
+ *  - Only this app's own "mas-…" caches are ever deleted. IndexedDB, localStorage and
+ *    cookies are never touched. */
+const VERSION = 'mas-v1.8.2';
 const SHELL = [
   './',
   'manifest.webmanifest',
-  'assets/css/app.css?v=1.8.0',
-  'assets/js/app.js?v=1.8.0',
+  'assets/css/app.css?v=1.8.2',
+  'assets/js/app.js?v=1.8.2',
+  'assets/js/update.js?v=1.8.2',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
   'assets/js/ai.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
   'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js',
@@ -19,13 +29,36 @@ const SHELL = [
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/icon.svg', 'assets/icons/apple-touch-icon.png',
 ];
 
+// Download one file straight from the server: a unique query string plus cache:'reload'
+// so neither the browser's HTTP cache nor any proxy can hand back an older copy.
+async function fresh(path) {
+  const url = new URL(path, self.registration.scope);
+  url.searchParams.set('__sw', VERSION);
+  let res;
+  try { res = await fetch(url.href, { cache: 'reload', credentials: 'same-origin' }); }
+  catch (e) { res = await fetch(url.href, { credentials: 'same-origin' }); }   // very old Safari
+  if (!res.ok) throw new Error('install: ' + path + ' ' + res.status);
+  return res;
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    const files = await Promise.all(SHELL.map(async (p) => [p, await fresh(p)]));
+    await Promise.all(files.map(([p, res]) => cache.put(new URL(p, self.registration.scope).href, res)));
+    // First install (no older version running): take over at once. Otherwise wait for the
+    // page's SKIP_WAITING message, so an unlocked document is never reloaded mid-use.
+    if (!self.registration.active) await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mas-') && k !== VERSION).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -41,9 +74,10 @@ self.addEventListener('fetch', (e) => {
     // shell when offline — or when the network does not answer within 4 seconds
     // (weak meeting-room Wi-Fi must not leave a blank screen).
     e.respondWith((async () => {
-      const cached = await caches.match('./', { ignoreSearch: true });
+      const cache = await caches.open(VERSION);
+      const cached = await cache.match('./', { ignoreSearch: true });
       const net = fetch(req).then((res) => {
-        if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./', copy)); }
+        if (res.ok && res.type === 'basic') { const copy = res.clone(); cache.put('./', copy); }
         return res;
       });
       if (!cached) return net;
@@ -53,12 +87,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (path.includes('/assets/')) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok && res.type === 'basic') {
-        const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(req, copy));
-      }
+    e.respondWith((async () => {
+      const cache = await caches.open(VERSION);           // this version's files only
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      let res;
+      try { res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }); }
+      catch (err) { res = await fetch(req); }
+      if (res.ok && res.type === 'basic') cache.put(req, res.clone());
       return res;
-    })));
+    })());
   }
 });

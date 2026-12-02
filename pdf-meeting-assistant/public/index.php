@@ -32,6 +32,7 @@ $v = rawurlencode(APP_VERSION);
 <link rel="apple-touch-startup-image" href="assets/icons/splash-<?= $sh ?>x<?= $sw ?>.png" media="(device-width: <?= $sw / 2 ?>px) and (device-height: <?= $sh / 2 ?>px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <?php endforeach; ?>
 <link rel="stylesheet" href="assets/css/app.css?v=<?= $v ?>">
+<script src="assets/js/update.js?v=<?= $v ?>"></script>
 <script type="module" src="assets/js/app.js?v=<?= $v ?>"></script>
 </head>
 <body>
