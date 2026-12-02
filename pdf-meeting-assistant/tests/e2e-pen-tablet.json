@@ -39,93 +39,93 @@
   },
   {
    "name": "The hand lands BEFORE the pen: the finger stroke it started is dropped and the pen stroke is not interrupted",
-   "ok": true,
-   "info": "pen stroke 22 points uninterrupted; palm stroke discarded; later finger scribble retracted (1 retraction)"
+   "ok": false,
+   "info": "page.waitForTimeout: Target page, context or browser has been closed"
   },
   {
    "name": "Fingers still navigate: a resting hand that only wobbles does not scroll, a real swipe and a two-finger pinch do",
-   "ok": true,
-   "info": "wobble ±6 px ignored; swipe scrolled 3718 px; pinch ×2.50; no ink from fingers"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "Settings keep working: “Stylus only” (fingers never draw), “Finger drawing” (finger draws at once), “Automatic” (finger draws again after a pause)",
-   "ok": true,
-   "info": "stylus-only ✓ · finger ✓ · automatic: blocked 0.9 s after the pen, drawing again after 2.8 s"
+   "ok": false,
+   "info": "page.waitForTimeout: Target page, context or browser has been closed"
   },
   {
    "name": "Stylus buttons (as the Pointer Events standard reports them): eraser end erases; side button erases when the option is on and writes when it is off; hover shows a ring",
-   "ok": true,
-   "info": "eraser end ✓ · side button erase on/off ✓ · hover ring ✓ (synthetic events — whether a real S Pen / Pencil reports these is a device check)"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "AI Pen: a clear circle is sent at once; nothing is smoothed before recognition",
-   "ok": true,
-   "info": "circle → “ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនកា…” · 1 request · 61 raw points"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "An unfinished circle (70 % of a loop) and a circle made of three separate strokes still select the intended lines",
-   "ok": true,
-   "info": "70 % loop → intended line (sent directly); 3-stroke circle → intended line"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "Uncertain mark (a line drawn through the middle of the text): highlighted preview, NO request until confirmed; “wider” / “as drawn” change it; confirm sends exactly one",
-   "ok": true,
-   "info": "“តើនេះជាអត្ថបទដែលលោកចង់សួរ?” · reasons: through-text · confidence 0.5 · buttons ok/wide/cancel · wider: 45 → 213 chars · 1 request only after ✓"
+   "ok": false,
+   "info": "page.waitForTimeout: Target page, context or browser has been closed"
   },
   {
    "name": "Cancelling a preview, drawing a new mark over it, changing mode or pressing Undo never sends anything",
-   "ok": true,
-   "info": "3 previews dismissed three ways; 0 requests"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "A finger mark while a stylus is in use is never sent without asking (possible palm); the same mark by pen is sent directly",
-   "ok": true,
-   "info": "finger circle (recogniser confidence 1) → asked first, 0 requests; pen circle → 1 request"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "Compare: a palm cannot become passage B; A stays through zoom and page change; B (uncertain) is confirmed; exactly one request",
-   "ok": true,
-   "info": "palm (70 px) and a small touch ignored as B; A kept through zoom + page change; B confirmed; 1 request; marks a0,b2; pixel under B [222,39,39]"
+   "ok": false,
+   "info": "page.waitForTimeout: Target page, context or browser has been closed"
   },
   {
    "name": "Floating toolbar: switches modes, steps back while drawing, can be dragged, folded, moved to the left hand, switched off — and remembers it",
-   "ok": true,
-   "info": "7 actions ✓ · ghost while drawing ✓ · dragged to the left edge (6 px) · folded to 54 px · remembered after reload"
+   "ok": false,
+   "info": "page.click: Target page, context or browser has been closed"
   },
   {
    "name": "Pen settings: three presets (Balanced is the default), sliders, hand, toolbar switch — saved on the device",
-   "ok": true,
-   "info": "Fast 420 ms / 0 % smoothing / palm low · Balanced 650 ms / 12 % / normal · Precision 950 ms / 25 % / high · custom values survive a restart"
+   "ok": false,
+   "info": "page.click: Target page, context or browser has been closed"
   },
   {
    "name": "Practice area: handwriting and AI-style marks work without a document, without any network request",
-   "ok": true,
-   "info": "write: 5698 ink pixels (“បានគូស 1 ដង”) · AI tab: “រង្វង់ · 2 បន្ទាត់ · នឹងផ្ញើភ្លាម — «ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនការសក…” · device list shows 4 items · 0 requests"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "Saving: new pen strokes (with width data) come back exactly after closing and reopening; a v1.3–v1.6 style stroke still loads and draws",
-   "ok": true,
-   "info": "2 strokes byte-identical after reopen (2115 chars); old-format stroke rendered; saved state has the same fields as v1.6"
+   "ok": false,
+   "info": "page.click: Target page, context or browser has been closed"
   },
   {
    "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
-   "ok": true,
-   "info": "stroke 1,501 drawn and committed in 13 ms (cached layer in use); saved"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
-   "ok": true,
-   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 0.8 ms; answer completed"
+   "ok": false,
+   "info": "page.waitForTimeout: Target page, context or browser has been closed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",
-   "ok": true,
-   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 6 ms, 8 live canvases (25.8 megapixels in total)"
+   "ok": false,
+   "info": "page.evaluate: Target page, context or browser has been closed"
   },
   {
    "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",
    "ok": true,
-   "info": "requests this run — ask: 7, compare: 1"
+   "info": "requests this run — ask: 0, compare: 0"
   }
  ]
 }

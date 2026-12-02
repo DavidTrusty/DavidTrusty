@@ -1,5 +1,110 @@
 # Testing report — v1.7.0 (precision stylus and handwriting)
 
+## Read this first: three kinds of testing (v1.8.0)
+
+| Kind | What it means | Done for v1.8? |
+|---|---|---|
+| **Emulated** | Chromium / WebKit with a device profile (Galaxy Tab S4, iPad Pro 11, iPhone 15), pen and finger produced as synthetic pointer events, the app talking to a local **mock** of the Claude API that returns canned text | **Yes — everything below** |
+| **Real AI** | The real Claude API answering real questions and reading real handwriting | **No.** No request was made to Anthropic for v1.8. |
+| **Physical handwriting** | A person writing Khmer with an S Pen, Apple Pencil or finger on a real screen | **No.** |
+
+What this means in practice: the tests prove the *plumbing* — what is sent and when, that nothing is
+sent early, that references cannot be invented by the display, that conversations are saved,
+restored, encrypted, and that older data still opens. They say **nothing** about how accurately
+Claude reads Khmer handwriting, how good the answers are, or how the writing area feels under a real
+pen. The mock "reads" every handwriting image as the same fixed sentence. docs/ASK-AI-CHECKLIST.md
+is the list for the real device and the real API.
+
+## v1.8.0 summary (2 Dec 2026)
+v1.7.0 was backed up first: `dist/archive/pdf-meeting-assistant-v1.7.0.zip`,
+`dist/archive/meeting-assistant-preview-v1.7.html`, git tag `v1.7.0` (local). **The live site was
+not touched**; I have no access to it. Its own backup (config and storage folders) is step 1 of the
+update instructions in INSTALL.md.
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| **New** Ask AI + handwritten questions (`tests/e2e-chat.cjs`) | Chromium · Galaxy Tab S4 / WebKit · iPad Pro 11 landscape / WebKit · iPhone 15 | **@CHATT@** / **@CHATP@** / **@CHATI@** |
+| **New** compatibility with the released v1.7.0 package, both directions (`tests/e2e-compat-v17.cjs`) | Chromium, two app servers | **@C17@** |
+| **New** preview: Ask AI and the writing area (`preview/test-preview-v18.cjs`) | WebKit iPad + WebKit iPhone + Chromium Galaxy Tab | **15/15** |
+| Security (22 new checks for `chat.php` and `handwriting.php`) · API smoke | PHP | **@SEC@** · @SMOKE@ |
+| Unit tests (gestures, index + outline, annotations, scan processing, ink) | Node | **53/53** |
+| Regression v1.0/1.1: Android tablet · iPhone 15, SE, 15 Pro Max | Chromium / WebKit | **24/24** · **13/13** each |
+| Regression v1.2: search & navigation | Chromium tablet / WebKit iPhone | **15/15** / **15/15** |
+| Regression v1.3: Android input, Note Pen, notes, layouts, document types | Chromium / WebKit | **52/52** / **28/28** |
+| Regression v1.4: scanner (simulated camera) | Chromium / WebKit | **25/25** / **2/2** |
+| Regression v1.5: encrypted vault · meeting simulation + data-loss cases · library on iPad/iPhone · endurance | Chromium / WebKit | **11/11** / **11/11** · **24/24** · **12/12** · **PASS** |
+| Regression v1.6: table of contents · Compare mode | Chromium / WebKit iPhone / WebKit iPad | **20/20** / **20/20** · **24/24** / **24/24** / **24/24** |
+| Regression v1.7: pen engine, palm rejection, confirmation · compatibility with v1.6.0 | Chromium / WebKit iPad portrait / landscape · Chromium | **@PENT@** / **@PENP@** / **@PENL@** · **@C16@** |
+| Preview suites (v1.0–v1.7) on the v1.8 preview | WebKit / Chromium | **14/14 · 8/8 · 22/22 · 10/10 · 8/8 · 11/11 · 11/11** |
+
+How the final run was done: the suites up to Compare ran in one pass of `tests/run-all.sh`; that pass
+was interrupted, and the remaining suites (pen, both compatibility tests, Ask AI on three profiles,
+security, API smoke) were run straight afterwards on the same code, each on a freshly started test
+server.
+
+### Ask AI suite — what each requested case showed (same 31 steps on all three profiles)
+| Requested test | What the emulated test showed |
+|---|---|
+| Khmer and English typed questions | Khmer question answered; English follow-up sent with the earlier turns as history (user, assistant, user) |
+| No request while typing / writing / erasing | 0 requests during typing and editing; 0 during finger writing, pen writing, undo, redo, eraser, clear (checked in the browser and in the mock's log) |
+| Handwritten questions, pen | 5 synthetic pen strokes: pressure gives 25 distinct line widths; undo, redo, eraser, clear + undo |
+| Finger | A finger writes when no stylus is in use |
+| Palm rejection | A wide contact and a stray finger right after pen use leave no ink in the writing area |
+| Multi-line | Writing near the bottom grows the area; full-screen writing keeps all ink; controls stay reachable |
+| Transcription and correction (workflow B) | **បម្លែងជាអក្សរ** = exactly one reading request; text appears editable with `[?]` and a warning; nothing is answered yet; the corrected text is then sent as text only |
+| Direct handwritten question (workflow A) | **ផ្ញើសំណួរ** = exactly one request carrying one image; the "read as" line is moved under the handwriting and flagged as unclear; the answer no longer contains it |
+| Unreadable handwriting | A "cannot read" reply shows the Khmer message, keeps the ink, puts nothing in the text box |
+| Document-aware questions | Consent asked once (declining sends nothing); 8 passages (3,650 characters of a 6,240-character document) + title + outline sent; a handwritten document question is read first, then searched (2 requests, image only in the first) |
+| Selected passage / compared passages | **សួរបន្ត** on an answer card sends exactly that passage as [1]; a follow-up reuses it; on a comparison card A and B are sent as [1] and [2] |
+| General questions | With a document open, the request contains no title, passage or outline (and the server strips them even if a client sends them — security suite) |
+| Clickable references | Two real references become buttons with the page; the mock's invented `[99]` is not shown; tapping goes to the page and highlights the paragraph; the general-knowledge paragraph is labelled |
+| Quick actions | The four standard actions are offered; "Compare" only when two passages are in play; one tap = one request |
+| Copy / add to notes | Works, 0 requests (clipboard readable only in Chromium automation) |
+| Offline | Typed question kept with a Khmer message, 0 requests, Retry answers it later; handwriting is not cleared when sending fails |
+| API failures | Server error and rate limit give a Khmer message with Retry; failed turns are not stored; Stop keeps the partial answer |
+| Saved conversation restoration | After closing and reopening: general conversation (14 messages) and document conversation (12) restored with **0 AI requests**; references still navigate; stored data contains no readable conversation text (encrypted); only a small thumbnail of the handwriting is kept |
+| Continue an earlier discussion | Follow-up carries a bounded history; consent not asked again; old reference numbers are not replayed |
+| New / list / export / delete | Work; delete asks for confirmation |
+| Lock | Nothing can be sent while locked |
+| iPad, iPhone, Samsung layouts | No sideways scrolling, controls at least 36 px, no clipped labels, writing area at least 240×150 px with the conversation still visible; phones show the conversation full screen |
+| Compatibility with existing saved documents | A document annotated and backed up in the released v1.7.0 (and v1.6.0) restores with identical handwriting, answers, comparison, bookmark, notes; old answer cards gain **សួរបន្ត**; a v1.8 backup restores with its conversations; v1.7.0 opens a v1.8 backup (conversations ignored) |
+
+### Local Khmer handwriting recognition — what was investigated
+- **In the browser:** the only web standard is the Handwriting Recognition API
+  (`navigator.createHandwritingRecognizer`), a Chromium feature. Safari (iPad, iPhone) does not have
+  it, and it only returns a recogniser for languages the device's system provides. The app asks for
+  a Khmer recogniser at run time and uses it if one is offered; I could not confirm any tablet where
+  one is, and the emulated browsers offer none. Treat on-device recognition as **not available**.
+- **Bundled OCR** (for example Tesseract's Khmer model) is trained on printed text, not handwriting,
+  and would add a large download; not used.
+- **System keyboards** with a handwriting mode type straight into the **វាយអក្សរ** box at no AI cost
+  if the device has one for Khmer. Whether his keyboard does was not confirmed — line 6 of the
+  checklist is the place to try it.
+- So v1.8 relies on the existing Claude vision API to read handwriting, with instructions to mark
+  unclear words and never guess. **Its real accuracy on Khmer handwriting is unmeasured.**
+
+### Faults found by testing and fixed
+- An answer cut short with **Stop** stayed on screen but was not saved.
+- On phones the conversation was squeezed into the half-height panel; it now takes the screen.
+- With the "no internet" bar showing on a short phone, the Send button under the writing area was
+  pushed partly off screen.
+- The writing area opened at its minimum height because its size was computed while hidden.
+- Declining consent for a handwritten document question lost the handwriting.
+- Reference buttons were too small to tap comfortably (now 36 px high).
+
+### Known limitations of v1.8
+- Handwriting accuracy, answer quality and real cost per question are unknown until tried with the
+  real API (checklist sections B and E).
+- A handwritten question about the **whole document** costs two requests (read, then answer).
+- Whole-document questions find passages by words. A question that uses different words from the
+  document may get weak passages; the answer then says the excerpts do not cover it. Scanned pages
+  are searchable only after they have been read by AI.
+- The mock always returns well-formed answers. If the real model omits the "read as" first line,
+  the handwritten question is still answered but shows only the handwriting thumbnail.
+- General conversations are saved only when the encrypted library is switched on (as with documents).
+- A conversation keeps the last 8 turns as context; older turns stay visible but are not re-sent.
+- Tags `v1.6.0`, `v1.7.0`, `v1.8.0` exist only in my working copy; the branch carries the commits.
+
 ## Read this first: emulated versus physical
 **No physical device was used for anything in this report.** Every test ran in a cloud container with emulated browsers (Playwright Chromium with Samsung tablet and phone profiles, Playwright WebKit with iPad and iPhone profiles) and a mock Claude API.
 
