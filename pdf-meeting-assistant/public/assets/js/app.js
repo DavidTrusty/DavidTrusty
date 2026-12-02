@@ -104,7 +104,8 @@ function uid() {
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   let th = settings.theme;
-  if (th === 'auto') th = darkQuery.matches ? 'dark' : 'light';
+  // evaluated fresh each time: a kept MediaQueryList's value can lag in WebKit until its change event is delivered
+  if (th === 'auto') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = th;
   document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#0d1424' : '#14284b';
   if (typeof input !== 'undefined' && input && input.themeChanged) input.themeChanged();

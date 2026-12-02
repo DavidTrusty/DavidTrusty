@@ -81,15 +81,19 @@ Intermittent failures were investigated, not rerun away:
 - the iPad design suite failed once in the run before the final one: the test looked at the sign-in screen
   before the app had decided that a remembered session opens directly (a test race made visible by fix #2;
   the app was ready in 140–330 ms in 12 reloads). The test now waits for that decision;
-- the automatic-theme check failed once while the machine was fully loaded: WebKit passed the device change
-  between its processes in more than the test's fixed 200 ms (5–50 ms when idle). The test now waits up to
-  5 s; the app also got fix #22.
+- the automatic-theme check failed intermittently on iPad (WebKit). Investigation: WebKit delivers an emulated
+  device colour change to the page a moment later (5–50 ms idle, about 0.1 s with a document open, more under
+  load). The test switched the device to dark and straight back to light before the first change had arrived,
+  so WebKit saw no change at all — something a real device cannot do. The test now waits until each change has
+  reached the page. On the way, one of my own fixes (keeping a stored query for the theme) made the app read a
+  stale value in WebKit; it was reverted to a fresh query, and fix #22 (re-check when the app returns to the
+  screen) was kept.
 
 ### Tests that were changed, and why (none was weakened)
 - `e2e-design-v19.cjs`, `e2e-update-scenarios.cjs`, `e2e-upgrade-matrix.cjs`: wait for the app's sign-in
   decision before checking the sign-in screen (see above). The checks themselves are unchanged.
-- `e2e-design-v19.cjs`: waits up to 5 s for the automatic theme instead of a fixed 200 ms; the expected
-  result is unchanged.
+- `e2e-design-v19.cjs`: waits until each emulated device colour change has reached the page, and up to 5 s for
+  the automatic theme instead of a fixed 200 ms; the expected result is unchanged.
 - `e2e-design-v19.cjs`: waits for the first page to be drawn before checking its colours in dark mode, instead
   of a fixed 0.5 s (under the four-lane load the page was not yet drawn: "no canvas"; theme switching was
   checked not to clear the page).

@@ -105,11 +105,18 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await setTheme('dark');
     const f = await M(() => { const c = document.querySelector('.page canvas.pdf'); return c ? getComputedStyle(c).filter : 'no canvas'; });
     assert(f === 'none', 'PDF canvas filter in dark mode: ' + f);
-    await page.emulateMedia({ colorScheme: 'dark' }); await setTheme('auto');
+    // v1.9 QA: each emulated device change is awaited until the page has received it. WebKit delivers it a moment
+    // later (about 0.1 s with a document open, more under load); switching dark → light before the first change
+    // arrived made WebKit see no change at all, something a real device cannot do. See the testing report.
+    const deviceIs = async (scheme) => {
+      await M((d) => { window.__qa = matchMedia('(prefers-color-scheme: dark)'); window.__qaGot = null; window.__qa.addEventListener('change', (e) => { window.__qaGot = e.matches; }, { once: true }); }, null);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForFunction((d) => window.__qaGot === d || window.__qa.matches === d && window.__qaGot !== null, scheme === 'dark', { timeout: 5000 }).catch(() => {});
+    };
+    await deviceIs('dark'); await setTheme('auto');
     const a1 = await M(() => document.documentElement.dataset.theme);
-    // v1.9 QA: wait up to 5 s for the switch instead of a fixed 200 ms. WebKit passes the device change between its
-    // processes, and under heavy test load that took longer than 200 ms (an intermittent failure in the final run).
-    await page.emulateMedia({ colorScheme: 'light' });
+    // and up to 5 s for the switch instead of a fixed 200 ms
+    await deviceIs('light');
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 }).catch(() => {});
     const a2 = await M(() => document.documentElement.dataset.theme);
     assert(a1 === 'dark' && a2 === 'light', `auto: ${a1} → ${a2}`);
