@@ -101,9 +101,10 @@ function uid() {
   return [...a].map((b) => b.toString(16).padStart(2, '0')).join('').replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5');
 }
 
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   let th = settings.theme;
-  if (th === 'auto') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  if (th === 'auto') th = darkQuery.matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = th;
   document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#0d1424' : '#14284b';
   if (typeof input !== 'undefined' && input && input.themeChanged) input.themeChanged();
@@ -235,7 +236,11 @@ function setupInstallHint() {
 async function boot() {
   applySettingsUI();
   setupInstallHint();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => settings.theme === 'auto' && applyTheme());
+  // v1.9 QA: "automatic" theme follows the device. The query is kept (not left to garbage collection), and the
+  // theme is checked again whenever the app comes back to the screen: iPads switch to dark at sunset, possibly
+  // while the app was in the background and missed the change event.
+  darkQuery.addEventListener('change', () => settings.theme === 'auto' && applyTheme());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && settings.theme === 'auto') applyTheme(); });
   // The service worker is registered and kept up to date by assets/js/update.js.
   await library.init();
   await refreshSession();

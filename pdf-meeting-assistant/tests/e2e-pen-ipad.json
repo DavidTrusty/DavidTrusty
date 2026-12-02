@@ -1,9 +1,9 @@
 {
- "device": "iPad Pro 11",
+ "device": "iPad Pro 11 landscape",
  "engine": "webkit",
  "results": [
   {
-   "name": "[iPad Pro 11] Sign in, library on, open a Khmer document; the floating pen toolbar appears",
+   "name": "[iPad Pro 11 landscape] Sign in, library on, open a Khmer document; the floating pen toolbar appears",
    "ok": true,
    "info": "7 buttons (52–52 px), labels: ប៊ិច AI · ប្រៀបធៀប · កត់ត្រា · បន្លិច · លុប · ត្រឡប់ · អូស"
   },
@@ -20,7 +20,7 @@
   {
    "name": "Annotations stay aligned after zooming in, zooming out and rotating the screen",
    "ok": true,
-   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (49/50/38/38/49 px hits)"
+   "info": "ink under the same page point at 100 %, 180 %, 70 %, rotated and back (48/52/38/38/48 px hits)"
   },
   {
    "name": "Highlighter, undo / redo, stroke eraser (works while moving, one undo restores) and precise eraser (cuts a stroke)",
@@ -45,7 +45,7 @@
   {
    "name": "Fingers still navigate: a resting hand that only wobbles does not scroll, a real swipe and a two-finger pinch do",
    "ok": true,
-   "info": "wobble ±6 px ignored; swipe scrolled 330 px; pinch ×2.50; no ink from fingers"
+   "info": "wobble ±6 px ignored; swipe scrolled 3254 px; pinch ×2.50; no ink from fingers"
   },
   {
    "name": "Settings keep working: “Stylus only” (fingers never draw), “Finger drawing” (finger draws at once), “Automatic” (finger draws again after a pause)",
@@ -105,22 +105,22 @@
   {
    "name": "Saving: new pen strokes (with width data) come back exactly after closing and reopening; a v1.3–v1.6 style stroke still loads and draws",
    "ok": true,
-   "info": "2 strokes byte-identical after reopen (2115 chars); old-format stroke rendered; saved state has the same fields as v1.6"
+   "info": "2 strokes byte-identical after reopen (2120 chars); old-format stroke rendered; saved state has the same fields as v1.6"
   },
   {
    "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
    "ok": true,
-   "info": "stroke 1,501 drawn and committed in 69 ms (cached layer in use); saved"
+   "info": "stroke 1,501 drawn and committed in 23 ms (cached layer in use); saved"
   },
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
    "ok": true,
-   "info": "6 strokes during the answer (2 started while it was loading / streaming), slowest input event 6.0 ms; answer completed"
+   "info": "6 strokes during the answer (2 started while it was loading / streaming), slowest input event 4.0 ms; answer completed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",
    "ok": true,
-   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 91 ms, 9 live canvases (17.2 megapixels in total)"
+   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 56 ms, 9 live canvases (16.7 megapixels in total)"
   },
   {
    "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",

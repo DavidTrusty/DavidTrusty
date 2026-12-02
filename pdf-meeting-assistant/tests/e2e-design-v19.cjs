@@ -66,6 +66,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     assert(g.cont, 'continue card shown');
     await page.click('#lib-view [data-v="list"]');
     await page.reload(); await page.waitForSelector('#lock', { state: 'visible' }).catch(() => {});
+    // v1.9 QA: the sign-in button stays disabled until the app has decided (sign-in needed, or the remembered
+    // session opens directly). Wait for that decision first; otherwise the click waits on a screen about to close.
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 });
     if (await page.isVisible('#lock-password')) { await page.fill('#lock-password', 'meeting-pass-2026'); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); }
     await page.waitForSelector('.lib-item');
     assert(await M(() => document.getElementById('lib-list').classList.contains('list')), 'list view remembered');
@@ -103,7 +106,10 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     assert(f === 'none', 'PDF canvas filter in dark mode: ' + f);
     await page.emulateMedia({ colorScheme: 'dark' }); await setTheme('auto');
     const a1 = await M(() => document.documentElement.dataset.theme);
-    await page.emulateMedia({ colorScheme: 'light' }); await page.waitForTimeout(200);
+    // v1.9 QA: wait up to 5 s for the switch instead of a fixed 200 ms. WebKit passes the device change between its
+    // processes, and under heavy test load that took longer than 200 ms (an intermittent failure in the final run).
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 }).catch(() => {});
     const a2 = await M(() => document.documentElement.dataset.theme);
     assert(a1 === 'dark' && a2 === 'light', `auto: ${a1} → ${a2}`);
     await setTheme('light');
