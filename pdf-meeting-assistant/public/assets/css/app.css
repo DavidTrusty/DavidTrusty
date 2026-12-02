@@ -1380,6 +1380,8 @@ html.fx-lite .lib-list.list { background: var(--surface); }
 .notes-tools, .notes-actions, .notes-foot { flex: none; }
 /* short notes sheet (phones): the editor scrolls inside itself, so the formatting buttons never scroll away */
 .notes-editor { min-height: 56px; }
+/* v1.9 QA: on tall phones a one-line editor is too small for meeting notes: at least three lines; the export row scrolls into view */
+@media (min-height: 601px) { .notes-editor { min-height: 104px; } }
 .notes-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .notes-actions > * { flex: none; }
 /* scanner help when there is no live camera: scrolls on short screens instead of running under the bottom bar */

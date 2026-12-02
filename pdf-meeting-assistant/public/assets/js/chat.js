@@ -115,7 +115,12 @@ export class Chat {
     this.pad.addEventListener('change', () => this._padChanged());
     $('chat-scope').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b && !b.disabled) this.setScope(b.dataset.s); });
     root.querySelector('.chat-mode').addEventListener('click', (e) => { const b = e.target.closest('button[data-m]'); if (b) this.setInputMode(b.dataset.m); });
-    $('chat-send').addEventListener('click', () => (this.busy ? this._stop() : this.sendTyped()));
+    // v1.9 QA: a quick double-tap on Send must not turn into Send + Stop (the second tap lands on the Stop button)
+    $('chat-send').addEventListener('click', () => {
+      if (!this.busy) { this.sendTyped(); return; }
+      if (Date.now() - (this._busySince || 0) < 800) return;
+      this._stop();
+    });
     $('chat-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); this.sendTyped(); } });
     $('chat-text').addEventListener('input', () => { $('chat-unc').hidden = true; this._autosize(); });
     $('chat-quick').addEventListener('click', (e) => { const b = e.target.closest('button[data-q]'); if (b) this.send({ action: b.dataset.q }); });
@@ -366,6 +371,7 @@ export class Chat {
     const a = { id: this.uid(), role: 'assistant', text: '', refs: [], scope: user.scope, at: Date.now(), stage: 'thinking' };
     conv.msgs.push(a);
     this.busy = { id: a.id, req: null };
+    this._busySince = Date.now();
     this.render();
     const fail = (code) => { a.error = code; a.text = ''; this.busy = null; this.unregisterRequest(a.id); this.render(); };
     try {

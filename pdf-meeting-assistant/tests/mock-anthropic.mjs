@@ -14,7 +14,11 @@ http.createServer((req, res) => {
     const rec = { url: req.url, headers: req.headers, body: JSON.parse(body || '{}') };
     fs.writeFileSync(logFile, JSON.stringify(rec, null, 1));
     fs.appendFileSync(logFile + 'l', JSON.stringify(rec) + '\n');
-    const mode = req.headers['x-mock-mode'] || process.env.MOCK_MODE || 'ok';
+    // a test can switch the behaviour while running by writing a mode into <logFile>.mode (e2e-ai-robustness):
+    //   hang = never answers · stall = a few words then silence · slow = one piece every 3 s
+    let fileMode = ''; try { fileMode = fs.readFileSync(logFile + '.mode', 'utf8').trim(); } catch (_) { /* none */ }
+    const mode = req.headers['x-mock-mode'] || fileMode || process.env.MOCK_MODE || 'ok';
+    if (mode === 'hang') return;
     if (mode === '401') { res.writeHead(401, {'content-type':'application/json'}); return res.end(JSON.stringify({type:'error',error:{type:'authentication_error',message:'invalid x-api-key'}})); }
     if (mode === '529') { res.writeHead(529, {'content-type':'application/json'}); return res.end(JSON.stringify({type:'error',error:{type:'overloaded_error',message:'Overloaded'}})); }
     const b = JSON.parse(body || '{}');
@@ -55,13 +59,14 @@ http.createServer((req, res) => {
     const chunks = (isChat ? chatAnswer : isCompare ? compareAnswer : answer).match(/[\s\S]{1,12}/g);
     let i = 0;
     const iv = setInterval(() => {
+      if (mode === 'stall' && i >= 3) return;
       if (i < chunks.length) { send('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: chunks[i++] } }); return; }
       clearInterval(iv);
       send('content_block_stop', { type: 'content_block_stop', index: 0 });
       send('message_delta', { type: 'message_delta', delta: { stop_reason: mode === 'refusal' ? 'refusal' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 180 } });
       send('message_stop', { type: 'message_stop' });
       res.end();
-    }, 40);
+    }, mode === 'slow' ? 3000 : 40);
     res.on('close', () => clearInterval(iv));
   });
 }).listen(port, () => console.log('mock on', port));

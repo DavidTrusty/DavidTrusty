@@ -52,9 +52,15 @@ lane3() {
   suite 3 e2e-pen-ipad          env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
   suite 3 e2e-pen-ipad-land     env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
 }
+lane4() { # AI robustness: PHP's built-in server needs several workers here (see the suite's header)
+  PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-tablet  node tests/e2e-ai-robustness.cjs
+  suite 4 e2e-malformed-tablet  node tests/e2e-malformed.cjs
+  suite 4 e2e-malformed-ipad    env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-malformed.cjs
+  PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-ipad    env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-ai-robustness.cjs
+}
 ( for f in tests/unit/*.test.mjs; do node --test "$f" 2>&1 | grep -E "^# (pass|fail)"; done ) > "$OUT/unit.log" 2>&1
 echo "=== unit" >> "$OUT/summary.txt"; cat "$OUT/unit.log" >> "$OUT/summary.txt"
-lane1 & lane2 & lane3 & wait
+lane1 & lane2 & lane3 & lane4 & wait
 # fixed-port suites, one after another
 (setsid bash tests/run-local.sh > "$OUT/server.log" 2>&1 &); sleep 3
 for s in "e2e-upgrade-matrix:node tests/e2e-upgrade-matrix.cjs" "e2e-update-scenarios:node tests/e2e-update-scenarios.cjs" "e2e-compat-v16:node tests/e2e-compat-v16.cjs" "e2e-compat-v17:node tests/e2e-compat-v17.cjs" "security:bash tests/security.sh"; do
@@ -64,5 +70,5 @@ for s in "e2e-upgrade-matrix:node tests/e2e-upgrade-matrix.cjs" "e2e-update-scen
 done
 (setsid bash tests/run-local.sh > "$OUT/server.log" 2>&1 &); sleep 3
 bash tests/api-smoke.sh > "$OUT/api-smoke.log" 2>&1; echo "=== api-smoke"$'\n'"exit $?" >> "$OUT/summary.txt"
-for l in 1 2 3; do pkill -f "php -S 127.0.0.1:$((8300 + l * 10))"; pkill -f "mock-anthropic.mjs $((9300 + l * 10))"; done
+for l in 1 2 3 4; do pkill -f "php -S 127.0.0.1:$((8300 + l * 10))"; pkill -f "mock-anthropic.mjs $((9300 + l * 10))"; done
 echo "ALL DONE" >> "$OUT/summary.txt"

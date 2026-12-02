@@ -74,12 +74,13 @@ export function askStream(payload, h, url = 'api/ask.php') {
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
-      bumpStall();
+      // v1.9 QA: the server's opening padding and request id are not an answer. The "too slow" timer keeps
+      // running until a real event (text, notice, done or error) arrives; only then does stall detection take over.
+      let started = false;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        clearTimeout(firstTimer);
-        bumpStall();
+        if (started) bumpStall();
         buf += dec.decode(value, { stream: true });
         let idx;
         while ((idx = buf.indexOf('\n\n')) >= 0) {
@@ -93,6 +94,7 @@ export function askStream(payload, h, url = 'api/ask.php') {
           if (!data) continue;
           let obj;
           try { obj = JSON.parse(data); } catch (_) { continue; }
+          if (!started && ev !== 'meta') { started = true; clearTimeout(firstTimer); bumpStall(); }
           if (ev === 'delta') { gotText = true; h.onDelta(obj.text || ''); }
           else if (ev === 'done') { finished = true; h.onDone(obj); }
           else if (ev === 'error') { finished = true; h.onError(new ApiError(obj.code || 'api_error', 200)); }

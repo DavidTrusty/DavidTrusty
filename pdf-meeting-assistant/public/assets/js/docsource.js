@@ -161,6 +161,31 @@ function shell(cls = 'udoc', size = {}) {
 
 const escHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// v1.9 QA: converted documents are reference material, never active content. Whatever a converter produced,
+// this removes elements that can run, load or submit anything, every on… handler, and links or sources that
+// are not plain web, mail, page-internal or embedded-picture addresses. The CSP already blocks script; this
+// keeps such markup out of the page altogether.
+const DROP_TAGS = new Set(['SCRIPT', 'IFRAME', 'FRAME', 'FRAMESET', 'OBJECT', 'EMBED', 'APPLET', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'LINK', 'META', 'BASE', 'NOSCRIPT', 'PORTAL']);
+export function sanitizeTree(root) {
+  const all = root.querySelectorAll ? [...root.querySelectorAll('*')] : [];
+  for (const el of all) {
+    if (DROP_TAGS.has(el.tagName.toUpperCase())) { el.remove(); continue; }
+    for (const a of [...el.attributes]) {
+      const n = a.name.toLowerCase(), v = a.value.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+      if (n.startsWith('on') || n === 'formaction' || n === 'srcdoc' || n === 'srcset') { el.removeAttribute(a.name); continue; }
+      if (n === 'href' || n === 'xlink:href') {
+        // inside SVG, href points at shapes/pictures: allow page-internal and embedded pictures only
+        const ok = /^(https?:|mailto:|tel:|#)/.test(v) || (el.namespaceURI !== 'http://www.w3.org/1999/xhtml' && /^data:image\/(png|jpe?g|gif|webp|bmp);/.test(v));
+        if (!ok) el.removeAttribute(a.name);
+      } else if (n === 'src' || n === 'poster' || n === 'background' || n === 'action') {
+        if (!/^(data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);|blob:)/.test(v)) el.removeAttribute(a.name);
+      }
+    }
+    if (el.tagName === 'A' && el.hasAttribute('href')) { el.setAttribute('rel', 'noopener noreferrer'); el.setAttribute('target', '_blank'); }
+  }
+  return root;
+}
+
 // ------------------------------------------------------------------ converters
 async function fromDocx(buf, measure, styleHost) {
   const { renderAsync } = await load();
@@ -173,6 +198,7 @@ async function fromDocx(buf, measure, styleHost) {
   });
   const wrapper = box.querySelector('.docx-wrapper');
   if (!wrapper) throw new Error('docx_render');
+  sanitizeTree(wrapper);
   const pages = await paginate(wrapper, measure);
   box.remove();
   return pages;
@@ -191,7 +217,11 @@ export function textToHtml(text) {
 
 async function fromHtml(html, measure, cls, size) {
   const { wrapper, art } = shell(cls, size);
-  art.innerHTML = html || '<p></p>';
+  // parsed in an inert template first (no picture loads, nothing runs), cleaned, then placed
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html || '<p></p>';
+  sanitizeTree(tpl.content);
+  art.appendChild(tpl.content);
   measure.appendChild(wrapper);
   const pages = await paginate(wrapper, measure);
   wrapper.remove();
@@ -315,6 +345,8 @@ export function rtfToHtml(rtf) {
 }
 
 // ---- ODT → HTML (paragraphs, headings, lists, tables, bold/italic/underline/size/alignment, images)
+const safeSize = (v) => (/^\d{1,3}(\.\d{1,3})?(pt|px|em|rem|%|cm|mm|in)$/.test(v || '') ? v : '');
+const safeAlign = (v) => (['left', 'right', 'center', 'justify', 'start', 'end'].includes(v) ? v : '');
 async function odtToHtml(buf) {
   const { JSZip } = await load();
   const zip = await JSZip.loadAsync(buf);
@@ -336,8 +368,9 @@ async function odtToHtml(buf) {
         b: tp && /bold|[6-9]00/.test(tp.getAttributeNS(NS.fo, 'font-weight') || ''),
         i: tp && tp.getAttributeNS(NS.fo, 'font-style') === 'italic',
         u: tp && (tp.getAttributeNS(NS.style, 'text-underline-style') || 'none') !== 'none',
-        size: tp && tp.getAttributeNS(NS.fo, 'font-size'),
-        align: pp && pp.getAttributeNS(NS.fo, 'text-align'),
+        // v1.9 QA: only well-formed values reach the generated HTML (a crafted file cannot break out of style="…")
+        size: tp && safeSize(tp.getAttributeNS(NS.fo, 'font-size')),
+        align: pp && safeAlign(pp.getAttributeNS(NS.fo, 'text-align')),
       });
     }
   };
@@ -363,8 +396,10 @@ async function odtToHtml(buf) {
   const imgData = async (href) => {
     const f = zip.file(href);
     if (!f) return '';
-    const ext = href.split('.').pop().toLowerCase();
-    return `data:image/${ext === 'jpg' ? 'jpeg' : ext};base64,${await f.async('base64')}`;
+    const ext = String(href).split('.').pop().toLowerCase();
+    const type = ({ jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp', bmp: 'bmp' })[ext];
+    if (!type) return '';   // v1.9 QA: unknown picture types are left out rather than written into the HTML
+    return `data:image/${type};base64,${await f.async('base64')}`;
   };
   const inline = async (node) => {
     let h = '';

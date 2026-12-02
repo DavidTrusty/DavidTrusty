@@ -443,6 +443,8 @@ async function openFiles(fileList) {
 }
 
 async function openDocument(file, kind) {
+  // v1.9 QA: an empty file (e.g. a download that failed) gets a clear message instead of a blank page
+  if (!file.size) { await dialog({ title: t('openFailed'), html: `<p>${t('fileEmpty')}</p>`, cancel: null }); return; }
   if (kind === 'unknown' || kind === 'zip') { await dialog({ title: t('openFailed'), html: `<p>${t('unsupportedFormat')}</p>`, cancel: null }); return; }
   await library.flush();            // the document being replaced is written to the library first
   clearDocument();
