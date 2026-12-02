@@ -1,173 +1,173 @@
 {
- "when": "2026-12-01T19:50:10.150Z",
+ "when": "2026-12-02T13:52:54.364Z",
  "emulated": true,
  "results": [
   {
    "name": "Note Pen (ប៊ិចកត់ត្រា): finger + pen strokes are stored as annotations, never call AI",
    "ok": true,
-   "ms": 2490,
+   "ms": 2282,
    "info": "2 annotations, 0 AI requests"
   },
   {
    "name": "Note Pen: colour, thickness, highlighter, undo/redo, eraser",
    "ok": true,
-   "ms": 1454,
+   "ms": 1202,
    "info": "colour #1565c0, width 0.006, undo/redo/eraser ✓"
   },
   {
    "name": "Note Pen annotations stay aligned after zoom, scroll and device rotation",
    "ok": true,
-   "ms": 3479,
+   "ms": 3483,
    "info": "stroke pixel present at same page position: 255/255/255/255"
   },
   {
    "name": "Modes are distinct: AI Pen / Note Pen / Scroll each highlighted, viewer class changes",
    "ok": true,
-   "ms": 516,
+   "ms": 430,
    "info": "ok"
   },
   {
    "name": "Meeting notes: Khmer typing, bold, bullets, numbering, undo/redo — no AI requests",
    "ok": true,
-   "ms": 1143,
+   "ms": 791,
    "info": "formatting ✓, undo/redo ✓, 0 AI requests"
   },
   {
    "name": "Meeting notes autosave for the session (survive reload) and are not stored permanently without permission",
    "ok": true,
-   "ms": 1405,
+   "ms": 1389,
    "info": "restored from session storage; localStorage empty"
   },
   {
    "name": "Add an AI answer (with page reference) to the notes",
    "ok": true,
-   "ms": 2445,
+   "ms": 2334,
    "info": "reference: ទំព័រ ១ · khmer-textlayer"
   },
   {
    "name": "Export notes as TXT and Word (.docx) with Khmer text and formatting",
    "ok": true,
-   "ms": 169,
-   "info": "TXT 388 chars (meeting-notes-2026-12-01.txt), DOCX meeting-notes-2026-12-01.docx"
+   "ms": 170,
+   "info": "TXT 388 chars (meeting-notes-2026-12-02.txt), DOCX meeting-notes-2026-12-02.docx"
   },
   {
    "name": "Save notes on this device only after explicit permission (v1.5: encrypted library, never plain text)",
    "ok": true,
-   "ms": 1399,
+   "ms": 1280,
    "info": "permission dialog ✓, encrypted ✓, no plain text ✓, delete-all ✓"
   },
   {
    "name": "Clear notes asks for confirmation",
    "ok": true,
-   "ms": 349,
+   "ms": 272,
    "info": "ok"
   },
   {
    "name": "Tablet layouts: document+answers, document+notes, full-screen document, full-screen notes",
    "ok": true,
-   "ms": 1191,
+   "ms": 846,
    "info": "split 793/341, full-notes panel 1138, full-doc viewer 1082"
   },
   {
    "name": "Lock wipes the unsaved session notes on sign-out",
    "ok": true,
-   "ms": 1175,
+   "ms": 1056,
    "info": "ok"
   },
   {
    "name": "Phone: answers/notes tabs in collapsible bottom panel; notes usable",
    "ok": true,
-   "ms": 476,
+   "ms": 327,
    "info": "editor 393×120"
   },
   {
    "name": "Open khmer-meeting.docx: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 4301,
-   "info": "4 pages, 686 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 3887,
+   "info": "4 pages, 630 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.odt: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 3605,
-   "info": "3 pages, 582 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 3457,
+   "info": "3 pages, 533 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.rtf: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 3434,
-   "info": "2 pages, 507 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 3044,
+   "info": "2 pages, 767 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.txt: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 2902,
-   "info": "2 pages, 620 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 3346,
+   "info": "2 pages, 474 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.doc: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 3048,
-   "info": "2 pages, 620 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 2831,
+   "info": "2 pages, 514 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "PDF exported by LibreOffice with broken Khmer text layer → detected as garbled, circle uses page image",
    "ok": true,
-   "ms": 2486,
+   "ms": 2682,
    "info": "reason=garbled, 2 image(s) sent"
   },
   {
    "name": "Word formatting preserved: headings, bold, table, bullet list, Khmer font",
    "ok": true,
-   "ms": 599,
+   "ms": 563,
    "info": "{\"tables\":1,\"bold\":true,\"lists\":3,\"font\":\"Noto Sans Khmer, Khmer OS System, Khmer UI, system-ui, -apple-system, Segoe UI, Roboto, sans-serif\"}"
   },
   {
    "name": "Photos: several images arranged (reorder, rotate, remove) into one multi-page document",
    "ok": true,
-   "ms": 1357,
+   "ms": 1154,
    "info": "2 pages [{\"w\":794,\"h\":571},{\"w\":794,\"h\":1103}]"
   },
   {
    "name": "Photo page: circle sends a cropped image (no text layer), AI reading is consent-gated",
    "ok": true,
-   "ms": 2375,
+   "ms": 2277,
    "info": "2 image(s) sent for the circled region only"
   },
   {
    "name": "Open photo-1.heic as an image page",
    "ok": true,
-   "ms": 1030,
-   "info": "1022 ms 794×1103"
+   "ms": 782,
+   "info": "771 ms 794×1103"
   },
   {
    "name": "Open photo-exif-rotated.jpg as an image page",
    "ok": true,
-   "ms": 600,
-   "info": "596 ms 794×1103"
+   "ms": 449,
+   "info": "441 ms 794×1103"
   },
   {
    "name": "Open photo-2.png as an image page",
    "ok": true,
-   "ms": 536,
-   "info": "532 ms 794×1103"
+   "ms": 467,
+   "info": "464 ms 794×1103"
   },
   {
    "name": "Open photo-1.webp as an image page",
    "ok": true,
-   "ms": 607,
-   "info": "597 ms 794×1103"
+   "ms": 466,
+   "info": "461 ms 794×1103"
   },
   {
    "name": "Google Docs button explains the private import options (picker hidden unless configured)",
    "ok": true,
-   "ms": 548,
+   "ms": 561,
    "info": "ឯកសារ Google Docs៖ ក្នុងកម្មវិធី Google Docs ចុច ⋮ → «ចែករំលែក និងនាំចេញ» → «រក្សាទុកជា Wo…"
   },
   {
    "name": "Unsupported / damaged file shows a clear Khmer error",
    "ok": true,
-   "ms": 131,
+   "ms": 93,
    "info": "ទម្រង់ឯកសារនេះមិនទាន់គាំទ្រទេ។ សូមរក្សាទុកជា PDF ឬ Word (.docx)។"
   }
  ],
