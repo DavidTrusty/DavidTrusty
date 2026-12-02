@@ -23,7 +23,7 @@ were built from it). The whole regression was run once more on exactly this code
 empty storage), followed by the 28-profile sweep (`tests/run-sweep.sh`).
 
 **Result: 42 of 42 suites passed, 677 of 677 steps, no failures and no reruns. Unit tests 53/53, security 68/68,
-API smoke passed. Device sweep: SWEEP_TOTAL.**
+API smoke passed. Device sweep: 28 of 28 profiles, 6/6 each.**
 
 | Suite | Engine / profile | Result |
 |---|---|---|
@@ -43,7 +43,13 @@ API smoke passed. Device sweep: SWEEP_TOTAL.**
 | Basic flows: Android tablet · iPhone SE / 15 / 15 Pro Max | Chromium / WebKit | 24/24 · 13/13 ×3 |
 | Compatibility with released v1.6.0 and v1.7.0 | Chromium, two servers | 5/5 · 6/6 |
 | Unit tests · security · API smoke | Node · PHP | 53/53 · 68/68 · pass |
-| Preview suites on the v1.9 preview (simulated AI) | WebKit | PREVIEW_RESULT |
+| Preview suites on the v1.9 preview (simulated AI) | WebKit | 14 · 8 · 22 · 10 · 8 · 11 · 11 · 15 — 99/99 |
+
+**The deployment ZIP itself** (`dist/pdf-meeting-assistant-v1.9.0.zip`, built from the release candidate): unpacked
+into an empty folder and run as a fresh install. It contains no `config.php`, no stored data and no key or
+real password. Its `public/` folder is identical, file for file, to the tested one. Version 1.9.0, service-worker
+cache `mas-v1.9.0`. API smoke test passed (sign-in, streamed answer, duplicate refused, CSRF, image type,
+sign-out); basic tablet suite 24/24; iPad redesign suite 10/10.
 
 Earlier full runs during this QA pass (before the last fixes) are summarised under "Intermittent failures"
 below; every failure in them was investigated, and the final run above is the one that counts.
@@ -61,15 +67,15 @@ Every profile ran the same sweep (`tests/e2e-sweep.cjs`, 6 steps):
 
 | Group | Profile (engine) | Result | Physically tested? |
 |---|---|---|---|
-| Samsung tablets | Galaxy Tab S9 landscape · portrait · split screen 640×800 (Chromium, Samsung Internet UA) | SWEEP_TAB | No |
-| Samsung phones | Galaxy S24 portrait · landscape, Galaxy A55 (Chromium) | SWEEP_PHONE | No |
-| Foldables | Galaxy Z Fold 7 open · cover screen, Z Flip 7 (Chromium) | SWEEP_FOLD | No |
-| Other Android | Pixel 9, Moto G4 (small, older), Nexus 7 tablet (Chromium) | SWEEP_ANDROID | No |
-| Computers | Windows Chrome 1366×768 · Windows Edge 1920×1080 · Windows Firefox · Firefox narrow · Mac Safari (Chromium / Firefox / WebKit) | SWEEP_DESK | No |
-| iPad | iPad Pro 11 landscape, iPad mini portrait, iPad 7th gen landscape (WebKit) | SWEEP_IPAD | No |
-| iPhone | iPhone SE (1st gen), iPhone 17 Pro Max (WebKit) | SWEEP_IPHONE | No |
-| Home-screen app (PWA) | iPhone 16e standalone (WebKit), Android Pixel 9 standalone (Chromium) | SWEEP_PWA | No |
-| In-app browsers | Telegram Android · Telegram iOS · Messenger Android · Facebook iOS (no service worker) | SWEEP_INAPP | No |
+| Samsung tablets | Galaxy Tab S9 landscape · portrait · split screen 640×800 (Chromium, Samsung Internet UA) | 6/6 · 6/6 · 6/6 | No |
+| Samsung phones | Galaxy S24 portrait · landscape, Galaxy A55 (Chromium) | 6/6 · 6/6 · 6/6 | No |
+| Foldables | Galaxy Z Fold 7 open · cover screen, Z Flip 7 (Chromium) | 6/6 · 6/6 · 6/6 | No |
+| Other Android | Pixel 9, Moto G4 (small, older), Nexus 7 tablet (Chromium) | 6/6 · 6/6 · 6/6 | No |
+| Computers | Windows Chrome 1366×768 · Windows Edge 1920×1080 · Windows Firefox · Firefox narrow · Mac Safari (Chromium / Firefox / WebKit) | 6/6 ×5 | No |
+| iPad | iPad Pro 11 landscape, iPad mini portrait, iPad 7th gen landscape (WebKit) | 6/6 · 6/6 · 6/6 | No |
+| iPhone | iPhone SE (1st gen), iPhone 17 Pro Max (WebKit) | 6/6 · 6/6 | No |
+| Home-screen app (PWA) | iPhone 16e standalone (WebKit), Android Pixel 9 standalone (Chromium) | 6/6 · 6/6 | No |
+| In-app browsers | Telegram Android · Telegram iOS · Messenger Android · Facebook iOS (no service worker) | 6/6 ×4 | No |
 
 Not emulated at all: Samsung Internet's own engine changes (its Chromium base is emulated), older iOS
 versions (WebKit here is current), Android WebView quirks of specific phone makers, keyboards of real devices.
