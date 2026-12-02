@@ -100,7 +100,8 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   });
 
   await step('Dark mode does not alter PDF colours; "automatic" follows the device setting', async () => {
-    await page.click('.lib-item .lib-open'); await page.waitForFunction(() => window.__mas.viewer.pages.length, null, { timeout: 30000 }); await page.waitForTimeout(500);
+    // v1.9 QA: wait for the first page to be drawn (under heavy test load it took longer than the former fixed 0.5 s)
+    await page.click('.lib-item .lib-open'); await page.waitForFunction(() => window.__mas.viewer.pages.length && document.querySelector('.page canvas.pdf'), null, { timeout: 30000 });
     await setTheme('dark');
     const f = await M(() => { const c = document.querySelector('.page canvas.pdf'); return c ? getComputedStyle(c).filter : 'no canvas'; });
     assert(f === 'none', 'PDF canvas filter in dark mode: ' + f);

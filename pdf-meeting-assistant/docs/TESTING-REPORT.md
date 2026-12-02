@@ -90,6 +90,9 @@ Intermittent failures were investigated, not rerun away:
   decision before checking the sign-in screen (see above). The checks themselves are unchanged.
 - `e2e-design-v19.cjs`: waits up to 5 s for the automatic theme instead of a fixed 200 ms; the expected
   result is unchanged.
+- `e2e-design-v19.cjs`: waits for the first page to be drawn before checking its colours in dark mode, instead
+  of a fixed 0.5 s (under the four-lane load the page was not yet drawn: "no canvas"; theme switching was
+  checked not to clear the page).
 - `e2e-pen.cjs` (streaming step): switches mode inside the page so the precondition cannot race the mock answer.
 - `e2e-v13.cjs` (Note Pen eraser): the test's eraser line is 2 % of the page area's height instead of 4 %;
   with the floating toolbar the page area is slightly shorter and the longer line also touched a stroke below it.
