@@ -153,7 +153,8 @@ export class Chat {
     $('hw-hint').hidden = !this.pad.isEmpty || !!this.pad.cur;
     $('hw-send').disabled = this.pad.isEmpty || !!this.busy; $('hw-convert').disabled = this.pad.isEmpty || !!this.converting;
     // writing close to the bottom edge: offer another line without having to ask (not in full-screen, which is already large)
-    if (!this.root.classList.contains('hw-full') && this.pad.inkBottom() > $('hw-pad').offsetHeight - 34) this._setPadHeight($('hw-pad').offsetHeight + 64);
+    const ph = $('hw-pad').offsetHeight;                              // 0 while the writing area is hidden
+    if (ph > 0 && !this.pad.isEmpty && !this.root.classList.contains('hw-full') && this.pad.inkBottom() > ph - 34) this._setPadHeight($('hw-pad').offsetHeight + 64);
   }
 
   setInputMode(m, silent = false) {
@@ -209,6 +210,8 @@ export class Chat {
     else if (this.scope === 'document' && doc) ctxEl.innerHTML = `<b>${esc(doc.title)}</b><span>${esc(t('chatDocHint'))}</span>`;
     else ctxEl.innerHTML = `<span>${esc(t(doc ? 'chatGeneralHintDoc' : 'chatGeneralHint'))}</span>`;
     const c = this.conv;
+    ctxEl.classList.toggle('compact', !!(c && c.msgs.length) && this.scope !== 'general');   // once a conversation is running the hint gives its room to the answers
+    ctxEl.hidden = !!(c && c.msgs.length) && this.scope === 'general';
     $('chat-title-text').textContent = c && c.title ? c.title : t(this.kind === 'general' ? 'chatTitleGeneral' : 'chatTitleDoc');
     const log = $('chat-log');
     log.innerHTML = '';

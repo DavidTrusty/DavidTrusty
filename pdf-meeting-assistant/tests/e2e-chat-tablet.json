@@ -130,18 +130,18 @@
   },
   {
    "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
-   "ok": false,
-   "info": "general conversation restored (12/14)"
+   "ok": true,
+   "info": "general 14 + document 12 messages restored; 0 requests"
   },
   {
    "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
    "ok": true,
-   "info": "9 messages, history 316 chars"
+   "info": "9 messages, history 699 chars"
   },
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
-   "ok": false,
-   "info": "two document conversations"
+   "ok": true,
+   "info": "export 1809 chars; delete confirmed"
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
@@ -150,8 +150,8 @@
   },
   {
    "name": "Layout on Galaxy Tab S4 landscape: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
-   "ok": true,
-   "info": "panel 340 px; pad 320×150; log 157 px"
+   "ok": false,
+   "info": "small controls: ទំព័រ ១,ទំព័រ ១"
   },
   {
    "name": "No JavaScript errors during the whole run",

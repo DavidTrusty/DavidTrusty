@@ -1,10 +1,10 @@
 # Installation guide (GoDaddy cPanel)
 
-## The short version (v1.7.0) — about 15 minutes
+## The short version (v1.8.0) — about 15 minutes
 Nothing here touches **Dneth Apartment** or any other site: the app gets its own subdomain, its own folder outside `public_html`, and no database.
 
 1. **cPanel → Domains → Create A New Domain**: e.g. `meeting.yourdomain.com`, *untick* "Share document root", document root `meeting-assistant/public`. Then **SSL/TLS Status → Run AutoSSL** for it, and **MultiPHP Manager → PHP 8.3** for that subdomain only.
-2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.7.0.zip` → Extract → rename the folder to `meeting-assistant`.
+2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.8.0.zip` → Extract → rename the folder to `meeting-assistant`.
 3. **cPanel → Terminal**: `/opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php`
    It asks — on your screen only — for the **Claude API key**, the spending limits and the **app password** (typed twice, not shown, at least 10 characters). It writes `app/config.php` (permission 600), stores only the password *hash*, and makes one real test call to Claude. The password is never written to any file, page or log.
    *(No Terminal on your plan? Follow sections 3–4 below: edit `config.php` in File Manager, then open `/setup.php` once.)*
@@ -165,6 +165,17 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 ## 10. Updating
 
 Upload the new ZIP, extract it next to the old folder, copy over `app/config.php` and the `storage/` folder, then swap folder names. The service worker picks up new versions automatically.
+
+**Updating a live v1.7.0 (or v1.6.0) site to v1.8.0** — only after you approve, and after docs/ASK-AI-CHECKLIST.md:
+1. Back up first. In cPanel File Manager, compress the live folder to a ZIP and download it — it contains `app/config.php` (the API key and settings) and `storage/` (the password hash and usage log). On each device: ⚙ → **បម្រុងទុក (Backup)** and keep the file.
+2. Upload `pdf-meeting-assistant-v1.8.0.zip` next to the live folder and extract it (it creates `pdf-meeting-assistant`).
+3. Copy `app/config.php` and the whole `storage/` folder from the live folder into the new one. Do not edit them: the API key, limits and password stay exactly as they are. There is no new setting.
+4. Rename the live folder (for example to `meeting-assistant-v1.7`) and the new one to the live name.
+5. Open the app once with internet on each device; ⚙ shows **v1.8.0** and the panel has a third tab **សួរ AI**. If it does not, close the app completely and open it again.
+6. To go back: swap the two folder names again. Documents saved with v1.8 open in v1.7; conversations are simply not shown there and are kept as long as the document is not saved again by the older version.
+What changes on the server in v1.8: two new files, `public/api/chat.php` and `public/api/handwriting.php`; changed `public/api/ask.php`, `app/lib/Claude.php`, `app/lib/Prompt.php`; front-end files. No database, no new configuration, no data migration.
+
+**Trying v1.8 with the real API without touching the live site** (recommended for the handwriting check): extract the ZIP into a *second* folder, point a second subdomain at its `public` folder (section 1), copy `app/config.php` into it and give it its **own empty** `storage/` folder, then create a password for it (section 4). It shares the API key and therefore the Anthropic bill, but not the live app's password, limits counter or log. Remove the folder and subdomain afterwards.
 
 **Updating a live v1.6.0 site to v1.7.0** (only after the stylus checklist has passed):
 1. Back up first. In cPanel File Manager, compress the live folder (`meeting-assistant`) to a ZIP and download it — this contains `app/config.php` (the API key and settings) and `storage/` (the password hash and usage log). On each device: ⚙ → **បម្រុងទុក (Backup)** and keep the file.

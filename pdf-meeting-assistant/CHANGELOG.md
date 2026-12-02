@@ -1,5 +1,70 @@
 # Changelog
 
+## v1.8.0 — Ask AI: conversation panel and handwritten questions
+
+Not deployed: the live site is not touched until you approve. No storage migration — documents,
+notes, annotations, comparisons and backups made with v1.5 – v1.7 open unchanged; the saved state
+only gains optional fields. Nothing in this release was tried with a physical pen or with the real
+Claude API: in particular, **how well Claude reads real Khmer handwriting has not been measured**.
+See docs/ASK-AI-CHECKLIST.md.
+
+### សួរ AI (Ask AI) — a third tab in the side panel
+- A conversation inside the app: ask in Khmer or English, get a short formal-Khmer answer, ask
+  follow-up questions, start a new conversation, copy an answer, add it to the meeting notes.
+- Opens from the home screen (**សួរ AI** button) with no document, from the panel tab, and from
+  **សួរបន្ត** under every answer card and comparison card. No extra toolbar button.
+- Three scopes, always visible: **ខ្លឹមសារដែលបានជ្រើសរើស** (the marked passage, or passages A and B of
+  a comparison — asked about again and again without marking them again), **ឯកសារបច្ចុប្បន្ន** (the
+  open document) and **សំណួរទូទៅ** (nothing from the document is sent — enforced on the server too).
+- Whole-document questions: the device finds the relevant paragraphs with the existing local index
+  and sends only those (at most 8, plus the list of headings) — never the whole document.
+- References are buttons that jump to the page and highlight the paragraph. Only paragraphs that
+  were really sent can become a reference; a number the AI makes up is dropped.
+- Information that is not in the document is put in a separate paragraph headed
+  **ចំណេះដឹងទូទៅ (មិនមែនពីឯកសារ)**; the instructions forbid presenting an uncertain legal reading as fact.
+- Quick actions: **សង្ខេប · ពន្យល់បន្ថែម · ប្រៀបធៀប · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ**.
+
+### Handwritten questions
+- Two input modes: **វាយអក្សរ** and **សរសេរដោយដៃ**. The writing area uses the v1.7 ink engine
+  (pressure, smoothing, palm rejection, pen pre-empting a resting hand), with guide lines, undo,
+  redo, eraser, clear, a drag handle to resize, automatic growth when the writing nears the bottom,
+  and a full-screen writing mode.
+- Nothing is sent while writing, erasing or editing. Two buttons decide:
+  **ផ្ញើសំណួរ** — the handwriting is read and answered in **one** request; the answer starts with what
+  was read (**អានបាន៖ …**), shown under the handwriting with a notice when a word was unclear.
+  **បម្លែងជាអក្សរ** — one small reading request turns it into text in the typing box, unclear words
+  marked `[?]`, to correct before sending.
+- The reading instructions forbid guessing: unclear words are marked, unreadable writing is
+  reported (“please write again or type”) and nothing is invented. The ink stays for another try.
+- On-device recognition is used only if the browser reports a Khmer handwriting recogniser
+  (none is expected on today's tablets; see the testing report). Otherwise the existing Claude
+  vision API reads the image.
+- A handwritten question about the whole document needs its text to search the document, so it is
+  read first (two requests instead of one).
+
+### Saving
+- Document conversations are saved with the document; general conversations are saved separately
+  in the same encrypted store and are part of the backup file. Reopening costs nothing.
+- Only a small thumbnail of a handwritten question is stored, with the text that was read.
+- Conversation list, export as text, delete with confirmation. An answer stopped half-way is kept.
+
+### Layout
+- Tablets: document left, conversation right (the existing adjustable split and full-panel button).
+- Phones: the conversation takes the whole screen while its tab is open; tapping a reference or
+  another tab returns to the document.
+
+### Server
+- New `public/api/chat.php` (same pipeline as answers: sign-in, CSRF, rate limit, budgets,
+  duplicate guard, streaming, metadata-only log) and `public/api/handwriting.php`.
+- History is bounded on both sides (the device sends at most the last 8 turns, shortened; the
+  server caps it again). The system prompt is cached. No new setting; the API key stays in
+  `app/config.php`.
+
+### Fixed while testing
+- An answer cut short with Stop was shown but not saved.
+- The conversation was unusable in the half-height phone panel (now full screen on phones).
+- Declining the consent prompt for a handwritten document question lost the handwriting.
+
 ## v1.7.0 — Precision stylus and handwriting
 
 Not deployed: the live site stays on v1.6.0 until you approve. No storage migration — documents,

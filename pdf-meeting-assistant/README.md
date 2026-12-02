@@ -54,6 +54,13 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
 
+### Ask AI: conversation and handwritten questions (v1.8)
+- Third panel tab **សួរ AI** (`chat.js`): typed or handwritten questions, follow-ups, three scopes (selected passage / current document / general), quick actions, copy, add to notes, saved conversations (document conversations in the document state, general ones in the vault's key-value store).
+- Handwriting pad (`hwpad.js`) on the v1.7 ink engine with palm rejection; nothing is sent until **ផ្ញើសំណួរ** (read + answer in one request) or **បម្លែងជាអក្សរ** (one reading request, editable text, unclear words marked).
+- Whole-document questions use local retrieval (`indexer.search`) — at most 8 paragraphs and the outline are sent. References are rendered only for passages that were sent.
+- Server: `api/chat.php` (through the `ask.php` pipeline) and `api/handwriting.php`. General questions never carry document content (stripped server-side).
+- Not tested with the real API or a physical pen; Khmer handwriting accuracy is unknown: [docs/ASK-AI-CHECKLIST.md](docs/ASK-AI-CHECKLIST.md).
+
 ### Precision stylus and handwriting (v1.7)
 - New ink engine (`ink.js`): every coalesced input sample, curves through the samples, incremental drawing with a small pen-tip overlay, cached handwriting layer, pressure / tilt / speed-shaped line, optional prediction and smoothing (handwriting only). Before/after measurements: [docs/DRAWING-PERFORMANCE.md](docs/DRAWING-PERFORMANCE.md).
 - Note Pen: soft, ballpoint and fountain pens, highlighter, stroke and precise erasers (live, one undo per drag), favourite pens, hardware eraser / side button where reported.

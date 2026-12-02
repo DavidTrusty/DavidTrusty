@@ -52,6 +52,13 @@ run e2e-pen-chromium      node tests/e2e-pen.cjs
 run e2e-pen-ipad          env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
 run e2e-pen-ipad-land     env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
 run e2e-compat-v16        node tests/e2e-compat-v16.cjs
+run e2e-compat-v17        node tests/e2e-compat-v17.cjs
+restart
+run e2e-chat-chromium     node tests/e2e-chat.cjs
+restart
+run e2e-chat-iphone       env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-chat.cjs
+restart
+run e2e-chat-ipad         env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-chat.cjs
 run security              bash tests/security.sh
 restart
 run api-smoke             bash tests/api-smoke.sh

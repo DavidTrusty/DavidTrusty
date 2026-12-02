@@ -57,7 +57,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.waitForFunction((prev) => window.__mas && window.__mas.state.doc && window.__mas.state.doc.docId !== prev && window.__mas.viewer.pages.length, prev, { timeout: 60000 });
     await page.waitForFunction(() => window.__mas.indexer.complete, null, { timeout: 120000 });
   };
-  const showChat = async () => { if (await M(() => document.getElementById('chat').hidden || document.getElementById('chat').getBoundingClientRect().width < 50)) await M(() => window.__mas.chat.show()); await page.waitForTimeout(250); };
+  const showChat = async () => { await M(() => window.__mas.chat.show()); await page.waitForTimeout(250); };
   const typeQ = async (text) => { await M(() => window.__mas.chat.setInputMode('type')); await page.fill('#chat-text', text); await page.click('#chat-send'); };
   /** Synthetic handwriting in the pad: n loops per line on the given lines (pen or finger). */
   const write = (opts = {}) => M((o) => {
@@ -72,6 +72,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ev('pointerup', x0 + 26, y0, 0);
     }
   }, opts);
+  /** Engine-independent fault injection: answer a given API path with a fixed status/body (WebKit's service worker hides requests from page.route). */
+  const fake = (name, status, body) => M(([name, status, body]) => { if (!window.__realFetch) window.__realFetch = window.fetch.bind(window); window.fetch = (u, o) => (String(u).includes(name) ? Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })) : window.__realFetch(u, o)); }, [name, status, body]);
+  const unfake = () => M(() => { if (window.__realFetch) window.fetch = window.__realFetch; });
   const hwMode = async () => { await page.click('.chat-mode [data-m="hw"]'); await page.waitForTimeout(250); };
   const unlock = async () => { await page.fill('#lock-password', 'meeting-pass-2026'); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); };
   const stroke = (pts, type = 'pen', id = 3) => M(([pts, type, id]) => { const el = document.getElementById('viewer'); const ev = (t, [x, y], b) => el.dispatchEvent(new PointerEvent(t, { pointerType: type, pointerId: id, isPrimary: true, clientX: x, clientY: y, buttons: b, width: 1, height: 1, pressure: b ? 0.5 : 0, bubbles: true, cancelable: true })); ev('pointerdown', pts[0], 1); pts.slice(1).forEach((p) => ev('pointermove', p, 1)); ev('pointerup', pts[pts.length - 1], 0); }, [pts, type, id]);
@@ -256,10 +259,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await step('Unreadable handwriting: the user is told, nothing is invented, the ink stays for another try', async () => {
     await write({ n: 2 });
-    await page.route('**/api/handwriting.php', (rt) => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ readable: false, text: '', uncertain: [], language: 'unknown' }) }));
+    await fake('api/handwriting.php', 200, { readable: false, text: '', uncertain: [], language: 'km' });
     await page.click('#hw-convert');
     await page.waitForFunction(() => /អានអក្សរដៃមិនច្បាស់/.test(document.body.innerText), null, { timeout: 8000 });
-    await page.unroute('**/api/handwriting.php');
+    await unfake();
     const c = await chat();
     assert(c.strokes === 2 && c.mode === 'hw' && (await page.inputValue('#chat-text')) === '', 'ink kept, no text invented');
     await page.click('#hw-clear');
@@ -467,19 +470,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
 
   await step('API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers', async () => {
-    await page.route('**/api/chat.php', (rt) => rt.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'api_error' }) }));
+    await fake('api/chat.php', 502, { error: 'api_error' });
     await typeQ('សំណួរសាកល្បងទី១'); await idle();
     let c = await chat();
     assert(c.msgs[c.msgs.length - 1].err === 'api_error', 'server error surfaced: ' + JSON.stringify(c.msgs[c.msgs.length - 1]));
     assert(await page.locator('.chat-msg.err [data-a="retry"]').count() === 1, 'retry offered');
-    await page.unroute('**/api/chat.php');
-    await page.route('**/api/chat.php', (rt) => rt.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'rate_limited' }) }));
+    await unfake();
+    await fake('api/chat.php', 429, { error: 'rate_minute' });
     await page.click('.chat-msg.err [data-a="retry"]'); await idle();
     c = await chat();
     assert(/rate/.test(c.msgs[c.msgs.length - 1].err), 'rate limit surfaced: ' + c.msgs[c.msgs.length - 1].err);
     const msg = await page.textContent('.chat-msg.err');
     assert(/[ក-៿]{4}/.test(msg), 'Khmer error text: ' + msg.slice(0, 60));
-    await page.unroute('**/api/chat.php');
+    await unfake();
     const stored = await M(() => window.__mas.chat.serializeGeneral().pop().msgs.length);
     assert(stored === 12, 'failed turns are not stored: ' + stored);
     await pace(); await page.click('.chat-msg.err [data-a="retry"]');
