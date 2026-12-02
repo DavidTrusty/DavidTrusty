@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 373×178 px; 3 finger strokes; clear + undo"
+   "info": "pad 373×150 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -41,7 +41,7 @@
   {
    "name": "Several lines: the writing area grows near the bottom edge, can be resized, and full-screen writing keeps the ink",
    "ok": true,
-   "info": "auto-grow 178→242 px; full-screen; 10 strokes kept"
+   "info": "auto-grow 150→214 px; full-screen; 10 strokes kept"
   },
   {
    "name": "Workflow B — «បម្លែងជាអក្សរ»: ONE reading request, editable text, unclear words flagged, nothing answered yet",
@@ -75,28 +75,28 @@
   },
   {
    "name": "Document question (consent given): relevant passages are retrieved ON THE DEVICE and only those are sent — not the whole document",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 25000ms exceeded."
+   "ok": true,
+   "info": "8 passages, 3650 chars sent; document has 6240 chars of text; consent asked once"
   },
   {
    "name": "References: only passages that were really sent become clickable; an invented number is dropped; general knowledge is marked",
-   "ok": false,
-   "info": "page.evaluate: TypeError: null is not an object (evaluating 'm.querySelector('.chat-body').innerText')"
+   "ok": true,
+   "info": "chips: ទំព័រ ៤, ទំព័រ ១; [99] dropped; tap → page 1"
   },
   {
    "name": "Handwritten question about the document: read first, then local retrieval with the read text (2 requests, no image in the second)",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 25000ms exceeded."
+   "ok": true,
+   "info": "reading → retrieval → answer"
   },
   {
    "name": "Selected passage: «សួរបន្ត» on an answer card continues with that passage — no need to mark it again",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 25000ms exceeded."
+   "ok": true,
+   "info": "passage “និងធនធានដែលមាន។ ការអនុវត…” sent as [1]; follow-up reused it"
   },
   {
    "name": "Quick actions: សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ (one tap, one request)",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 25000ms exceeded."
+   "ok": true,
+   "info": "សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ"
   },
   {
    "name": "Compared passages: «សួរបន្ត» on the comparison card sends A and B; «ប្រៀបធៀប» appears",
@@ -125,23 +125,23 @@
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
-   "ok": false,
-   "info": "general 1, document 1 (9 messages)"
+   "ok": true,
+   "info": "general: 14 messages; document: 12 messages; stored encrypted"
   },
   {
    "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
    "ok": true,
-   "info": "general 14 + document 9 messages restored; 0 requests"
+   "info": "general 14 + document 12 messages restored; 0 requests"
   },
   {
    "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
    "ok": true,
-   "info": "9 messages, history 708 chars"
+   "info": "9 messages, history 699 chars"
   },
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
    "ok": true,
-   "info": "export 1333 chars; delete confirmed"
+   "info": "export 1809 chars; delete confirmed"
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
@@ -150,13 +150,13 @@
   },
   {
    "name": "Layout on iPhone 15: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
-   "ok": false,
-   "info": "conversation still visible above the writing area: 36"
+   "ok": true,
+   "info": "panel 393 px; pad 373×150; log 64 px"
   },
   {
    "name": "No JavaScript errors during the whole run",
    "ok": true,
-   "info": "18 AI requests in total (chat 14, handwriting 2, other 2)"
+   "info": "19 AI requests in total (chat 15, handwriting 2, other 2)"
   }
  ]
 }
