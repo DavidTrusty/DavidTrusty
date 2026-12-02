@@ -116,12 +116,12 @@
   {
    "name": "Offline: a typed question is kept with a clear message and nothing is sent; Retry works when the internet returns",
    "ok": false,
-   "info": "page.click: Timeout 30000ms exceeded."
+   "info": "page.click: Timeout 8000ms exceeded."
   },
   {
    "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
    "ok": false,
-   "info": "server error surfaced: {\"role\":\"assistant\",\"text\":\"\",\"scope\":\"general\",\"err\":\"offline\",\"hw\":false,\"unc\":false,\"action\":\"\",\"refs\":0}"
+   "info": "retry offered"
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
@@ -130,33 +130,33 @@
   },
   {
    "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
-   "ok": false,
-   "info": "page.goto: WebKit encountered an internal error"
+   "ok": true,
+   "info": "general 10 + document 12 messages restored; 0 requests"
   },
   {
    "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
-   "ok": false,
-   "info": "page.evaluate: TypeError: undefined is not an object (evaluating 'window.__mas.chat')"
+   "ok": true,
+   "info": "9 messages, history 699 chars"
   },
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
-   "ok": false,
-   "info": "page.click: Timeout 30000ms exceeded."
+   "ok": true,
+   "info": "export 1809 chars; delete confirmed"
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
-   "ok": false,
-   "info": "page.evaluate: TypeError: null is not an object (evaluating 'document.getElementById('btn-lock-now').click')"
+   "ok": true,
+   "info": "locked → 0 requests"
   },
   {
    "name": "Layout on iPhone 15: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
-   "ok": false,
-   "info": "page.evaluate: TypeError: undefined is not an object (evaluating 'window.__mas.state')"
+   "ok": true,
+   "info": "panel 393 px; pad 373×178; log 60 px"
   },
   {
    "name": "No JavaScript errors during the whole run",
    "ok": true,
-   "info": "15 AI requests in total (chat 11, handwriting 2, other 2)"
+   "info": "17 AI requests in total (chat 13, handwriting 2, other 2)"
   }
  ]
 }

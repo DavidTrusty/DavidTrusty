@@ -1004,6 +1004,10 @@ body.scanning { overflow: hidden; }
 .chat.hw-full .hw-pad { flex: 1; height: auto !important; }
 .chat.hw-full .hw-grip, .chat.hw-full .chat-unc { display: none; }
 .chat-context[hidden] { display: none; }
+.chat { overflow: hidden; }
+.chat-input { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; }
+.chat.hw-mode .chat-log { min-height: 0; flex-basis: 0; }
+.chat.hw-full .chat-input { max-height: none; }
 .chat-context.compact span { display: none; }
 .chat.hw-mode .chat-quick, .chat.hw-mode .chat-context { display: none; }
 .ask-btn svg { width: 16px; height: 16px; }
