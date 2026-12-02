@@ -132,7 +132,7 @@ export class PenUI {
   }
   _placeFloat() {
     const el = this.floatEl;
-    if (!el || el.hidden) return;
+    if (!el || el.hidden) { const v = this.input && this.input.viewer; if (v && v.setReserve) v.setReserve(0, 0); return; }
     const v = this._bounds(), vw = v.x1 - v.x0, vh = v.y1 - v.y0;
     // default: the side of the writing hand, vertically centred; near the top or bottom edge it lies flat
     const small = vh < 430 || vw < 500;
@@ -144,6 +144,13 @@ export class PenUI {
     const w = el.offsetWidth, hgt = el.offsetHeight;
     el.style.left = clamp(v.x0 + pos.fx * vw - w / 2, v.x0, Math.max(v.x0, v.x1 - w)) + 'px';
     el.style.top = clamp(v.y0 + pos.fy * vh - hgt / 2, v.y0, Math.max(v.y0, v.y1 - hgt)) + 'px';
+    // v1.9 QA: docked at the side, the bar gets its own strip — the page is laid out beside it, never under it
+    const viewer = this.input && this.input.viewer;
+    if (viewer && viewer.setReserve) {
+      const side = !flat && vw > 420 ? (pos.fx >= 0.85 ? 'right' : pos.fx <= 0.15 ? 'left' : '') : '';
+      const need = side ? w + 10 : 0;
+      viewer.setReserve(side === 'left' ? need : 0, side === 'right' ? need : 0);
+    }
   }
   /** Reflect the current mode / pen in the floating toolbar and the palette extras. */
   sync() {

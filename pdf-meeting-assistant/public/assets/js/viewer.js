@@ -21,6 +21,7 @@ export class Viewer extends EventTarget {
     super();
     this.viewerEl = viewerEl;
     this.pagesEl = pagesEl;
+    this.reserve = { left: 0, right: 0 };   // v1.9: room kept free for the floating pen bar beside the page
     this.pdf = null;
     this.pages = [];          // {index, wPts, hPts, el, canvas, ink, label, renderedScale, task, near, proxy}
     this.scale = 1;
@@ -229,7 +230,7 @@ export class Viewer extends EventTarget {
   _fitScale(mode) {
     if (!this.pages.length) return 1;
     const ref = this.pages[Math.min(this.currentPage, this.pages.length - 1)];
-    const w = this.viewerEl.clientWidth - 32;
+    const w = this.viewerEl.clientWidth - 32 - this.reserve.left - this.reserve.right;
     const h = this.viewerEl.clientHeight - 32;
     const sw = w / ref.wPts;
     const s = mode === 'page' ? Math.min(sw, h / ref.hPts) : sw;
@@ -300,6 +301,21 @@ export class Viewer extends EventTarget {
       this._restoreAnchor(anchor);
       this._emit('scalechange');
     }, 120);
+  }
+
+  /** v1.9: keep a strip beside the page free (the docked pen bar) so it never covers document text. */
+  setReserve(left, right) {
+    left = Math.round(left); right = Math.round(right);
+    if (left === this.reserve.left && right === this.reserve.right) return;
+    this.reserve = { left, right };
+    this.pagesEl.style.paddingLeft = left ? `calc(16px + ${left}px)` : '';
+    this.pagesEl.style.paddingRight = right ? `calc(16px + ${right}px)` : '';
+    if (!this.pages.length) return;
+    const anchor = this._anchorAtViewerTop();
+    if (this.fitMode) this.scale = this._fitScale(this.fitMode);
+    this._layout();
+    this._restoreAnchor(anchor);
+    this._emit('scalechange');
   }
 
   _anchorAtViewerTop() {
