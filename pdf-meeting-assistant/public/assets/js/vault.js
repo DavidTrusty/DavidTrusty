@@ -329,7 +329,12 @@ export class Vault {
   }
   /** Ask the browser not to evict this site's data. Returns true if granted. */
   async persist() {
-    try { return !!(navigator.storage && navigator.storage.persist && await navigator.storage.persist()); } catch (_) { return false; }
+    // v1.9 QA: Firefox answers with a permission prompt and the promise waits for the user; never let an
+    // unanswered prompt hold up the library (it keeps working, the prompt can still be answered later).
+    try {
+      if (!(navigator.storage && navigator.storage.persist)) return false;
+      return !!(await Promise.race([navigator.storage.persist(), new Promise((r) => setTimeout(() => r(false), 4000))]));
+    } catch (_) { return false; }
   }
   async persisted() {
     try { return !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch (_) { return false; }

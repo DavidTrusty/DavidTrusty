@@ -37,6 +37,7 @@ const settings = {
   collapsed: store.get('collapsed', false),
   fx: store.get('fx', 'auto'),            // v1.9: visual effects (auto | full | lite)
   chatW: store.get('chatW', 46),          // v1.9: panel width while «សួរ AI» is open (split screen)
+  chatH: store.get('chatH', 62),          // v1.9: its height on portrait tablets
 };
 
 const state = {
@@ -112,7 +113,14 @@ function applyTheme() {
 function chatSplit() { return settings.panelTab === 'chat' && !input.isPhone; }
 function applyPanelWidth() {
   document.documentElement.style.setProperty('--panel-w', (chatSplit() ? settings.chatW : settings.panelW) + '%');
+  document.documentElement.style.setProperty('--panel-h', (chatSplitPortrait() ? settings.chatH : settings.panelH) + '%');
+  placePenBar();
 }
+window.addEventListener('resize', () => { if (typeof input !== 'undefined' && input) applyPanelWidth(); }, { passive: true });   // portrait ⇄ landscape, split screen
+/** v1.9 QA: the floating pen bar follows the document area at once (not one resize event later). */
+function placePenBar() { if (typeof penui !== 'undefined' && penui && penui._placeFloat) penui._placeFloat(); }
+/** Portrait tablets: «សួរ AI» opens as a taller bottom part so the writing area fits; its height is kept separately. */
+function chatSplitPortrait() { return settings.panelTab === 'chat' && !input.isPhone && window.innerWidth >= 700 && matchMedia('(orientation: portrait)').matches; }
 /** v1.9: glass effects only where the device can afford them (never over the document while drawing). */
 function applyFx() {
   let lite = settings.fx === 'lite';
@@ -144,7 +152,6 @@ function applySettingsUI() {
   document.documentElement.style.setProperty('--answer-size', sizes[settings.size] || '18px');
   if (settings.panelW == null) settings.panelW = input.isPhone ? 38 : 30;
   applyPanelWidth();
-  document.documentElement.style.setProperty('--panel-h', settings.panelH + '%');
   applyFx();
   updateHomeDate();
   $('workspace').classList.toggle('panel-collapsed', !!settings.collapsed);
@@ -1368,7 +1375,7 @@ function setPanelTab(tab) {
   $('workspace').classList.toggle('home-min', !state.doc && tab === 'answers');
   // phones: a conversation needs the whole screen (the half-height sheet is too small to read and write in);
   // leaving the tab gives the document back
-  if (window.innerWidth < 700) {
+  if (window.innerWidth < 700 || window.innerHeight < 520) {   // phones, also in landscape (short screens)
     if (tab === 'chat' && settings.layout !== 'panel') { chatAutoFull = true; setLayout('panel'); store.set('layout', 'split'); }
     else if (tab !== 'chat' && chatAutoFull) { chatAutoFull = false; if (settings.layout === 'panel') setLayout('split'); }
   }
@@ -1399,7 +1406,7 @@ $('home-lib')?.addEventListener('click', () => {
 });
 $('tab-chat').addEventListener('click', () => { setPanelTab('chat'); if (settings.layout === 'doc') setLayout('split'); });
 $('panel-expand').addEventListener('click', () => { chatAutoFull = false; setLayout(settings.layout === 'panel' ? 'split' : 'panel'); });
-setPanelTab(window.innerWidth < 700 && store.get('panelTab', 'answers') === 'chat' ? 'answers' : store.get('panelTab', 'answers'));   // a phone never starts inside the full-screen conversation
+setPanelTab((window.innerWidth < 700 || window.innerHeight < 520) && store.get('panelTab', 'answers') === 'chat' ? 'answers' : store.get('panelTab', 'answers'));   // a phone never starts inside the full-screen conversation
 setLayout(store.get('layout', 'split') === 'panel' ? 'split' : store.get('layout', 'split'));
 
 /** Add an answer card (passage + AI answer) to the meeting notes with its reference. */
@@ -1524,8 +1531,9 @@ $('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ?
     if (!drag) return;
     const ws = $('workspace').getBoundingClientRect();
     if (matchMedia('(orientation: portrait)').matches) {
-      settings.panelH = Math.round(Math.max(18, Math.min(70, ((ws.bottom - e.clientY) / ws.height) * 100)));
-      document.documentElement.style.setProperty('--panel-h', settings.panelH + '%');
+      const hh = Math.round(Math.max(18, Math.min(75, ((ws.bottom - e.clientY) / ws.height) * 100)));
+      if (chatSplitPortrait()) settings.chatH = Math.max(40, hh); else settings.panelH = Math.min(70, hh);
+      applyPanelWidth();
     } else {
       const w = ((ws.right - e.clientX) / ws.width) * 100;
       if (chatSplit()) settings.chatW = Math.round(Math.max(28, Math.min(70, w)));
@@ -1533,7 +1541,7 @@ $('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ?
       applyPanelWidth();
     }
   });
-  const end = () => { if (!drag) return; drag = null; store.set('panelW', settings.panelW); store.set('chatW', settings.chatW); store.set('panelH', settings.panelH); };
+  const end = () => { if (!drag) return; drag = null; store.set('panelW', settings.panelW); store.set('chatW', settings.chatW); store.set('chatH', settings.chatH); store.set('panelH', settings.panelH); };
   sp.addEventListener('pointerup', end);
   sp.addEventListener('pointercancel', end);
 })();

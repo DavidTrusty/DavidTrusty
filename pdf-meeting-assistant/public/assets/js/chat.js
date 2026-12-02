@@ -165,7 +165,12 @@ export class Chat {
     $('chat-hw').hidden = this.inputMode !== 'hw';
     this.root.classList.toggle('hw-mode', this.inputMode === 'hw');
     if (this.inputMode !== 'hw') this.setFull(false);
-    if (this.inputMode === 'hw') { requestAnimationFrame(() => { this.pad.resize(); this._padChanged(); }); }
+    if (this.inputMode === 'hw') {
+      // v1.9 QA: a short screen (phone held sideways) has no room for the writing area beside the conversation:
+      // writing opens in the full-screen writing mode there (the button beside it returns as before)
+      if (!silent && window.innerHeight < 520 && !this.root.classList.contains('hw-full')) this.setFull(true);
+      requestAnimationFrame(() => { this.pad.resize(); this._padChanged(); });
+    }
   }
   /** Full-screen writing: the pad covers the screen so a whole question fits comfortably. */
   setFull(on) {

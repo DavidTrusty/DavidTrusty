@@ -1070,7 +1070,8 @@ body { background: var(--app-bg); background-attachment: fixed; }
 /* ---- glass surfaces (never over the document) ----
    Toolbar and side panel carry the blur on a ::before layer, so position:fixed children (zoom popover,
    full-screen writing) are not trapped inside them. */
-.toolbar, .panel { position: relative; isolation: isolate; background: transparent; border: 1px solid var(--glass-line); }
+.toolbar, .panel { position: relative; background: transparent; border: 1px solid var(--glass-line); }
+.toolbar { isolation: isolate; }   /* never on .panel: it would trap the full-screen writing area (position: fixed) under the toolbar */
 .toolbar::before, .panel::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--glass);
   -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); pointer-events: none; }
 .home-continue, .lock-card { background: var(--glass); border: 1px solid var(--glass-line);
@@ -1177,6 +1178,9 @@ html.fx-lite .sheet, html.fx-lite .dialog { background: var(--surface); }
 .card.current { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow); }
 .card-head { background: transparent; border-bottom: 0; padding: 10px 8px 4px 16px; }
 .card-quote { margin: 0 14px 4px; border: 0; border-radius: 12px; background: var(--surface-2); padding: 8px 12px; line-height: 1.8; }
+/* closed quote: exactly three whole lines with an ellipsis (no line cut through the middle — Khmer
+   subscripts stayed half visible before); tap opens it, as before */
+.card-quote:not(.open) { max-height: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; cursor: pointer; }
 .card-body { padding: 4px 18px 12px; line-height: 1.9; }
 .card-body h3 { font-size: 13.5px; letter-spacing: .2px; color: var(--accent); margin-top: 14px; }
 .card-body h3:nth-of-type(2) { color: var(--mode-note); }
@@ -1366,3 +1370,20 @@ html.fx-lite .lib-list.list { background: var(--surface); }
 /* long unbroken text (links, codes, file paths) wraps instead of pushing answers and notes sideways */
 .card-body, .card-quote, .notes-editor, .lib-main b, .hc-main b, .cmp-msg, .dialog #dialog-body, .toast { overflow-wrap: anywhere; }
 .card-body table { display: block; max-width: 100%; overflow-x: auto; }
+/* pen bar handle and fold button: comfortable for a finger as well as the pen */
+.pf-grip { min-height: 36px; min-width: 36px; }
+.pf-fold { min-height: 36px; min-width: 36px; }
+/* the pen bar belongs to the document: hidden whenever the document itself is not shown */
+.workspace.layout-panel .pen-float, .workspace.home-min .pen-float { display: none !important; }
+/* notes in a short bottom sheet (phones): tools and export buttons never squeezed under the editor; the sheet scrolls */
+.notes { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.notes-tools, .notes-actions, .notes-foot { flex: none; }
+/* short notes sheet (phones): the editor scrolls inside itself, so the formatting buttons never scroll away */
+.notes-editor { min-height: 56px; }
+.notes-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.notes-actions > * { flex: none; }
+/* scanner help when there is no live camera: scrolls on short screens instead of running under the bottom bar */
+.sc-nocam { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+@media (max-height: 520px) { .sc-nocam { justify-content: flex-start; padding-top: 12px; padding-bottom: 12px; } }
+/* narrow library cards: the star would sit in the middle of the card — favourites stay in ⋯ and in the list view */
+@media (max-width: 699px) { .lib-list.grid .lib-star { display: none; } .lib-list.grid .lib-item:has(.lib-star.on) .lib-main b::before { content: "★ "; color: #c58a00; } }
