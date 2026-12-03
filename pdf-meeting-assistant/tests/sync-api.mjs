@@ -4,8 +4,8 @@
 import * as S from '../public/assets/js/synccrypto.js';
 import fs from 'node:fs';
 
-const BASE = process.argv[2] || 'http://127.0.0.1:8370';
-const STORE = process.argv[3] || '';
+const BASE = (process.argv[2] || process.env.BASE || 'http://127.0.0.1:8370').replace(/\/$/, '');
+const STORE = process.argv[3] || process.env.STORE || '';
 const PW = process.env.PW || 'meeting-pass-2026';
 let pass = 0, fail = 0;
 const ok = (c, name, extra = '') => { if (c) { pass++; console.log('  ok  ' + name); } else { fail++; console.log('  FAIL ' + name + ' ' + extra); } };

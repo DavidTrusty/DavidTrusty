@@ -29,7 +29,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
   const saved = (p) => p.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.dirty && !l.saving && !l.calDirty && !l.notesDirty; }, null, { timeout: 20000 });
   const dialogTitled = (p, title, timeout = 60000) => p.waitForFunction((t) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === t, title, { timeout });
   const tr = (p, k) => p.evaluate((key) => import('./assets/js/i18n.js').then((m) => m.t(key)), k);
-  const openSettings = async (p, btn) => { await p.click('#btn-settings'); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
+  const openSettings = async (p, btn) => { if (await p.evaluate(() => !document.getElementById('settings').hidden)) await p.click('#settings-close'); await p.click('#btn-settings'); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
   const syncNow = (p) => p.evaluate(() => window.__mas.syncui.engine.sync().catch((e) => e.code));
   let A, B, C, code, docTitle;
 
@@ -93,9 +93,11 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
 
   await step('5. Opening the document on B downloads it, checks it and shows its pages', async () => {
     await B.click('#lib-list .lib-open');
-    await B.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length > 0, null, { timeout: 60000 });
+    await B.waitForFunction(() => (window.__mas.state.doc && window.__mas.viewer.pages.length > 0) || !document.getElementById('dialog').hidden, null, { timeout: 60000 });
+    const dlg = await B.evaluate(() => (document.getElementById('dialog').hidden ? '' : document.getElementById('dialog-body').textContent));
+    if (dlg) { const d = await B.evaluate(async () => { const v = window.__mas.library.vault; const docs = await v.listDocs(); let err = ''; try { await window.__mas.syncui.engine.download(docs[0].id); } catch (e) { err = (e.code || '') + ' ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 4).join(' | '); } return err + JSON.stringify(docs.map((x) => ({ remote: x.remote, sf: x.syncFiles && x.syncFiles.map((f) => f.p.map((q) => q[2])) }))); }); throw new Error('dialog: ' + dlg + ' ' + d); }
     const st = await B.evaluate(() => ({ pages: window.__mas.viewer.pages.length, remote: window.__mas.library.docs[0].remote }));
-    assert(!st.remote, 'now stored on B');
+    if (st.remote) { const v = await B.evaluate(async () => { const d = (await window.__mas.library.vault.listDocs())[0]; return JSON.stringify({ remote: d.remote, gen: d.gen, chunks: d.files.map((f) => f.chunks), title: d.title, eng: window.__mas.syncui.engine.state }); }); throw new Error('list says remote; vault: ' + v); }
     await B.evaluate(() => document.getElementById('btn-new').click());
     await B.waitForFunction(() => !window.__mas.state.doc);
     return `${st.pages} pages`;
@@ -107,6 +109,8 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await A.evaluate(() => { const d = window.__mas.library.docs[0]; return window.__mas.library._patch(d.id, { title: 'Renamed on tablet' }); });
     await syncNow(A); await syncNow(B);
     const a = await A.evaluate(() => window.__mas.calendar.events.map((e) => e.title).sort());
+    // the document list on screen refreshes shortly after a sync (debounced): wait for it, do not read it mid-refresh
+    await B.waitForFunction(() => window.__mas.library.docs[0] && window.__mas.library.docs[0].title === 'Renamed on tablet', null, { timeout: 5000 }).catch(() => {});
     const b = await B.evaluate(() => ({ cal: window.__mas.calendar.events.map((e) => e.title).sort(), title: window.__mas.library.docs[0].title }));
     assert(a.length === 2 && JSON.stringify(a) === JSON.stringify(b.cal), JSON.stringify([a, b.cal]));
     assert(b.title === 'Renamed on tablet', b.title);

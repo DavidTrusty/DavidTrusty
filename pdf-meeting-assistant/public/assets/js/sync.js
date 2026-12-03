@@ -40,6 +40,13 @@ export class SyncEngine {
     this.vault = vault; this.api = api; this.h = hooks;
     this.conf = null; this.keys = null; this.idx = {}; this.info = null;
     this.running = null; this.again = false; this.state = 'off';
+    this._lock = Promise.resolve();
+  }
+  /** Sync runs and downloads change the same records: never let them overlap. */
+  _exclusive(fn) {
+    const run = this._lock.then(fn, fn);
+    this._lock = run.catch(() => {});
+    return run;
   }
 
   // ------------------------------------------------------------------ device settings
@@ -94,7 +101,7 @@ export class SyncEngine {
     this.running = (async () => {
       let res = null;
       try {
-        do { this.again = false; res = await this._run(); } while (this.again && this.conf);
+        do { this.again = false; res = await this._exclusive(() => this._run()); } while (this.again && this.conf);
       } finally { this.running = null; }
       return res;
     })();
@@ -401,8 +408,10 @@ export class SyncEngine {
 
   // ------------------------------------------------------------------ files that are only in the cloud
   /** Download, check and store the files of a document that arrived from another device. */
-  async download(id, onProgress) {
+  download(id, onProgress) { return this._exclusive(() => this._download(id, onProgress)); }
+  async _download(id, onProgress) {
     const d = await this.vault.getDoc(id);
+    if (d && !d.remote) return d;                    // already downloaded (e.g. by an earlier tap)
     const list = d && d.syncFiles;
     if (!list) throw new SyncError('missing');
     const total = list.reduce((a, f) => a + f.p.length, 0);

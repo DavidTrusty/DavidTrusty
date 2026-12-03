@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.1.0 (in development) — sync between devices, end-to-end encrypted
+
+Not deployed, and **switched off by default** (`'sync_enabled' => false` in `app/config.php`). Turning it on for
+chandyhack.com needs the owner's approval. Nothing changes for a device until its user turns sync on in Settings.
+**No storage migration**: the IndexedDB version is unchanged; sync settings live under new `sync:` entries.
+
+- **Settings → Sync between devices**: shows what will be sent (document count, size, meetings), offers a backup
+  first, shows a **26-character recovery code** (print it or write it down; the last 4 characters must be typed
+  back), then encrypts, uploads and **reads everything back to check it**. Nothing is removed from the device.
+- **Encrypted on the device** with standard WebCrypto (AES-GCM-256, HKDF, HMAC, ECDH P-256). The server stores
+  ciphertext under opaque names; it never has the key, titles, text or file contents (checked by the tests on the
+  server's files).
+- **Second device**: pairing (8-digit number typed on the existing device; both screens show the same 6-digit
+  number before the key is sent) or the recovery code. A **family recovery code** can be made as well.
+- Documents from another device appear with ☁ and are **downloaded and checked when first opened**.
+- **Edits on two devices are merged** (field by field, meetings and conversations by id, pen strokes as sets);
+  an edit beats a deletion; real clashes are kept in *Changes that clashed* so nothing is lost silently.
+- **Never changes what is in use**: the open document, notes being typed, a calendar form — their updates wait.
+- Deleted items stay **30 days** in the server bin; the last 20 versions of each item are kept.
+- **Devices** list with *Remove*: a removed device stops syncing at once and keeps its own documents.
+- Backup files never contain sync keys or device tokens.
+- Fixes found while building it: the document list could show an older result when two refreshes overlapped.
+
 ## v2.0.0 — ChandyDocument: calendar and schedule reading
 
 Not deployed: https://chandyhack.com stays on its current version until you approve. **No storage

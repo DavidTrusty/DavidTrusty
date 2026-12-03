@@ -51,6 +51,10 @@ lane3() {
   suite 3 e2e-pen-chromium      node tests/e2e-pen.cjs
   suite 3 e2e-pen-ipad          env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
   suite 3 e2e-pen-ipad-land     env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-pen.cjs
+  # v2.1: sync between devices (server API, engine with two simulated devices, three browser devices)
+  suite 3 sync-api              node tests/sync-api.mjs
+  suite 3 sync-engine           node tests/sync-engine.mjs
+  suite 3 e2e-sync              node tests/e2e-sync.cjs
 }
 lane4() { # AI robustness: PHP's built-in server needs several workers here (see the suite's header)
   PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-tablet  node tests/e2e-ai-robustness.cjs

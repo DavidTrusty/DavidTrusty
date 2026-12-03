@@ -25,13 +25,13 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Hosting capability check (PHP, SQLite, limits, disk) | Implemented in v2.0 (⚙ → hosting check) | real figures from the host: **Blocked** (owner) |
 | Server sync API (devices, records, pieces, versions, bin, quota) | Tested | `tests/sync-api.mjs`: 47/47 (local PHP 8.2 lane, synthetic data, two simulated devices); off by default → 403 `sync_off` |
 | Client encryption (Library Key, item keys, recovery code) | Tested | WebCrypto only; `tests/unit/sync.test.mjs` 8/8; server files checked to hold no plaintext |
-| Device pairing (ECDH + comparison code) | Implemented (crypto + server relay, tested); UI Planned | wrong-code guessing limited to 10 per 10 min |
-| Sync engine (incremental, offline queue, retry, resume) | Planned | |
-| Three-way merge and conflict list | Implemented (unit-tested); conflict screen Planned | |
-| Migration of existing local libraries (preview, backup first, no deletion) | Planned | synthetic data only |
-| Selective offline (cloud-only documents downloaded on open) | Planned | |
-| Device list and revocation | Server Tested; UI Planned | Removing a device cuts its server access at once. A removed device that still holds the Library Key could re-join while signed in → key rotation (new Library Key, re-encrypt) Planned for v2.1 |
-| Sync status indicator | Planned | |
+| Device pairing (ECDH + comparison code) | Tested | e2e-sync step 7 (two browser contexts); guessing limited to 10 wrong codes / 10 min |
+| Sync engine (incremental, offline queue, retry, resume) | Tested | `tests/sync-engine.mjs` 28/28; changes are retried on the next run (every 3 min, on save, on reconnect) |
+| Three-way merge and conflict list | Tested | conflict screen in Settings (not yet covered by a browser test) |
+| Migration of existing local libraries (preview, backup first, no deletion) | Tested | synthetic data only; read-back check after the first upload; real libraries: **Needs approval** |
+| Selective offline (cloud-only documents downloaded on open) | Tested | e2e-sync step 5 (101-page PDF) |
+| Device list and revocation | Tested | Removing a device cuts its server access at once. A removed device that still holds the Library Key could re-join while signed in → key rotation (new Library Key, re-encrypt) Planned for v2.1 |
+| Sync status indicator | Implemented | header chip + Settings line |
 | Biometric unlock | Planned | WebAuthn PRF support varies by device: Needs device test |
 | Two-factor sign-in | Planned | |
 | Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |

@@ -33,6 +33,15 @@ test('pieces: identical parts get the same name (dedupe), changes are detected',
   await assert.rejects(k.openPiece(p1.pid, p1.data, '0'.repeat(64)), (e) => ['decrypt', 'integrity'].includes(e.code), 'wrong expected hash');
 });
 
+test('library keys keep working after the caller wipes its copy of the key', async () => {
+  const lk = S.LibraryKeys.generate();
+  const k = await S.LibraryKeys.from(lk);
+  const part = new TextEncoder().encode('synthetic');
+  const pc = await k.sealPiece(part);
+  lk.fill(0);
+  assert.deepEqual([...await k.openPiece(pc.pid, pc.data, pc.plainSha)], [...part]);
+});
+
 test('recovery code: 26 characters with check characters; typing variations accepted; wraps the library key', async () => {
   const code = S.newRecoveryCode();
   assert.match(code, /^([A-HJ-NP-Z2-9]{4}-){6}[A-HJ-NP-Z2-9]{2}$/);

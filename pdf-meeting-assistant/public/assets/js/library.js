@@ -164,7 +164,7 @@ export class Library {
     this._setStatus('saving');
     try {
       const d = await this.vault.addDoc(meta, files);
-      this.docs.unshift(d);
+      this._refreshSeq = (this._refreshSeq || 0) + 1; this.docs.unshift(d);
       ls.set('lib.count', this.docs.length);
       this._setStatus('saved');
       this.render();
@@ -180,7 +180,7 @@ export class Library {
     this._setStatus('saving');
     try {
       const d = await this.vault.replaceFiles(id, files, patch);
-      const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
+      this._refreshSeq = (this._refreshSeq || 0) + 1; const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
       this._setStatus('saved');
       return true;
     } catch (e) { this._fail(e); return false; }
@@ -319,9 +319,13 @@ export class Library {
 
   // ------------------------------------------------------------------ list + home screen
   async refresh() {
+    // v2.1: refreshes can overlap (sync + user action); only the newest result is shown, never an older one
+    const my = (this._refreshSeq = (this._refreshSeq || 0) + 1);
     if (this.active) {
       try {
-        this.docs = (await this.vault.listDocs()).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
+        const docs = await this.vault.listDocs();
+        if (my !== this._refreshSeq) return;
+        this.docs = docs.sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
         ls.set('lib.count', this.docs.length);
       } catch (_) { this.docs = []; }
     } else this.docs = [];
@@ -433,7 +437,7 @@ export class Library {
         // document is already open and intact: keep it open and let the normal save path report the problem.
         try {
           const d = await this.vault.updateDoc(id, { openedAt: Date.now(), updatedAt: false });
-          const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) { this.docs.splice(i, 1); this.docs.unshift(d); }
+          this._refreshSeq = (this._refreshSeq || 0) + 1; const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) { this.docs.splice(i, 1); this.docs.unshift(d); }
           this._setStatus('saved');
         } catch (_) { /* not fatal: the next save retries and shows its own status */ }
       }
@@ -484,7 +488,7 @@ export class Library {
   async _patch(id, patch) {
     try {
       const d = await this.vault.updateDoc(id, { ...patch, updatedAt: false });
-      const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
+      this._refreshSeq = (this._refreshSeq || 0) + 1; const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
       this.render();
       if (this.c.saved) this.c.saved();
     } catch (e) { this.c.toast(`${t('saveFailed')} — ${this._why(e)}`, 6000); }

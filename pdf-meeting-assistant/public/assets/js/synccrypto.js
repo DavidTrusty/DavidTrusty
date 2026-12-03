@@ -45,7 +45,7 @@ export class LibraryKeys {
   static async from(lk) {
     if (!(lk instanceof Uint8Array) || lk.length !== 32) throw new SyncCryptoError('bad_key');
     const k = new LibraryKeys();
-    k.lk = lk;
+    k.lk = new Uint8Array(lk);        // own copy: callers may wipe theirs
     k.wrap = await aesKey(await hkdfBits(lk, 'chandydocument sync v1 wrap'));
     k.name = await subtle().importKey('raw', await hkdfBits(lk, 'chandydocument sync v1 name'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     k.auth = b64u(await hkdfBits(lk, 'chandydocument sync v1 auth'));
