@@ -50,17 +50,7 @@ const T = (k, v) => { let s = S[L()][k] ?? S.km[k] ?? k; if (v) for (const [a, b
 const N = (n) => (L() === 'km' ? num(n) : String(n));
 const FIELD = { start_time: 'start', end_time: 'end', end_date: 'endDate', date: 'date', title: 'title', location: 'location', room: 'room', organizer: 'organizer', chair: 'chair' };
 const MAX_PAGES = 8;
-// Khmer weekday names as printed in letters (index = 0 Sunday … 6 Saturday, like C.weekday)
-const WD_KM = [['អាទិត្យ'], ['ច័ន្ទ', 'ចន្ទ'], ['អង្គារ'], ['ពុធ'], ['ព្រហស្បតិ៍', 'ព្រហស្បត្តិ៍', 'ព្រហស្បតិ'], ['សុក្រ'], ['សៅរ៍', 'សៅរិ៍']];
 const WD = { km: ['អាទិត្យ', 'ច័ន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
-const WD_EN = [/\bsun(day)?\b/i, /\bmon(day)?\b/i, /\btue(s(day)?)?\b/i, /\bwed(nesday)?\b/i, /\bthu(rs(day)?)?\b/i, /\bfri(day)?\b/i, /\bsat(urday)?\b/i];
-/** The weekday printed in a date text ("ថ្ងៃពុធ ទី១៦ …"), or -1 if none / more than one. */
-export function weekdayIn(text) {
-  const hits = new Set();
-  WD_KM.forEach((names, i) => { if (names.some((n) => text.includes('ថ្ងៃ' + n) || text.includes('ថ្ងៃ ' + n))) hits.add(i); });
-  WD_EN.forEach((re, i) => { if (re.test(text)) hits.add(i); });
-  return hits.size === 1 ? [...hits][0] : -1;
-}
 
 export class ScheduleReader {
   /**
@@ -135,7 +125,7 @@ export class ScheduleReader {
       const warns = [];
       if (e.date_is_letter_date) { unc.add('date'); warns.push(T('letterDate')); }
       // a printed weekday that does not match the date (a misread digit, or a mistake in the letter)
-      const wd = e.date ? weekdayIn(e.date_text || '') : -1;
+      const wd = e.date ? C.weekdayIn(e.date_text || '') : -1;
       if (wd >= 0 && wd !== C.weekday(e.date)) {
         unc.add('date');
         warns.push(T('wdMismatch', { w: WD[L()][wd], d: fmtDate(e.date, { weekday: false }), r: WD[L()][C.weekday(e.date)] }));

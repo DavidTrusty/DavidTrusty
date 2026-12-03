@@ -132,3 +132,14 @@ test('dress code is kept and exported', () => {
   assert.equal(e.dressCode, 'ឈុតផ្លូវការ ពណ៌ខ្មៅ');
   assert.ok(C.toICS([e], { now: 0 }).replace(/\r\n /g, '').includes('សម្លៀកបំពាក់: ឈុតផ្លូវការ'));
 });
+
+test('weekday printed in a date text (for the weekday check of letters)', () => {
+  assert.equal(C.weekdayIn('ថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦'), 3);
+  assert.equal(C.weekdayIn('ថ្ងៃច័ន្ទ ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦'), 1);
+  assert.equal(C.weekdayIn('ថ្ងៃព្រហស្បតិ៍ ទី១៧ ខែធ្នូ'), 4);
+  assert.equal(C.weekdayIn('Tuesday, 29 December 2026'), 2);
+  assert.equal(C.weekdayIn('ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦'), -1, 'no weekday printed');
+  assert.equal(C.weekdayIn('ថ្ងៃសុក្រ និងថ្ងៃសៅរ៍'), -1, 'two weekdays: no check');
+  assert.equal(C.weekdayIn('ឯកឧត្តម សាកល្បង ចន្ទតារា'), -1, 'a name containing ចន្ទ is not a weekday');
+  assert.equal(C.weekday('2026-12-23'), 3);
+});

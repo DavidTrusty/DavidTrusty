@@ -26,10 +26,24 @@ record on each device. Built on v1.9.0.
 - **Nothing is overwritten or deleted silently**: deleting asks first; a cancelled meeting stays visible
   (crossed out) and can be restored; every change keeps a short history inside the event.
 - **Linked to the original document**: a meeting read from a letter opens that letter at its page.
-- **Reminders** inside the app (banner + optional system notification). The notification text is private
-  by default ("You have a meeting at 14:30" — the title only if you switch that on). Reminders only work
-  while the app is open; for reminders when it is closed, **export to the phone's calendar (.ics)** — one
-  meeting or all of them.
+- **Reminders, as many as needed per meeting** (up to 20): one tap for 30 minutes, 1 hour, 2 hours,
+  the day before (same time), 2 days, a week before, **the evening before at 19:00** and **the same morning
+  at 07:00**; plus custom ones — "N minutes / hours / days before" or "N days before at HH:MM". New meetings
+  start with his **default reminders** (the day before, 1 hour and 30 minutes before — changeable in the
+  calendar menu). Exported .ics files carry every reminder, so the phone's own calendar rings them too.
+- In the app: a banner, and a system notification if allowed. The notification text is private by default
+  ("You have a meeting at 14:30" — the title only if he switches that on). A reminder missed while the app
+  was closed is shown when it is opened again (up to 6 hours late, marked "late"), never after the meeting.
+- **What each device can and cannot do** is explained in the calendar menu (ការរំលឹកដំណើរការយ៉ាងដូចម្តេច),
+  with the current device marked:
+  - Android (Chrome / installed app): reminders while the app is open or recently in the background; not
+    when it has been closed for a while or the phone saver stops it.
+  - iPhone / iPad: no reminder when the app is closed — Apple allows that only with server "push", which is
+    not part of v2.0 (a possible later server feature). Not tested on a real iPhone.
+  - Computer: only while a browser tab with the app is open; "do not disturb" can hide it.
+  - Inside Telegram / Facebook browsers: no notifications at all — open the app itself.
+  - **Reliable everywhere: "add to the phone's calendar (.ics)"** — the phone's own calendar then reminds
+    him even when ChandyDocument is closed.
 - Stored inside the encrypted vault like documents (AES-GCM with the device key). It is not sent to the
   server. If the stored calendar cannot be read, the app refuses to save over it.
 - Included in the encrypted backup file (⚙ → Backup) and restored on a clean device. A restore does not
@@ -51,6 +65,14 @@ record on each device. Built on v1.9.0.
   postponement moves the existing meeting (you confirm); a cancellation marks it cancelled (not deleted);
   the same meeting read twice is recognised as a duplicate; an update fills only empty fields.
 - An RSVP deadline can be added as its own reminder.
+- **Dates are never mixed up**: the AI is told the five kinds of date a letter contains (issue date, dates of
+  cited references, the meeting date, the reply-by date, the old date of a postponed meeting) and where each
+  belongs. If the meeting date equals the letter's issue date it is always highlighted with "please check";
+  if the only date is the issue date, the meeting date stays empty. When the printed weekday does not match
+  the date (e.g. "ថ្ងៃច័ន្ទ ទី២៣" but the 23rd is a Wednesday) the date is highlighted with an explanation.
+- **Dress code** (សម្លៀកបំពាក់ / ឯកសណ្ឋាន …) is read into its own field, shown in the meeting and in the
+  exported calendar entry.
+- Also taught: tables and programmes, numbered memos, e-mail printouts and English / French letters.
 - Documents leave the device only when he chooses to read a schedule, through the same server and the same
   AI consent as the other AI features. Nothing is sent automatically, also not for shared files.
 - Optional cheaper model first (`schedule_model_fast` in `config.php`, off by default): its answer is used

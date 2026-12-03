@@ -78,7 +78,7 @@ export async function postJson(url, body) {
     const quote = `(សាកល្បង — មិនបានអានឯកសារពិតទេ) ថ្ងៃទី${km(String(+dd))} ខែ${months[+m - 1]} ឆ្នាំ${km(y)} វេលាម៉ោង ០៨:៣០នាទីព្រឹក`;
     return { is_schedule: true, document_type: 'simulated', document_ref: '', document_date: '', organizer: '', timezone: '',
       notes: 'កំណែសាកល្បង៖ ការប្រជុំនេះជាគំរូ (SIMULATED) — ក្នុងកម្មវិធីពិត Claude អានលិខិតរបស់អ្នក។',
-      events: [{ title: 'កិច្ចប្រជុំគំរូ (សាកល្បង · SIMULATED)', date: ymd, end_date: '', date_text: '', start_time: '08:30', end_time: '', time_text: '', location: 'ទីស្តីការគំរូ', room: 'សាល ក ជាន់ទី២', organizer: 'អង្គភាពគំរូ', chair: '', participants: [], agenda: ['ចំណុចគំរូទី១', 'ចំណុចគំរូទី២'], instructions: '', ref_no: '', status: 'scheduled', previous_date: '', previous_start_time: '', rsvp_date: '', rsvp_text: '', contact: '', source_page: 1, source_quote: quote, confidence: 'medium', uncertain_fields: ['room'] }],
+      events: [{ title: 'កិច្ចប្រជុំគំរូ (សាកល្បង · SIMULATED)', date: ymd, end_date: '', date_text: '', start_time: '08:30', end_time: '', time_text: '', location: 'ទីស្តីការគំរូ', room: 'សាល ក ជាន់ទី២', organizer: 'អង្គភាពគំរូ', chair: '', participants: [], agenda: ['ចំណុចគំរូទី១', 'ចំណុចគំរូទី២'], instructions: '', dress_code: 'ឈុតផ្លូវការ (គំរូ)', ref_no: '', status: 'scheduled', previous_date: '', previous_start_time: '', rsvp_date: '', rsvp_text: '', contact: '', source_page: 1, source_quote: quote, confidence: 'medium', uncertain_fields: ['room'] }],
       meta: { models: ['SIMULATED'] } };
   }
   if (url.includes('login')) return { ok: true, csrf: 'preview' };

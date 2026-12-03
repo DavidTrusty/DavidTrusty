@@ -14,6 +14,9 @@ For each letter and each model the tool `tests/schedule-eval.mjs` records:
   reply-by date — must match exactly;
 - **text fields**: title, place, room, chair — at least 60 % similar (Khmer spelling varies);
 - **invented**: a value returned where the letter has none (the most important number: it must be 0);
+- **dates mixed up**: a meeting date that is really another date of the letter (issue date, reply-by,
+  the old date of a postponed meeting) — must also be 0;
+- **dress code** compared like the text fields;
 - **time** per letter and **cost** per letter (from the server's own token count).
 
 It prints only scores and field names — never the letter text.
@@ -32,7 +35,10 @@ real figure.
    'schedule_eval_allowed' => true,
    ```
 2. Letters to test:
-   - the synthetic letters in `tests/fixtures/schedule/` (with their expected answers) — safe to use;
+   - the synthetic letters in `tests/fixtures/schedule/` (with their expected answers) — safe to use. They
+     cover: label table, letter with reference and reply-by, workshop, two-day programme, postponement,
+     cancellation, a report (no meeting), a same-day urgent meeting, a letter with no meeting date, a wrong
+     printed weekday, an English e-mail with dress code, a numbered memo with three items, and phone scans;
    - for real letters: **only non-confidential ones or ones you are authorised to send to Anthropic**. Put
      them in a folder **outside the repository** with an `expected.json` written by hand (same format as the
      synthetic one). Real letters are never committed to GitHub.

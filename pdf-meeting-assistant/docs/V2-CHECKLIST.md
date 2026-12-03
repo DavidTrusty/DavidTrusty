@@ -20,8 +20,13 @@ Tick each line; write what you saw if something is different.
 - [ ] Edit, cancel (stays visible, crossed out), restore, delete (asks first).
 - [ ] Repeat weekly: it shows on the following weeks.
 - [ ] Lock and sign in again: everything is still there. Close the app completely and reopen: still there.
+- [ ] New meeting: the reminders "1 day before", "1 hour" and "30 minutes" are already ticked; add a custom
+      one ("2 days before at 17:00") and "the evening before 19:00"; all are shown in the meeting.
+- [ ] Calendar menu → default reminders: change them; the next new meeting uses the new ones.
+- [ ] Calendar menu → "how reminders work": the section for this device is marked; allow notifications there.
 - [ ] With the app open, the reminder appears at the right time (banner; system notification if allowed).
-      With the app closed there is no reminder — that is expected (see export below).
+      With the app closed: on iPhone nothing (expected); on Android perhaps, if it was used recently.
+      When reopened, a missed reminder is shown marked "late".
 - [ ] Export one meeting and "export all" (.ics) and open the file: it is added to the phone's own calendar
       at the right time (Cambodia time).
 - [ ] ⚙ → Backup, then restore on a second device (or after resetting the browser): the meetings come back.
@@ -38,6 +43,10 @@ Use synthetic letters (`tests/fixtures/schedule/`) or letters you are allowed to
 - [ ] A cancellation letter — the meeting is marked cancelled, not deleted.
 - [ ] The same letter read twice — the second time it says "already in the calendar".
 - [ ] A letter with no date (or a report) — nothing is added without your input; empty fields stay empty.
+- [ ] A letter whose meeting is on the same day as the letter: the date is highlighted "please check".
+- [ ] The issue date, reference dates and the reply-by date never appear as the meeting date.
+- [ ] Dress code ("សម្លៀកបំពាក់ ៖ …") appears in its own field.
+- [ ] An unusual layout (e-mail printout, numbered memo, English letter): meetings are still found.
 - [ ] "Show in document" jumps to the page; the meeting in the calendar opens the original letter.
 - [ ] Note the time each letter took and send it to me; ⚙ → AI usage shows the cost.
 
