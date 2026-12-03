@@ -95,7 +95,7 @@
   {
    "name": "219-page law: outline stays responsive (collapsed by default, search, jump)",
    "ok": true,
-   "info": "1626 headings detected in 17 ms (indexing 6554 ms total), 125 rows shown collapsed, render 14 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
+   "info": "1626 headings detected in 116 ms (indexing 6751 ms total), 125 rows shown collapsed, render 12 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
   },
   {
    "name": "No JavaScript errors",

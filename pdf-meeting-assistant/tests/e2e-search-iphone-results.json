@@ -1,12 +1,12 @@
 {
- "when": "2026-12-03T17:35:19.743Z",
+ "when": "2026-12-03T19:29:53.147Z",
  "engine": "webkit",
  "device": "iPhone 15",
  "results": [
   {
    "name": "[iPhone 15] Sign in, tap upload button, open 101-page Khmer PDF; reader usable while indexing; progress shown",
    "ok": true,
-   "info": "first page 2822 ms; indexing 100/101 at first paint (bar true); complete in 3126 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
+   "info": "first page 2698 ms; indexing 70/101 at first paint (bar true); complete in 3684 ms; លិបិក្រមរួចរាល់៖ ១០១ ទំព័រ · ១៣៤៣ ចំណងជើង"
   },
   {
    "name": "Keyword search: exact article number → correct page (vs pypdf), highlight, page indicator",

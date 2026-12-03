@@ -1,5 +1,21 @@
 # Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
 
+## v2.1 (in development) — sync between devices: full regression
+
+Run on commit `63c0678`'s code (the sync engine security change landed while the run was in progress; all sync suites
+ran on the final code). Local PHP 8.2 server, mock Claude API, **emulated** devices (Chromium and WebKit), synthetic
+documents only. No physical device, no real API, nothing deployed.
+
+| Result | Suites |
+|---|---|
+| 51 of 52 suites passed first time | includes unit (all files), sync-api 47/47, sync-engine 31/31, e2e-sync 9/9, upgrade matrix 31/31, update scenarios 5/5, compatibility v1.6 5/5 and v1.7 6/6, security 68/68, API smoke |
+| 1 failed once | e2e-outline-webkit (iPhone 15): "current section is highlighted while scrolling" showed nothing at one scroll position under full parallel load; rerun alone 3 × 20/20. Same timing class as the v2.0 intermittent table (scroll tracking under CPU load); the feature is unrelated to sync and was not changed. |
+
+Sync-specific checks: the server's files contain no synthetic title, notes, meeting name, recovery code or key;
+a tampered record and an old record passed off as newer are refused with local data kept; a server-side "deleted"
+flag without an encrypted deletion record does not delete anything; a removed device is refused at once and keeps its
+documents; documents downloaded from the server are bit-identical (9.5 MB, 101-page PDF).
+
 ## Read this first: what was tested, and how
 
 | Kind of testing | Done for v2.0.0? |

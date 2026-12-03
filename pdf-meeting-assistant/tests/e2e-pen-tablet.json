@@ -115,12 +115,12 @@
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
    "ok": true,
-   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 4.4 ms; answer completed"
+   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 16.0 ms; answer completed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",
    "ok": true,
-   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 12 ms, 9 live canvases (18.9 megapixels in total)"
+   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 7 ms, 9 live canvases (18.9 megapixels in total)"
   },
   {
    "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",
