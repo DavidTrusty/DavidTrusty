@@ -178,8 +178,11 @@ const portBusy = (port) => new Promise((res) => { const c = require('net').conne
     // Upgrading from v1.8.0 or older with a service worker, the first start can combine the new main script with an
     // old cached module (the v1.8.0 problem). The v1.8.1/1.8.2 update keeper detects that the app did not start,
     // refreshes the files and reloads once; the steps above prove the new version then runs with all data. That error is
-    // allowed ONLY in an upgrade phase from <= 1.8.0, at most once per upgrade; anything else fails.
-    const repaired = errors.filter((e) => new RegExp('^\\[v1\\.(6|7|8\\.0)\\.?\\d* → v' + NEW_RE + "\\] The requested module '\\./[a-z]+\\.js' does not provide an export named").test(e));
+    // allowed ONLY in an upgrade phase (never in a roll-back or a fresh start), at most once per upgrade; anything else
+    // fails. v2.2 justification: until v2.1 no existing module gained a new export, so from v1.8.1+ the mix happened
+    // silently; v2.2's app.js needs ai.js's new setAiGuard, so a v1.8.2 / v1.9 service worker's cached ai.js now makes the
+    // mixed start fail visibly — and the update keeper repairs it (the per-version steps above still prove it).
+    const repaired = errors.filter((e) => new RegExp('^\\[v[\\d.]+ → v' + NEW_RE + "\\] The requested module '\\./[a-z]+\\.js' does not provide an export named").test(e));
     const perPhase = {}; repaired.forEach((e) => { const k = e.split(']')[0]; perPhase[k] = (perPhase[k] || 0) + 1; });
     const other = errors.filter((e) => !repaired.includes(e));
     console.log('      errors: ' + JSON.stringify(errors));

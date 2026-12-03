@@ -163,7 +163,7 @@ export class Library {
    * Store a newly opened document. files: [{name,type,role,info,data:Blob}]
    * Returns the library id, or null if it could not be saved (status shows the failure).
    */
-  async addDocument(meta, files) {
+  async addDocument(meta, files, opts = {}) {
     if (!this.active) return null;
     this._setStatus('saving');
     try {
@@ -172,14 +172,15 @@ export class Library {
       try { if (files[0] && files[0].data) sha = await DI.blobSha256(files[0].data); } catch (_) { /* optional */ }
       const dup = sha ? this.all.find((x) => x.sha256 === sha && !M.inBin(x)) : null;
       const d = await this.vault.addDoc({ ...meta, origName: meta.origName || meta.name || '', ...(sha ? { sha256: sha } : {}) }, files);
-      if (dup) setTimeout(() => this.c.toast(t('libDuplicate', { name: dup.title || dup.name }), 6000), 600);
+      if (dup && !opts.quiet) setTimeout(() => this.c.toast(t('libDuplicate', { name: dup.title || dup.name }), 6000), 600);
       this._replace(d);
       ls.set('lib.count', this.docs.length);
       this._setStatus('saved');
-      this.render();
+      if (!opts.quiet) this.render();
       return d.id;
     } catch (e) {
       this._fail(e);
+      if (opts.quiet) throw e;          // the import lists the error (and stops when the device is full)
       return null;
     }
   }
@@ -523,8 +524,7 @@ export class Library {
   }
 
   async _binMenu(d) {
-    const days = Math.max(0, M.BIN_DAYS - Math.floor((Date.now() - d.binnedAt) / 86400_000));
-    const a = await this.c.actionSheet(d.title || d.name, [['restore', t('libRestore')], ['purge', t('libPurge'), 'danger']], t('libBinNote', { d: num(days) }));
+    const a = await this.c.actionSheet(d.title || d.name, [['restore', t('libRestore')], ['purge', t('libPurge'), 'danger']], t('libBinNote', { d: fmtDate(d.binnedAt) }));
     if (a === 'restore') { await this._patch(d.id, { binnedAt: 0 }); this.c.toast(t('libRestored')); }
     if (a === 'purge') {
       const r = await this.c.dialog({ title: t('libPurge'), html: `<p>${esc(t('libDeleteBody', { name: d.title || d.name }))}</p>`, ok: t('libDeleteOk'), danger: true });
@@ -552,11 +552,25 @@ export class Library {
 
   // ------------------------------------------------------------------ v2.2: text, details, suggestions, related, versions
   /** Keep the document's readable text (encrypted, this device only) for suggestions and related documents. */
-  async storeText(id, text, source = 'pdf') {
-    if (!this.active || !id || !text) return;
-    const v = String(text).slice(0, 40000);
-    try { await this.vault.kvSet('text:' + id, { t: v, source, at: Date.now() }); this._grams.delete(id); } catch (_) { /* not fatal */ }
+  /** source: 'pdf' | 'doc' | 'none' (nothing readable: a scan or photo — needs OCR; nothing is guessed). */
+  async storeText(id, text, source = 'pdf', info = {}) {
+    if (!this.active || !id || (!text && source !== 'none')) return;
+    const v = String(text || '').slice(0, 40000);
+    try { await this.vault.kvSet('text:' + id, { t: v, source, at: Date.now(), ...info }); this._grams.delete(id); } catch (_) { /* not fatal */ }
   }
+  /** Documents on this device whose text has not been read yet (oldest first); removes text of deleted documents. */
+  async textPending() {
+    const keys = new Set(await this.vault.kvKeys('text:'));
+    const ids = new Set(this.all.map((d) => d.id));
+    for (const k of keys) if (!ids.has(k.slice(5))) await this.vault.kvDel(k).catch(() => {});
+    return this.all.filter((d) => !d.remote && !M.inBin(d) && !d.damaged && !keys.has('text:' + d.id)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).map((d) => d.id);
+  }
+  async textCounts() {
+    let none = 0;
+    for (const k of await this.vault.kvKeys('text:')) { const r = await this.vault.kvGet(k).catch(() => null); if (r && r.source === 'none') none++; }
+    return { none };
+  }
+  byHash(sha) { return (sha && this.all.find((x) => x.sha256 === sha && !M.inBin(x))) || null; }
   async _text(id) { try { const r = await this.vault.kvGet('text:' + id); return r && r.t ? r.t : ''; } catch (_) { return ''; } }
   async _gramsOf(id) {
     if (!this._grams.has(id)) this._grams.set(id, DI.grams(await this._text(id)));

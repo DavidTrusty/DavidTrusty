@@ -8,7 +8,9 @@ import { PenUI } from './penui.js';
 import { Chat } from './chat.js';
 import { buildTextModel, headingBefore } from './textmodel.js';
 import { askStream, postJson, getJson, setCsrf, ApiError, setAiGuard } from './ai.js';
-import { aiPermission } from './docmeta.js';
+import { aiPermission, normFolder } from './docmeta.js';
+import { blobSha256 } from './docintel.js';
+import { ImportQueue, TextQueue, pdfText, folderFor, titleOf } from './bulkimport.js';
 import { Panel } from './panel.js';
 import { Indexer } from './indexer.js';
 import { Nav } from './nav.js';
@@ -53,6 +55,114 @@ setAiGuard(async (url, body) => {
   if (r.ok) aiConfirmed.set(d.libId, Date.now() + 15 * 60_000);
   return r.ok;
 });
+
+// ------------------------------------------------------------------ v2.2: importing many documents
+const fmtMB = (b) => (b / 1048576 >= 10 ? Math.round(b / 1048576) : Math.round(b / 104857.6) / 10) + ' MB';
+let importQ = null, textQ = null, textTimer = 0;
+async function pdfPageCount(file) {
+  try { const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
+}
+async function startImport(fileList, fromFolder) {
+  const files = [...(fileList || [])].filter((f) => !/^\./.test(f.name));   // hidden system files (.DS_Store …)
+  if (!files.length || !library.active) return;
+  if (importQ && importQ.state.running) { toast(t('bulkBusy')); return; }
+  const total = files.reduce((a, f) => a + f.size, 0);
+  const r = await dialog({
+    title: t('bulkImport'),
+    html: `<p>${t('bulkConfirm', { n: num(files.length), size: fmtMB(total) })}</p>
+      <label class="dm-row"><input type="checkbox" id="bulk-keepdup"> ${escHtml(t('bulkKeepDup'))}</label>
+      <p class="muted">${escHtml(t(fromFolder ? 'bulkFolderNote' : 'bulkFolderAsk'))}</p>`,
+    ok: t('bulkStart'),
+    input: { type: 'text', value: '', placeholder: t('libFolderName') },
+  });
+  if (!r.ok) return;
+  const keep = !!document.getElementById('bulk-keepdup') && document.getElementById('bulk-keepdup').checked;
+  const base = normFolder(r.value || '');
+  stopTextQueue();
+  importQ = new ImportQueue({
+    detect,
+    hash: (f) => blobSha256(f),
+    existingHash: (sha) => library.byHash(sha),
+    save: async ({ file, kind, folder, sha }) => {
+      const meta = { name: file.name, title: titleOf(file.name), kind: kind === 'heic' ? 'image' : kind, scan: false, folder, openedAt: 0, imported: Date.now(),
+        pageCount: kind === 'pdf' ? await pdfPageCount(file) : (kind === 'image' || kind === 'heic') ? 1 : 0 };
+      const role = kind === 'image' || kind === 'heic' ? 'out' : 'file';
+      return library.addDocument(meta, [{ name: file.name, type: file.type || '', role, info: role === 'out' ? { rotate: 0 } : null, data: file }], { quiet: true });
+    },
+  });
+  const card = $('bulk-card');
+  const paint = () => {
+    const s = importQ.state;
+    card.hidden = false;
+    $('bulk-title').textContent = t(s.running ? (s.paused ? 'bulkPaused' : 'bulkImporting') : (s.cancelled ? 'bulkStopped' : 'bulkDone'));
+    $('bulk-count').textContent = ` ${num(s.done)} / ${num(s.total)}`;
+    $('bulk-bar').max = Math.max(1, s.total); $('bulk-bar').value = s.done;
+    $('bulk-line').textContent = [t('bulkSaved', { n: num(s.saved.length) }), s.skipped.length ? t('bulkSkipped', { n: num(s.skipped.length) }) : '', s.failed.length ? t('bulkFailed', { n: num(s.failed.length) }) : '',
+      s.stoppedFull ? t('bulkFull') : '', s.running && s.current ? '· ' + s.current : ''].filter(Boolean).join(' · ');
+    $('bulk-pause').hidden = $('bulk-cancel').hidden = !s.running;
+    $('bulk-pause').textContent = t(s.paused ? 'bulkResume' : 'bulkPause');
+    $('bulk-errors').hidden = s.running || !(s.failed.length || s.skipped.length);
+    $('bulk-close').hidden = s.running;
+  };
+  let last = 0;
+  importQ.addEventListener('progress', () => { paint(); if (Date.now() - last > 1500) { last = Date.now(); library.render(); } });
+  importQ.addEventListener('done', () => { paint(); library.render(); scheduleTextQueue(800); });
+  paint();
+  const items = files.map((f) => ({ file: f, folder: folderFor(f, base) }));
+  await importQ.run(items, { duplicates: keep ? 'keep' : 'skip' });
+}
+$('lib-import').addEventListener('click', async () => {
+  const folderOk = 'webkitdirectory' in document.createElement('input') && !isIOS;
+  const a = folderOk ? await actionSheet(t('bulkImport'), [['files', t('bulkChooseFiles')], ['dir', t('bulkChooseFolder')]], t('bulkNote')) : 'files';
+  if (a === 'files') $('bulk-files').click();
+  if (a === 'dir') $('bulk-dir').click();
+});
+$('bulk-files').accept = ACCEPT;
+$('bulk-files').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; startImport(f, false); });
+$('bulk-dir').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; startImport(f, true); });
+$('bulk-pause').addEventListener('click', () => { if (!importQ) return; if (importQ.state.paused) importQ.resume(); else importQ.pause(); });
+$('bulk-cancel').addEventListener('click', () => importQ && importQ.cancel());
+$('bulk-close').addEventListener('click', () => { $('bulk-card').hidden = true; });
+$('bulk-errors').addEventListener('click', () => {
+  const s = importQ ? importQ.state : null; if (!s) return;
+  const li = (x) => `<li dir="auto">${escHtml(x)}</li>`;
+  dialog({ title: t('bulkReport'), cancel: null, html:
+    (s.failed.length ? `<p><b>${escHtml(t('bulkFailed', { n: num(s.failed.length) }))}</b></p><ul class="bulk-list">${s.failed.map((x) => li(`${x.name} — ${t('bulkErr_' + x.code) === 'bulkErr_' + x.code ? t('bulkErr_error') : t('bulkErr_' + x.code)}`)).join('')}</ul>` : '')
+    + (s.skipped.length ? `<p><b>${escHtml(t('bulkSkipped', { n: num(s.skipped.length) }))}</b></p><ul class="bulk-list">${s.skipped.map((x) => li(`${x.name} = ${x.dupOf}`)).join('')}</ul>` : '') });
+});
+
+// Reading the text of saved documents (on this device), while the library screen is showing
+async function extractText(doc, file, stop) {
+  if (doc.kind === 'pdf') return { ...(await pdfText(pdfjsLib, new Uint8Array(await file.data.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
+  if (['docx', 'odt', 'rtf', 'doc', 'txt'].includes(doc.kind)) {
+    const src = await prepareDocument(new File([file.data], doc.name || 'x'), doc.kind);
+    try {
+      const text = src.pages.map((p) => { const b = [...p.el.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,td,th')].map((x) => x.textContent.trim()).filter(Boolean); return b.length ? b.join('\n') : p.el.textContent; }).join('\n\n');
+      return { text, source: 'doc', pages: src.pages.length };
+    } finally { if (src.cleanup) src.cleanup(); }
+  }
+  return { text: '', source: 'none', pages: doc.pageCount || 0 };
+}
+const textCanRun = () => library.active && !state.doc && state.locked === false && !(importQ && importQ.state.running);
+function stopTextQueue() { clearTimeout(textTimer); if (textQ) textQ.stop(); }
+function scheduleTextQueue(ms = 4000) {
+  clearTimeout(textTimer);
+  textTimer = setTimeout(async () => {
+    if (!textCanRun() || (textQ && textQ.state.running)) return;
+    textQ = new TextQueue({
+      pending: () => library.textPending(), load: (id) => library.vault.loadFiles(id), extract: extractText,
+      store: (id, text, source, info) => library.storeText(id, text, source, info), canRun: textCanRun,
+    });
+    const line = $('lib-text-line');
+    textQ.addEventListener('progress', (e) => { const s = e.detail; line.hidden = !s.total || !s.running; line.textContent = t('textReading', { n: num(s.done), total: num(s.total) }); });
+    textQ.addEventListener('done', async (e) => {
+      line.hidden = true;
+      const s = e.detail;
+      if (s.total && s.done === s.total && (s.needsOcr || s.partial)) toast(t('textDoneOcr', { n: num(s.needsOcr + s.partial) }), 6000);
+    });
+    await textQ.run();
+  }, ms);
+}
 
 // ------------------------------------------------------------------ settings
 const store = {
@@ -612,8 +722,8 @@ function updateDocUI() {
   $('app').classList.toggle('has-doc', !!state.doc);
   $('app').classList.toggle('lib-on', library.active);
   $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab === 'answers');
-  if (!state.doc) { library.render(); if (calendar) renderHomeSched(); }
-  else if (calendar && calendar.isOpen) calendar.close();
+  if (!state.doc) { library.render(); if (calendar) renderHomeSched(); scheduleTextQueue(); }
+  else { stopTextQueue(); if (calendar && calendar.isOpen) calendar.close(); }
   library.updateIndicator();
   if (penui) penui.sync();
 }
@@ -1936,7 +2046,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(),
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

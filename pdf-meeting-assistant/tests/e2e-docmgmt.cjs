@@ -57,7 +57,8 @@ fs.copyFileSync(path.join(TMP, 'letter-a.txt'), path.join(TMP, 'letter-a-copy.tx
     await saved();
     const id = await M(() => window.__mas.state.doc.libId);
     // the text is stored once the pages are read
-    await page.waitForFunction((id) => window.__mas.library._text(id).then((t) => t.length > 0), id, { timeout: 60000, polling: 300 });
+    // (polled from here: a page function returning a Promise would count as "true" at once)
+    for (let t0 = Date.now(); !(await textOf(id)).length; await page.waitForTimeout(300)) if (Date.now() - t0 > 90000) throw new Error('text not stored for ' + id);
     return id;
   };
   const menu = async (id, key) => {
@@ -102,7 +103,7 @@ fs.copyFileSync(path.join(TMP, 'letter-a.txt'), path.join(TMP, 'letter-a-copy.tx
 
   await step('Recycle bin: delete moves to the bin (hidden from the list), restore brings it back, permanent delete asks and removes it', async () => {
     await menu(ids.copy, 'delete');
-    const body = await dialogText(); assert(/៣០|30/.test(body), 'bin dialog mentions 30 days: ' + body);
+    const body = await dialogText(); assert(/letter-a-copy/.test(body) && /ស្វ័យប្រវត្តិ|automatically/.test(body), 'bin dialog names the document and says nothing is removed automatically: ' + body);
     await dialogOk(); await page.waitForTimeout(300);
     let s = await M((id) => ({ inList: !!document.querySelector(`.lib-item[data-id="${id}"]`), chip: (document.querySelector('[data-chip="bin"]') || {}).textContent || '' }), ids.copy);
     assert(!s.inList && /\(១\)|\(1\)/.test(s.chip), 'binned: ' + JSON.stringify(s));

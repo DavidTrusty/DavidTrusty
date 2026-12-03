@@ -216,7 +216,7 @@ export class Vault {
       fileMeta.push({ name: files[f].name, type: files[f].type || '', role: files[f].role || 'file', info: files[f].info || null, size: buf.byteLength, chunks: n });
     }
     const now = Date.now();
-    const full = { folder: '', fav: false, lastPage: 0, ...meta, files: fileMeta, size: total, createdAt: now, updatedAt: now, openedAt: now };
+    const full = { folder: '', fav: false, lastPage: 0, ...meta, files: fileMeta, size: total, createdAt: now, updatedAt: now, openedAt: meta.openedAt === 0 ? 0 : now };
     const row = { id, enc: await encJson(key, full, 'doc:' + id), updatedAt: now };
     await this._write(['docs', 'blobs'], (tx) => {
       const bs = tx.objectStore('blobs');

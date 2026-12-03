@@ -1647,3 +1647,14 @@ html.fx-lite .cal-head { background: var(--surface); }
 :root[data-theme="dark"] .lib-badge.cl-internal { color: #8fbaf0; }
 :root[data-theme="dark"] .lib-badge.cl-confidential { color: #f0b860; }
 :root[data-theme="dark"] .lib-badge.st-approved, :root[data-theme="dark"] .lib-badge.st-final { color: #7fd39a; }
+
+/* v2.2 — importing many documents */
+.lib-import { margin-left: auto; }
+.bulk-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0 12px; background: var(--surface-2); }
+.bulk-head { display: flex; gap: 6px; align-items: baseline; }
+.bulk-card progress { width: 100%; height: 10px; margin: 8px 0 4px; }
+.bulk-line { margin: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bulk-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.bulk-acts button { min-height: 44px; }
+.bulk-list { max-height: 40vh; overflow: auto; padding-left: 18px; font-size: 13px; }
+.lib-text-line { font-size: 13px; margin: 0 0 8px; }

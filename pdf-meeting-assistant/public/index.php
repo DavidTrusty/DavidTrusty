@@ -281,11 +281,24 @@ $v = rawurlencode(APP_VERSION);
               <h3 class="lib-h" data-i18n="homeLibrary">បណ្ណាល័យ</h3>
               <input type="search" id="lib-search" autocomplete="off" data-i18n-placeholder="libSearch" placeholder="ស្វែងរកតាមឈ្មោះឯកសារ…">
               <div class="lib-chips" id="lib-chips"></div>
+              <button type="button" class="link-btn lib-import" id="lib-import" data-i18n="bulkImport">នាំចូលឯកសារច្រើន</button>
               <div class="lib-view" id="lib-view" role="group" aria-label="បង្ហាញ">
                 <button type="button" data-v="grid" aria-pressed="true"><svg><use href="#i-grid"/></svg><span data-i18n="libGrid">ក្រឡា</span></button>
                 <button type="button" data-v="list" aria-pressed="false"><svg><use href="#i-list"/></svg><span data-i18n="libList">បញ្ជី</span></button>
               </div>
             </div>
+            <div class="bulk-card" id="bulk-card" hidden>
+              <div class="bulk-head"><b id="bulk-title"></b><span class="muted" id="bulk-count"></span></div>
+              <progress id="bulk-bar" max="1" value="0"></progress>
+              <p class="muted bulk-line" id="bulk-line" dir="auto"></p>
+              <div class="bulk-acts">
+                <button type="button" class="btn-secondary" id="bulk-pause" data-i18n="bulkPause">ផ្អាក</button>
+                <button type="button" class="btn-secondary" id="bulk-cancel" data-i18n="cancel">បោះបង់</button>
+                <button type="button" class="link-btn" id="bulk-errors" hidden data-i18n="bulkShowErrors">មើលឯកសារដែលមិនបាន</button>
+                <button type="button" class="link-btn" id="bulk-close" hidden data-i18n="bulkClose">បិទ</button>
+              </div>
+            </div>
+            <p class="muted lib-text-line" id="lib-text-line" hidden></p>
             <ul class="lib-list" id="lib-list"></ul>
             <p class="lib-empty muted" id="lib-empty" hidden data-i18n="libEmpty">មិនទាន់មានឯកសារដែលបានរក្សាទុកទេ។ បញ្ចូល ឬស្កេនឯកសារ ដើម្បីចាប់ផ្តើម។</p>
             <p class="lib-foot muted" id="lib-foot"></p>
@@ -428,6 +441,8 @@ $v = rawurlencode(APP_VERSION);
 </div>
 
 <input type="file" id="file-input" multiple hidden>
+<input type="file" id="bulk-files" multiple hidden>
+<input type="file" id="bulk-dir" multiple webkitdirectory hidden>
 
 <!-- Settings sheet -->
 <div class="sheet-backdrop" id="pen-settings" hidden>
