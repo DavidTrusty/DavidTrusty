@@ -30,6 +30,48 @@ final class Auth
         ]);
     }
 
+    /** One wrong password or wrong sign-in code: per-address back-off and a global limit. */
+    public static function countFailure(): void
+    {
+        $cfg = app_config();
+        $now = time();
+        $ipKey = 'throttle/' . substr(hash('sha256', client_ip() . '|mas'), 0, 32) . '.json';
+        $globalKey = 'throttle/global.json';
+        $max = max(3, (int) $cfg['login_max_attempts']);
+        $lock = max(1, (int) $cfg['login_lockout_minutes']) * 60;
+        Store::update($ipKey, static function (array $t) use ($now, $max, $lock) {
+            if (($t['first'] ?? 0) < $now - 3600) {
+                $t = ['fails' => 0, 'first' => $now, 'lockouts' => $t['lockouts'] ?? 0];
+            }
+            $t['fails'] = ($t['fails'] ?? 0) + 1;
+            if ($t['fails'] >= $max) {
+                $t['lockouts'] = ($t['lockouts'] ?? 0) + 1;
+                // Exponential back-off: 15, 30, 60 … minutes (max 24h).
+                $t['until'] = $now + min(86400, $lock * (2 ** ($t['lockouts'] - 1)));
+                $t['fails'] = 0;
+            }
+            return $t;
+        });
+        // Global limit protects against distributed guessing.
+        Store::update($globalKey, static function (array $t) use ($now) {
+            if (($t['first'] ?? 0) < $now - 3600) {
+                $t = ['fails' => 0, 'first' => $now];
+            }
+            $t['fails'] = ($t['fails'] ?? 0) + 1;
+            if ($t['fails'] >= 30) {
+                $t['until'] = $now + 1800;
+                $t['fails'] = 0;
+            }
+            return $t;
+        });
+    }
+
+    private static function totpOn(): bool
+    {
+        require_once __DIR__ . '/Totp.php';
+        return Totp::enabled();
+    }
+
     private static function generation(): string
     {
         return (string) (Store::read(self::AUTH_FILE)['generation'] ?? '');
@@ -41,7 +83,7 @@ final class Auth
      * confirm the password before protecting documents on the device or changing it.
      * @return array{ok:bool, error?:string, retry_after?:int}
      */
-    public static function login(string $password, bool $startSession = true): array
+    public static function login(string $password, bool $startSession = true, ?string $otp = null): array
     {
         $cfg = app_config();
         $now = time();
@@ -63,33 +105,7 @@ final class Auth
         }
 
         if (!$ok) {
-            $max = max(3, (int) $cfg['login_max_attempts']);
-            $lock = max(1, (int) $cfg['login_lockout_minutes']) * 60;
-            Store::update($ipKey, static function (array $t) use ($now, $max, $lock) {
-                if (($t['first'] ?? 0) < $now - 3600) {
-                    $t = ['fails' => 0, 'first' => $now, 'lockouts' => $t['lockouts'] ?? 0];
-                }
-                $t['fails'] = ($t['fails'] ?? 0) + 1;
-                if ($t['fails'] >= $max) {
-                    $t['lockouts'] = ($t['lockouts'] ?? 0) + 1;
-                    // Exponential back-off: 15, 30, 60 … minutes (max 24h).
-                    $t['until'] = $now + min(86400, $lock * (2 ** ($t['lockouts'] - 1)));
-                    $t['fails'] = 0;
-                }
-                return $t;
-            });
-            // Global limit protects against distributed guessing.
-            Store::update($globalKey, static function (array $t) use ($now) {
-                if (($t['first'] ?? 0) < $now - 3600) {
-                    $t = ['fails' => 0, 'first' => $now];
-                }
-                $t['fails'] = ($t['fails'] ?? 0) + 1;
-                if ($t['fails'] >= 30) {
-                    $t['until'] = $now + 1800;
-                    $t['fails'] = 0;
-                }
-                return $t;
-            });
+            self::countFailure();
             usleep(random_int(300000, 600000));
             return ['ok' => false, 'error' => 'invalid'];
         }
@@ -101,10 +117,22 @@ final class Auth
             $a['generation'] = $gen;
             Store::write(self::AUTH_FILE, $a);
         }
-        @unlink(Store::path($ipKey));
         if (!$startSession) {
+            @unlink(Store::path($ipKey));
             return ['ok' => true];
         }
+        // v2.1 two-step sign-in: the password was right; a code from the authenticator app (or a backup code) is also needed
+        if (self::totpOn()) {
+            if ($otp === null || trim($otp) === '') {
+                return ['ok' => false, 'error' => 'otp_required'];
+            }
+            if (Totp::check($otp) === null) {
+                self::countFailure();
+                usleep(random_int(300000, 600000));
+                return ['ok' => false, 'error' => 'otp_invalid'];
+            }
+        }
+        @unlink(Store::path($ipKey));
 
         session_regenerate_id(true);
         $_SESSION = [

@@ -33,7 +33,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Device list and revocation | Tested | Removing a device cuts its server access at once. A removed device that still holds the Library Key could re-join while signed in → key rotation (new Library Key, re-encrypt) Planned for v2.1 |
 | Sync status indicator | Implemented | header chip + Settings line |
 | Biometric unlock | Planned | WebAuthn PRF support varies by device: Needs device test |
-| Two-factor sign-in | Planned | |
+| Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 7/7 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords, turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
 | Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |
 
 (Later versions get their own tables when they start.)

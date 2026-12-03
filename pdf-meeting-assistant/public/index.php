@@ -192,6 +192,7 @@ $v = rawurlencode(APP_VERSION);
     <p class="lock-tag" data-i18n="appTagline">ឯកសារ ការប្រជុំ និងកាលវិភាគរបស់ខ្ញុំ</p>
     <p class="lock-sub" id="lock-sub" data-i18n="signInPrompt">សូមបញ្ចូលពាក្យសម្ងាត់ ដើម្បីបន្ត</p>
     <input id="lock-password" type="password" inputmode="text" autocomplete="current-password" required aria-label="Password" data-i18n-placeholder="password" placeholder="ពាក្យសម្ងាត់">
+    <input id="lock-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" hidden aria-label="Code" data-i18n-placeholder="otpPlaceholder" placeholder="លេខកូដ ៦ ខ្ទង់">
     <button type="submit" class="btn-primary btn-lg" id="lock-submit" data-i18n="unlock" disabled>ចូល</button><!-- enabled by the app once it can sign in -->
     <p class="lock-msg" id="lock-msg" role="alert"></p>
     <button type="button" class="link-btn" id="lock-lang">English</button>
@@ -466,6 +467,15 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-backup" type="button" data-i18n="backupMake">បម្រុងទុក (Backup)</button>
         <button class="btn-secondary" id="btn-restore" type="button" data-i18n="backupRestore">ស្តារពីឯកសារបម្រុង</button>
         <button class="btn-secondary" id="btn-lib-disable" type="button" data-i18n="libDisable">លុបទិន្នន័យដែលបានរក្សាទុកទាំងអស់</button>
+      </div>
+    </div>
+    <div class="set-group" id="set-2fa" hidden>
+      <h3 data-i18n="otpTitle">ការចូលពីរជំហាន</h3>
+      <p class="muted" id="otp-status"></p>
+      <div class="set-btns">
+        <button class="btn-secondary" id="btn-2fa-on" type="button" data-i18n="otpOn" hidden>បើកការចូលពីរជំហាន</button>
+        <button class="btn-secondary" id="btn-2fa-renew" type="button" data-i18n="otpRenew" hidden>លេខកូដបម្រុងថ្មី</button>
+        <button class="btn-secondary" id="btn-2fa-off" type="button" data-i18n="otpOff" hidden>បិទការចូលពីរជំហាន</button>
       </div>
     </div>
     <div class="set-group" id="set-sync" hidden>

@@ -21,6 +21,11 @@ chandyhack.com needs the owner's approval. Nothing changes for a device until it
 - Deleted items stay **30 days** in the server bin; the last 20 versions of each item are kept.
 - **Devices** list with *Remove*: a removed device stops syncing at once and keeps its own documents.
 - Backup files never contain sync keys or device tokens.
+- **Two-step sign-in** (Settings → Two-step sign-in, off until turned on): after the password, a 6-digit code
+  from an authenticator app (the RFC 6238 standard; key shown on screen or opened as an `otpauth://` link — no QR
+  code yet). Each code works once; ten one-time backup codes are shown once (only their hashes are stored); wrong
+  codes count toward the same lock-out as wrong passwords; turning it off or renewing backup codes needs the
+  password and a code. It protects signing in to the server, not unlocking documents already on a device.
 - Fixes found while building it: the document list could show an older result when two refreshes overlapped.
 
 ## v2.0.0 — ChandyDocument: calendar and schedule reading

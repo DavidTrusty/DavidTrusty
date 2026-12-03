@@ -55,6 +55,7 @@ lane3() {
   suite 3 sync-api              node tests/sync-api.mjs
   suite 3 sync-engine           node tests/sync-engine.mjs
   suite 3 e2e-sync              node tests/e2e-sync.cjs
+  suite 3 e2e-totp              node tests/e2e-totp.cjs
 }
 lane4() { # AI robustness: PHP's built-in server needs several workers here (see the suite's header)
   PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-tablet  node tests/e2e-ai-robustness.cjs

@@ -19,6 +19,7 @@ import { Compare } from './compare.js';
 import { Calendar } from './calendar.js';
 import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
+import { TotpUI } from './totpui.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -315,6 +316,7 @@ function showLock(message, disabled = false) {
   // v1.9: the first sign-in screen keeps what was typed while the app was still loading (slow devices);
   // every later lock clears the field, as before.
   if (lockShownBefore) $('lock-password').value = '';
+  if ($('lock-otp')) { $('lock-otp').hidden = true; $('lock-otp').value = ''; }
   lockShownBefore = true;
   $('lock-password').disabled = disabled;
   $('lock-submit').disabled = disabled;
@@ -378,7 +380,10 @@ $('lock-form').addEventListener('submit', async (e) => {
   try {
     if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'net' });
     if (!state.session || state.offline) { const s0 = await getJson('api/session.php'); state.session = s0; setCsrf(s0.csrf); }
-    const r = await postJson('api/login.php', { password: pw });
+    // v2.1 two-step sign-in: the code field appears only when the server asks for it
+    const otpEl = $('lock-otp');
+    const r = await postJson('api/login.php', otpEl.hidden ? { password: pw } : { password: pw, otp: otpEl.value.trim() });
+    otpEl.hidden = true; otpEl.value = '';
     setCsrf(r.csrf);
     const s = await getJson('api/session.php');
     state.session = s;
@@ -389,7 +394,14 @@ $('lock-form').addEventListener('submit', async (e) => {
     if ((await library.onPassword(pw)) === 'mismatch') await resolveVaultMismatch(pw);
     unlockUI();
   } catch (err) {
-    if (err.code === 'locked') $('lock-msg').textContent = t('tooManyAttempts', { m: num(Math.ceil((err.extra.retry_after || 900) / 60)) });
+    if (err.code === 'otp_required' || err.code === 'otp_invalid') {
+      const otpEl = $('lock-otp');
+      const first = otpEl.hidden;
+      otpEl.hidden = false; otpEl.value = '';
+      $('lock-msg').textContent = err.code === 'otp_invalid' ? t('otpWrong') : t('otpPrompt');
+      setTimeout(() => otpEl.focus(), 50);
+      if (first || err.code === 'otp_invalid') return;
+    } else if (err.code === 'locked') $('lock-msg').textContent = t('tooManyAttempts', { m: num(Math.ceil((err.extra.retry_after || 900) / 60)) });
     else if (err.code === 'net' || (err.status >= 500 && library.exists)) {
       // Server not reachable: open the saved documents on this device with the password.
       const wait = localThrottle();
@@ -1742,8 +1754,10 @@ $('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ?
 })();
 
 // ------------------------------------------------------------------ settings
+const totpui = new TotpUI({ dialog, toast, online: () => navigator.onLine && !state.offline });
 $('btn-settings').addEventListener('click', async () => {
   $('settings').hidden = false;
+  totpui.refresh();
   try {
     const s = await getJson('api/session.php');
     if (s.usage) updateUsage(s.usage);
