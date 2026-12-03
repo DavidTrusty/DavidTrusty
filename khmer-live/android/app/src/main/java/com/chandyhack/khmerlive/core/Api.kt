@@ -1,0 +1,243 @@
+package com.chandyhack.khmerlive.core
+
+import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+
+/** A refusal from the backend. [code] is what the app explains to the user. */
+class ApiException(val status: Int, val code: String, val resetAt: Long = 0, message: String = "") : Exception("$code (HTTP $status) $message".trim()) {
+    /** The session must stop and say why; retrying or switching service would be wrong. */
+    val fatal: Boolean get() = code in STOP_CODES || status == 401 || status == 402
+    val unauthorized: Boolean get() = status == 401 || code == "unauthorized"
+
+    companion object {
+        val STOP_CODES = setOf("free_exhausted", "limit_reached", "not_approved", "unauthorized", "provider_unavailable", "https_required")
+
+        fun from(status: Int, body: String): ApiException {
+            var code = "http_$status"; var reset = 0L; var msg = ""
+            try {
+                val j = JSONObject(body)
+                code = j.optString("error", code).ifEmpty { code }
+                reset = j.optLong("resetAt", 0)
+                msg = j.optString("message", "")
+            } catch (_: Exception) { /* not JSON */ }
+            return ApiException(status, code, reset, msg)
+        }
+    }
+}
+
+/** The translation stream ended without a valid trailer, or the trailer reports an error. Worth one retry. */
+class TranslateException(message: String) : IOException(message)
+
+/** Lets another thread abandon a request that belongs to a clip the listener already left. */
+class CancelToken {
+    @Volatile var cancelled = false
+        private set
+    private var hook: (() -> Unit)? = null
+
+    fun cancel() {
+        val h: (() -> Unit)?
+        synchronized(this) { cancelled = true; h = hook; hook = null }
+        h?.invoke()
+    }
+
+    fun onCancel(h: () -> Unit) {
+        val now = synchronized(this) { if (cancelled) true else { hook = h; false } }
+        if (now) h()
+    }
+}
+
+data class SessionInfo(
+    val simulated: Boolean, val mode: String, val modeCeiling: String,
+    val stt: String, val translate: String,
+    /** voice engines the server permits, best first: "azure", "device" (others are ignored) */
+    val tts: List<String>,
+    val azureRegion: String, val voiceFemale: String, val voiceMale: String, val spellNumbers: Boolean,
+)
+
+data class Transcript(val text: String, val language: String, val remainingRequests: Int?, val remainingSource: String?)
+data class AzureToken(val token: String, val region: String, val expiresInSeconds: Int)
+data class AuthResult(val token: String, val simulated: Boolean)
+
+/** What the pipeline needs from the server. */
+interface Backend {
+    @Throws(IOException::class, ApiException::class)
+    fun transcribe(wav: ByteArray, langHint: String?, previousWords: String?): Transcript
+
+    @Throws(IOException::class, ApiException::class)
+    fun translate(text: String, srcLang: String, context: List<Pair<String, String>>, cancel: CancelToken): String
+}
+
+/**
+ * Reads the body of api/translate.php: the Khmer text as it is generated, then the byte 0x1E and a
+ * JSON trailer {"ok":true,…} or {"error":…}. 0x1E never occurs inside a UTF-8 sequence, so the
+ * split is done on bytes and survives chunk boundaries in the middle of a Khmer character.
+ */
+class TranslateStreamParser {
+    private val text = ByteArrayOutputStream()
+    private val trailer = ByteArrayOutputStream()
+    private var inTrailer = false
+
+    fun feed(b: ByteArray, len: Int = b.size) {
+        for (i in 0 until len) {
+            if (!inTrailer && b[i] == SEPARATOR) inTrailer = true
+            else (if (inTrailer) trailer else text).write(b[i].toInt())
+        }
+    }
+
+    /** The translation so far (may end in an incomplete character while the stream is running). */
+    fun textSoFar(): String = text.toString(Charsets.UTF_8.name())
+
+    @Throws(TranslateException::class)
+    fun finish(): String {
+        if (!inTrailer) throw TranslateException("translation was cut off")
+        val j = try { JSONObject(trailer.toString(Charsets.UTF_8.name())) } catch (e: Exception) { throw TranslateException("bad trailer") }
+        if (!j.optBoolean("ok", false)) throw TranslateException(j.optString("error", "translate_failed"))
+        return textSoFar().trim()
+    }
+
+    companion object { const val SEPARATOR: Byte = 0x1E }
+}
+
+/**
+ * Client of the PHP backend (khmer-live/server-php/api). The phone holds no provider key: only its
+ * device token. Every engine request carries the spending mode — "free" unless the user chose
+ * otherwise, and the server can only lower it — and confidential=false (this app is for public media).
+ */
+class ApiClient(
+    private val base: () -> String,
+    private val token: () -> String?,
+    private val spend: () -> String = { "free" },
+    http: OkHttpClient = OkHttpClient(),
+) : Backend {
+    private val http: OkHttpClient = http.newBuilder()
+        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).writeTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(60, TimeUnit.SECONDS).build()
+
+    fun url(path: String): String {
+        val b = base().trim().trimEnd('/')
+        val local = Regex("^http://(127\\.0\\.0\\.1|localhost)(:\\d+)?(/.*)?$").matches(b)
+        if (!b.startsWith("https://") && !local) throw ApiException(0, "https_required", 0, "The server address must start with https://")
+        return "$b/api/$path"
+    }
+
+    private fun request(path: String, auth: Boolean = true): Request.Builder {
+        val rb = Request.Builder().url(url(path)).header("Cache-Control", "no-store")
+        if (auth) {
+            val t = token() ?: throw ApiException(401, "unauthorized")
+            // X-KL-Token as well: some shared hosts strip Authorization before PHP sees it
+            rb.header("Authorization", "Bearer $t").header("X-KL-Token", t)
+        }
+        return rb
+    }
+
+    private fun ok(res: Response): Response {
+        if (!res.isSuccessful) { val body = try { res.body?.string() ?: "" } catch (_: IOException) { "" }; res.close(); throw ApiException.from(res.code, body) }
+        return res
+    }
+
+    private fun json(req: Request): JSONObject = http.newCall(req).execute().use { res ->
+        ok(res)
+        try { JSONObject(res.body?.string() ?: "") } catch (e: Exception) { throw IOException("the server did not answer with JSON (HTTP ${res.code})") }
+    }
+
+    private fun post(path: String, body: JSONObject, auth: Boolean = true): Request = request(path, auth).post(body.toString().toRequestBody(JSON)).build()
+
+    /** Exchanges the access code typed once for a device token. */
+    fun auth(code: String): AuthResult {
+        val j = json(post("auth.php", JSONObject().put("code", code.trim()), auth = false))
+        val t = j.optString("token", "")
+        if (t.isEmpty()) throw IOException("no token in the answer")
+        return AuthResult(t, j.optBoolean("simulated", false))
+    }
+
+    /** The server decides the engines of this listening session. */
+    fun session(): SessionInfo {
+        val j = json(request("session.php?mode=${spend()}&confidential=0").get().build())
+        val az = j.optJSONObject("azure") ?: JSONObject()
+        val tts = j.optJSONArray("tts") ?: JSONArray()
+        return SessionInfo(
+            simulated = j.optBoolean("simulated", false), mode = j.optString("mode", "free"), modeCeiling = j.optString("modeCeiling", "free"),
+            stt = j.optString("stt", ""), translate = j.optString("translate", ""),
+            tts = (0 until tts.length()).map { tts.optString(it, "") }.filter { it.isNotEmpty() },
+            azureRegion = az.optString("region", ""), voiceFemale = az.optString("voiceFemale", "km-KH-SreymomNeural"),
+            voiceMale = az.optString("voiceMale", "km-KH-PisethNeural"), spellNumbers = j.optBoolean("spellNumbers", true),
+        )
+    }
+
+    override fun transcribe(wav: ByteArray, langHint: String?, previousWords: String?): Transcript {
+        val rb = request("transcribe.php").post(wav.toRequestBody(WAV))
+            .header("X-KL-Spend", spend()).header("X-KL-Confidential", "0")
+        if (!langHint.isNullOrEmpty() && Langs.isWireCode(langHint)) rb.header("X-KL-Lang", langHint)
+        if (!previousWords.isNullOrEmpty()) rb.header("X-KL-Prompt", Base64.getEncoder().encodeToString(previousWords.toByteArray(Charsets.UTF_8)))
+        val j = json(rb.build())
+        return Transcript(
+            text = j.optString("text", "").trim(), language = j.optString("language", ""),
+            remainingRequests = if (j.has("remainingRequests") && !j.isNull("remainingRequests")) j.optInt("remainingRequests") else null,
+            remainingSource = if (j.isNull("remainingSource")) null else j.optString("remainingSource", "").ifEmpty { null },
+        )
+    }
+
+    override fun translate(text: String, srcLang: String, context: List<Pair<String, String>>, cancel: CancelToken): String {
+        val ctx = JSONArray()
+        for ((s, t) in context.takeLast(6)) ctx.put(JSONObject().put("src", s).put("tgt", t))
+        val body = JSONObject()
+            .put("text", text).put("srcLang", if (Langs.isWireCode(srcLang)) srcLang else "und").put("tgtLang", "km")
+            .put("mode", "tv").put("register", "everyday").put("endOfPhrase", true).put("context", ctx)
+            .put("spend", spend()).put("confidential", false)
+        val call: Call = http.newCall(post("translate.php", body))
+        cancel.onCancel { call.cancel() }
+        call.execute().use { res ->
+            ok(res)
+            val parser = TranslateStreamParser()
+            val src = res.body?.byteStream() ?: throw TranslateException("empty answer")
+            val buf = ByteArray(4096)
+            while (true) { val n = src.read(buf); if (n < 0) break; parser.feed(buf, n) }
+            return parser.finish()
+        }
+    }
+
+    /** 10-minute Azure authorization token for the Khmer voice. Refused (402) when the free characters are used up. */
+    fun azureToken(): AzureToken {
+        val j = json(post("token.php", JSONObject().put("purpose", "tts").put("mode", spend()).put("confidential", false)))
+        val t = j.optString("token", "")
+        if (t.isEmpty()) throw IOException("no token in the answer")
+        return AzureToken(t, j.optString("region", ""), j.optInt("expiresIn", 600))
+    }
+
+    fun usage(listenSeconds: Double, azureTtsChars: Int) {
+        json(post("usage.php", JSONObject().put("listenSeconds", listenSeconds).put("azureSttSeconds", 0).put("azureTtsChars", azureTtsChars)))
+    }
+
+    fun ping(): Boolean = try { json(request("ping.php", auth = false).get().build()).optBoolean("ok", false) } catch (e: Exception) { false }
+
+    private companion object {
+        val JSON = "application/json".toMediaType()
+        val WAV = "audio/wav".toMediaType()
+    }
+}
+
+/** Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced. */
+class AzureTokenCache(private val fetch: () -> AzureToken, private val clock: () -> Long = System::currentTimeMillis, private val reuseMs: Long = 8 * 60_000) {
+    private var cached: AzureToken? = null
+    private var at = 0L
+
+    @Synchronized
+    fun get(): AzureToken {
+        cached?.let { if (clock() - at < reuseMs) return it }
+        val t = fetch()
+        cached = t; at = clock()
+        return t
+    }
+
+    @Synchronized fun invalidate() { cached = null }
+}

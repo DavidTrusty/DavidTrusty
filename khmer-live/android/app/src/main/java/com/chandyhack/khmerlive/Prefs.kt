@@ -1,0 +1,111 @@
+package com.chandyhack.khmerlive
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Everything the user chose. Remembered between starts; nothing about what was watched is kept. */
+class Prefs(ctx: Context) {
+    // applicationContext can still be null while a component is being attached
+    private val sp: SharedPreferences = (ctx.applicationContext ?: ctx).getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private fun str(key: String, def: String, allowed: Set<String>? = null): String =
+        (sp.getString(key, def) ?: def).let { if (allowed != null && it !in allowed) def else it }
+    private fun put(key: String, v: String) = sp.edit().putString(key, v).apply()
+
+    var baseUrl: String
+        get() = str("baseUrl", DEFAULT_BASE).ifBlank { DEFAULT_BASE }
+        set(v) = put("baseUrl", v.trim())
+    /** "media" = other apps' playback, "mic" = built-in microphone */
+    var source: String get() = str("source", "media", setOf("media", "mic")); set(v) = put("source", v)
+    /** "priority" | "mixed" | "only" */
+    var audioMode: String get() = str("audioMode", "priority", setOf("priority", "mixed", "only")); set(v) = put("audioMode", v)
+    var voice: String get() = str("voice", "female", setOf("female", "male")); set(v) = put("voice", v)
+    /** spending mode asked of the server; "free" unless the user deliberately changed it in the advanced area */
+    var spend: String get() = str("spend", "free", setOf("free", "automatic", "premium")); set(v) = put("spend", v)
+    var pace: String get() = str("pace", "balanced", setOf("fast", "balanced", "saver")); set(v) = put("pace", v)
+    var uiLang: String get() = str("uiLang", "km", setOf("km", "en")); set(v) = put("uiLang", v)
+    /** audio usage of the Khmer voice: "assistant" or "media" */
+    var voiceChannel: String get() = str("voiceChannel", "assistant", setOf("assistant", "media")); set(v) = put("voiceChannel", v)
+    /** speaking speed in percent, 70…150 */
+    var speed: Int get() = sp.getInt("speed", 100).coerceIn(70, 150); set(v) = sp.edit().putInt("speed", v).apply()
+    /** Khmer voice volume in percent of the synthesised level, 20…200 */
+    var volume: Int get() = sp.getInt("volume", 100).coerceIn(20, 200); set(v) = sp.edit().putInt("volume", v).apply()
+    var overlay: Boolean get() = sp.getBoolean("overlay", false); set(v) = sp.edit().putBoolean("overlay", v).apply()
+    var overlaySubtitle: Boolean get() = sp.getBoolean("overlaySubtitle", true); set(v) = sp.edit().putBoolean("overlaySubtitle", v).apply()
+    var detectTransitions: Boolean get() = sp.getBoolean("detectTransitions", true); set(v) = sp.edit().putBoolean("detectTransitions", v).apply()
+    var captureExplained: Boolean get() = sp.getBoolean("captureExplained", false); set(v) = sp.edit().putBoolean("captureExplained", v).apply()
+    var notificationsAsked: Boolean get() = sp.getBoolean("notificationsAsked", false); set(v) = sp.edit().putBoolean("notificationsAsked", v).apply()
+
+    companion object {
+        const val DEFAULT_BASE = "https://chandyhack.com/khmerlive"
+
+        /** The app speaks Khmer whatever the phone's language is (or English, if chosen in the advanced area). */
+        fun localized(base: Context): Context {
+            val lang = Prefs(base).uiLang
+            val cfg = Configuration(base.resources.configuration)
+            cfg.setLocale(Locale.forLanguageTag(if (lang == "en") "en" else "km-KH"))
+            return base.createConfigurationContext(cfg)
+        }
+    }
+}
+
+/**
+ * The device token from api/auth.php, encrypted with an AES-256-GCM key that lives in the Android
+ * Keystore (it cannot be read out of the phone, and is excluded from backups).
+ */
+class TokenStore(ctx: Context) {
+    private val sp = (ctx.applicationContext ?: ctx).getSharedPreferences("secure", Context.MODE_PRIVATE)
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build(),
+        )
+        return gen.generateKey()
+    }
+
+    @Synchronized
+    fun get(): String? {
+        cached?.let { return it }
+        val raw = sp.getString("t", null) ?: return null
+        return try {
+            val all = Base64.decode(raw, Base64.NO_WRAP)
+            val c = Cipher.getInstance(TRANSFORM)
+            c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, all, 0, 12))
+            String(c.doFinal(all, 12, all.size - 12), Charsets.UTF_8).also { cached = it }
+        } catch (e: Exception) {
+            // key lost (e.g. after a restore): the code has to be entered again
+            sp.edit().remove("t").apply(); null
+        }
+    }
+
+    @Synchronized
+    fun set(token: String) {
+        val c = Cipher.getInstance(TRANSFORM)
+        c.init(Cipher.ENCRYPT_MODE, key())
+        val out = c.iv + c.doFinal(token.toByteArray(Charsets.UTF_8))
+        sp.edit().putString("t", Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+        cached = token
+    }
+
+    @Synchronized fun clear() { cached = null; sp.edit().remove("t").apply() }
+
+    private companion object {
+        const val ALIAS = "khmerlive_device_token"
+        const val TRANSFORM = "AES/GCM/NoPadding"
+        @Volatile var cached: String? = null
+    }
+}

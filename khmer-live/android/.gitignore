@@ -1,0 +1,13 @@
+# build outputs and machine-local files (the only committed binary is ../release/khmer-live-android-debug.apk)
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+*.apk
+*.aab
+*.jks
+*.keystore

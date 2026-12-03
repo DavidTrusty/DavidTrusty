@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:background="@drawable/pill" android:orientation="vertical"
+    android:paddingStart="12dp" android:paddingEnd="6dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/ovDot" android:layout_width="14dp" android:layout_height="14dp" android:importantForAccessibility="no" android:src="@drawable/dot" />
+        <TextView android:id="@+id/ovLang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="4dp" android:maxWidth="150dp" android:maxLines="1" android:ellipsize="end" android:textColor="@color/text" android:textSize="16sp" />
+        <TextView android:id="@+id/ovPause" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="⏸" android:textColor="@color/text" android:textSize="22sp" android:contentDescription="@string/pause" />
+        <TextView android:id="@+id/ovStop" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="■" android:textColor="@color/red" android:textSize="22sp" android:contentDescription="@string/stop" />
+        <TextView android:id="@+id/ovHide" android:layout_width="40dp" android:layout_height="48dp" android:gravity="center" android:text="✕" android:textColor="@color/muted" android:textSize="18sp" android:contentDescription="@string/overlay_hide" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/ovSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="280dp" android:maxLines="2" android:ellipsize="start" android:paddingEnd="8dp" android:paddingBottom="6dp" android:lineSpacingMultiplier="1.25" android:textColor="@color/text" android:textSize="17sp" android:visibility="gone" />
+</LinearLayout>

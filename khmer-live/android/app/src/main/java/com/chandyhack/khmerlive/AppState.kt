@@ -1,0 +1,63 @@
+package com.chandyhack.khmerlive
+
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.CopyOnWriteArraySet
+
+enum class Status { IDLE, STARTING, LISTENING, TRANSLATING, PAUSED, CALL, RECONNECTING }
+
+/** One subtitle line. [khmer] is null while the translation is on its way or when it failed. */
+data class Line(val id: Int, val source: String, val khmer: String?, val failed: Boolean = false)
+
+/**
+ * What the screen, the notification and the floating controller show. Lives in memory only: the
+ * last few subtitle lines are gone when the session ends — there is no history.
+ */
+object AppState {
+    data class Snapshot(
+        val status: Status = Status.IDLE,
+        val lang: String = "",
+        val lines: List<Line> = emptyList(),
+        /** why the session stopped, or another message that needs attention (already localised) */
+        val message: String = "",
+        /** capture hint (already localised), shown while it applies */
+        val hint: String = "",
+        /** passing notice such as "new video" */
+        val notice: String = "",
+        val voiceEngine: String? = null,
+        val voiceKnown: Boolean = false,
+        val remainingRequests: Int? = null,
+        val remainingSource: String? = null,
+        val paceSeconds: Double = 6.0,
+    ) {
+        val running: Boolean get() = status != Status.IDLE
+    }
+
+    @Volatile var snapshot = Snapshot()
+        private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val observers = CopyOnWriteArraySet<(Snapshot) -> Unit>()
+    private const val MAX_LINES = 4
+
+    fun observe(o: (Snapshot) -> Unit) { observers.add(o); main.post { o(snapshot) } }
+    fun unobserve(o: (Snapshot) -> Unit) { observers.remove(o) }
+
+    @Synchronized
+    fun update(f: (Snapshot) -> Snapshot) {
+        val next = f(snapshot)
+        if (next == snapshot) return
+        snapshot = next
+        main.post { val s = snapshot; observers.forEach { it(s) } }
+    }
+
+    fun heard(id: Int, source: String, lang: String) = update { s ->
+        s.copy(lang = lang, lines = (s.lines.filter { it.id != id } + Line(id, source, null)).takeLast(MAX_LINES))
+    }
+
+    fun translated(id: Int, khmer: String) = update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(khmer = khmer) else it }) }
+    fun failed(id: Int) = update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(failed = true) else it }) }
+
+    /** A session ended: nothing of what was heard stays in memory. */
+    fun sessionEnded(message: String = "") = update { Snapshot(message = message) }
+}

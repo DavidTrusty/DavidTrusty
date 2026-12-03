@@ -1,0 +1,71 @@
+package com.chandyhack.khmerlive.core
+
+/** One way of speaking Khmer (Azure neural voice, the phone's own voice). */
+interface VoiceEngine {
+    val name: String
+    /** Fetches/prepares the audio for [text]. Throws when the engine cannot do it (ApiException for a server refusal). */
+    @Throws(Exception::class)
+    fun prepare(text: String, rate: Double): Any
+    /** Plays what [prepare] returned and returns when it has finished or [cancel] fired. */
+    @Throws(Exception::class)
+    fun play(prepared: Any, cancel: CancelToken)
+}
+
+/** What the pipeline speaks through. */
+interface Voice {
+    /** null = no voice available for this sentence (subtitles only). Never throws. */
+    fun prepare(text: String, rate: Double): Prepared?
+    fun play(p: Prepared, cancel: CancelToken)
+    class Prepared(val engine: VoiceEngine, val data: Any)
+}
+
+/**
+ * The voice engines the server permitted for this session, best first (api/session.php "tts").
+ * An engine that is refused because its free allowance is spent (HTTP 402) is not asked again in
+ * this session and the next one takes over — the listener is told. Other failures fall to the next
+ * engine for that sentence; three in a row retire the engine too. There is nothing after the last
+ * engine: the sentence then stays a subtitle. Nothing here can select a paid service — the list
+ * and the tokens come from the server.
+ */
+class VoiceChain(engines: List<VoiceEngine>, private val onChange: (from: String, to: String?, why: String) -> Unit) : Voice {
+    private val active = engines.toMutableList()
+    private val strikes = HashMap<String, Int>()
+
+    @Synchronized fun current(): String? = active.firstOrNull()?.name
+
+    override fun prepare(text: String, rate: Double): Voice.Prepared? {
+        run {
+            val candidates = synchronized(this) { active.toList() }
+            for (e in candidates) {
+                try {
+                    val data = e.prepare(text, rate)
+                    synchronized(this) { strikes[e.name] = 0 }
+                    return Voice.Prepared(e, data)
+                } catch (ex: Exception) {
+                    val api = ex as? ApiException
+                    val quota = api != null && (api.status == 402 || api.status == 403 || api.status == 503 || api.status == 401)
+                    val retire = synchronized(this) {
+                        val n = (strikes[e.name] ?: 0) + 1
+                        strikes[e.name] = n
+                        quota || n >= 3
+                    }
+                    if (retire) retire(e, api?.code ?: "failed")
+                }
+            }
+        }
+        return null // no engine left, or every engine failed for this sentence
+    }
+
+    private fun retire(e: VoiceEngine, why: String) {
+        val next: String?
+        synchronized(this) { if (!active.remove(e)) return; next = active.firstOrNull()?.name }
+        onChange(e.name, next, why)
+    }
+
+    override fun play(p: Voice.Prepared, cancel: CancelToken) {
+        try { p.engine.play(p.data, cancel) } catch (ex: Exception) {
+            val retire = synchronized(this) { val n = (strikes[p.engine.name] ?: 0) + 1; strikes[p.engine.name] = n; n >= 3 }
+            if (retire) retire(p.engine, "failed")
+        }
+    }
+}

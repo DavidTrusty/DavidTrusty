@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/navy" android:fillViewport="true" android:fitsSystemWindows="true">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_name" android:textColor="@color/emerald" android:textSize="18sp" android:textStyle="bold" />
+
+        <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.25" android:text="@string/st_idle" android:textColor="@color/text" android:textSize="34sp" android:textStyle="bold" />
+
+        <TextView android:id="@+id/langText" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingMultiplier="1.25" android:textColor="@color/muted" android:textSize="20sp" />
+
+        <TextView android:id="@+id/messageText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/card" android:lineSpacingMultiplier="1.3" android:padding="16dp" android:textColor="@color/amber" android:textSize="20sp" android:visibility="gone" />
+
+        <Button android:id="@+id/startButton" android:layout_width="match_parent" android:layout_height="112dp" android:layout_marginTop="16dp" android:background="@drawable/btn_start" android:stateListAnimator="@null" android:text="@string/start" android:textAllCaps="false" android:textColor="@color/navy" android:textSize="28sp" android:textStyle="bold" />
+
+        <Button android:id="@+id/pauseButton" android:layout_width="match_parent" android:layout_height="72dp" android:layout_marginTop="12dp" android:background="@drawable/btn_soft" android:stateListAnimator="@null" android:text="@string/pause" android:textAllCaps="false" android:textColor="@color/text" android:textSize="22sp" android:visibility="gone" />
+
+        <TextView android:id="@+id/subtitleText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/card" android:lineSpacingMultiplier="1.35" android:minHeight="140dp" android:padding="16dp" android:text="@string/subtitles_empty" android:textColor="@color/text" android:textSize="23sp" />
+
+        <TextView android:id="@+id/voiceText" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
+        <TextView android:id="@+id/usageText" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="26dp" android:text="@string/settings" android:textColor="@color/emerald" android:textSize="24sp" android:textStyle="bold" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_title" />
+        <RadioGroup android:id="@+id/sourceGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton android:id="@+id/sourceMedia" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_media" />
+            <RadioButton android:id="@+id/sourceMic" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_mic" />
+        </RadioGroup>
+        <TextView android:id="@+id/sourceLocked" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_locked" android:visibility="gone" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_title" />
+        <RadioGroup android:id="@+id/modeGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton android:id="@+id/modePriority" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_priority" />
+            <RadioButton android:id="@+id/modeMixed" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_mixed" />
+            <RadioButton android:id="@+id/modeOnly" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_only" />
+        </RadioGroup>
+        <TextView android:id="@+id/modeOnlyNote" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_only_note" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/voice_title" />
+        <RadioGroup android:id="@+id/voiceGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <RadioButton android:id="@+id/voiceFemale" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/voice_female" />
+            <RadioButton android:id="@+id/voiceMale" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/voice_male" />
+        </RadioGroup>
+
+        <TextView android:id="@+id/speedLabel" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <SeekBar android:id="@+id/speedBar" android:layout_width="match_parent" android:layout_height="56dp" android:max="16" />
+
+        <TextView android:id="@+id/volumeLabel" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <SeekBar android:id="@+id/volumeBar" android:layout_width="match_parent" android:layout_height="56dp" android:max="18" />
+
+        <Switch android:id="@+id/overlaySwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/overlay_switch" />
+        <Switch android:id="@+id/overlaySubtitleSwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/overlay_subtitle" />
+
+        <TextView style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/privacy_note" />
+
+        <Button android:id="@+id/advancedButton" android:layout_width="wrap_content" android:layout_height="56dp" android:layout_marginTop="20dp" android:background="@android:color/transparent" android:text="@string/advanced" android:textAllCaps="false" android:textColor="@color/muted" android:textSize="17sp" />
+
+        <LinearLayout android:id="@+id/advancedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+
+            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@+id/serverEdit" android:text="@string/server_title" />
+            <EditText android:id="@+id/serverEdit" android:layout_width="match_parent" android:layout_height="56dp" android:importantForAutofill="no" android:inputType="textUri" android:textColor="@color/text" android:textSize="17sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/serverSave" android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1" android:background="@drawable/btn_soft" android:text="@string/save" android:textAllCaps="false" android:textColor="@color/text" android:textSize="17sp" />
+                <Button android:id="@+id/changeCode" android:layout_width="0dp" android:layout_height="56dp" android:layout_marginStart="10dp" android:layout_weight="2" android:background="@drawable/btn_soft" android:text="@string/change_code" android:textAllCaps="false" android:textColor="@color/text" android:textSize="17sp" />
+            </LinearLayout>
+
+            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/spend_title" />
+            <RadioGroup android:id="@+id/spendGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <RadioButton android:id="@+id/spendFree" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/spend_free" />
+                <RadioButton android:id="@+id/spendAuto" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/spend_auto" />
+                <RadioButton android:id="@+id/spendPremium" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/spend_premium" />
+            </RadioGroup>
+            <TextView style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/spend_note" />
+
+            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pace_title" />
+            <RadioGroup android:id="@+id/paceGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <RadioButton android:id="@+id/paceFast" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pace_fast" />
+                <RadioButton android:id="@+id/paceBalanced" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pace_balanced" />
+                <RadioButton android:id="@+id/paceSaver" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pace_saver" />
+            </RadioGroup>
+
+            <Switch android:id="@+id/transitionSwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/transition_switch" />
+
+            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/channel_title" />
+            <RadioGroup android:id="@+id/channelGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <RadioButton android:id="@+id/channelAssistant" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/channel_assistant" />
+                <RadioButton android:id="@+id/channelMedia" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/channel_media" />
+            </RadioGroup>
+
+            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/uilang_title" />
+            <RadioGroup android:id="@+id/uiLangGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <RadioButton android:id="@+id/uiLangKm" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ខ្មែរ" />
+                <RadioButton android:id="@+id/uiLangEn" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="English" />
+            </RadioGroup>
+
+            <TextView android:id="@+id/versionText" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_marginBottom="24dp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

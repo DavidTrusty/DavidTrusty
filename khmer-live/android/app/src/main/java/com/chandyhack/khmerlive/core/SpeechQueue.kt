@@ -1,0 +1,126 @@
+package com.chandyhack.khmerlive.core
+
+/**
+ * Speaks sentences one after another, in the order given, each at most once, never two at a time.
+ * A second thread prepares (synthesises) up to two sentences ahead so there is no gap between them.
+ * When more speech is waiting than the [policy] tolerates, new sentences are prepared faster and,
+ * if [dropAllowed], the audio of the oldest waiting sentences is dropped ([onSkip], subtitle stays).
+ */
+class SpeechQueue(
+    private val voice: Voice,
+    private val policy: BacklogPolicy,
+    private val userRate: () -> Double,
+    private val dropAllowed: () -> Boolean,
+    private val onSkip: (id: Int, reason: String) -> Unit,
+    private val onSpeaking: (Boolean) -> Unit,
+    private val onNoVoice: (id: Int) -> Unit = {},
+) {
+    private enum class St { NEW, PREPARING, READY, NO_VOICE }
+    private class Item(val id: Int, val text: String, val estMs: Long) {
+        var st = St.NEW
+        var prepared: Voice.Prepared? = null
+        @Volatile var dropped = false
+    }
+
+    private val lock = Object()
+    private val waiting = ArrayDeque<Item>()
+    private var current: Item? = null
+    private var currentCancel: CancelToken? = null
+    private var closed = false
+    private var speaking = false
+
+    private val synth = Thread({ synthLoop() }, "kl-synth").apply { isDaemon = true; start() }
+    private val player = Thread({ playLoop() }, "kl-play").apply { isDaemon = true; start() }
+
+    /** Estimated speech not yet finished, in ms. */
+    fun lagMs(): Long = synchronized(lock) { waiting.sumOf { it.estMs } + (current?.estMs ?: 0) }
+
+    fun enqueue(id: Int, text: String) {
+        val skipped = ArrayList<Int>()
+        synchronized(lock) {
+            if (closed) return
+            waiting.addLast(Item(id, text, policy.estimateMs(text, userRate())))
+            if (dropAllowed()) {
+                // far behind: drop the audio of the oldest waiting sentences (never the newest, never the one being spoken)
+                while (waiting.size > 1 && policy.mustDrop(waiting.sumOf { it.estMs } + (current?.estMs ?: 0))) {
+                    val old = waiting.removeFirst(); old.dropped = true; skipped.add(old.id)
+                }
+            }
+            lock.notifyAll()
+        }
+        skipped.forEach { onSkip(it, "catch_up") }
+    }
+
+    /** Forget everything not yet started (the listener moved to another clip). The sentence being spoken finishes. */
+    fun clearWaiting(reason: String = "transition") {
+        val skipped = synchronized(lock) { val ids = waiting.map { it.dropped = true; it.id }; waiting.clear(); lock.notifyAll(); ids }
+        skipped.forEach { onSkip(it, reason) }
+    }
+
+    /** Silence now: also stops the sentence being spoken (pause, stop). */
+    fun stopNow() {
+        synchronized(lock) { waiting.forEach { it.dropped = true }; waiting.clear(); currentCancel?.cancel(); lock.notifyAll() }
+    }
+
+    fun close() {
+        synchronized(lock) { closed = true }
+        stopNow()
+        synth.interrupt(); player.interrupt()
+    }
+
+    private fun synthLoop() {
+        try {
+            while (true) {
+                val item: Item
+                val lag: Long
+                synchronized(lock) {
+                    var next: Item? = null
+                    while (!closed) {
+                        // prepare at most the first two waiting sentences ahead of the player
+                        next = waiting.take(2).firstOrNull { it.st == St.NEW }
+                        if (next != null) break
+                        lock.wait()
+                    }
+                    if (closed) return
+                    item = next!!
+                    item.st = St.PREPARING
+                    lag = waiting.sumOf { it.estMs } + (current?.estMs ?: 0) - item.estMs
+                }
+                val rate = userRate() * policy.boost(lag)
+                val p = voice.prepare(item.text, rate) // never throws
+                synchronized(lock) {
+                    item.prepared = p
+                    item.st = if (p != null) St.READY else St.NO_VOICE
+                    lock.notifyAll()
+                }
+            }
+        } catch (_: InterruptedException) { /* closed */ }
+    }
+
+    private fun playLoop() {
+        try {
+            while (true) {
+                val item: Item
+                val cancel = CancelToken()
+                synchronized(lock) {
+                    while (!closed && (waiting.isEmpty() || waiting.first().st == St.NEW || waiting.first().st == St.PREPARING)) {
+                        if (waiting.isEmpty() && speaking) { speaking = false; lock.notifyAll(); notifySpeaking(false) }
+                        lock.wait()
+                    }
+                    if (closed) { if (speaking) { speaking = false; notifySpeaking(false) }; return }
+                    item = waiting.removeFirst()
+                    current = item; currentCancel = cancel
+                    lock.notifyAll()
+                }
+                val p = item.prepared
+                if (p != null) {
+                    if (!speaking) { speaking = true; notifySpeaking(true) }
+                    voice.play(p, cancel)
+                } else onNoVoice(item.id)
+                synchronized(lock) { current = null; currentCancel = null; lock.notifyAll() }
+            }
+        } catch (_: InterruptedException) { /* closed */ }
+    }
+
+    private fun notifySpeaking(on: Boolean) { try { onSpeaking(on) } catch (_: Exception) { } }
+}

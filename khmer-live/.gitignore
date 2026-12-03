@@ -8,3 +8,7 @@ server-node/.env
 server-node/data/
 *.log
 release/preview/
+
+# the repository root ignores android/ and *.apk for the other project; Khmer Live ships both
+!/android/
+!/release/khmer-live-android-debug.apk
