@@ -18,7 +18,11 @@ const S = {
     refNo: 'លេខលិខិត', notes: 'កំណត់សម្គាល់', category: 'ប្រភេទ', recur: 'ធ្វើម្តងទៀត', until: 'រហូតដល់', reminders: 'រំលឹក', doc: 'ឯកសារដើម',
     cat_meeting: 'ការប្រជុំ', cat_event: 'ព្រឹត្តិការណ៍', cat_personal: 'ផ្ទាល់ខ្លួន', cat_deadline: 'ផុតកំណត់',
     r_none: 'មិនធ្វើម្តងទៀត', r_daily: 'រៀងរាល់ថ្ងៃ', r_weekly: 'រៀងរាល់សប្តាហ៍', r_monthly: 'រៀងរាល់ខែ', r_yearly: 'រៀងរាល់ឆ្នាំ',
-    m0: 'ពេលចាប់ផ្តើម', m15: '១៥ នាទីមុន', m30: '៣០ នាទីមុន', m60: '១ ម៉ោងមុន', m1440: '១ ថ្ងៃមុន',
+    m0: 'ពេលចាប់ផ្តើម', m15: '១៥ នាទីមុន', m30: '៣០ នាទីមុន', m60: '១ ម៉ោងមុន', m120: '២ ម៉ោងមុន', m1440: '១ ថ្ងៃមុន (ម៉ោងដដែល)', m2880: '២ ថ្ងៃមុន', m10080: '១ សប្តាហ៍មុន',
+    remDay0: 'នៅថ្ងៃប្រជុំ ម៉ោង {t}', remDay1: 'ល្ងាចមុនមួយថ្ងៃ ម៉ោង {t}', remDayN: '{n} ថ្ងៃមុន ម៉ោង {t}', remMin: '{n} នាទីមុន', remHour: '{n} ម៉ោងមុន', remDays: '{n} ថ្ងៃមុន',
+    remOther: 'ការរំលឹកផ្សេងទៀត', remAdd: 'បន្ថែម', unitMin: 'នាទីមុន', unitHour: 'ម៉ោងមុន', unitDay: 'ថ្ងៃមុន', onDay: 'នៅថ្ងៃប្រជុំ', daysBefore: '{n} ថ្ងៃមុន', atTime: 'ម៉ោង',
+    remHow: 'ការរំលឹកដំណើរការយ៉ាងដូចម្តេចលើឧបករណ៍នេះ?', remDefault: 'ការរំលឹកលំនាំដើមសម្រាប់ការប្រជុំថ្មី', remDefaultNote: 'ប្រើសម្រាប់ការប្រជុំថ្មី និងការប្រជុំដែល AI អានពីលិខិត។', remBad: 'ការរំលឹកនេះមិនត្រឹមត្រូវ', late: '(យឺត — កម្មវិធីត្រូវបានបិទ)',
+    dressCode: 'សម្លៀកបំពាក់', addPhone: 'បញ្ចូលទៅប្រតិទិនទូរស័ព្ទ (.ics)', thisDevice: 'ឧបករណ៍នេះ', permNow: 'ការជូនដំណឹងលើឧបករណ៍នេះ៖ {s}', permGranted: 'បានបើក', permDenied: 'ត្រូវបានបិទក្នុងការកំណត់កម្មវិធីរុករក', permDefault: 'មិនទាន់បើក', permNone: 'មិនគាំទ្រ',
     save: 'រក្សាទុក', edit: 'កែ', del: 'លុបចេញ', cancelEv: 'សម្គាល់ថាលុបចោល', restore: 'ស្តារការប្រជុំវិញ', openDoc: 'បើកឯកសារដើម', exportOne: 'បញ្ចូលទៅប្រតិទិនទូរស័ព្ទ (.ics)',
     exportAll: 'នាំចេញការប្រជុំខាងមុខ (.ics)', close: 'បិទ', newEvent: 'ការប្រជុំថ្មី', editEvent: 'កែការប្រជុំ', cancelled: 'បានលុបចោល',
     conflict: 'ជាន់ម៉ោងជាមួយ៖ {t}', aiMade: 'បង្កើតដោយ AI ពីឯកសារ — សូមពិនិត្យជាមួយឯកសារដើម', uncertain: 'ព័ត៌មានមិនច្បាស់៖ {f}', fromDoc: 'ពីឯកសារ',
@@ -39,7 +43,11 @@ const S = {
     refNo: 'Reference number', notes: 'Notes', category: 'Category', recur: 'Repeat', until: 'Until', reminders: 'Remind me', doc: 'Original document',
     cat_meeting: 'Meeting', cat_event: 'Event', cat_personal: 'Personal', cat_deadline: 'Deadline',
     r_none: 'Does not repeat', r_daily: 'Every day', r_weekly: 'Every week', r_monthly: 'Every month', r_yearly: 'Every year',
-    m0: 'At start', m15: '15 minutes before', m30: '30 minutes before', m60: '1 hour before', m1440: '1 day before',
+    m0: 'At start', m15: '15 minutes before', m30: '30 minutes before', m60: '1 hour before', m120: '2 hours before', m1440: '1 day before (same time)', m2880: '2 days before', m10080: '1 week before',
+    remDay0: 'On the day, at {t}', remDay1: 'The evening before, at {t}', remDayN: '{n} days before, at {t}', remMin: '{n} minutes before', remHour: '{n} hours before', remDays: '{n} days before',
+    remOther: 'Other reminder', remAdd: 'Add', unitMin: 'minutes before', unitHour: 'hours before', unitDay: 'days before', onDay: 'On the day', daysBefore: '{n} days before', atTime: 'at',
+    remHow: 'How do reminders work on this device?', remDefault: 'Default reminders for new meetings', remDefaultNote: 'Used for new meetings and for meetings the AI reads from letters.', remBad: 'This reminder is not valid', late: '(late — the app was closed)',
+    dressCode: 'Dress code', addPhone: 'Add to the phone calendar (.ics)', thisDevice: 'this device', permNow: 'Notifications on this device: {s}', permGranted: 'on', permDenied: 'blocked in the browser settings', permDefault: 'not turned on yet', permNone: 'not supported',
     save: 'Save', edit: 'Edit', del: 'Delete', cancelEv: 'Mark as cancelled', restore: 'Restore meeting', openDoc: 'Open original document', exportOne: 'Add to phone calendar (.ics)',
     exportAll: 'Export upcoming meetings (.ics)', close: 'Close', newEvent: 'New meeting', editEvent: 'Edit meeting', cancelled: 'Cancelled',
     conflict: 'Overlaps with: {t}', aiMade: 'Created by AI from a document — please check against the original', uncertain: 'Uncertain: {f}', fromDoc: 'From document',
@@ -58,6 +66,75 @@ const DAYS = { km: ['អាទិត្យ', 'ចន្ទ', 'អង្គារ
 const DSHORT = { km: ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
 const MONTHS = { km: ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 const L = () => (getLang() === 'en' ? 'en' : 'km');
+
+// What reminders can and cannot do on each kind of device (shown from the reminder settings).
+const PLATFORM_HELP = {
+  km: {
+    android: ['Android (Chrome, Samsung Internet, កម្មវិធីដែលបានដំឡើង)', 'ការរំលឹកបង្ហាញ (ផ្ទាំងក្នុងកម្មវិធី និងការជូនដំណឹងប្រព័ន្ធ បើបានអនុញ្ញាត) ពេល ChandyDocument បើក ឬទើបតែដាក់នៅខាងក្រោយ។ Android អាចបញ្ឈប់កម្មវិធីដែលនៅខាងក្រោយយូរ ហើយពេលបិទទាំងស្រុង គ្មានការរំលឹកទេ។'],
+    ios: ['iPhone / iPad (Safari, កម្មវិធីលើអេក្រង់ដើម)', 'ផ្ទាំងរំលឹកបង្ហាញក្នុងកម្មវិធីពេលវាបើក។ Safari មិនអនុញ្ញាតឱ្យគេហទំព័របង្ហាញការជូនដំណឹងពេលបិទទេ (ត្រូវការសេវា push ពីម៉ាស៊ីនមេ ដែលមិនទាន់មានក្នុង v2.0)។ មិនទាន់បានសាកល្បងលើ iPhone ពិតទេ។'],
+    desktop: ['កុំព្យូទ័រ (Windows, Mac)', 'ការជូនដំណឹងបង្ហាញពេលផ្ទាំង ChandyDocument បើក (ទោះនៅខាងក្រោយក៏ដោយ) ហើយកម្មវិធីរុករកកំពុងដំណើរការ។ របៀប «កុំរំខាន» របស់ប្រព័ន្ធអាចលាក់វា។'],
+    inapp: ['កម្មវិធីរុករកក្នុង Telegram / Facebook / Messenger', 'គ្មានការជូនដំណឹងទេ — មានតែផ្ទាំងក្នុងកម្មវិធីពេលបើក។ សូមបើកក្នុង Chrome ឬ Safari ឬដំឡើងកម្មវិធី។'],
+    all: ['គ្រប់ឧបករណ៍', 'ការរំលឹកដែលខកខានពេលកម្មវិធីបិទ នឹងបង្ហាញពេលបើកវិញ (យឺតបំផុត ៦ ម៉ោង និងមិនក្រោយការប្រជុំចាប់ផ្តើម)។ ដើម្បីទទួលការរំលឹកជានិច្ច ទោះបិទកម្មវិធី៖ ប៊ូតុង «បញ្ចូលទៅប្រតិទិនទូរស័ព្ទ (.ics)» — ប្រតិទិនទូរស័ព្ទនឹងរំលឹកតាមពេលដូចគ្នា។'],
+  },
+  en: {
+    android: ['Android (Chrome, Samsung Internet, installed app)', 'Reminders show (banner in the app, and a system notification if allowed) while ChandyDocument is open or was recently in the background. Android may stop an app that stays in the background for long, and when it is fully closed there is no reminder.'],
+    ios: ['iPhone / iPad (Safari, home-screen app)', 'The reminder banner shows inside the app while it is open. Safari does not let web pages notify while closed (that needs a push service on the server, not part of v2.0). Not yet tested on a real iPhone.'],
+    desktop: ['Computer (Windows, Mac)', 'Notifications show while a ChandyDocument tab is open (also in the background) and the browser is running. The system\'s Do Not Disturb / Focus can hide them.'],
+    inapp: ['Telegram / Facebook / Messenger built-in browser', 'No notifications — only the banner inside the app while it is open. Open it in Chrome or Safari, or install the app.'],
+    all: ['Every device', 'Reminders missed while the app was closed are shown when it opens again (up to 6 hours late, never after the meeting started). To be reminded even when the app is closed: "Add to the phone calendar (.ics)" — the phone\'s own calendar then reminds at the same times.'],
+  },
+};
+export function platformKind(ua = (typeof navigator !== 'undefined' ? navigator.userAgent : '')) {
+  if (/FBAN|FBAV|FB_IAB|Telegram|Messenger|Instagram|Line\//i.test(ua)) return 'inapp';
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  return 'desktop';
+}
+/** Human label of one reminder. */
+export function remLabel(r) {
+  if (typeof r === 'string') {
+    const m = /^d(\d)@(\d\d:\d\d)$/.exec(r); if (!m) return r;
+    const t = fmtTime(m[2]);
+    return +m[1] === 0 ? T('remDay0', { t }) : +m[1] === 1 ? T('remDay1', { t }) : T('remDayN', { n: L() === 'km' ? num(+m[1]) : m[1], t });
+  }
+  if (S.km['m' + r]) return T('m' + r);
+  const n = (v) => (L() === 'km' ? num(v) : String(v));
+  if (r % 1440 === 0) return T('remDays', { n: n(r / 1440) });
+  if (r % 60 === 0) return T('remHour', { n: n(r / 60) });
+  return T('remMin', { n: n(r) });
+}
+const DEFAULT_REM = [1440, 60, 30];
+const REM_PRESETS = [0, 15, 30, 60, 120, 1440, 2880, 10080, 'd1@19:00', 'd0@07:00'];
+/** Reminder chooser: preset and custom chips (checkboxes named "rem") + two "add" rows. */
+function remPicker(current, idp = 'rem') {
+  const cur = C.normalizeReminders(current || []);
+  const all = [...REM_PRESETS, ...cur.filter((r) => !REM_PRESETS.includes(r))];
+  const chip = (r) => `<label class="chk rem-chip"><input type="checkbox" name="rem" value="${esc(String(r))}"${cur.includes(r) ? ' checked' : ''}> ${esc(remLabel(r))}</label>`;
+  const opts = (vals, sel) => vals.map(([v, l]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  return `<div class="rem-chips" id="${idp}-chips">${all.map(chip).join('')}</div>
+    <div class="rem-add"><span>${esc(T('remOther'))}:</span>
+      <input type="number" id="${idp}-n" min="1" max="999" inputmode="numeric" value="45" aria-label="${esc(T('remOther'))}">
+      <select id="${idp}-u">${opts([['1', T('unitMin')], ['60', T('unitHour')], ['1440', T('unitDay')]], '1')}</select>
+      <button type="button" class="btn-secondary" data-rem-add="rel">${esc(T('remAdd'))}</button></div>
+    <div class="rem-add"><select id="${idp}-d">${opts([['0', T('onDay')], ...[1, 2, 3, 7].map((d) => [String(d), T('daysBefore', { n: L() === 'km' ? num(d) : d })])], '1')}</select>
+      <span>${esc(T('atTime'))}</span><input type="time" id="${idp}-t" value="18:00">
+      <button type="button" class="btn-secondary" data-rem-add="abs">${esc(T('remAdd'))}</button></div>`;
+}
+/** Wire the "add" buttons of a reminder chooser inside root. */
+function bindRemPicker(root, idp = 'rem', onErr = () => {}) {
+  root.querySelectorAll('[data-rem-add]').forEach((b) => b.addEventListener('click', () => {
+    let r;
+    if (b.dataset.remAdd === 'rel') { const n = parseInt($(idp + '-n').value, 10); r = Number.isFinite(n) && n > 0 ? n * +$(idp + '-u').value : NaN; }
+    else { const t = $(idp + '-t').value; r = C.isHM(t) ? `d${$(idp + '-d').value}@${t}` : ''; }
+    if (!C.isReminder(r)) { onErr(T('remBad')); return; }
+    onErr('');
+    const box = $(idp + '-chips');
+    const ex = [...box.querySelectorAll('input[name=rem]')].find((i) => i.value === String(r));
+    if (ex) { ex.checked = true; return; }
+    box.insertAdjacentHTML('beforeend', `<label class="chk rem-chip"><input type="checkbox" name="rem" value="${esc(String(r))}" checked> ${esc(remLabel(r))}</label>`);
+  }));
+}
+const readRem = (root) => C.normalizeReminders([...root.querySelectorAll('input[name=rem]:checked')].map((i) => i.value));
 export const fmtTime = (hm) => (hm ? (L() === 'km' ? num(hm) : hm) : '');
 export function fmtDate(ymd, { weekday = true, year = true } = {}) {
   if (!ymd) return '';
@@ -75,7 +152,7 @@ export class Calendar {
     this.c = c;
     this.events = [];
     this.fired = {};
-    this.prefs = { notifTitles: false };
+    this.prefs = { notifTitles: false, defaultRem: [...DEFAULT_REM] };
     this.loaded = false;
     this.view = 'month';
     this.cursor = C.todayIn();
@@ -95,7 +172,8 @@ export class Calendar {
     if (failed) this.c.toast(T('loadFailed'), 8000);
     this.events = data && Array.isArray(data.events) ? data.events.map((e) => C.normalizeEvent(e)) : [];
     this.fired = data && data.fired && typeof data.fired === 'object' ? data.fired : {};
-    this.prefs = { notifTitles: !!(data && data.prefs && data.prefs.notifTitles) };
+    const dp = data && data.prefs;
+    this.prefs = { notifTitles: !!(dp && dp.notifTitles), defaultRem: dp && Array.isArray(dp.defaultRem) ? C.normalizeReminders(dp.defaultRem) : [...DEFAULT_REM] };
     this.loaded = true;
     this.render();
     if (this.c.onChange) this.c.onChange();
@@ -268,7 +346,8 @@ export class Calendar {
       [T('location'), [ev.location, ev.room].filter(Boolean).join(' · ')],
       [T('organizer'), ev.organizer], [T('chair'), ev.chair], [T('refNo'), ev.refNo],
       [T('recur'), ev.recur ? T('r_' + ev.recur.freq) + (ev.recur.until ? ' · ' + T('until') + ' ' + fmtDate(ev.recur.until, { weekday: false }) : '') : ''],
-      [T('reminders'), (ev.reminders || []).map((m) => T('m' + m) !== 'm' + m ? T('m' + m) : m + "'").join(', ')],
+      [T('dressCode'), ev.dressCode],
+      [T('reminders'), (ev.reminders || []).map(remLabel).join(' · ')],
     ].filter(([, v]) => v);
     const list = (title, items) => (items && items.length ? `<h4>${esc(title)}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
     const html = `<div class="cal-detail cat-${ev.category}">
@@ -286,7 +365,7 @@ export class Calendar {
       <div class="cal-actions">
         ${ev.doc ? `<button type="button" class="btn-primary" data-a="doc">▤ ${esc(T('openDoc'))}</button>` : ''}
         <button type="button" class="btn-secondary" data-a="edit">${esc(T('edit'))}</button>
-        <button type="button" class="btn-secondary" data-a="ics">${esc(T('exportOne'))}</button>
+        <button type="button" class="btn-secondary" data-a="ics">${esc(T('addPhone'))}</button>
         ${ev.status === 'cancelled' ? `<button type="button" class="btn-secondary" data-a="restore">${esc(T('restore'))}</button>` : `<button type="button" class="btn-secondary" data-a="cancel">${esc(T('cancelEv'))}</button>`}
         <button type="button" class="btn-danger-soft" data-a="delete">${esc(T('del'))}</button>
       </div></div>`;
@@ -303,9 +382,8 @@ export class Calendar {
   // ------------------------------------------------------------------ editor
   edit(ev = null, preset = {}) {
     if (!this.ready) { this.open(); return; }
-    const e = ev ? { ...ev } : C.normalizeEvent({ date: this.selected || C.todayIn(), start: '08:00', end: '09:00', ...preset });
+    const e = ev ? { ...ev } : C.normalizeEvent({ date: this.selected || C.todayIn(), start: '08:00', end: '09:00', reminders: this.defaultReminders(), ...preset });
     const opt = (v, cur, label) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
-    const remSel = [0, 15, 30, 60, 1440];
     const html = `<form class="cal-form" id="cal-form" novalidate><div class="cal-fields sheet-scroll">
       <h2>${esc(T(ev ? 'editEvent' : 'newEvent'))}</h2>
       <label class="full">${esc(T('title'))}<input name="title" required maxlength="300" value="${esc(e.title)}" autocomplete="off"></label>
@@ -317,11 +395,12 @@ export class Calendar {
       <label>${esc(T('room'))}<input name="room" maxlength="200" value="${esc(e.room)}"></label>
       <label>${esc(T('organizer'))}<input name="organizer" maxlength="300" value="${esc(e.organizer)}"></label>
       <label>${esc(T('chair'))}<input name="chair" maxlength="300" value="${esc(e.chair)}"></label>
+      <label class="full">${esc(T('dressCode'))}<input name="dressCode" maxlength="300" value="${esc(e.dressCode || '')}"></label>
       <label>${esc(T('refNo'))}<input name="refNo" maxlength="120" value="${esc(e.refNo)}"></label>
       <label>${esc(T('category'))}<select name="category">${['meeting', 'event', 'personal', 'deadline'].map((c) => opt(c, e.category, T('cat_' + c))).join('')}</select></label>
       <label>${esc(T('recur'))}<select name="recur">${opt('', e.recur ? e.recur.freq : '', T('r_none'))}${['daily', 'weekly', 'monthly', 'yearly'].map((f) => opt(f, e.recur ? e.recur.freq : '', T('r_' + f))).join('')}</select></label>
       <label>${esc(T('until'))}<input type="date" name="until" value="${esc(e.recur && e.recur.until ? e.recur.until : '')}"></label>
-      <fieldset class="full cal-rem"><legend>${esc(T('reminders'))}</legend>${remSel.map((m) => `<label class="chk"><input type="checkbox" name="rem" value="${m}"${(e.reminders || []).includes(m) ? ' checked' : ''}> ${esc(T('m' + m))}</label>`).join('')}</fieldset>
+      <fieldset class="full cal-rem"><legend>${esc(T('reminders'))}</legend>${remPicker(e.reminders)}<button type="button" class="linkish" data-a="remhow">ⓘ ${esc(T('remHow'))}</button></fieldset>
       <label class="full">${esc(T('participants'))}<textarea name="participants" rows="2">${esc((e.participants || []).join('\n'))}</textarea></label>
       <label class="full">${esc(T('agenda'))}<textarea name="agenda" rows="3">${esc((e.agenda || []).join('\n'))}</textarea></label>
       <label class="full">${esc(T('instructions'))}<textarea name="instructions" rows="2">${esc(e.instructions)}</textarea></label>
@@ -330,8 +409,9 @@ export class Calendar {
       <p class="cal-err" id="cal-err" role="alert"></p>
       <div class="cal-actions"><button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button><button type="submit" class="btn-primary">${esc(T('save'))}</button></div>
     </form>`;
-    this._openSheet(html, (a) => { if (a === 'close') { if (ev) this.showEvent(this.get(ev.id) || ev, ev.date); else this._closeSheet(); } });
+    this._openSheet(html, (a) => { if (a === 'close') { if (ev) this.showEvent(this.get(ev.id) || ev, ev.date); else this._closeSheet(); } else if (a === 'remhow') this.reminderHelp(); });
     const f = $('cal-form');
+    bindRemPicker(f, 'rem', (m) => { $('cal-err').textContent = m; });
     setTimeout(() => { if (!ev) f.title.focus(); }, 60);
     f.addEventListener('submit', (x) => {
       x.preventDefault();
@@ -340,7 +420,7 @@ export class Calendar {
         ...e, title: f.title.value.trim(), date: f.date.value, endDate: f.endDate.value || null, start: f.start.value || null, end: f.end.value || null,
         location: f.location.value, room: f.room.value, organizer: f.organizer.value, chair: f.chair.value, refNo: f.refNo.value, category: f.category.value,
         recur: f.recur.value ? { freq: f.recur.value, interval: 1, until: f.until.value || null } : null,
-        reminders: [...f.querySelectorAll('input[name=rem]:checked')].map((i) => +i.value),
+        reminders: readRem(f), dressCode: f.dressCode.value,
         participants: lines(f.participants.value), agenda: lines(f.agenda.value), instructions: f.instructions.value, notes: f.notes.value,
         // fields the user has now checked are no longer "uncertain"
         uncertain: (e.uncertain || []).filter((k) => String(f[k] ? f[k].value : '') === String(e[k] || '')),
@@ -384,10 +464,40 @@ export class Calendar {
     const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
     if (perm === 'default') items.push(['notif', T('notifOn')]);
     items.push(['titles', (this.prefs.notifTitles ? '☑ ' : '☐ ') + T('notifTitles')]);
+    items.push(['defrem', T('remDefault')], ['remhow', T('remHow')]);
     const k = await this.c.actionSheet(T('menu'), items, T('remindHelp') + (perm === 'denied' || perm === 'unsupported' ? ' ' + T('notifBlocked') : perm === 'granted' ? ' ' + T('notifOnDone') + '.' : ''));
     if (k === 'ics') { const evs = [...new Map(this.upcoming(365).map((o) => [o.ev.id, o.ev])).values()]; if (evs.length) this.exportICS(evs); else this.c.toast(T('noneUpcoming')); }
     else if (k === 'notif') { try { const r = await Notification.requestPermission(); this.c.toast(T(r === 'granted' ? 'notifOnDone' : 'notifBlocked'), 5000); } catch (_) { this.c.toast(T('notifBlocked'), 5000); } }
     else if (k === 'titles') { this.prefs.notifTitles = !this.prefs.notifTitles; this._dirty(); }
+    else if (k === 'defrem') this.editDefaultReminders();
+    else if (k === 'remhow') this.reminderHelp();
+  }
+  defaultReminders() { return [...(this.prefs.defaultRem || DEFAULT_REM)]; }
+  editDefaultReminders() {
+    const html = `<form class="cal-form" id="cal-defrem" novalidate><div class="sheet-scroll"><h2>${esc(T('remDefault'))}</h2>
+      <p class="muted">${esc(T('remDefaultNote'))}</p>${remPicker(this.defaultReminders(), 'drem')}</div>
+      <p class="cal-err" id="drem-err" role="alert"></p>
+      <div class="cal-actions"><button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button><button type="submit" class="btn-primary">${esc(T('save'))}</button></div></form>`;
+    this._openSheet(html, (a) => { if (a === 'close') this._closeSheet(); });
+    const f = $('cal-defrem');
+    bindRemPicker(f, 'drem', (m) => { $('drem-err').textContent = m; });
+    f.addEventListener('submit', (x) => { x.preventDefault(); this.prefs.defaultRem = readRem(f); this._dirty(); this._closeSheet(); this.c.toast(T('saved')); });
+  }
+  /** What reminders can do on this kind of device, and on the others. */
+  reminderHelp() {
+    const P = PLATFORM_HELP[L()], kind = platformKind();
+    const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+    const ps = { granted: T('permGranted'), denied: T('permDenied'), default: T('permDefault') }[perm] || T('permNone');
+    const sec = (k) => `<div class="rem-plat${k === kind ? ' here' : ''}"><h4>${esc(P[k][0])}${k === kind ? ' · ' + esc(T('thisDevice')) : ''}</h4><p>${esc(P[k][1])}</p></div>`;
+    const html = `<div class="cal-detail rem-help"><h2>${esc(T('remHow'))}</h2>
+      <p class="cal-note ${perm === 'granted' ? 'ok' : 'warn'}">${esc(T('permNow', { s: ps }))}</p>
+      ${[kind, ...['android', 'ios', 'desktop', 'inapp'].filter((k) => k !== kind)].map(sec).join('')}${sec('all')}
+      <div class="cal-actions">${perm === 'default' ? `<button type="button" class="btn-primary" data-a="notif">${esc(T('notifOn'))}</button>` : ''}
+        <button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button></div></div>`;
+    this._openSheet(html, async (a) => {
+      if (a === 'close') this._closeSheet();
+      else if (a === 'notif') { try { const r = await Notification.requestPermission(); this.c.toast(T(r === 'granted' ? 'notifOnDone' : 'notifBlocked'), 5000); } catch (_) { this.c.toast(T('notifBlocked'), 5000); } this.reminderHelp(); }
+    });
   }
 
   // ------------------------------------------------------------------ reminders
@@ -409,7 +519,7 @@ export class Calendar {
   }
   _notify(d) {
     const e = d.occ.ev;
-    const when = d.minutesBefore === 0 ? T('startsNow') : d.minutesBefore < 120 ? T('inMin', { n: L() === 'km' ? num(d.minutesBefore) : d.minutesBefore }) : fmtDate(d.occ.date, { year: false }) + ' ' + fmtTime(e.start);
+    const when = (d.minutesBefore === 0 ? T('startsNow') : d.minutesBefore < 120 ? T('inMin', { n: L() === 'km' ? num(d.minutesBefore) : d.minutesBefore }) : fmtDate(d.occ.date, { year: false }) + (e.start ? ' ' + fmtTime(e.start) : '')) + (d.late ? ' ' + T('late') : '');
     this.alerts.push({ id: e.id, date: d.occ.date, title: e.title, when, time: e.start });
     this._showAlert();
     try {

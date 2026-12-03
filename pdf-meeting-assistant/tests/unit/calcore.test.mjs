@@ -97,3 +97,38 @@ test('reminders fire once, at the right time, not for cancelled events', () => {
   assert.equal(C.dueReminders([e], { [due[0].key]: 1 }, at - 60000, at + 1000).length, 0);
   assert.equal(C.dueReminders([ev({ id: 'c', status: 'cancelled' })], {}, at - 60000, at + 1000).length, 0);
 });
+
+test('reminder kinds: day before, evening before at a time, hours, custom; exact firing times; .ics alarms', () => {
+  const e = ev({ id: 'k', date: '2026-12-10', start: '08:30', reminders: [30, 60, 1440, 'd1@19:00', 'd0@07:00', 45, 'd9@19:00', 'd1@25:00'] });
+  assert.deepEqual(e.reminders, [1440, 'd1@19:00', 60, 'd0@07:00', 45, 30], 'invalid kinds dropped, sorted earliest first (counted from 08:00; ties keep their order)');
+  const at = (r) => C.reminderEpoch('2026-12-10', e, r);
+  assert.equal(at(1440), C.zonedEpoch('2026-12-09', '08:30'));
+  assert.equal(at('d1@19:00'), C.zonedEpoch('2026-12-09', '19:00'));
+  assert.equal(at('d0@07:00'), C.zonedEpoch('2026-12-10', '07:00'));
+  assert.equal(at(60), C.zonedEpoch('2026-12-10', '07:30'));
+  // each fires once, at its own moment
+  for (const r of e.reminders) {
+    const t = at(r);
+    const due = C.dueReminders([e], {}, t - 60000, t + 500);
+    assert.equal(due.length, 1, 'fires: ' + r); assert.equal(due[0].at, t);
+    assert.equal(due[0].late, false);
+  }
+  // missed while closed: shown on opening, marked late; not after the meeting has started
+  const t = at('d1@19:00');
+  const late = C.dueReminders([e], {}, t - 3600000, t + 2 * 3600000);
+  assert.ok(late.some((d) => d.key.endsWith('#d1@19:00') && d.late));
+  const afterStart = C.dueReminders([ev({ id: 'k2', date: '2026-12-10', start: '08:30', reminders: [60] })], {}, 0, C.zonedEpoch('2026-12-10', '09:00'));
+  assert.equal(afterStart.length, 0, 'a 1-hour reminder is not shown once the meeting has begun');
+  // .ics: relative alarms, also for the clock-time kinds
+  const ics = C.toICS([e], { now: 0 }).replace(/\r\n /g, '');
+  for (const trig of ['-PT1440M', '-PT810M', '-PT90M', '-PT60M', '-PT45M', '-PT30M']) assert.ok(ics.includes('TRIGGER:' + trig), trig);
+  // a meeting without a time: counted from 08:00 in the app; the .ics alarm is relative to midnight
+  const ad = C.toICS([ev({ id: 'ad', start: null, end: null, reminders: [60, 'd1@19:00'] })], { now: 0 }).replace(/\r\n /g, '');
+  assert.ok(ad.includes('TRIGGER:PT420M') && ad.includes('TRIGGER:-PT300M'), ad);
+});
+
+test('dress code is kept and exported', () => {
+  const e = ev({ id: 'dc', dressCode: 'ឈុតផ្លូវការ ពណ៌ខ្មៅ' });
+  assert.equal(e.dressCode, 'ឈុតផ្លូវការ ពណ៌ខ្មៅ');
+  assert.ok(C.toICS([e], { now: 0 }).replace(/\r\n /g, '').includes('សម្លៀកបំពាក់: ឈុតផ្លូវការ'));
+});

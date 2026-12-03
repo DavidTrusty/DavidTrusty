@@ -25,7 +25,9 @@ async function step(name, fn) {
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   const M = (fn, a) => page.evaluate(fn, a);
-  let aiCalls = 0; page.on('request', (r) => { if (r.url().includes('/api/schedule.php')) aiCalls++; });
+  let aiCalls = 0; const aiTimes = []; page.on('request', (r) => { if (r.url().includes('/api/schedule.php')) { aiCalls++; aiTimes.push(Date.now()); } });
+  // the app allows 12 AI requests a minute (a real protection, not changed for tests): wait when the next read would exceed 10
+  const pace = async () => { for (;;) { const recent = aiTimes.filter((t) => Date.now() - t < 63000); if (recent.length < 10) return; await page.waitForTimeout(recent[0] + 63500 - Date.now()); } };
   const events = () => M(() => window.__mas.calendar.events.map((e) => ({ id: e.id, t: e.title, d: e.date, s: e.start, st: e.status, cat: e.category, doc: e.doc && e.doc.id, h: e.history.map((x) => x.k) })));
   const open = async (file) => {
     const name = path.basename(file);
@@ -33,12 +35,13 @@ async function step(name, fn) {
     await page.waitForFunction((n) => window.__mas.state.doc && window.__mas.state.doc.name === n && window.__mas.viewer.pages.length, name, { timeout: 60000 });
   };
   const readSchedule = async () => {
+    await pace();
     await page.click('#btn-sched');
-    await page.waitForSelector('.sr-card, .sr-busy .cal-none', { timeout: 30000 });
+    await page.waitForSelector('.sr-card, .sr-busy .cal-none', { timeout: 30000 }).catch(async (e) => { throw new Error('no review: ' + JSON.stringify(await M(() => ({ doc: window.__mas.state.doc && window.__mas.state.doc.name, sheet: !document.getElementById('cal-sheet').hidden, body: (document.getElementById('cal-sheet-body')?.textContent || '').slice(0, 300) })))); });
     return M(() => [...document.querySelectorAll('.sr-card')].map((c) => ({
       on: c.querySelector('[data-pick]').checked, kind: c.querySelector('.sr-kind').className.replace('sr-kind k-', ''),
       title: c.querySelector('[data-k=title]')?.value, date: c.querySelector('[data-k=date]')?.value, start: c.querySelector('[data-k=start]')?.value,
-      unc: [...c.querySelectorAll('.sr-f.uncertain [data-k]')].map((i) => i.dataset.k), conflict: !!c.querySelector('.cal-note.warn'), rsvp: !!c.querySelector('[data-rsvp]'),
+      unc: [...c.querySelectorAll('.sr-f.uncertain [data-k]')].map((i) => i.dataset.k), conflict: !!c.querySelector('.cal-note.warn:not(.sr-check)'), dress: c.querySelector('[data-k=dressCode]')?.value || '', checks: [...c.querySelectorAll('.sr-check')].map((x) => x.textContent), rsvp: !!c.querySelector('[data-rsvp]'),
       hint: c.querySelector('.sr-hint')?.textContent || '', quote: c.querySelector('.cal-quote')?.textContent || '',
     })));
   };
@@ -219,6 +222,58 @@ async function step(name, fn) {
     const left = await M(async () => (await caches.keys()).includes('mas-share-inbox'));
     assert(!left, 'the shared file is not left in the browser cache');
     await page.click('#cal-sheet [data-a=close]');
+  });
+
+  // v2.0 date safety and new layouts (synthetic letters H–L of tests/make-schedule-fixtures.cjs)
+  const evFull = (pred) => M((src) => window.__mas.calendar.events.filter(new Function('e', 'return ' + src)).map((e) => ({ d: e.date, s: e.start, en: e.end, dress: e.dressCode, rem: e.reminders, st: e.status })), pred);
+  await step('15a. Same-day letter: the meeting date equals the issue date → highlighted with "please check", no quick confirm; dress code kept', async () => {
+    await home(); await open('sameday.pdf');
+    const c = await readSchedule();
+    assert(c.length === 1 && c[0].date === '2026-12-10' && c[0].start === '15:00', JSON.stringify(c));
+    assert(c[0].unc.includes('date') && c[0].checks.some((t) => /ថ្ងៃចេញលិខិត/.test(t)), 'issue-date warning: ' + JSON.stringify(c[0]));
+    assert(!(await page.isVisible('.cal-note.ok')), 'no simplified confirmation');
+    assert(c[0].dress === 'ឯកសណ្ឋានរាជការ', 'dress code: ' + c[0].dress);
+    await add();
+    const e = await evFull("e.date === '2026-12-10'");
+    assert(e.length === 1 && e[0].dress === 'ឯកសណ្ឋានរាជការ' && e[0].s === '15:00', JSON.stringify(e));
+    return c[0].checks[0];
+  });
+  await step('15b. Letter without a meeting date (only the issue date and a deadline) → the date stays empty and cannot be added as is', async () => {
+    await home(); await open('no-date.pdf');
+    const c = await readSchedule();
+    assert(c.length === 1 && !c[0].date && !c[0].start && c[0].unc.includes('date'), JSON.stringify(c));
+    await page.click('#sr-add');
+    assert((await page.textContent('#sr-err')).length > 0, 'refused without a date');
+    assert(!(await evFull("e.date === '2026-12-11' || e.date === '2026-12-24'")).length, 'neither the issue date nor the deadline became a meeting');
+    await page.click('#cal-sheet [data-a=close]');
+  });
+  await step('15c. The printed weekday does not match the date → the date is highlighted with a clear explanation', async () => {
+    await home(); await open('weekday-mismatch.pdf');
+    const c = await readSchedule();
+    assert(c.length === 1 && c[0].date === '2026-12-23' && c[0].unc.includes('date'), JSON.stringify(c));
+    assert(c[0].checks.some((t) => /ច័ន្ទ/.test(t) && /ពុធ/.test(t)), 'weekday warning: ' + JSON.stringify(c[0].checks));
+    await page.click('#cal-sheet [data-a=close]');
+    return c[0].checks.find((t) => /ច័ន្ទ/.test(t));
+  });
+  await step('15d. Unfamiliar layout (English e-mail): 29 Dec 14:00–16:30, reply-by 22 Dec, dress code; the e-mail\'s sent date is not the meeting', async () => {
+    await home(); await open('email-en.pdf');
+    const c = await readSchedule();
+    assert(c.length === 1 && c[0].date === '2026-12-29' && c[0].start === '14:00' && c[0].rsvp && !c[0].checks.length, JSON.stringify(c));
+    assert(c[0].dress === 'business attire', 'dress: ' + c[0].dress);
+    await add();
+    const e = await evFull("e.date === '2026-12-29' && e.start === '14:00'");
+    assert(e.length === 1 && e[0].en === '16:30' && e[0].dress === 'business attire', JSON.stringify(e));
+    assert(!(await evFull("e.date === '2026-12-11'")).length, 'sent date not used');
+  });
+  await step('15e. Numbered memo (Khmer numerals): morning meeting, evening event (៦:៣០ ល្ងាច → 18:30) with dress code, and a cancellation', async () => {
+    await home(); await open('numbered-multi.pdf');
+    const c = await readSchedule();
+    assert(c.length === 3, JSON.stringify(c));
+    assert(c[0].date === '2026-12-22' && c[0].start === '07:30' && c[1].date === '2026-12-22' && c[1].start === '18:30', JSON.stringify(c.map((x) => [x.date, x.start])));
+    assert(c[1].dress === 'សម្លៀកបំពាក់ប្រពៃណីខ្មែរ' && !c[0].dress, 'dress only on the evening event: ' + JSON.stringify(c.map((x) => x.dress)));
+    assert(!c.some((x) => x.checks.length), 'no date warnings: ' + JSON.stringify(c.map((x) => x.checks)));
+    await page.click('#cal-sheet [data-a=close]');
+    return 'third card: ' + c[2].kind + (c[2].on ? ' (selected)' : ' (not selected)');
   });
 
   await step('16. Every added meeting links to a saved document; no JavaScript errors', async () => {

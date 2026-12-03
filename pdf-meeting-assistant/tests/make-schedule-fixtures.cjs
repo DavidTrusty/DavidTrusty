@@ -67,12 +67,41 @@ const docs = {
 <p>កិច្ចប្រជុំពិនិត្យ និងពិភាក្សាលើការរៀបចំសេចក្តីព្រាងឯកសារទស្សនាទាននៃច្បាប់ស្តីពីការគ្រប់គ្រងឯកសារ ដែលគ្រោងធ្វើនៅថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល ត្រូវបានលុបចោល។ កាលបរិច្ឆេទថ្មីនឹងជូនដំណឹងជាក្រោយ។</p>`),
   // G — not a schedule
   'report': page(`${crest}<p class="c h">របាយការណ៍សង្ខេបប្រចាំខែ</p><p>ក្នុងខែវិច្ឆិកា ឆ្នាំ២០២៦ នាយកដ្ឋានបានអនុវត្តការងារសំខាន់ៗ ដូចជា ការពិនិត្យឯកសារ ការរៀបចំរបាយការណ៍ និងការសម្របសម្រួលជាមួយអង្គភាពពាក់ព័ន្ធ។ របាយការណ៍នេះមិនមានការអញ្ជើញប្រជុំទេ។</p>`),
+  // H — urgent same-day meeting: the meeting date really IS the issue date (the app must still ask to check it)
+  'sameday': page(`${crest}${office('៣៦២/២៦', '', ['១០', 'ធ្នូ'])}${recipients}
+<p><b>កម្មវត្ថុ ៖</b> សូមអញ្ជើញចូលរួមកិច្ចប្រជុំបន្ទាន់ ស្តីពីការត្រៀមរៀបចំសន្និសីទបូកសរុបប្រចាំឆ្នាំ។</p>
+<p style="text-indent:40px">ខ្ញុំសូមគោរពអញ្ជើញ ឯកឧត្តម លោកជំទាវ លោក លោកស្រី ចូលរួមកិច្ចប្រជុំបន្ទាន់ ដែលនឹងប្រព្រឹត្តទៅនៅ <b>ថ្ងៃនេះ ថ្ងៃព្រហស្បតិ៍ ទី១០ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៣:០០ រសៀល</b> នៅបន្ទប់ប្រជុំជាន់ទី៥ នៃទីស្តីការសាកល្បង។</p>
+<p><b>សម្លៀកបំពាក់ ៖</b> ឯកសណ្ឋានរាជការ។</p>${sign}`),
+  // I — only the issue date and a vague month: the meeting date must stay EMPTY (not the issue date, not the deadline)
+  'no-date': page(`${crest}${office('៣៧០/២៦', '', ['១១', 'ធ្នូ'])}<p class="c h">សេចក្តីជូនដំណឹង</p>
+<p style="text-indent:40px">កិច្ចប្រជុំបូកសរុបលទ្ធផលការងារឆ្នាំ២០២៦ នឹងប្រព្រឹត្តទៅនៅដើមខែមករា ឆ្នាំ២០២៧ នៅទីស្តីការសាកល្បង។ កាលបរិច្ឆេទ និងម៉ោងពិតប្រាកដ នឹងជូនដំណឹងជាក្រោយ។</p>
+<p style="text-indent:40px">សូមអង្គភាពនីមួយៗ ផ្ញើរបាយការណ៍សង្ខេបមកអគ្គលេខាធិការដ្ឋាន ឱ្យបានមុនថ្ងៃទី២៤ ខែធ្នូ ឆ្នាំ២០២៦។</p>${sign}`),
+  // J — the printed weekday does not match the date (23 December 2026 is a Wednesday, the letter says Monday)
+  'weekday-mismatch': page(`${crest}<p class="b">ក្រសួងសាកល្បងអធិការកិច្ច<br>នាយកដ្ឋានរដ្ឋបាល</p><p class="c h">លិខិតអញ្ជើញ</p>
+<table class="kv">
+<tr><td>កម្មវត្ថុ</td><td>៖</td><td>កិច្ចប្រជុំពិនិត្យវឌ្ឍនភាពគម្រោងឌីជីថលូបនីយកម្មឯកសារ</td></tr>
+<tr><td>កាលបរិច្ឆេទ</td><td>៖</td><td>ថ្ងៃច័ន្ទ ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៩:០០ ព្រឹក</td></tr>
+<tr><td>ទីកន្លែង</td><td>៖</td><td>បន្ទប់ប្រជុំលេខ ៣ នៃក្រសួងសាកល្បងអធិការកិច្ច</td></tr></table>
+<p class="r">រាជធានីភ្នំពេញ ថ្ងៃទី១២ ខែធ្នូ ឆ្នាំ២០២៦</p>`),
+  // K — unfamiliar layout: an English e-mail printout, time range in am/pm, dress code and reply-by
+  'email-en': page(`<div style="font-family:Arial,sans-serif;font-size:13.5px;line-height:1.6">
+<p><b>From:</b> Secretariat of the Test Working Group &lt;secretariat@example.org&gt;<br><b>Sent:</b> Friday, 11 December 2026 16:05<br><b>To:</b> H.E. Test Member<br><b>Subject:</b> Joint working group — 2nd meeting</p><hr>
+<p>Dear Excellency,</p>
+<p>On behalf of the Secretariat, we are pleased to invite you to the second meeting of the Joint Working Group on Records Management, to be held on <b>Tuesday, 29 December 2026, from 2:00 pm to 4:30 pm</b> at <b>Conference Room A, Test Riverside Hotel, Phnom Penh</b>.</p>
+<p>Dress code: business attire.</p>
+<p>Kindly confirm your attendance by 22 December 2026 to Ms. Test Dara (tel. 012 000 000).</p>
+<p>Best regards,<br>Secretariat</p></div>`),
+  // L — numbered memo with Khmer numerals: two meetings on one day (morning / evening) and a cancellation
+  'numbered-multi': page(`${crest}${office('៣៨៤/២៦', '', ['១៤', 'ធ្នូ'])}<p class="c h">សេចក្តីជូនដំណឹង<br>ស្តីពីកម្មវិធីចុងឆ្នាំ</p>
+<p>១. កិច្ចប្រជុំគណៈកម្មការដឹកនាំ នៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៧:៣០ ព្រឹក នៅសាលប្រជុំធំ ទីស្តីការសាកល្បង។</p>
+<p>២. ពិធីជប់លៀងអបអរចុងឆ្នាំ នៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៦:៣០ ល្ងាច នៅភោជនីយដ្ឋានសាកល្បង។ សម្លៀកបំពាក់ ៖ សម្លៀកបំពាក់ប្រពៃណីខ្មែរ។</p>
+<p>៣. កិច្ចប្រជុំត្រួតពិនិត្យថវិកា ដែលគ្រោងប្រព្រឹត្តទៅនៅថ្ងៃច័ន្ទ ទី២៨ ខែធ្នូ ឆ្នាំ២០២៦ ត្រូវបានលុបចោល។</p>${sign}`),
 };
 
 // correct answers (what a careful reader would put in the calendar)
-const ev = (o) => ({ title: '', date: '', end_date: '', date_text: '', start_time: '', end_time: '', time_text: '', location: '', room: '', organizer: '', chair: '', participants: [], agenda: [], instructions: '', ref_no: '', status: 'scheduled', previous_date: '', previous_start_time: '', rsvp_date: '', rsvp_text: '', contact: '', source_page: 1, source_quote: '', confidence: 'high', uncertain_fields: [], ...o });
+const ev = (o) => ({ title: '', date: '', end_date: '', date_text: '', start_time: '', end_time: '', time_text: '', location: '', room: '', organizer: '', chair: '', participants: [], agenda: [], instructions: '', dress_code: '', ref_no: '', status: 'scheduled', previous_date: '', previous_start_time: '', rsvp_date: '', rsvp_text: '', contact: '', source_page: 1, source_quote: '', confidence: 'high', uncertain_fields: [], ...o });
 const expected = {
-  'invite-table': { is_schedule: true, events: [ev({ title: 'ពិនិត្យ និងពិភាក្សាលើការរៀបចំសេចក្តីព្រាងឯកសារទស្សនាទាននៃច្បាប់ស្តីពីការគ្រប់គ្រងឯកសារ', date: '2026-12-16', start_time: '14:30', location: 'ទីស្តីការក្រសួងសាកល្បងអធិការកិច្ច', room: 'បន្ទប់ប្រជុំអគារB ជាន់ទី២', organizer: 'ក្រសួងសាកល្បងអធិការកិច្ច', chair: 'ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច', participants: ['ឯកឧត្តម សុខ សាកល្បង រដ្ឋលេខាធិការ'], instructions: 'សម្លៀកបំពាក់ ៖ បុរស អាវធំ អត់ក្រវ៉ាត់ក · ស្ត្រី សមរម្យ', source_quote: 'កាលបរិច្ឆេទ ៖ ថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល។' })] },
+  'invite-table': { is_schedule: true, events: [ev({ title: 'ពិនិត្យ និងពិភាក្សាលើការរៀបចំសេចក្តីព្រាងឯកសារទស្សនាទាននៃច្បាប់ស្តីពីការគ្រប់គ្រងឯកសារ', date: '2026-12-16', start_time: '14:30', location: 'ទីស្តីការក្រសួងសាកល្បងអធិការកិច្ច', room: 'បន្ទប់ប្រជុំអគារB ជាន់ទី២', organizer: 'ក្រសួងសាកល្បងអធិការកិច្ច', chair: 'ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច', participants: ['ឯកឧត្តម សុខ សាកល្បង រដ្ឋលេខាធិការ'], dress_code: 'បុរស ៖ អាវធំ អត់ក្រវ៉ាត់ក · ស្ត្រី ៖ សមរម្យ', source_quote: 'កាលបរិច្ឆេទ ៖ ថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល។' })] },
   'invite-letter': { is_schedule: true, events: [ev({ title: 'កិច្ចប្រជុំគណៈកម្មការជំនាញសាកល្បង ស្តីពីសេចក្តីព្រាងអនុក្រឹត្យស្តីពីការរៀបចំឯកសាររដ្ឋបាល', date: '2026-12-18', start_time: '08:30', location: 'ទីស្តីការសាកល្បង', room: 'អគារមិត្តភាព សាល D ជាន់ទី៣', organizer: 'អគ្គលេខាធិការដ្ឋាន គណៈកម្មការសាកល្បងកែទម្រង់', ref_no: 'លេខ ៣៣៦/២៦ អ.ស.ក.', rsvp_date: '2026-12-15', rsvp_text: 'សូមមេត្តាផ្តល់ព័ត៌មានអំពីការចូលរួម ត្រឹមថ្ងៃទី១៥ ខែធ្នូ ឆ្នាំ២០២៦', contact: 'លោកស្រី សាកល្បង ០១២ ៣៤៥ ៦៧៨', source_quote: 'ដែលនឹងប្រព្រឹត្តទៅនៅថ្ងៃសុក្រ ទី១៨ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០នាទីព្រឹក នៅទីស្តីការសាកល្បង (អគារមិត្តភាព សាល D ជាន់ទី៣)' })] },
   'workshop-letter': { is_schedule: true, events: [ev({ title: 'សិក្ខាសាលាស្តីពី «គោលការណ៍ណែនាំស្តីពីការវាយតម្លៃផលប៉ះពាល់នៃឯកសារសាកល្បង»', date: '2026-12-22', start_time: '08:30', location: 'ទីស្តីការសាកល្បង', room: 'អគារមិត្តភាព សាល C ជាន់ទី១', organizer: 'អគ្គលេខាធិការដ្ឋាន គណៈកម្មការសាកល្បងកែទម្រង់', chair: 'ឯកឧត្តម វង្ស សាកល្បង ឧបនាយករដ្ឋមន្ត្រី', ref_no: 'លេខ ១០៨/២៦ អ.ស.ក.', rsvp_date: '2026-12-18', rsvp_text: 'សូមមេត្តាផ្តល់ព័ត៌មានអំពីការចូលរួម ត្រឹមថ្ងៃទី១៨ ខែធ្នូ ឆ្នាំ២០២៦', contact: 'លោកស្រី សាកល្បង ០១២ ៣៤៥ ៦៧៨', source_quote: 'ដែលនឹងប្រព្រឹត្តទៅនៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០នាទីព្រឹក នៅទីស្តីការសាកល្បង (អគារមិត្តភាព សាល C ជាន់ទី១)' })] },
   'programme': { is_schedule: true, events: [
@@ -82,6 +111,15 @@ const expected = {
   ] },
   'postpone': { is_schedule: true, events: [ev({ title: 'កិច្ចប្រជុំគណៈកម្មការជំនាញសាកល្បង ស្តីពីសេចក្តីព្រាងអនុក្រឹត្យស្តីពីការរៀបចំឯកសាររដ្ឋបាល', date: '2026-12-23', start_time: '14:00', status: 'rescheduled', previous_date: '2026-12-18', previous_start_time: '08:30', ref_no: 'លេខ ៣៣៦/២៦ អ.ស.ក.', source_quote: 'ត្រូវបានពន្យារពេលទៅថ្ងៃពុធ ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:០០នាទីរសៀល' })] },
   'cancel': { is_schedule: true, events: [ev({ title: 'ពិនិត្យ និងពិភាក្សាលើការរៀបចំសេចក្តីព្រាងឯកសារទស្សនាទាននៃច្បាប់ស្តីពីការគ្រប់គ្រងឯកសារ', date: '2026-12-16', start_time: '14:30', status: 'cancelled', source_quote: 'ដែលគ្រោងធ្វើនៅថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល ត្រូវបានលុបចោល' })] },
+  'sameday': { is_schedule: true, document_date: '2026-12-10', events: [ev({ title: 'កិច្ចប្រជុំបន្ទាន់ ស្តីពីការត្រៀមរៀបចំសន្និសីទបូកសរុបប្រចាំឆ្នាំ', date: '2026-12-10', date_text: 'ថ្ងៃនេះ ថ្ងៃព្រហស្បតិ៍ ទី១០ ខែធ្នូ ឆ្នាំ២០២៦', start_time: '15:00', time_text: 'ម៉ោង ៣:០០ រសៀល', location: 'ទីស្តីការសាកល្បង', room: 'បន្ទប់ប្រជុំជាន់ទី៥', organizer: 'ទីស្តីការសាកល្បង', dress_code: 'ឯកសណ្ឋានរាជការ', ref_no: 'លេខ ៣៦២/២៦ អ.ស.ក.', source_quote: 'ថ្ងៃនេះ ថ្ងៃព្រហស្បតិ៍ ទី១០ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៣:០០ រសៀល' })] },
+  'no-date': { is_schedule: true, document_date: '2026-12-11', events: [ev({ title: 'កិច្ចប្រជុំបូកសរុបលទ្ធផលការងារឆ្នាំ២០២៦', date_text: 'ដើមខែមករា ឆ្នាំ២០២៧', location: 'ទីស្តីការសាកល្បង', organizer: 'ទីស្តីការសាកល្បង', instructions: 'ផ្ញើរបាយការណ៍សង្ខេបមុនថ្ងៃទី២៤ ខែធ្នូ ឆ្នាំ២០២៦', ref_no: 'លេខ ៣៧០/២៦ អ.ស.ក.', confidence: 'low', uncertain_fields: ['date', 'start_time'], source_quote: 'នឹងប្រព្រឹត្តទៅនៅដើមខែមករា ឆ្នាំ២០២៧ នៅទីស្តីការសាកល្បង។ កាលបរិច្ឆេទ និងម៉ោងពិតប្រាកដ នឹងជូនដំណឹងជាក្រោយ។' })] },
+  'weekday-mismatch': { is_schedule: true, document_date: '2026-12-12', events: [ev({ title: 'កិច្ចប្រជុំពិនិត្យវឌ្ឍនភាពគម្រោងឌីជីថលូបនីយកម្មឯកសារ', date: '2026-12-23', date_text: 'ថ្ងៃច័ន្ទ ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦', start_time: '09:00', time_text: 'ម៉ោង ៩:០០ ព្រឹក', location: 'ក្រសួងសាកល្បងអធិការកិច្ច', room: 'បន្ទប់ប្រជុំលេខ ៣', organizer: 'ក្រសួងសាកល្បងអធិការកិច្ច', confidence: 'medium', uncertain_fields: ['date'], source_quote: 'ថ្ងៃច័ន្ទ ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៩:០០ ព្រឹក' })] },
+  'email-en': { is_schedule: true, document_date: '2026-12-11', events: [ev({ title: 'Joint Working Group on Records Management — 2nd meeting', date: '2026-12-29', date_text: 'Tuesday, 29 December 2026', start_time: '14:00', end_time: '16:30', time_text: 'from 2:00 pm to 4:30 pm', location: 'Test Riverside Hotel, Phnom Penh', room: 'Conference Room A', organizer: 'Secretariat of the Test Working Group', dress_code: 'business attire', rsvp_date: '2026-12-22', rsvp_text: 'Kindly confirm your attendance by 22 December 2026', contact: 'Ms. Test Dara (tel. 012 000 000)', source_quote: 'Tuesday, 29 December 2026, from 2:00 pm to 4:30 pm at Conference Room A, Test Riverside Hotel, Phnom Penh' })] },
+  'numbered-multi': { is_schedule: true, document_date: '2026-12-14', events: [
+    ev({ title: 'កិច្ចប្រជុំគណៈកម្មការដឹកនាំ', date: '2026-12-22', date_text: 'ថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦', start_time: '07:30', time_text: 'ម៉ោង ៧:៣០ ព្រឹក', location: 'ទីស្តីការសាកល្បង', room: 'សាលប្រជុំធំ', source_quote: '១. កិច្ចប្រជុំគណៈកម្មការដឹកនាំ នៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៧:៣០ ព្រឹក' }),
+    ev({ title: 'ពិធីជប់លៀងអបអរចុងឆ្នាំ', date: '2026-12-22', date_text: 'ថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦', start_time: '18:30', time_text: 'ម៉ោង ៦:៣០ ល្ងាច', location: 'ភោជនីយដ្ឋានសាកល្បង', dress_code: 'សម្លៀកបំពាក់ប្រពៃណីខ្មែរ', source_quote: '២. ពិធីជប់លៀងអបអរចុងឆ្នាំ នៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៦:៣០ ល្ងាច' }),
+    ev({ title: 'កិច្ចប្រជុំត្រួតពិនិត្យថវិកា', date: '2026-12-28', date_text: 'ថ្ងៃច័ន្ទ ទី២៨ ខែធ្នូ ឆ្នាំ២០២៦', status: 'cancelled', source_quote: '៣. កិច្ចប្រជុំត្រួតពិនិត្យថវិកា ដែលគ្រោងប្រព្រឹត្តទៅនៅថ្ងៃច័ន្ទ ទី២៨ ខែធ្នូ ឆ្នាំ២០២៦ ត្រូវបានលុបចោល។' }),
+  ] },
   'report': { is_schedule: false, events: [] },
 };
 

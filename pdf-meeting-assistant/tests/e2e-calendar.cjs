@@ -140,6 +140,52 @@ async function step(name, fn) {
     assert(r.shown && r.text.includes('ប្រជុំបច្ចេកទេស') && !r.again && r.titles === false, JSON.stringify(r));
   });
 
+  await step('8b. Reminders: new meetings start with 1 day / 1 hour / 30 minutes before; custom times; defaults; per-device help', async () => {
+    await page.click('#cal-add');
+    const preset = await M(() => [...document.querySelectorAll('#cal-form input[name=rem]:checked')].map((i) => i.value));
+    assert(JSON.stringify(preset) === '["30","60","1440"]' || JSON.stringify(preset.sort()) === JSON.stringify(['1440', '30', '60']), 'default reminders: ' + preset);
+    await fillEditor({ title: 'ពិធីសម្ពោធអគារថ្មី', date: await M(() => window.__mas.calendar.selected), start: '08:30', end: '11:00' });
+    // custom: 45 minutes before, and 2 days before at 17:00, and the preset "evening before at 19:00"
+    await page.fill('#rem-n', '45'); await page.selectOption('#rem-u', '1'); await page.click('[data-rem-add=rel]');
+    await page.selectOption('#rem-d', '2'); await page.fill('#rem-t', '17:00'); await page.click('[data-rem-add=abs]');
+    await page.check('#cal-form input[name=rem][value="d1@19:00"]');
+    await page.click('#cal-form button[type=submit]');
+    await page.waitForSelector('.cal-detail');
+    const ev = await M(() => window.__mas.calendar.events.find((e) => e.title === 'ពិធីសម្ពោធអគារថ្មី'));
+    assert(JSON.stringify(ev.reminders) === JSON.stringify(['d2@17:00', 1440, 'd1@19:00', 60, 45, 30]), 'stored: ' + JSON.stringify(ev.reminders));
+    const detail = await page.textContent('.cal-detail');
+    assert(/ល្ងាចមុនមួយថ្ងៃ ម៉ោង ១៩:០០/.test(detail) && /៤៥ នាទីមុន/.test(detail) && /២ ថ្ងៃមុន ម៉ោង ១៧:០០/.test(detail), 'labels in the details');
+    // the evening-before reminder fires at 19:00 the day before
+    const r = await M(async () => {
+      const C = await import('./assets/js/calcore.js'); const cal = window.__mas.calendar;
+      const e = cal.events.find((x) => x.title === 'ពិធីសម្ពោធអគារថ្មី');
+      const at = C.zonedEpoch(C.addDays(e.date, -1), '19:00');
+      cal.lastCheck = at - 60000; cal.checkReminders(at + 1000);
+      const t = document.getElementById('cal-alert-text').textContent; document.getElementById('cal-alert-ok').click();
+      return t;
+    });
+    assert(r.includes('ពិធីសម្ពោធអគារថ្មី'), 'evening-before banner: ' + r);
+    await page.click('#cal-sheet-close');
+    // default reminders: change to "evening before" + 1 hour; a new meeting uses them
+    await page.click('#cal-menu');
+    await page.click('#actions-list [data-k=defrem]');
+    await page.waitForSelector('#cal-defrem');
+    for (const v of ['30', '1440']) await page.uncheck(`#cal-defrem input[name=rem][value="${v}"]`);
+    await page.check('#cal-defrem input[name=rem][value="d1@19:00"]');
+    await page.click('#cal-defrem button[type=submit]');
+    await page.waitForSelector('#cal-sheet', { state: 'hidden' });
+    await page.click('#cal-add');
+    const now = await M(() => [...document.querySelectorAll('#cal-form input[name=rem]:checked')].map((i) => i.value));
+    assert(JSON.stringify(now) === JSON.stringify(['60', 'd1@19:00']) || JSON.stringify([...now].sort()) === JSON.stringify(['60', 'd1@19:00']), 'new defaults: ' + now);
+    // per-device help from the form
+    await page.click('#cal-form [data-a=remhow]');
+    await page.waitForSelector('.rem-help');
+    const help = await page.textContent('.rem-help');
+    assert(/ឧបករណ៍នេះ/.test(help) && /\.ics/.test(help) && (await M(() => document.querySelectorAll('.rem-plat').length)) === 5, 'help: ' + help.slice(0, 120));
+    await page.click('.rem-help [data-a=close]');
+    return 'stored ' + ev.reminders.join(', ');
+  });
+
   await step('9. Export to the phone calendar: a valid .ics file with the meeting', async () => {
     await M(() => window.__mas.calendar.showEvent(window.__mas.calendar.events[0]));
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.cal-detail [data-a=ics]')]);

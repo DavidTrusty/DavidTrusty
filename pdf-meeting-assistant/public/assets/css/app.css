@@ -1595,3 +1595,19 @@ html.fx-lite .cal-head { background: var(--surface); }
   .workspace.layout-panel ~ .appnav { display: none; }
   .app:not(.has-doc) .workspace.layout-panel { margin-bottom: 0; }
 }
+
+/* ---- v2.0 reminders: preset / custom chips, help per device ---- */
+.cal-rem { display: block; }
+.rem-chips { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.rem-chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px 2px 8px; background: var(--surface); }
+.rem-chip:has(input:checked) { border-color: var(--navy-3, #6366f1); background: var(--accent-soft, rgba(99, 102, 241, .10)); }
+.rem-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.cal-form .rem-add input[type=number] { width: 84px; }
+.cal-form .rem-add input[type=time] { width: 128px; }
+.cal-form .rem-add select { width: auto; flex: 0 1 auto; }
+.rem-add .btn-secondary { min-height: 44px; padding: 0 16px; }
+.linkish { background: none; border: 0; padding: 10px 2px 2px; color: var(--navy-2, #4338ca); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; min-height: 40px; text-align: left; }
+.rem-plat { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 10px 0; }
+.rem-plat.here { border-left-color: var(--navy-3, #6366f1); }
+.rem-plat h4 { margin: 0 0 4px; font-size: 15px; }
+.rem-plat p { margin: 0; line-height: 1.65; }

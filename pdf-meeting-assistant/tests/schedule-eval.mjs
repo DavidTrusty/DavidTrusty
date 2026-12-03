@@ -36,7 +36,7 @@ function sim(a, b) { // character-trigram Dice similarity
 }
 /** Score one answer against the expected one. Exact fields must match exactly; text fields by similarity ≥ 0.6. */
 function score(got, exp) {
-  const res = { events: exp.events.length, found: 0, extra: 0, exact: 0, exactTotal: 0, text: 0, textTotal: 0, invented: 0, misses: [] };
+  const res = { events: exp.events.length, found: 0, extra: 0, exact: 0, exactTotal: 0, text: 0, textTotal: 0, invented: 0, confused: 0, misses: [] };
   const used = new Set();
   for (const e of exp.events) {
     let best = -1, bs = 0;
@@ -44,12 +44,16 @@ function score(got, exp) {
     if (best < 0 || bs < 0.5) { res.misses.push('missing event ' + e.date); continue; }
     used.add(best); res.found++;
     const g = got.events[best];
+    // a wrong meeting date that is really another date of the letter (issue date, reply-by, the old date …)
+    const others = [exp.document_date, got.document_date, e.rsvp_date, e.previous_date, ...exp.events.map((x) => x.rsvp_date)].filter(Boolean);
+    if (g.date && g.date !== e.date && others.includes(g.date)) res.confused++;
+    if (g.rsvp_date && g.rsvp_date !== e.rsvp_date && [e.date, exp.document_date].includes(g.rsvp_date)) res.confused++;
     for (const k of ['date', 'start_time', 'end_time', 'status', 'previous_date', 'rsvp_date']) {
       res.exactTotal++;
       if ((g[k] || '') === (e[k] || '')) res.exact++;
       else { res.misses.push(`${k}`); if (!e[k] && g[k]) res.invented++; }
     }
-    for (const k of ['title', 'location', 'room', 'chair']) {
+    for (const k of ['title', 'location', 'room', 'chair', 'dress_code']) {
       if (!e[k] && !g[k]) continue;
       res.textTotal++;
       if (sim(g[k], e[k]) >= 0.6) res.text++; else { res.misses.push(k); if (!e[k] && g[k]) res.invented++; }
@@ -91,13 +95,13 @@ for (const f of files) {
 }
 await browser.close();
 
-console.log('\nPer document (exact = date/time/status/reply-by fields; text = title/place/room/chair ≥ 60 % similar)');
+console.log('\nPer document (exact = date/time/status/reply-by fields; text = title/place/room/chair/dress code ≥ 60 % similar)');
 for (const r of rows) console.log(r.err ? `${r.doc.padEnd(22)} ${r.model.padEnd(20)} ERROR ${r.err}`
-  : `${r.doc.padEnd(22)} ${r.model.padEnd(20)} events ${r.found}/${r.events}${r.extra ? ` +${r.extra} extra` : ''}  exact ${r.exact}/${r.exactTotal}  text ${r.text}/${r.textTotal}  invented ${r.invented}  ${r.ms} ms  $${(r.usd || 0).toFixed(4)}${r.misses.length ? '  ✗ ' + r.misses.join(', ') : ''}`);
+  : `${r.doc.padEnd(22)} ${r.model.padEnd(20)} events ${r.found}/${r.events}${r.extra ? ` +${r.extra} extra` : ''}  exact ${r.exact}/${r.exactTotal}  text ${r.text}/${r.textTotal}  invented ${r.invented}  dates mixed up ${r.confused}  ${r.ms} ms  $${(r.usd || 0).toFixed(4)}${r.misses.length ? '  ✗ ' + r.misses.join(', ') : ''}`);
 console.log('\nPer model');
 for (const m of MODELS) {
   const rs = rows.filter((r) => r.model === m && !r.err);
   const sum = (k) => rs.reduce((a, r) => a + (r[k] || 0), 0);
   const ms = rs.map((r) => r.ms).sort((a, b) => a - b);
-  console.log(`${m.padEnd(20)} events ${sum('found')}/${sum('events')}  extra ${sum('extra')}  exact fields ${(100 * sum('exact') / Math.max(1, sum('exactTotal'))).toFixed(1)} %  text fields ${(100 * sum('text') / Math.max(1, sum('textTotal'))).toFixed(1)} %  invented ${sum('invented')}  median ${ms[Math.floor(ms.length / 2)] || 0} ms  cost $${sum('usd').toFixed(4)} for ${rs.length} docs  errors ${rows.filter((r) => r.model === m && r.err).length}`);
+  console.log(`${m.padEnd(20)} events ${sum('found')}/${sum('events')}  extra ${sum('extra')}  exact fields ${(100 * sum('exact') / Math.max(1, sum('exactTotal'))).toFixed(1)} %  text fields ${(100 * sum('text') / Math.max(1, sum('textTotal'))).toFixed(1)} %  invented ${sum('invented')}  dates mixed up ${sum('confused')}  median ${ms[Math.floor(ms.length / 2)] || 0} ms  cost $${sum('usd').toFixed(4)} for ${rs.length} docs  errors ${rows.filter((r) => r.model === m && r.err).length}`);
 }

@@ -21,6 +21,7 @@ const S = {
     organizer: 'អង្គភាពរៀបចំ', chair: 'អធិបតី', refNo: 'លេខលិខិត', participants: 'អ្នកចូលរួម', agenda: 'របៀបវារៈ', instructions: 'ការណែនាំ', contact: 'ទំនាក់ទំនង',
     uncertain: 'មិនច្បាស់ — សូមពិនិត្យ', missingDate: 'AI រកមិនឃើញកាលបរិច្ឆេទ — សូមបញ្ចូល', fromDoc: 'ពីឯកសារ', showPage: 'មើលក្នុងឯកសារ', page: 'ទំព័រ {n}',
     k_new: 'ថ្មី', k_duplicate: 'មានក្នុងប្រតិទិនរួចហើយ', k_update: 'មានរួចហើយ — បន្ថែមព័ត៌មានថ្មី', k_reschedule: 'ផ្លាស់ប្តូរការប្រជុំមានស្រាប់', k_cancellation: 'លុបចោលការប្រជុំមានស្រាប់',
+    dressCode: 'សម្លៀកបំពាក់', letterDate: 'កាលបរិច្ឆេទនេះដូចថ្ងៃចេញលិខិត — សូមពិនិត្យថាជាថ្ងៃប្រជុំពិតប្រាកដ', wdMismatch: 'លិខិតសរសេរ «ថ្ងៃ{w}» ប៉ុន្តែ {d} ជាថ្ងៃ{r} — សូមពិនិត្យ',
     reschedFrom: 'ផ្លាស់ពី {d}', reschedUpdate: 'ធ្វើបច្ចុប្បន្នភាពការប្រជុំមានស្រាប់', reschedNew: 'បន្ថែមជាការប្រជុំថ្មី',
     cancelMatch: 'សម្គាល់ «{t}» ថាបានលុបចោល', cancelNoMatch: 'លិខិតនេះលុបចោលការប្រជុំមួយ ប៉ុន្តែការប្រជុំនោះមិនមានក្នុងប្រតិទិនទេ។',
     conflict: 'ជាន់ម៉ោងជាមួយ «{t}»', rsvp: 'ផ្តល់ព័ត៌មានការចូលរួម', rsvpItem: 'បន្ថែមការរំលឹក «ផ្តល់ព័ត៌មានការចូលរួម» នៅ{d}', rsvpTitle: 'ផ្តល់ព័ត៌មានការចូលរួម — {t}',
@@ -36,6 +37,7 @@ const S = {
     organizer: 'Organiser', chair: 'Chairperson', refNo: 'Reference number', participants: 'Participants', agenda: 'Agenda', instructions: 'Instructions', contact: 'Contact',
     uncertain: 'Uncertain — please check', missingDate: 'The AI found no date — please enter it', fromDoc: 'From the document', showPage: 'Show in document', page: 'page {n}',
     k_new: 'New', k_duplicate: 'Already in the calendar', k_update: 'Already there — adds new details', k_reschedule: 'Changes an existing meeting', k_cancellation: 'Cancels an existing meeting',
+    dressCode: 'Dress code', letterDate: 'This is the same as the letter\'s issue date — please check it is really the meeting day', wdMismatch: 'The letter says "{w}" but {d} is a {r} — please check',
     reschedFrom: 'Moved from {d}', reschedUpdate: 'Update the existing meeting', reschedNew: 'Add as a new meeting',
     cancelMatch: 'Mark "{t}" as cancelled', cancelNoMatch: 'This letter cancels a meeting that is not in the calendar.',
     conflict: 'Overlaps with "{t}"', rsvp: 'Confirm attendance', rsvpItem: 'Add a reminder "confirm attendance" on {d}', rsvpTitle: 'Confirm attendance — {t}',
@@ -48,6 +50,17 @@ const T = (k, v) => { let s = S[L()][k] ?? S.km[k] ?? k; if (v) for (const [a, b
 const N = (n) => (L() === 'km' ? num(n) : String(n));
 const FIELD = { start_time: 'start', end_time: 'end', end_date: 'endDate', date: 'date', title: 'title', location: 'location', room: 'room', organizer: 'organizer', chair: 'chair' };
 const MAX_PAGES = 8;
+// Khmer weekday names as printed in letters (index = 0 Sunday … 6 Saturday, like C.weekday)
+const WD_KM = [['អាទិត្យ'], ['ច័ន្ទ', 'ចន្ទ'], ['អង្គារ'], ['ពុធ'], ['ព្រហស្បតិ៍', 'ព្រហស្បត្តិ៍', 'ព្រហស្បតិ'], ['សុក្រ'], ['សៅរ៍', 'សៅរិ៍']];
+const WD = { km: ['អាទិត្យ', 'ច័ន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+const WD_EN = [/\bsun(day)?\b/i, /\bmon(day)?\b/i, /\btue(s(day)?)?\b/i, /\bwed(nesday)?\b/i, /\bthu(rs(day)?)?\b/i, /\bfri(day)?\b/i, /\bsat(urday)?\b/i];
+/** The weekday printed in a date text ("ថ្ងៃពុធ ទី១៦ …"), or -1 if none / more than one. */
+export function weekdayIn(text) {
+  const hits = new Set();
+  WD_KM.forEach((names, i) => { if (names.some((n) => text.includes('ថ្ងៃ' + n) || text.includes('ថ្ងៃ ' + n))) hits.add(i); });
+  WD_EN.forEach((re, i) => { if (re.test(text)) hits.add(i); });
+  return hits.size === 1 ? [...hits][0] : -1;
+}
 
 export class ScheduleReader {
   /**
@@ -119,13 +132,21 @@ export class ScheduleReader {
       if (e.start_time && !C.supportedBySource('time', e.start_time, quote + ' ' + (e.time_text || ''))) unc.add('start');
       if (e.end_time && !C.supportedBySource('time', e.end_time, quote + ' ' + (e.time_text || ''))) unc.add('end');
       if (e.confidence === 'low' && !unc.size) unc.add('title');
+      const warns = [];
+      if (e.date_is_letter_date) { unc.add('date'); warns.push(T('letterDate')); }
+      // a printed weekday that does not match the date (a misread digit, or a mistake in the letter)
+      const wd = e.date ? weekdayIn(e.date_text || '') : -1;
+      if (wd >= 0 && wd !== C.weekday(e.date)) {
+        unc.add('date');
+        warns.push(T('wdMismatch', { w: WD[L()][wd], d: fmtDate(e.date, { weekday: false }), r: WD[L()][C.weekday(e.date)] }));
+      }
       const instr = [e.instructions, e.rsvp_text, e.contact && (T('contact') + ': ' + e.contact)].filter(Boolean).join('\n');
       const cand = C.normalizeEvent({
         title: e.title, date: e.date || null, endDate: e.end_date || null, start: e.start_time || null, end: e.end_time || null,
         tz: res.timezone || C.DEFAULT_TZ, location: e.location, room: e.room, organizer: e.organizer || res.organizer, chair: e.chair,
-        participants: e.participants, agenda: e.agenda, instructions: instr, refNo: e.ref_no || res.document_ref,
+        participants: e.participants, agenda: e.agenda, instructions: instr, refNo: e.ref_no || res.document_ref, dressCode: e.dress_code || '',
         status: e.status === 'cancelled' ? 'cancelled' : 'scheduled', category: 'meeting', ai: true,
-        source: { quote, page: e.source_page || null }, uncertain: [...unc], reminders: [60, 1440],
+        source: { quote, page: e.source_page || null }, uncertain: [...unc], reminders: cal.defaultReminders ? cal.defaultReminders() : [1440, 60, 30],
       });
       // how it relates to what is already in the calendar
       let rel = { kind: 'new' };
@@ -137,7 +158,7 @@ export class ScheduleReader {
       if (rel.kind === 'new') rel = C.relate(cand, existing);
       const conflicts = cand.status === 'cancelled' ? [] : C.conflictsFor(cand, existing.filter((x) => !rel.match || x.id !== rel.match.id));
       const selected = rel.kind === 'duplicate' ? false : rel.kind === 'cancellation' ? true : (cand.status === 'cancelled' ? false : true);
-      items.push({ cand, rel, conflicts, selected, confidence: e.confidence, mode: 'update', rsvp: e.rsvp_date ? { date: e.rsvp_date, text: e.rsvp_text, on: true } : null });
+      items.push({ cand, rel, conflicts, selected, warns, confidence: e.confidence, mode: 'update', rsvp: e.rsvp_date ? { date: e.rsvp_date, text: e.rsvp_text, on: true } : null });
     }
     return items;
   }
@@ -151,7 +172,7 @@ export class ScheduleReader {
 
   _render(info) {
     const cal = this.c.calendar;
-    const allClear = this.items.every((it) => it.confidence === 'high' && !it.cand.uncertain.length && !it.conflicts.length && it.rel.kind === 'new');
+    const allClear = this.items.every((it) => it.confidence === 'high' && !it.cand.uncertain.length && !it.conflicts.length && !(it.warns || []).length && it.rel.kind === 'new');
     const inp = (it, i, k, type = 'text') => {
       const unc = it.cand.uncertain.includes(k);
       const v = it.cand[k] || '';
@@ -170,7 +191,8 @@ export class ScheduleReader {
       const disabled = c.status === 'cancelled' && !m;
       return `<article class="sr-card${it.selected ? ' on' : ''}" data-i="${i}">
         <label class="sr-pick"><input type="checkbox" data-i="${i}" data-pick${it.selected ? ' checked' : ''}${disabled ? ' disabled' : ''}> ${relHtml}</label>
-        ${c.status === 'cancelled' ? '' : `<div class="sr-fields">${inp(it, i, 'title')}${inp(it, i, 'date', 'date')}${inp(it, i, 'start', 'time')}${inp(it, i, 'end', 'time')}${inp(it, i, 'location')}${inp(it, i, 'room')}</div>`}
+        ${c.status === 'cancelled' ? '' : `<div class="sr-fields">${inp(it, i, 'title')}${inp(it, i, 'date', 'date')}${inp(it, i, 'start', 'time')}${inp(it, i, 'end', 'time')}${inp(it, i, 'location')}${inp(it, i, 'room')}${c.dressCode ? inp(it, i, 'dressCode') : ''}</div>`}
+        ${(it.warns || []).map((w) => `<p class="cal-note warn sr-check">${esc(w)}</p>`).join('')}
         ${it.conflicts.slice(0, 2).map((x) => `<p class="cal-note warn">${esc(T('conflict', { t: x.with.title }))} · ${esc(fmtDate(x.date, { weekday: false }))}${x.with.start ? ' ' + esc(fmtTime(x.with.start)) : ''}</p>`).join('')}
         ${it.rsvp ? `<label class="sr-rsvp"><input type="checkbox" data-i="${i}" data-rsvp${it.rsvp.on ? ' checked' : ''}> ${esc(T('rsvpItem', { d: fmtDate(it.rsvp.date, { weekday: true, year: false }) }))}</label>` : ''}
         ${details.length ? `<details class="sr-more"><summary>${esc(T('more'))}</summary><dl class="cal-dl">${details.map(([k, v]) => `<dt>${esc(T(k))}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>` : ''}

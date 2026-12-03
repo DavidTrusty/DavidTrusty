@@ -86,8 +86,18 @@ How these documents look (learned from real examples; formats vary, so read for 
 - Places look like "ទីស្តីការគណៈរដ្ឋមន្ត្រី (អគារមិត្តភាព សាល D ជាន់ទី៣)": location = the institution/building, room = hall and floor.
 - Chair after "ក្រោមអធិបតីភាព(ដ៏ខ្ពង់ខ្ពស់)របស់ …".
 - "បញ្ជាក់ ៖" notes at the bottom: a request to confirm attendance by a date ("សូមមេត្តាផ្តល់ព័ត៌មានអំពីការចូលរួម ត្រឹមថ្ងៃទី… ") → rsvp_date (and rsvp_text as printed); a contact person and phone → contact. These are NOT the meeting date.
-- Dress code ("សម្លៀកបំពាក់ ៖ បុរស… ស្ត្រី…") and "bring documents / arrive early" go into instructions.
+- Dress code ("សម្លៀកបំពាក់ ៖ …", "ឯកសណ្ឋាន…", "សម្លៀកបំពាក់ផ្លូវការ", "បុរស ឈុតខោអាវ… ស្ត្រី សំពត់…") goes into dress_code, copied as printed (short). "Bring documents / arrive early" go into instructions.
 - Stamps, signatures and phone screenshots' interface elements are not content.
+- Layouts differ: tables, numbered points, programmes with a time column, notices, e-mails, letters in English or French. Read for meaning. Never take a date from a position alone.
+
+DATES — THE MOST IMPORTANT PART. A letter usually contains several dates; each has its own role and must never be mixed up:
+  1. the letter's issue date (and lunar date) → document_date only;
+  2. dates of earlier letters cited after "យោង" or "តាមលិខិតលេខ…ចុះថ្ងៃទី…" → nowhere (not an event);
+  3. the meeting date → date (the date the meeting TAKES PLACE: after "ដែលនឹងប្រព្រឹត្តទៅ", "កាលបរិច្ឆេទ ៖", "នៅថ្ងៃ…", in a programme's day heading);
+  4. the reply-by date → rsvp_date;
+  5. for a postponement or cancellation: the original date → previous_date, the new date → date.
+  If the only full date you can find is the issue date or a cited letter's date, the meeting date is UNKNOWN: leave date "" (never copy the issue date into date). A meeting on the same day as the letter is possible but rare: only if the text says so explicitly.
+  If a weekday is printed with the date (ថ្ងៃច័ន្ទ/អង្គារ/ពុធ/ព្រហស្បតិ៍/សុក្រ/សៅរ៍/អាទិត្យ) and it does not match the date, keep the date as printed but add "date" to uncertain_fields.
 
 What to extract
 - One event per distinct meeting/activity with its own date or time slot. A multi-day programme gives one event per day (or per separately timed session if the document lists sessions as separate activities with their own times). A single meeting whose agenda lists items is ONE event; put the items in "agenda".
@@ -103,12 +113,14 @@ What to extract
 - confidence: "high" only if title, date and start time are all clearly printed and legible; "medium" if something needed interpretation; "low" if the scan is hard to read or the meaning is unclear.
 - uncertain_fields: names of fields (title, date, end_date, start_time, end_time, location, room, organizer, chair) whose value you are not sure about (illegible, ambiguous, inferred).
 - rsvp_date: "YYYY-MM-DD" if the document asks to confirm attendance by a printed date, else "". rsvp_text: that request as printed (short). contact: contact person and phone as printed, else "".
+- dress_code: as printed, else "".
+- document_date: the letter's issue date as "YYYY-MM-DD" if printed in Gregorian form, else "".
 - timezone: an IANA zone only if the document states another country's time; otherwise "".
 - notes: one short sentence in Khmer only if something important could not be represented (e.g. "កាលបរិច្ឆេទជាចន្ទគតិ"); otherwise "".
 TXT;
 
 $evProps = [];
-foreach (['title', 'date', 'end_date', 'date_text', 'start_time', 'end_time', 'time_text', 'location', 'room', 'organizer', 'chair', 'instructions', 'ref_no', 'previous_date', 'previous_start_time', 'source_quote', 'rsvp_date', 'rsvp_text', 'contact'] as $k) {
+foreach (['title', 'date', 'end_date', 'date_text', 'start_time', 'end_time', 'time_text', 'location', 'room', 'organizer', 'chair', 'instructions', 'dress_code', 'ref_no', 'previous_date', 'previous_start_time', 'source_quote', 'rsvp_date', 'rsvp_text', 'contact'] as $k) {
     $evProps[$k] = ['type' => 'string'];
 }
 $evProps['participants'] = ['type' => 'array', 'items' => ['type' => 'string']];
@@ -181,9 +193,11 @@ $solid = static function (array $d): bool {
 
 $used = [];
 $data = null;
+$fastMeta = null;
 if ($fast !== '' && $fast !== $main) {
     $data = AiCall::jsonTry($build($fast), $schema, 'schedule_fast');
     $used[] = $fast;
+    $fastMeta = $data['_meta'] ?? null;
     if (!$solid($data)) {
         $data = null;      // incomplete, uncertain or failed: the main model reads it again
     }
@@ -191,6 +205,10 @@ if ($fast !== '' && $fast !== $main) {
 if ($data === null) {
     $data = AiCall::json($build($main), $schema, 'schedule');
     $used[] = $main;
+    if ($fastMeta) {       // the cost and time of both readings
+        $data['_meta']['usd'] = round(($data['_meta']['usd'] ?? 0) + ($fastMeta['usd'] ?? 0), 5);
+        $data['_meta']['ms'] = ($data['_meta']['ms'] ?? 0) + ($fastMeta['ms'] ?? 0);
+    }
 }
 
 // ---------------------------------------------------------------- clean the result (defensive: lengths, formats)
@@ -198,6 +216,7 @@ $s = static fn ($v, int $max): string => mb_substr(trim((string) $v), 0, $max);
 $ymd = static fn (string $v): string => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int) substr($v, 5, 2), (int) substr($v, 8, 2), (int) substr($v, 0, 4))) ? $v : '';
 $hm = static fn (string $v): string => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : '';
 $events = [];
+$letterDate = $ymd($s($data['document_date'] ?? '', 10));
 foreach (array_slice((array) ($data['events'] ?? []), 0, 40) as $e) {
     if (!is_array($e)) {
         continue;
@@ -205,6 +224,11 @@ foreach (array_slice((array) ($data['events'] ?? []), 0, 40) as $e) {
     $unc = array_values(array_unique(array_filter(array_map(static fn ($x) => preg_replace('/[^a-z_]/', '', (string) $x), (array) ($e['uncertain_fields'] ?? [])))));
     $date = $ymd($s($e['date'] ?? '', 10));
     if ($date === '' && $s($e['date'] ?? '', 40) !== '') {
+        $unc[] = 'date';
+    }
+    // the letter's own issue date given as the meeting date: the most common mix-up — always ask
+    $sameAsLetter = $date !== '' && $date === $letterDate;
+    if ($sameAsLetter) {
         $unc[] = 'date';
     }
     $start = $hm($s($e['start_time'] ?? '', 5));
@@ -218,7 +242,8 @@ foreach (array_slice((array) ($data['events'] ?? []), 0, 40) as $e) {
         'organizer' => $s($e['organizer'] ?? '', 300), 'chair' => $s($e['chair'] ?? '', 300),
         'participants' => array_slice(array_values(array_filter(array_map(static fn ($x) => mb_substr(trim((string) $x), 0, 200), (array) ($e['participants'] ?? [])))), 0, 40),
         'agenda' => array_slice(array_values(array_filter(array_map(static fn ($x) => mb_substr(trim((string) $x), 0, 400), (array) ($e['agenda'] ?? [])))), 0, 40),
-        'instructions' => $s($e['instructions'] ?? '', 2000), 'ref_no' => $s($e['ref_no'] ?? '', 120),
+        'instructions' => $s($e['instructions'] ?? '', 2000), 'dress_code' => $s($e['dress_code'] ?? '', 300), 'ref_no' => $s($e['ref_no'] ?? '', 120),
+        'date_is_letter_date' => $sameAsLetter,
         'status' => in_array($e['status'] ?? '', ['scheduled', 'cancelled', 'rescheduled'], true) ? $e['status'] : 'scheduled',
         'previous_date' => $ymd($s($e['previous_date'] ?? '', 10)), 'previous_start_time' => $hm($s($e['previous_start_time'] ?? '', 5)),
         'rsvp_date' => $ymd($s($e['rsvp_date'] ?? '', 10)), 'rsvp_text' => $s($e['rsvp_text'] ?? '', 300), 'contact' => $s($e['contact'] ?? '', 200),

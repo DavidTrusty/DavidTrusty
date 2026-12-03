@@ -74,6 +74,32 @@ export function newId() {
   return 'ev' + Date.now().toString(36) + r + (seq++).toString(36);
 }
 
+// ------------------------------------------------------------------ reminder kinds
+// A reminder is either a number — minutes before the start (0 = at the start, 1440 = one day before, at the
+// same time) — or "dN@HH:MM": N days before the meeting day at a fixed clock time ("d1@19:00" = the evening
+// before at 19:00, "d0@07:00" = the morning of the meeting day). Meetings without a time count from 08:00.
+const REM_RE = /^d([0-7])@([01]\d|2[0-3]):([0-5]\d)$/;
+export const isReminder = (r) => (typeof r === 'number' && Number.isInteger(r) && r >= 0 && r <= 40320) || (typeof r === 'string' && REM_RE.test(r));
+/** Minutes before the start that a reminder stands for (for a "dN@HH:MM" reminder: given the start time). */
+export function reminderMinutes(r, start) {
+  if (typeof r === 'number') return r;
+  const m = REM_RE.exec(r); if (!m) return 0;
+  return +m[1] * 1440 + minutes(start || '08:00') - (+m[2] * 60 + +m[3]);
+}
+export function normalizeReminders(list) {
+  const out = [];
+  for (const x of list.slice(0, 20)) {
+    const r = typeof x === 'string' && /^\d+$/.test(x) ? +x : x;
+    if (isReminder(r) && !out.includes(r)) out.push(r);
+  }
+  return out.sort((a, b) => reminderMinutes(b, '08:00') - reminderMinutes(a, '08:00'));
+}
+/** The moment (epoch ms) a reminder fires for one occurrence. */
+export function reminderEpoch(date, ev, r) {
+  if (typeof r === 'string') { const m = REM_RE.exec(r); if (m) return zonedEpoch(addDays(date, -m[1]), m[2] + ':' + m[3], ev.tz); }
+  return zonedEpoch(date, ev.start || '08:00', ev.tz) - r * 60000;
+}
+
 /** Normalise a (possibly partial or untrusted) event object to the stored shape. */
 export function normalizeEvent(e, now = Date.now()) {
   const s = (v, max = 2000) => (v == null ? '' : String(v)).slice(0, max).trim();
@@ -91,11 +117,11 @@ export function normalizeEvent(e, now = Date.now()) {
     tz: s(e.tz, 60) || DEFAULT_TZ,
     location: s(e.location, 500), room: s(e.room, 200), organizer: s(e.organizer, 300), chair: s(e.chair, 300),
     participants: arr(e.participants), agenda: arr(e.agenda),
-    instructions: s(e.instructions, 3000), refNo: s(e.refNo, 120), notes: s(e.notes, 5000),
+    instructions: s(e.instructions, 3000), refNo: s(e.refNo, 120), notes: s(e.notes, 5000), dressCode: s(e.dressCode, 300),
     category: ['meeting', 'event', 'personal', 'deadline'].includes(e.category) ? e.category : 'meeting',
     status: e.status === 'cancelled' ? 'cancelled' : 'scheduled',
     recur,
-    reminders: Array.isArray(e.reminders) ? [...new Set(e.reminders.map(Number).filter((n) => Number.isFinite(n) && n >= 0 && n <= 40320))].sort((a, b) => b - a) : [30],
+    reminders: Array.isArray(e.reminders) ? normalizeReminders(e.reminders) : [30],
     doc: e.doc && e.doc.id ? { id: s(e.doc.id, 80), name: s(e.doc.name, 300), page: Number.isInteger(e.doc.page) ? e.doc.page : null } : null,
     source: e.source && (e.source.quote || e.source.page) ? { quote: s(e.source.quote, 1500), page: Number.isInteger(e.source.page) ? e.source.page : null } : null,
     ai: !!e.ai,
@@ -261,14 +287,20 @@ export function toICS(events, { name = 'ChandyDocument', now = Date.now() } = {}
     L.push('SUMMARY:' + icsText(e.title || '—'));
     const loc = [e.location, e.room].filter(Boolean).join(' · ');
     if (loc) L.push('LOCATION:' + icsText(loc));
-    const desc = [e.organizer && 'អង្គភាព: ' + e.organizer, e.chair && 'អធិបតី: ' + e.chair, e.refNo && 'លេខលិខិត: ' + e.refNo, e.agenda.length && 'របៀបវារៈ:\n' + e.agenda.join('\n'), e.instructions].filter(Boolean).join('\n');
+    const desc = [e.organizer && 'អង្គភាព: ' + e.organizer, e.chair && 'អធិបតី: ' + e.chair, e.refNo && 'លេខលិខិត: ' + e.refNo, e.dressCode && 'សម្លៀកបំពាក់: ' + e.dressCode, e.agenda.length && 'របៀបវារៈ:\n' + e.agenda.join('\n'), e.instructions].filter(Boolean).join('\n');
     if (desc) L.push('DESCRIPTION:' + icsText(desc));
     if (e.status === 'cancelled') L.push('STATUS:CANCELLED');
     if (e.recur) {
       const f = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY' }[e.recur.freq];
       L.push('RRULE:FREQ=' + f + (e.recur.interval > 1 ? ';INTERVAL=' + e.recur.interval : '') + (e.recur.until ? ';UNTIL=' + e.recur.until.replace(/-/g, '') + 'T235959Z' : ''));
     }
-    for (const m of e.reminders || []) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.title || 'Meeting'), 'TRIGGER:-PT' + m + 'M', 'END:VALARM');
+    for (const r of e.reminders || []) {
+      // relative to DTSTART: the start time, or midnight for a meeting without a time (the app counts from 08:00)
+      let before = reminderMinutes(r, e.start || '08:00');
+      if (!e.start) before -= 480;
+      const trig = before >= 0 ? '-PT' + before + 'M' : 'PT' + (-before) + 'M';
+      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.title || 'Meeting'), 'TRIGGER:' + trig, 'END:VALARM');
+    }
     L.push('END:VEVENT');
   }
   L.push('END:VCALENDAR');
@@ -282,10 +314,15 @@ export function dueReminders(events, fired, lastCheck, now) {
   const from = utcToYMD(now - 3 * 86400000), to = utcToYMD(now + 32 * 86400000);
   for (const o of expand(events, from, to, { includeCancelled: false })) {
     if (!o.first) continue;
-    for (const m of o.ev.reminders || []) {
-      const at = zonedEpoch(o.date, o.ev.start || '08:00', o.ev.tz) - m * 60000;
-      const key = o.key + '#' + m;
-      if (at <= now && at > Math.max(lastCheck, now - 6 * 3600000) && !fired[key]) out.push({ key, at, occ: o, minutesBefore: m });
+    const startAt = zonedEpoch(o.date, o.ev.start || '08:00', o.ev.tz);
+    for (const r of o.ev.reminders || []) {
+      const at = reminderEpoch(o.date, o.ev, r);
+      const key = o.key + '#' + r;
+      // missed while the app was closed: still shown when it opens, up to 6 hours late and never after the start
+      // (except the "at start" reminder itself)
+      if (at <= now && at > Math.max(lastCheck, now - 6 * 3600000) && !fired[key] && (now <= startAt + 60000 || at >= startAt)) {
+        out.push({ key, at, occ: o, minutesBefore: Math.max(0, Math.round((startAt - at) / 60000)), late: now - at > 120000 });
+      }
     }
   }
   return out.sort((a, b) => a.at - b.at);

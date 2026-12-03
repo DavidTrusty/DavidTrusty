@@ -486,8 +486,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await unfake();
     const stored = await M(() => window.__mas.chat.serializeGeneral().pop().msgs.length);
     assert(stored === 12, 'failed turns are not stored: ' + stored);
+    // The simulated answer normally streams in ~160 ms, too short to press Stop reliably under load (WebKit
+    // polls less often): this one answer is streamed slowly (mock 'slow' mode, 3 s per piece) so Stop really
+    // lands in the middle. The checks themselves are unchanged.
+    const MODE = path.join(STORE, 'mock.json.mode');
+    fs.writeFileSync(MODE, 'slow');
     await pace(); await page.click('.chat-msg.err [data-a="retry"]');
-    await page.waitForFunction(() => { const c = window.__mas.chat; const m = c.conv.msgs[c.conv.msgs.length - 1]; return c.busy && m.text && m.text.length > 8; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const c = window.__mas.chat; const m = c.conv.msgs[c.conv.msgs.length - 1]; return c.busy && m.text && m.text.length > 8; }, null, { timeout: 15000 })
+      .catch(async (e) => { try { fs.unlinkSync(MODE); } catch (_) { /* gone */ } throw new Error('streaming answer did not start: ' + JSON.stringify(await M(() => { const c = window.__mas.chat; const m = c.conv.msgs[c.conv.msgs.length - 1]; return { busy: !!c.busy, role: m.role, len: (m.text || '').length, err: m.error || '' }; })) + ' api: ' + api.slice(-4).map((x) => x.k + '@' + (Date.now() - x.t)).join(',')); });
+    try { fs.unlinkSync(MODE); } catch (_) { /* gone */ }
     await page.click('#chat-send');                                   // now the Stop button
     await idle();
     c = await chat();
