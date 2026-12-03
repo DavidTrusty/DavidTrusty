@@ -90,12 +90,12 @@
   {
    "name": "Scanned document: no pretended headings; offers AI reading with consent; AI headings are labelled and validated",
    "ok": true,
-   "info": "0 headings before consent; after consent 6 AI headings, 4 “AI” badges; 2 mock request(s) for 2 page(s)"
+   "info": "0 headings before consent; after consent 3 AI headings, 4 “AI” badges; 2 mock request(s) for 2 page(s)"
   },
   {
    "name": "219-page law: outline stays responsive (collapsed by default, search, jump)",
    "ok": true,
-   "info": "1626 headings detected in 41 ms (indexing 6129 ms total), 125 rows shown collapsed, render 20 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
+   "info": "1626 headings detected in 56 ms (indexing 4615 ms total), 125 rows shown collapsed, render 9 ms; “មាត្រា ៦១២ មន្ត្រីទទួលបន” → page 108"
   },
   {
    "name": "No JavaScript errors",
