@@ -120,8 +120,8 @@
   },
   {
    "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
-   "ok": false,
-   "info": "page.waitForFunction: Timeout 15000ms exceeded."
+   "ok": true,
+   "info": "502 → message + retry; 429 → message; Stop keeps the partial answer"
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",

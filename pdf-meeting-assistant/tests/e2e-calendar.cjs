@@ -9,7 +9,7 @@ const FIX = path.join(__dirname, 'fixtures');
 let passed = 0, failed = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
 async function step(name, fn) {
-  try { const r = await fn(); console.log(`PASS  ${name}${r ? '  — ' + r : ''}`); passed++; } catch (e) { console.log(`FAIL  ${name}  — ${e.message.split('\n')[0]}`); failed++; }
+  try { const r = await fn(); console.log(`PASS  ${name}${r ? '  — ' + r : ''}`); passed++; } catch (e) { console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 6).join(' / ')}`); failed++; }
 }
 
 (async () => {
@@ -211,7 +211,11 @@ async function step(name, fn) {
       seen.push(k);
       const over = await M(() => document.documentElement.scrollWidth - window.innerWidth);
       assert(over <= 1, k + ' sideways ' + over);
-      if (k === 'chat' || k === 'notes') { await page.click('#appnav [data-nav=home]').catch(() => {}); }
+      if (k === 'chat' || k === 'notes') {
+        // phones: the conversation fills the screen without the bar (v2.0 design); its own tabs lead back
+        if (!(await page.isVisible('#appnav [data-nav=home]'))) await page.click('#tab-answers');
+        await page.click('#appnav [data-nav=home]');
+      }
     }
     return seen.join(', ') + (phone ? ' (phone: scan and settings in the toolbar)' : '');
   });

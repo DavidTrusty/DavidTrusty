@@ -18,7 +18,9 @@ async function step(name, fn) {
 
 (async () => {
   const browser = await ENGINE.launch();
-  const ctx = await browser.newContext({ ...devices[DEVICE] });
+  // WebKit: Playwright cannot intercept requests of a page controlled by a service worker, and steps 9–14
+  // replace the server answer with page.route — so the service worker is off there (Chromium keeps it).
+  const ctx = await browser.newContext({ ...devices[DEVICE], ...(process.env.ENGINE === 'webkit' ? { serviceWorkers: 'block' } : {}) });
   await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));

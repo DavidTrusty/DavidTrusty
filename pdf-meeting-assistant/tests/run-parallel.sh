@@ -57,6 +57,12 @@ lane4() { # AI robustness: PHP's built-in server needs several workers here (see
   suite 4 e2e-malformed-tablet  node tests/e2e-malformed.cjs
   suite 4 e2e-malformed-ipad    env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-malformed.cjs
   PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-ipad    env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-ai-robustness.cjs
+  # v2.0: calendar and schedule reading
+  suite 4 e2e-calendar-tablet   node tests/e2e-calendar.cjs
+  suite 4 e2e-calendar-iphone   env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-calendar.cjs
+  suite 4 e2e-schedule-tablet   node tests/e2e-schedule.cjs
+  suite 4 e2e-schedule-ipad     env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-schedule.cjs
+  MAS_EXTRA_CONFIG='"schedule_model_fast":"claude-haiku-5-5"' suite 4 e2e-schedule-fast  node tests/e2e-schedule-fast.cjs
 }
 ( for f in tests/unit/*.test.mjs; do node --test "$f" 2>&1 | grep -E "^# (pass|fail)"; done ) > "$OUT/unit.log" 2>&1
 echo "=== unit" >> "$OUT/summary.txt"; cat "$OUT/unit.log" >> "$OUT/summary.txt"

@@ -1477,6 +1477,8 @@ async function openLinkedDoc(id, page) {
   }
   if (Number.isInteger(page) && page >= 0) {
     for (let i = 0; i < 100 && !viewer.pages.length; i++) await new Promise((r) => setTimeout(r, 100));
+    // the saved reading position is put back on the next frame (restoreState): go to the page after it
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (viewer.pages.length) viewer.goToPage(Math.min(page, viewer.pages.length - 1));
   }
 }
