@@ -71,6 +71,19 @@ final class AiCall
      */
     public static function json(array $params, array $schema, string $kind): array
     {
+        $r = self::jsonTry($params, $schema, $kind);
+        if (isset($r['_error'])) {
+            json_out(['error' => $r['_error']], $r['_error'] === 'api_rate' ? 429 : 502);
+        }
+        return $r;
+    }
+
+    /**
+     * v2.0: like json(), but returns ['_error' => code] instead of ending the request, so a caller can
+     * try a cheaper model first and fall back to the main one.
+     */
+    public static function jsonTry(array $params, array $schema, string $kind): array
+    {
         $params['outputConfig']['format'] = ['type' => 'json_schema', 'schema' => $schema];
         $t0 = microtime(true);
         $model = (string) $params['model'];
@@ -78,8 +91,8 @@ final class AiCall
             $msg = Claude::client()->beta->messages->create(...$params);
         } catch (\Throwable $e) {
             $code = self::errorCode($e);
-            Limits::logMeta(['mode' => $kind, 'status' => 'error', 'err' => $code, 'ms' => (int) ((microtime(true) - $t0) * 1000)]);
-            json_out(['error' => $code], $code === 'api_rate' ? 429 : 502);
+            Limits::logMeta(['mode' => $kind, 'status' => 'error', 'err' => $code, 'model' => $model, 'ms' => (int) ((microtime(true) - $t0) * 1000)]);
+            return ['_error' => $code];
         }
         $u = $msg->usage;
         $in = (int) ($u->inputTokens ?? 0);
@@ -92,7 +105,7 @@ final class AiCall
         Limits::logMeta(['mode' => $kind, 'status' => $stop === 'refusal' ? 'refusal' : 'ok', 'model' => (string) $msg->model,
             'ms' => (int) ((microtime(true) - $t0) * 1000), 'in' => $in, 'out' => $out, 'cache_r' => $cr, 'cache_w' => $cw, 'usd' => round($usd, 5), 'stop' => $stop]);
         if ($stop === 'refusal') {
-            json_out(['error' => 'refusal'], 502);
+            return ['_error' => 'refusal'];
         }
         $text = '';
         foreach ($msg->content as $b) {
@@ -102,7 +115,7 @@ final class AiCall
         }
         $data = json_decode($text, true);
         if (!is_array($data)) {
-            json_out(['error' => $stop === 'max_tokens' ? 'api_truncated' : 'api_bad_output'], 502);
+            return ['_error' => $stop === 'max_tokens' ? 'api_truncated' : 'api_bad_output'];
         }
         $data['_meta'] = ['usd' => round($usd, 5), 'ms' => (int) ((microtime(true) - $t0) * 1000), 'model' => (string) $msg->model, 'in' => $in, 'out' => $out];
         return $data;

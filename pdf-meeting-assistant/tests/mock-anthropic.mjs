@@ -28,6 +28,18 @@ http.createServer((req, res) => {
       const userText = JSON.stringify(b.messages || []);
       let out = {};
       if (props.terms) out = { terms: ['របាយការណ៍', 'រាយការណ៍', 'ទីស្តីការគណៈរដ្ឋមន្ត្រី', 'កាលកំណត់'], intent_km: 'ស្វែងរកកាតព្វកិច្ចដាក់របាយការណ៍' };
+      else if (props.events && props.is_schedule !== undefined) {
+        // v2.0 schedule reading: answer with the ground truth of the SYNTHETIC test document (tests/fixtures/schedule)
+        const exp = JSON.parse(fs.readFileSync(new URL('./fixtures/schedule/expected.json', import.meta.url), 'utf8'));
+        const nameM = userText.match(/Document name: ([^\\"]+)/);
+        const nm = nameM ? nameM[1] : '';
+        let key = Object.keys(exp).sort((a, b) => b.length - a.length).find((k) => nm.includes(k));
+        if (!key) key = [['ពន្យារពេលទៅ', 'postpone'], ['ត្រូវបានលុបចោល', 'cancel'], ['កម្មវិធីសិក្ខាសាលា', 'programme'], ['របាយការណ៍សង្ខេប', 'report']].find(([m]) => userText.includes(m))?.[1] || 'invite-table';
+        const e = JSON.parse(JSON.stringify(exp[key]));
+        // the "fast" model is made unsure on the programme, so the fallback to the main model can be tested
+        if (/haiku/.test(b.model) && key === 'programme') e.events[1].confidence = 'medium';
+        out = { document_type: '', document_ref: '', document_date: '', organizer: '', timezone: '', notes: '', ...e };
+      }
       else if (props.answer_km && !props.results) out = { answer_km: 'រាជធានីភ្នំពេញ។' };
       else if (props.results) {
         const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);

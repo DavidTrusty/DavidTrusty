@@ -20,7 +20,7 @@ const SHELL = [
   'assets/js/update.js?v=2.0.0',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
   'assets/js/ai.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
-  'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js', 'assets/js/calcore.js', 'assets/js/calendar.js',
+  'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js', 'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js',
   'assets/vendor/doclibs/doclibs.min.js', 'assets/vendor/heic/heic-worker.js', 'assets/vendor/heic/libheif-bundle.js',
   'assets/vendor/pdfjs/pdf.min.js', 'assets/vendor/pdfjs/pdf.worker.min.js',
   'assets/fonts/noto-sans-khmer-khmer-400-normal.woff2', 'assets/fonts/noto-sans-khmer-khmer-600-normal.woff2',
@@ -58,12 +58,32 @@ self.addEventListener('message', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mas-') && k !== VERSION).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mas-') && k !== VERSION && k !== SHARE_INBOX).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
+// v2.0 "Share to ChandyDocument" (Android, installed app): the shared files are held in a short-lived cache
+// only until the app (after sign-in) moves them into the encrypted library, then the cache is emptied.
+const SHARE_INBOX = 'mas-share-inbox';
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).searchParams.has('share-target')) {
+    e.respondWith((async () => {
+      try {
+        const form = await req.formData();
+        const files = form.getAll('files').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 10);
+        const inbox = await caches.open(SHARE_INBOX);
+        for (const k of await inbox.keys()) await inbox.delete(k);
+        let i = 0;
+        for (const f of files) {
+          if (f.size > 150 * 1024 * 1024) continue;
+          await inbox.put(new URL('shared/' + (i++), self.registration.scope).href, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || 'document') } }));
+        }
+      } catch (_) { /* nothing shared */ }
+      return Response.redirect(new URL('./?shared=1', self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET') return;                       // never touch POSTs (AI requests)
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

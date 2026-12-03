@@ -27,6 +27,15 @@ return [
     'effort_brief'  => 'low',
     'effort_detail' => 'medium',
 
+    // v2.0 schedule reading (meeting letters, agendas, schedules → calendar events).
+    // 'schedule_model' reads every document ('' = use 'model' above). Optionally set
+    // 'schedule_model_fast' (e.g. 'claude-haiku-5-5' or 'claude-sonnet-5-5'): it is tried first and the
+    // main model is used automatically when the fast result is incomplete, uncertain or fails.
+    // Leave it '' until its Khmer accuracy has been measured on your own documents (tests/schedule-eval.mjs).
+    'schedule_model'      => '',
+    'schedule_model_fast' => '',
+    'schedule_effort'     => 'medium',
+
     // Server-side refusal fallback (beta). If the main model declines a
     // request, Anthropic retries on a recommended fallback model.
     'use_fallbacks' => true,

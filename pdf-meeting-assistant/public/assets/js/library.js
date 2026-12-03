@@ -433,10 +433,11 @@ export class Library {
     const d = this.docs.find((x) => x.id === id);
     if (!d) return;
     const a = await this.c.actionSheet(d.title || d.name, [
-      ['open', t('libOpen')], ['rename', t('libRename')], ['folder', t('libMove')],
+      ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
       ['fav', t(d.fav ? 'libUnfav' : 'libFavAdd')], ['export', t('libExport')], ['delete', t('libDelete'), 'danger'],
     ], `${t('libCreated')} ${fmtDate(d.createdAt || 0)} · ${t('libModified')} ${fmtDate(d.updatedAt || 0)} · ${fmtSize(d.size || 0)}`);
     if (a === 'open') return this.open(id);
+    if (a === 'sched') { if (await this.open(id)) this.c.readSchedule(); return; }
     if (a === 'fav') return this._patch(id, { fav: !d.fav });
     if (a === 'rename') {
       const r = await this.c.dialog({ title: t('libRename'), ok: t('save'), input: { type: 'text', value: d.title || d.name } });

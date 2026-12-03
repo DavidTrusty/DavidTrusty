@@ -223,6 +223,7 @@ $v = rawurlencode(APP_VERSION);
       </div>
     </div>
     <div class="tb-spacer"></div>
+    <button class="tb tb-sched" id="btn-sched" type="button" title="អានកាលវិភាគ" aria-label="អានកាលវិភាគ"><svg><use href="#i-cal-scan"/></svg><span data-i18n="schedRead">អានកាលវិភាគ</span></button>
     <button class="save-chip" id="save-chip" type="button" hidden aria-live="polite"><svg><use href="#i-check"/></svg><span id="save-text"></span></button>
     <button class="tb-page" id="btn-page" type="button" aria-label="Go to page"><span id="page-ind">– / –</span></button>
     <div class="index-bar" id="index-bar" hidden><span></span></div>
@@ -471,6 +472,7 @@ $v = rawurlencode(APP_VERSION);
       <div class="set-btns"><button class="btn-secondary" id="btn-ai-test" type="button" data-i18n="aiTest">សាកល្បងការភ្ជាប់ AI</button></div>
     </div>
     <div class="set-note" id="usage-note"></div>
+    <p class="set-note"><button type="button" class="link-btn" id="btn-hosting" data-i18n="hostingCheck">ពិនិត្យម៉ាស៊ីនមេ (សម្រាប់ការធ្វើសមកាលកម្ម v2.1)</button></p>
     <div class="set-group">
       <div class="set-btns">
         <button class="btn-secondary" id="btn-change-pw" type="button" data-i18n="changePw">ប្តូរពាក្យសម្ងាត់</button>

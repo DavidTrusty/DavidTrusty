@@ -17,6 +17,7 @@ import { Scanner } from './scanner.js';
 import { Library } from './library.js';
 import { Compare } from './compare.js';
 import { Calendar } from './calendar.js';
+import { ScheduleReader } from './schedule.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -334,6 +335,7 @@ function unlockUI() {
   if (state.session && state.session.usage) updateUsage(state.session.usage);
   notes.setVaultMode(library.active);
   updateDocUI();
+  setTimeout(() => { if (typeof takeSharedFiles === 'function') takeSharedFiles(); }, 300);
   updateOnline();
   if (scanner) scanner.resume();
   if (!store.get('ack.v1', false)) {
@@ -539,6 +541,8 @@ async function openImages(items, { maxSide = 2200, name: docName = '', scanPages
 }
 
 function afterOpen() {
+  if (pendingSchedule && Date.now() - pendingSchedule < 15 * 60000 && !state.restoring) { pendingSchedule = 0; setTimeout(() => schedule.read(), 400); }
+  else pendingSchedule = 0;
   updatePageIndicator();
   updateModeUI(true);
   nav.onDocument(); // starts local indexing in the background
@@ -1360,6 +1364,7 @@ library = new Library({
   notesGet: () => notes.cleanHtml,
   notesSet: (html) => notes.setHtml(html),
   onChange: () => { notes.setVaultMode(library.active); updateDocUI(); },
+  readSchedule: () => setTimeout(() => schedule.read(), 200),
 });
 notes.onChange = () => library.markNotesDirty();
 
@@ -1373,9 +1378,77 @@ calendar = new Calendar({
 });
 calendar.start();
 
-// schedule reading (filled in by the schedule module below)
-async function startScheduleFlow(src) { if (src === 'scan') openScanner(); }
-$('home-sched-scan').addEventListener('click', () => startScheduleFlow('scan'));
+// ------------------------------------------------------------------ v2.0 schedule reading
+const schedule = new ScheduleReader({
+  viewer, getModel, postJson, calendar, library, dialog, toast, state,
+  ensureSaved: () => ensureDocSaved(),
+  errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
+  goToPage: (i) => viewer.goToPage(Math.min(i, Math.max(0, viewer.pages.length - 1))),
+  openCalendar: async (date) => { if (state.doc && !(await goHome(true))) return; calendar.open(date ? { date, view: 'month' } : {}); setNav('calendar'); },
+});
+// v2.0: hosting facts for planning cross-device sync (configuration only, no secrets)
+$('btn-hosting')?.addEventListener('click', async () => {
+  let h;
+  try { h = await getJson('api/hosting-check.php'); } catch (e) { toast(t('err_' + (e.code || 'net')) || t('err_api_error')); return; }
+  const yes = (v) => (v ? '✓' : '✗'), mb = (b) => (b == null ? '?' : b < 0 ? '∞' : (b / 1048576 >= 1024 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB'));
+  const rows = [
+    ['PHP', h.php], ['HTTPS', yes(h.https)], ['MySQL (pdo_mysql / mysqli)', `${yes(h.extensions.pdo_mysql)} / ${yes(h.extensions.mysqli)}`],
+    ['sodium · openssl · gmp', `${yes(h.extensions.sodium)} · ${yes(h.extensions.openssl)} · ${yes(h.extensions.gmp)}`], ['Argon2id', yes(h.argon2id)],
+    ['upload_max_filesize / post_max_size', `${mb(h.limits.upload_max_filesize)} / ${mb(h.limits.post_max_size)}`], ['memory_limit', mb(h.limits.memory_limit)],
+    ['max_execution_time', h.limits.max_execution_time + ' s'], [t('hostingDisk'), `${mb(h.disk.free_bytes)} / ${mb(h.disk.total_bytes)}`],
+    [t('hostingStorage'), `${yes(h.storage.writable)} · ${h.storage.outside_public_folder ? t('hostingOutside') : t('hostingInside')}`],
+  ];
+  await dialog({ title: t('hostingCheck'), html: `<table class="host-t">${rows.map(([k, v]) => `<tr><th>${escHtml(k)}</th><td>${escHtml(String(v))}</td></tr>`).join('')}</table><p class="muted">${escHtml(t('hostingNote'))} ${escHtml(h.not_visible_from_php.join(', '))}.</p>`, cancel: null });
+});
+
+/** v2.0: files shared from another app (Android "Share" → ChandyDocument) are opened after sign-in. */
+async function takeSharedFiles() {
+  if (!/[?&]shared=1/.test(location.search) || !('caches' in window)) return;
+  try { history.replaceState(null, '', location.pathname); } catch (_) { /* ignore */ }
+  let files = [];
+  try {
+    const inbox = await caches.open('mas-share-inbox');
+    for (const req of await inbox.keys()) {
+      const res = await inbox.match(req);
+      if (res) files.push(new File([await res.blob()], decodeURIComponent(res.headers.get('X-Name') || 'document'), { type: res.headers.get('Content-Type') || '' }));
+      await inbox.delete(req);
+    }
+    await caches.delete('mas-share-inbox');
+  } catch (_) { files = []; }
+  if (!files.length) return;
+  await openFiles(files);
+  if (!state.doc) return;
+  const r = await dialog({ title: t('schedScan'), html: `<p>${escHtml(t('sharedAsk'))}</p>`, ok: t('schedRead'), cancel: t('sharedOnlyOpen') });
+  if (r.ok) schedule.read();
+}
+
+/** The open document must be in the encrypted library before meetings can link to it. Returns its id. */
+async function ensureDocSaved() {
+  if (!state.doc) return null;
+  if (!library.active && !(await library.enable())) return null;
+  if (!state.doc.libId) await saveCurrent();
+  await library.flush();
+  return (state.doc && state.doc.libId) || null;
+}
+let pendingSchedule = 0;   // set when the user chose "scan a schedule": the next document that opens is read
+/** "ស្កេនកាលវិភាគ": choose how the document arrives — camera, file, or one already saved. */
+async function startScheduleFlow() {
+  if (state.locked) return;
+  const items = [['scan', t('schedFromCamera')], ['file', t('schedFromFile')]];
+  if (library.active && library.docs.length) items.push(['saved', t('schedFromSaved')]);
+  if (state.doc) items.unshift(['current', t('schedFromCurrent')]);
+  const k = await actionSheet(t('schedScan'), items, t('schedHelp'));
+  if (k === 'current') return schedule.read();
+  if (k === 'scan') { pendingSchedule = Date.now(); calendar.close(); openScanner(); }
+  else if (k === 'file') { pendingSchedule = Date.now(); calendar.close(); $('file-input').click(); }
+  else if (k === 'saved') {
+    const docs = library.docs.slice(0, 12);
+    const id = await actionSheet(t('schedFromSaved'), docs.map((d) => [d.id, d.title || d.name]));
+    if (id) { calendar.close(); if (await library.open(id)) setTimeout(() => schedule.read(), 200); }
+  }
+}
+$('home-sched-scan').addEventListener('click', () => startScheduleFlow());
+$('btn-sched').addEventListener('click', () => (schedule.pendingReview ? schedule.reopen() : schedule.read()));
 
 /** Home screen: today's schedule and upcoming meetings (only with the encrypted library on). */
 function renderHomeSched() {
