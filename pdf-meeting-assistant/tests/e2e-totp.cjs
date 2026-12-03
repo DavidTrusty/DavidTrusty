@@ -94,6 +94,16 @@ const nowStep = () => Math.floor(Date.now() / 30000);
     await q.context().close();
   });
 
+  await step('5b. In Settings, the right password with wrong codes cannot reset the lock-out', async () => {
+    const fs = require('fs'), path = require('path'), store = process.env.STORE || '/tmp/mas-lane-7';
+    for (const f of fs.readdirSync(store)) if (/^throttle[_/]/.test(f)) fs.rmSync(path.join(store, f), { force: true });
+    let last = '';
+    for (let i = 0; i < 8 && last !== 'locked'; i++) {
+      last = await p.evaluate(async (pw) => { const s = await (await fetch('api/session.php')).json(); const r = await fetch('api/totp.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': s.csrf }, body: JSON.stringify({ a: 'disable', password: pw, code: String(100000 + Math.floor(Math.random() * 899999)) }) }); return (await r.json()).error; }, PW);
+    }
+    assert(last === 'locked', 'not locked: ' + last);
+  });
+
   await step('6. Turning off needs the password and a code', async () => {
     // the lockout from step 5 is per address and lasts minutes: clear it the way an administrator would (test store only)
     const fs = require('fs'), path = require('path'), store = process.env.STORE || '/tmp/mas-lane-7';

@@ -17,7 +17,7 @@ $pw = static function () use ($data): void {
     if ($p === '' || strlen($p) > 1024) {
         json_out(['error' => 'invalid'], 400);
     }
-    $r = Auth::login($p, false);          // same brute-force protection as signing in
+    $r = Auth::verifyPassword($p);        // same lock-out as signing in; a right password never clears failures
     if (!$r['ok']) {
         json_out($r, $r['error'] === 'locked' ? 429 : 401);
     }

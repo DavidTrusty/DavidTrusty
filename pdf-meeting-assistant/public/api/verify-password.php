@@ -14,7 +14,7 @@ $password = (string) ($data['password'] ?? '');
 if ($password === '' || strlen($password) > 1024) {
     json_out(['error' => 'invalid'], 400);
 }
-$r = Auth::login($password, false);
+$r = Auth::verifyPassword($password);   // never clears earlier failures
 if (!$r['ok']) {
     json_out($r, $r['error'] === 'locked' ? 429 : 401);
 }

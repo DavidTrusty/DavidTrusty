@@ -1,6 +1,21 @@
 # Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
 
-## v2.1 (in development) — sync between devices: full regression
+## v2.1 checkpoint — sync, two-step sign-in, fingerprint/face unlock, key change: full regression
+
+Run on commit `e5312a7` (no code changed during the run). Local PHP 8.2 server, mock Claude API, **emulated**
+devices (Chromium and WebKit), synthetic documents only. No physical device, no real API, nothing deployed.
+
+| Result | Suites |
+|---|---|
+| 52 of 54 suites passed first time | unit (all files, incl. new docintel 8/8 and docmeta 8/8 run separately), sync-api 50/50, sync-engine 47/47 (key change incl. both interruptions), e2e-sync 10/10 (key change through the screens), e2e-totp 7/7, e2e-bio 7/7 (Chromium **virtual** authenticator), upgrade matrix 31/31, update scenarios 5/5, compatibility v1.6 5/5 / v1.7 6/6, security 68/68, API smoke |
+| 2 failed once under full parallel load | e2e-outline-webkit (same scroll-tracking timing step as the previous run) and e2e-pen-ipad (one save/reopen render check read 0,0). Rerun alone: **3 × 20/20** and **3 × 25/25**. Neither feature was changed in v2.1. Recorded as load-timing intermittents, not hidden. |
+
+Found and fixed after the run: in Settings (turn two-step sign-in off, new backup codes, confirm password), a right
+password cleared the per-address failure counter, so alternating the right password with guessed codes was only
+held back by the global limit (30/hour). New `Auth::verifyPassword` never clears failures; e2e-totp step 5b checks it
+(fails on the old code, passes now: **8/8**); security 68/68, API smoke, e2e-vault 11/11 and e2e-bio 7/7 rerun after.
+
+### Earlier v2.1 run (sync only)
 
 Run on commit `63c0678`'s code (the sync engine security change landed while the run was in progress; all sync suites
 ran on the final code). Local PHP 8.2 server, mock Claude API, **emulated** devices (Chromium and WebKit), synthetic

@@ -7,8 +7,8 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Version | Theme | Status |
 |---|---|---|
 | v2.0 | Calendar, reminders, schedule reading | Passed (emulated, simulated AI) · Needs device test · Needs approval to deploy · real-API model comparison Blocked (no key) |
-| v2.1 | Secure cross-device sync | In development |
-| v2.2 | Intelligent document management, Khmer OCR | Planned |
+| v2.1 | Secure cross-device sync | Tested (local, synthetic data) — physical-device tests and deployment **Require approval / devices** |
+| v2.2 | Intelligent document management, Khmer OCR | In development — design in docs/V2.2-DESIGN.md; on-device OCR (Tesseract.js) **Requires approval** |
 | v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Planned |
 | v2.4 | Project workspaces, multi-document reading, PDF tools | Planned |
 | v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Planned |
@@ -34,7 +34,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Sync status indicator | Implemented | header chip + Settings line |
 | Unlock with fingerprint / face (WebAuthn PRF) | Tested — **Requires physical-device testing** | Off by default, per device. `tests/e2e-bio.cjs` 7/7 with Chromium's *virtual* authenticator (turn on, unlock, not-verified refused, switched off after a password change, stale password dropped). Real Touch ID / Face ID / Android fingerprint / Windows Hello: not tested. Devices without the PRF extension say so and stay on the password |
 | Changing the sync key (key rotation) | Tested | Settings → Change the sync key (also offered after removing a device). `tests/sync-engine.mjs` section 8b (14 checks incl. both kinds of interruption), `tests/sync-api.mjs` 8b (3 refusals), e2e-sync step 8b through the real screens. Synthetic data only |
-| Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 7/7 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords, turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
+| Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 8/8 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords — also when alternated with the right password in Settings — turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
 | Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |
 
 (Later versions get their own tables when they start.)

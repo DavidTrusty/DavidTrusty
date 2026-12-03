@@ -66,6 +66,31 @@ final class Auth
         });
     }
 
+    /**
+     * Confirm the password of someone already signed in (Settings actions). Same lock-out and failure counting as
+     * signing in, but a correct password never clears earlier failures — so alternating the right password with
+     * guessed sign-in codes cannot reset the limit.
+     * @return array{ok:bool, error?:string, retry_after?:int}
+     */
+    public static function verifyPassword(string $password): array
+    {
+        $now = time();
+        $ipKey = 'throttle/' . substr(hash('sha256', client_ip() . '|mas'), 0, 32) . '.json';
+        foreach ([$ipKey, 'throttle/global.json'] as $k) {
+            $t = Store::read($k);
+            if (!empty($t['until']) && $t['until'] > $now) {
+                return ['ok' => false, 'error' => 'locked', 'retry_after' => $t['until'] - $now];
+            }
+        }
+        $a = Store::read(self::AUTH_FILE);
+        if (!empty($a['hash']) && password_verify($password, (string) $a['hash'])) {
+            return ['ok' => true];
+        }
+        self::countFailure();
+        usleep(random_int(300000, 600000));
+        return ['ok' => false, 'error' => 'invalid'];
+    }
+
     private static function totpOn(): bool
     {
         require_once __DIR__ . '/Totp.php';
