@@ -7,7 +7,8 @@ import { classifyGroup, selectFromGesture, selectLines } from './gestures.js';
 import { PenUI } from './penui.js';
 import { Chat } from './chat.js';
 import { buildTextModel, headingBefore } from './textmodel.js';
-import { askStream, postJson, getJson, setCsrf, ApiError } from './ai.js';
+import { askStream, postJson, getJson, setCsrf, ApiError, setAiGuard } from './ai.js';
+import { aiPermission } from './docmeta.js';
 import { Panel } from './panel.js';
 import { Indexer } from './indexer.js';
 import { Nav } from './nav.js';
@@ -33,6 +34,25 @@ if (!$('appnav') || !$('calview')) {
   window.dispatchEvent(new Event('mas-stale-page'));
   await new Promise(() => {});
 }
+
+// ------------------------------------------------------------------ v2.2: AI processing by classification
+// restricted → never sent; confidential → asks, naming the document (the answer is remembered 15 minutes for it).
+// Questions in the "general" Ask AI scope carry no document content and are not affected.
+const aiConfirmed = new Map();
+setAiGuard(async (url, body) => {
+  if (/api\/chat\.php/.test(url) && body.scope === 'general') return true;
+  const d = state.doc;
+  if (!d || !d.libId) return true;
+  const meta = library.all.find((x) => x.id === d.libId);
+  const perm = aiPermission(meta);
+  if (perm === 'yes') return true;
+  const name = escHtml(d.title || d.name || '');
+  if (perm === 'never') { toast(t('aiRestricted'), 7000); return false; }
+  if ((aiConfirmed.get(d.libId) || 0) > Date.now()) return true;
+  const r = await dialog({ title: t('aiConfirmTitle'), html: `<p>${t('aiConfirmBody', { name })}</p>`, ok: t('aiConfirmOk') });
+  if (r.ok) aiConfirmed.set(d.libId, Date.now() + 15 * 60_000);
+  return r.ok;
+});
 
 // ------------------------------------------------------------------ settings
 const store = {
@@ -609,7 +629,7 @@ async function saveCurrent() {
     return;
   }
   const id = await library.addDocument({ name: doc.name, title: doc.title, kind: src.kind, scan: !!src.scan, pageCount: viewer.pageCount }, src.files);
-  if (id && state.doc === doc) { doc.libId = id; library.markDirty(50); }
+  if (id && state.doc === doc) { doc.libId = id; library.markDirty(50); storeDocText(); }
   library.updateIndicator();
 }
 
@@ -1172,6 +1192,14 @@ function expandPanelIfCollapsed() {
 
 // ------------------------------------------------------------------ search & navigation (v1.2)
 indexer = new Indexer(viewer, getModel);
+// v2.2: the readable text of a saved document is kept (encrypted, this device) for suggestions and related documents
+function storeDocText() {
+  const d = state.doc;
+  if (!d || !d.libId || !library.active || !indexer.complete) return;
+  const text = indexer.idx.pages.map((p) => (p && p.paras ? p.paras.map((x) => x.text).join('\n') : '')).join('\n\n');
+  if (text.trim()) library.storeText(d.libId, text, 'pdf');
+}
+indexer.addEventListener('complete', storeDocText);
 indexer.paused = () => !!input.stroke || viewer.pinching;
 nav = new Nav({
   viewer, input, indexer, panel, dialog, postJson, askStream,

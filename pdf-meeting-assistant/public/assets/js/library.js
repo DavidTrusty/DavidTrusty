@@ -4,6 +4,8 @@
 import { Vault, VaultError, isSupported } from './vault.js';
 import { saveFile } from './scanner.js';
 import { t, num } from './i18n.js';
+import * as M from './docmeta.js';
+import * as DI from './docintel.js';
 
 const $ = (id) => document.getElementById(id);
 /** File-type badge for a stored document (from what was saved; nothing is opened). */
@@ -36,7 +38,9 @@ export class Library {
     this.vault = null;
     this.supported = isSupported();
     this.prepared = null;        // password key derived at sign-in, before the vault exists
-    this.docs = [];
+    this.docs = [];             // what the list shows: not in the recycle bin, current version of each chain
+    this.all = [];              // every stored document (v2.2)
+    this._grams = new Map();    // id → text fingerprint (memory only)
     this.filter = { q: '', chip: 'all' };
     this.status = 'idle';        // idle | saving | saved | failed
     this.dirty = false; this.notesDirty = false;
@@ -144,7 +148,7 @@ export class Library {
     await this.vault.destroy();
     ls.set('lib.on', false); ls.set('lib.count', 0);
     const cur = this.c.currentDoc(); if (cur) cur.libId = null;
-    this.docs = [];
+    this.docs = []; this.all = [];
     this._setStatus('idle');
     if (this.c.onChange) this.c.onChange();
     this.render();
@@ -163,8 +167,13 @@ export class Library {
     if (!this.active) return null;
     this._setStatus('saving');
     try {
-      const d = await this.vault.addDoc(meta, files);
-      this._refreshSeq = (this._refreshSeq || 0) + 1; this.docs.unshift(d);
+      // v2.2: keep the original file name; a hash of the main file finds exact duplicates (computed on this device)
+      let sha = '';
+      try { if (files[0] && files[0].data) sha = await DI.blobSha256(files[0].data); } catch (_) { /* optional */ }
+      const dup = sha ? this.all.find((x) => x.sha256 === sha && !M.inBin(x)) : null;
+      const d = await this.vault.addDoc({ ...meta, origName: meta.origName || meta.name || '', ...(sha ? { sha256: sha } : {}) }, files);
+      if (dup) setTimeout(() => this.c.toast(t('libDuplicate', { name: dup.title || dup.name }), 6000), 600);
+      this._replace(d);
       ls.set('lib.count', this.docs.length);
       this._setStatus('saved');
       this.render();
@@ -180,7 +189,7 @@ export class Library {
     this._setStatus('saving');
     try {
       const d = await this.vault.replaceFiles(id, files, patch);
-      this._refreshSeq = (this._refreshSeq || 0) + 1; const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
+      this._replace(d);
       this._setStatus('saved');
       return true;
     } catch (e) { this._fail(e); return false; }
@@ -325,14 +334,26 @@ export class Library {
       try {
         const docs = await this.vault.listDocs();
         if (my !== this._refreshSeq) return;
-        this.docs = docs.sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
-        ls.set('lib.count', this.docs.length);
-      } catch (_) { this.docs = []; }
-    } else this.docs = [];
+        this._setAll(docs);
+      } catch (_) { this._setAll([]); }
+    } else this._setAll([]);
     this.render();
   }
 
-  folders() { return [...new Set(this.docs.map((d) => d.folder).filter(Boolean))].sort(); }
+  /** v2.2: keep every document; the list shows the current versions outside the recycle bin. */
+  _setAll(docs) {
+    this.all = docs;
+    this.docs = M.visible(docs).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
+    ls.set('lib.count', this.docs.length);
+  }
+  _replace(d) {
+    this._refreshSeq = (this._refreshSeq || 0) + 1;
+    const i = this.all.findIndex((x) => x.id === d.id);
+    if (i >= 0) this.all[i] = d; else this.all.push(d);
+    this._setAll(this.all);
+  }
+
+  folders() { return M.allFolders(this.docs); }
 
   render() {
     const on = this.active;
@@ -351,13 +372,24 @@ export class Library {
     }
     this._renderStatus();
     if (!on) return;
+    // v2.2: nested folders — top-level chips, then the open folder's path and its sub-folders; recycle bin
     const folders = this.folders();
-    const chips = [['all', t('libAll')], ['fav', '★ ' + t('libFav')], ...folders.map((f) => ['f:' + f, f])];
+    const sel = this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '';
+    const last = (f) => f.slice(f.lastIndexOf('/') + 1);
+    const chips = [['all', t('libAll')], ['fav', '★ ' + t('libFav')], ...folders.filter((f) => !f.includes('/')).map((f) => ['f:' + f, f])];
+    if (sel) {
+      const parts = sel.split('/');
+      for (let i = 1; i < parts.length; i++) { const pth = parts.slice(0, i + 1).join('/'); chips.push(['f:' + pth, '› ' + last(pth)]); }
+      for (const f of folders.filter((x) => M.parentOf(x) === sel)) chips.push(['f:' + f, '↳ ' + last(f)]);
+    }
+    const binned = this.all.filter(M.inBin);
+    if (binned.length) chips.push(['bin', '🗑 ' + t('libBin') + ' (' + num(binned.length) + ')']);
     if (!chips.some((c) => c[0] === this.filter.chip)) this.filter.chip = 'all';
-    $('lib-chips').innerHTML = chips.length > 2 || this.docs.some((d) => d.fav) ? chips.map(([k, label]) => `<button type="button" class="chip${this.filter.chip === k ? ' on' : ''}" data-chip="${esc(k)}">${esc(label)}</button>`).join('') : '';
-    const q = this.filter.q.trim().toLowerCase();
-    const list = this.docs.filter((d) => (!q || (d.title || d.name || '').toLowerCase().includes(q)) &&
-      (this.filter.chip === 'all' || (this.filter.chip === 'fav' && d.fav) || this.filter.chip === 'f:' + d.folder));
+    $('lib-chips').innerHTML = chips.length > 2 || binned.length || this.docs.some((d) => d.fav) ? chips.map(([k, label]) => `<button type="button" class="chip${this.filter.chip === k ? ' on' : ''}" data-chip="${esc(k)}">${esc(label)}</button>`).join('') : '';
+    const q = this.filter.q.trim();
+    const inBinView = this.filter.chip === 'bin';
+    const list = inBinView ? binned.filter((d) => M.matches(d, { q })).sort((a, b) => b.binnedAt - a.binnedAt)
+      : this.docs.filter((d) => M.matches(d, { q, fav: this.filter.chip === 'fav', folder: this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '' }));
     $('lib-search').hidden = this.docs.length < 4 && !q;
     $('lib-empty').hidden = this.docs.length > 0;
     const curId = (this.c.currentDoc() || {}).libId;
@@ -370,7 +402,11 @@ export class Library {
     this._renderContinue();
     $('lib-list').innerHTML = list.map((d) => {
       const pages = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
-      const meta = [d.remote ? '☁ ' + t('syncCloud') : '', pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ');
+      const meta = [d.remote ? '☁ ' + t('syncCloud') : '', inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
+        + (d.versions > 1 ? ` <span class="lib-badge">${esc(t('libVersionsN', { n: num(d.versions) }))}</span>` : '')
+        + (d.status ? ` <span class="lib-badge st-${esc(d.status)}">${esc(t('st_' + d.status))}</span>` : '')
+        + (d.classification && d.classification !== 'normal' ? ` <span class="lib-badge cl-${esc(d.classification)}">${esc(t('cl_' + d.classification))}</span>` : '')
+        + (d.tags && d.tags.length ? ` <span class="lib-tags">${d.tags.slice(0, 3).map((x) => esc('#' + x.replace(/^#/, ''))).join(' ')}</span>` : '');
       return `<li class="lib-item${d.id === curId ? ' current' : ''}" data-id="${esc(d.id)}">
         <button type="button" class="lib-open" data-a="open"><span class="lib-thumb" aria-hidden="true"><i></i><i></i><i></i><i></i><svg class="lib-ico"><use href="#${d.scan ? 'i-scan' : d.kind === 'image' ? 'i-image' : 'i-doc'}"/></svg><span class="lib-type t-${typeOf(d).k}">${esc(typeOf(d).label)}</span></span>
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
@@ -437,7 +473,7 @@ export class Library {
         // document is already open and intact: keep it open and let the normal save path report the problem.
         try {
           const d = await this.vault.updateDoc(id, { openedAt: Date.now(), updatedAt: false });
-          this._refreshSeq = (this._refreshSeq || 0) + 1; const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) { this.docs.splice(i, 1); this.docs.unshift(d); }
+          this._replace(d);
           this._setStatus('saved');
         } catch (_) { /* not fatal: the next save retries and shows its own status */ }
       }
@@ -449,15 +485,21 @@ export class Library {
   }
 
   async _menu(id) {
-    const d = this.docs.find((x) => x.id === id);
+    const d = this.docs.find((x) => x.id === id) || this.all.find((x) => x.id === id);
     if (!d) return;
+    if (M.inBin(d)) return this._binMenu(d);
     const a = await this.c.actionSheet(d.title || d.name, [
-      ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
+      ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['details', t('libDetails')], ['suggest', t('libSuggest')], ['related', t('libRelated')],
+      ...(d.versions > 1 ? [['versions', t('libVersions')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
       ['fav', t(d.fav ? 'libUnfav' : 'libFavAdd')], ['export', t('libExport')], ['delete', t('libDelete'), 'danger'],
     ], `${t('libCreated')} ${fmtDate(d.createdAt || 0)} · ${t('libModified')} ${fmtDate(d.updatedAt || 0)} · ${fmtSize(d.size || 0)}`);
     if (a === 'open') return this.open(id);
     if (a === 'sched') { if (await this.open(id)) this.c.readSchedule(); return; }
     if (a === 'fav') return this._patch(id, { fav: !d.fav });
+    if (a === 'details') return this.details(id);
+    if (a === 'suggest') return this.suggest(id);
+    if (a === 'related') return this.showRelated(id);
+    if (a === 'versions') return this.showVersions(id);
     if (a === 'rename') {
       const r = await this.c.dialog({ title: t('libRename'), ok: t('save'), input: { type: 'text', value: d.title || d.name } });
       const v = r.ok ? r.value.trim().slice(0, 120) : '';
@@ -466,18 +508,32 @@ export class Library {
     if (a === 'folder') {
       const fs = this.folders();
       const r = await this.c.dialog({ title: t('libMove'), html: `<p>${esc(t('libFolderHelp'))}</p>${fs.length ? `<p class="chips">${fs.map((f) => `<button type="button" class="chip" data-fill="${esc(f)}">${esc(f)}</button>`).join('')}</p>` : ''}`, ok: t('save'), input: { type: 'text', value: d.folder || '', placeholder: t('libFolderName') } });
-      if (r.ok) await this._patch(id, { folder: r.value.trim().slice(0, 60) });
+      if (r.ok) await this._patch(id, { folder: M.normFolder(r.value) });
     }
     if (a === 'export') return this.exportDoc(id);
     if (a === 'delete') {
-      const r = await this.c.dialog({ title: t('libDelete'), html: `<p>${esc(t('libDeleteBody', { name: d.title || d.name }))}</p>`, ok: t('libDeleteOk'), danger: true });
+      // v2.2: to the recycle bin (on every synced device); permanent deletion is a separate, confirmed step
+      const r = await this.c.dialog({ title: t('libDelete'), html: `<p>${esc(t('libBinBody', { name: d.title || d.name }))}</p>`, ok: t('libBinOk'), danger: true });
+      if (!r.ok) return;
+      const cur = this.c.currentDoc();
+      if (cur && cur.libId === id) { await this.flush(); cur.libId = null; this.dirty = false; this.c.goHome(true); }
+      await this._patch(id, { binnedAt: Date.now() });
+      this.c.toast(t('libBinned'));
+    }
+  }
+
+  async _binMenu(d) {
+    const days = Math.max(0, M.BIN_DAYS - Math.floor((Date.now() - d.binnedAt) / 86400_000));
+    const a = await this.c.actionSheet(d.title || d.name, [['restore', t('libRestore')], ['purge', t('libPurge'), 'danger']], t('libBinNote', { d: num(days) }));
+    if (a === 'restore') { await this._patch(d.id, { binnedAt: 0 }); this.c.toast(t('libRestored')); }
+    if (a === 'purge') {
+      const r = await this.c.dialog({ title: t('libPurge'), html: `<p>${esc(t('libDeleteBody', { name: d.title || d.name }))}</p>`, ok: t('libDeleteOk'), danger: true });
       if (!r.ok) return;
       try {
-        await this.vault.deleteDoc(id);
-        const cur = this.c.currentDoc();
-        if (cur && cur.libId === id) { cur.libId = null; this.dirty = false; this.c.goHome(true); }
-        this.docs = this.docs.filter((x) => x.id !== id);
-        ls.set('lib.count', this.docs.length);
+        await this.vault.deleteDoc(d.id);
+        await this.vault.kvDel('text:' + d.id).catch(() => {});
+        this._grams.delete(d.id);
+        this._setAll(this.all.filter((x) => x.id !== d.id));
         this.render();
         if (this.c.saved) this.c.saved();
         this.c.toast(t('libDeleted'));
@@ -488,10 +544,118 @@ export class Library {
   async _patch(id, patch) {
     try {
       const d = await this.vault.updateDoc(id, { ...patch, updatedAt: false });
-      this._refreshSeq = (this._refreshSeq || 0) + 1; const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
+      this._replace(d);
       this.render();
       if (this.c.saved) this.c.saved();
     } catch (e) { this.c.toast(`${t('saveFailed')} — ${this._why(e)}`, 6000); }
+  }
+
+  // ------------------------------------------------------------------ v2.2: text, details, suggestions, related, versions
+  /** Keep the document's readable text (encrypted, this device only) for suggestions and related documents. */
+  async storeText(id, text, source = 'pdf') {
+    if (!this.active || !id || !text) return;
+    const v = String(text).slice(0, 40000);
+    try { await this.vault.kvSet('text:' + id, { t: v, source, at: Date.now() }); this._grams.delete(id); } catch (_) { /* not fatal */ }
+  }
+  async _text(id) { try { const r = await this.vault.kvGet('text:' + id); return r && r.t ? r.t : ''; } catch (_) { return ''; } }
+  async _gramsOf(id) {
+    if (!this._grams.has(id)) this._grams.set(id, DI.grams(await this._text(id)));
+    return this._grams.get(id);
+  }
+
+  async details(id) {
+    const d = this.all.find((x) => x.id === id);
+    if (!d) return;
+    const opt = (list, cur, pre) => list.map((v) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t(pre + v))}</option>`).join('');
+    const html = `<div class="dm-form">
+      <label>${esc(t('libCategory'))}<select id="dm-cat">${opt(DI.CATEGORIES, d.category || 'other', 'cat_')}</select></label>
+      <label>${esc(t('libStatus2'))}<select id="dm-status"><option value="">—</option>${opt(M.STATUSES, d.status || '', 'st_')}</select></label>
+      <label>${esc(t('libClass'))}<select id="dm-class">${opt(M.CLASSES, d.classification || 'normal', 'cl_')}</select></label>
+      <label>${esc(t('libDocDate'))}<input id="dm-date" type="date" value="${esc(d.docDate || '')}"></label>
+      <label>${esc(t('libTags'))}<input id="dm-tags" type="text" value="${esc((d.tags || []).join(', '))}" placeholder="${esc(t('libTagsHelp'))}"></label>
+      <p class="muted">${esc(t('libClassNote'))}</p>
+      <p class="muted">${esc(t('libOrigName'))}: <span dir="auto">${esc(d.origName || d.name || '')}</span> · ${esc(t('libCreated'))} ${esc(fmtDate(d.createdAt || 0))}</p></div>`;
+    const r = await this.c.dialog({ title: t('libDetails'), html, ok: t('save') });
+    if (!r.ok) return;
+    const v = (k) => ($(k) ? $(k).value : '');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(v('dm-date')) ? v('dm-date') : '';
+    await this._patch(id, {
+      category: v('dm-cat') || 'other', status: v('dm-status'), classification: v('dm-class') || 'normal', docDate: date,
+      tags: M.normTags(v('dm-tags').split(/[,،]/)), origName: d.origName || d.name || '',
+    });
+  }
+
+  /** Suggestions computed on this device from the document's text; each one is applied only if ticked. */
+  async suggest(id) {
+    const d = this.all.find((x) => x.id === id);
+    if (!d) return;
+    const text = await this._text(id);
+    if (!text) { await this.c.dialog({ title: t('libSuggest'), html: `<p>${esc(t('libNoText'))}</p>`, cancel: null }); return; }
+    const cat = DI.categorize(text, d.title || d.name);
+    const name = DI.suggestName(text, d.name || '');
+    const date = DI.documentDate(text);
+    const tags = DI.suggestTags(text, cat.category).map((x) => x.replace(/^#/, ''));
+    const rows = [];
+    if (name && name !== d.title) rows.push(['name', t('libSugName'), name]);
+    if (cat.category !== 'other' && cat.category !== d.category) rows.push(['cat', t('libCategory'), t('cat_' + cat.category) + (cat.why ? ` — “${cat.why}”` : '')]);
+    if (date && date !== d.docDate) rows.push(['date', t('libDocDate'), date]);
+    const newTags = tags.filter((x) => !(d.tags || []).includes(x));
+    if (newTags.length) rows.push(['tags', t('libTags'), newTags.join(', ')]);
+    if (!rows.length) { await this.c.dialog({ title: t('libSuggest'), html: `<p>${esc(t('libNoSuggest'))}</p>`, cancel: null }); return; }
+    const html = `<p class="muted">${esc(t('libSuggestNote'))}</p>` + rows.map(([k, label, val]) => `<label class="dm-row"><input type="checkbox" data-sug="${k}"${k === 'name' ? '' : ' checked'}> <b>${esc(label)}:</b> <span dir="auto">${esc(val)}</span></label>`).join('');
+    const r = await this.c.dialog({ title: t('libSuggest'), html, ok: t('libApply') });
+    if (!r.ok) return;
+    const on = (k) => !!document.querySelector(`#dialog-body [data-sug="${k}"]:checked`);
+    const patch = {};
+    if (on('name')) { patch.title = name.slice(0, 120); patch.origName = d.origName || d.name || ''; }
+    if (on('cat')) patch.category = cat.category;
+    if (on('date')) patch.docDate = date;
+    if (on('tags')) patch.tags = M.normTags([...(d.tags || []), ...newTags]);
+    if (Object.keys(patch).length) {
+      await this._patch(id, patch);
+      const cur = this.c.currentDoc(); if (patch.title && cur && cur.libId === id) cur.title = patch.title;
+    }
+  }
+
+  /** Related documents (on this device) with the reasons; a likely revision can be linked as a newer version. */
+  async showRelated(id) {
+    const d = this.all.find((x) => x.id === id);
+    if (!d) return;
+    const text = await this._text(id);
+    const items = [];
+    for (const x of this.docs) { if (x.id === id) continue; items.push({ id: x.id, text: await this._text(x.id), tags: x.tags, folder: x.folder }); }
+    const gm = new Map();
+    for (const it of items) gm.set(it.id, await this._gramsOf(it.id));
+    const list = DI.related({ id, text, tags: d.tags, folder: d.folder }, items, { gramsOf: (x) => (x.id === id ? DI.grams(text) : gm.get(x.id) || new Set()) });
+    if (!list.length) { await this.c.dialog({ title: t('libRelated'), html: `<p>${esc(t(text ? 'libNoRelated' : 'libNoText'))}</p>`, cancel: null }); return; }
+    const why = (w) => w.map((x) => t('rel_' + x.k, { v: x.k === 'similar' ? num(x.v) : x.v })).join(' · ');
+    const choices = list.map((r) => { const o = this.all.find((x) => x.id === r.id); return [r.id, `${o ? o.title || o.name : '?'} — ${why(r.why)}`]; });
+    const pick = await this.c.actionSheet(t('libRelated'), choices, t('libRelatedNote'));
+    if (!pick) return;
+    const other = this.all.find((x) => x.id === pick);
+    const rev = DI.revisionOf({ text }, { text: await this._text(pick) });
+    const acts = [['open', t('libOpen')], ...(rev.likely && M.chainOf(other) !== M.chainOf(d) ? [['link', t('libLinkVersion', { name: d.title || d.name })]] : [])];
+    const a = acts.length > 1 ? await this.c.actionSheet(other.title || other.name, acts, rev.likely ? t('libMaybeRevision', { p: num(Math.round(rev.similarity * 100)) }) : '') : 'open';
+    if (a === 'open') return this.open(pick);
+    if (a === 'link') {
+      // the newer of the two (by date added) becomes the current version; nothing is deleted or merged
+      const [older, newer] = (d.createdAt || 0) <= (other.createdAt || 0) ? [d, other] : [other, d];
+      const chain = this.all.filter((x) => M.chainOf(x) === M.chainOf(older));
+      await this._patch(newer.id, M.newVersionFields(chain));
+      this.c.toast(t('libLinked'));
+    }
+  }
+
+  async showVersions(id) {
+    const d = this.all.find((x) => x.id === id);
+    if (!d) return;
+    const list = (M.chains(this.all.filter((x) => !M.inBin(x))).get(M.chainOf(d)) || [d]);
+    const cur = M.currentOf(list);
+    const pick = await this.c.actionSheet(t('libVersions'), list.map((v) => [v.id, `${t('libVersionN', { n: num(v.version || 1) })} — ${v.title || v.name} · ${fmtDate(v.createdAt || 0)}${v.id === cur.id ? ' ✓' : ''}`]), t('libVersionsNote'));
+    if (!pick) return;
+    const a = await this.c.actionSheet(t('libVersions'), [['open', t('libOpen')], ...(pick !== cur.id ? [['current', t('libMakeCurrent')]] : [])], '');
+    if (a === 'open') return this.open(pick);
+    if (a === 'current') { await this._patch(pick, { currentAt: Date.now() }); this.c.toast(t('libMadeCurrent')); }
   }
 
   /** Save the original file(s) of a document back to the device's Downloads. */
@@ -559,7 +723,8 @@ export class Library {
     $('lib-list').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-a]'); if (!b) return;
       const id = b.closest('.lib-item').dataset.id;
-      if (b.dataset.a === 'open') this.open(id);
+      if (this.filter.chip === 'bin') this._menu(id);          // items in the recycle bin: restore or delete
+      else if (b.dataset.a === 'open') this.open(id);
       else if (b.dataset.a === 'fav') { const d = this.docs.find((x) => x.id === id); if (d) this._patch(id, { fav: !d.fav }); } else this._menu(id);
     });
     $('lib-view')?.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) { ls.set('lib.view', b.dataset.v); this.render(); } });

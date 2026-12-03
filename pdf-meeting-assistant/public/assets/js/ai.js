@@ -13,7 +13,18 @@ let csrf = '';
 export function setCsrf(token) { csrf = token || ''; }
 export function getCsrf() { return csrf; }
 
+// v2.2: requests that send document content to the AI pass through one check — the open document's classification
+// (restricted: never; confidential: asks). The guard is set by the app; it resolves true (go) or false (stop).
+// only requests that carry the open document's pages or text (meeting audio, calendar images and query words do not)
+const AI_URL = /api\/(ask|compare|chat|handwriting|overview|search-rank)\.php/;
+let aiGuard = null;
+export function setAiGuard(fn) { aiGuard = fn; }
+async function guardAi(url, body) {
+  if (aiGuard && AI_URL.test(url) && !(await aiGuard(url, body || {}))) throw new ApiError('not_allowed', 0);
+}
+
 export async function postJson(url, body) {
+  await guardAi(url, body);
   let res;
   try {
     res = await fetch(url, {
@@ -53,6 +64,8 @@ export function askStream(payload, h, url = 'api/ask.php') {
 
   const run = async () => {
     attempt++;
+    // before the timers start: answering a confirmation may take a while
+    if (attempt === 1) { try { await guardAi(url, payload); } catch (e) { h.onError(e); return; } if (aborted) return; }
     let firstTimer = setTimeout(() => ctrl.abort('first-byte'), FIRST_BYTE_TIMEOUT_MS);
     let stallTimer = null;
     const bumpStall = () => { clearTimeout(stallTimer); stallTimer = setTimeout(() => ctrl.abort('stall'), STALL_TIMEOUT_MS); };

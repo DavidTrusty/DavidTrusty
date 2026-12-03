@@ -57,6 +57,8 @@ lane3() {
   suite 3 e2e-sync              node tests/e2e-sync.cjs
   suite 3 e2e-totp              node tests/e2e-totp.cjs
   suite 3 e2e-bio               node tests/e2e-bio.cjs
+  suite 3 e2e-docmgmt           node tests/e2e-docmgmt.cjs
+  suite 3 e2e-docmgmt-ipad      env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-docmgmt.cjs
 }
 lane4() { # AI robustness: PHP's built-in server needs several workers here (see the suite's header)
   PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-tablet  node tests/e2e-ai-robustness.cjs

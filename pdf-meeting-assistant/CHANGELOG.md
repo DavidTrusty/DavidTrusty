@@ -1,5 +1,29 @@
 # Changelog
 
+## v2.2.0 (in development) — document management (step 1)
+
+Not deployed. **No storage migration**: new optional fields in the encrypted document details; documents saved by
+earlier versions work unchanged. Organisation suggestions are computed **on the device**; nothing is sent anywhere.
+
+- **Details** (document menu): category (official letter, invitation, report, law, draft law, sub-decree, prakas,
+  memorandum, policy, minutes, presentation, personal note, correspondence, other), status (draft, under review,
+  awaiting response, approved, finalised, archived), classification, the document's own date, tags. Labels appear
+  in the library list.
+- **Classification and the AI**: *confidential* documents ask before anything from them is sent to the AI, naming
+  the document (the answer is remembered 15 minutes); *restricted* documents are never sent (the reason is shown).
+  General questions in Ask AI are not affected. A label is not security by itself and the app says so.
+- **Suggestions**: name (from the subject line, number and date; renaming is never ticked by default and the
+  original file name is always kept), category, document date and tags — each applied only if ticked.
+- **Related documents** with the reason ("refers to 123/25", "shared tags", "86 % similar", "same folder"); a
+  probable revision can be **linked as a new version**.
+- **Versions**: the library shows the current version with "2 versions"; any version can be opened or made
+  current again. Nothing is deleted.
+- **Recycle bin**: deleting moves a document to the bin (on every synced device); *Restore* or *Delete
+  permanently* (asks again). Nothing is removed automatically.
+- **Duplicates**: saving a file identical to one already in the library shows a warning; both are kept.
+- **Nested folders** (`Ministry/Department/2025`, up to 4 levels) with parent and sub-folder chips.
+- The readable text of each saved document is kept encrypted on the device for the above.
+
 ## v2.1.0 (in development) — sync between devices, end-to-end encrypted
 
 Not deployed, and **switched off by default** (`'sync_enabled' => false` in `app/config.php`). Turning it on for

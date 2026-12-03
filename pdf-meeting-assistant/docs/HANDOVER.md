@@ -65,12 +65,30 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Two-step sign-in | RFC 6238 TOTP in `app/lib/Totp.php`, secret in `storage/totp.json` (0600), backup codes hashed | standard authenticator apps; no SMS or e-mail service needed (no cost, no third party) |
 | Fingerprint / face unlock | WebAuthn PRF wraps the password on the device (`public/assets/js/biometric.js`, localStorage `mas.bio.v1`) | no server change; unlocking reuses the normal sign-in, so 2FA and limits still apply |
 
+## 5b. v2.2 document management — decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Where the new fields live | optional fields in the document's details (folder path, tags, category, status, classification, docDate, origName, sha256, versionOf/version/currentAt, binnedAt) | already encrypted and synced by v2.1; no IndexedDB version change; old builds ignore them |
+| Extracted text | vault `kv` entry `text:<id>` (`{t, source, at}`), encrypted, this device only, written when the indexer finishes reading a saved document | suggestions and related documents work offline without re-reading files; not synced (can be rebuilt on each device) |
+| Suggestions | on the device only (`docintel.js`: keyword table, date/number/subject parsers, character 3-grams — Khmer has no spaces) | no document content leaves the device for organisation |
+| Versions | linked documents; current = latest `currentAt` | merges cleanly between synced devices; nothing is ever overwritten or deleted |
+| Recycle bin | `binnedAt` field (syncs); permanent delete = the existing `vault.deleteDoc` (sync tombstone) and the text entry | restore works on every device; deletion is always a separate confirmed step |
+| AI rules by classification | one check in `ai.js` (`setAiGuard`) before any request that carries the open document; restricted → refused locally, confidential → confirmation naming the document (15 min) | cannot be bypassed by a new button that forgets the rule; the label changes processing only, it is not presented as security |
+
 ## 6. Status, open items and known limitations
 
 v2.1 state (this session): sync, pairing, conflicts, migration, two-step sign-in, fingerprint/face unlock and key
 change are implemented and tested on local lanes with synthetic data. **Requires physical-device testing:**
 fingerprint/face unlock on real phones/tablets (only Chromium's virtual authenticator was used) and a real
 authenticator app. **Not deployed**; `sync_enabled` stays false until the owner approves.
+
+v2.2 step 1 (this session): organisation fields, nested folders, bin, versions, on-device suggestions, related
+documents and AI rules by classification are wired into the library and tested (`tests/e2e-docmgmt.cjs`, Chromium
+tablet and WebKit iPad emulation, mock AI). Next: bulk import with hash duplicates and an indexing queue. On-device
+OCR (Tesseract.js, ≈ 10–20 MB, self-hosted) **waits for the owner's approval**. Known gaps: Compare checks the
+classification of the open document only; related-document search reads the stored text of every document each
+time (fine for hundreds, to be cached before thousands).
 
 See docs/ROADMAP-TRACKER.md (always current). Open decisions for the owner: hosting check figures, authorisation to
 keep encrypted official documents on the shared host, recovery-code arrangement, real API key for the model test.

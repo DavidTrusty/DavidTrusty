@@ -8,7 +8,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 |---|---|---|
 | v2.0 | Calendar, reminders, schedule reading | Passed (emulated, simulated AI) · Needs device test · Needs approval to deploy · real-API model comparison Blocked (no key) |
 | v2.1 | Secure cross-device sync | Tested (local, synthetic data) — physical-device tests and deployment **Require approval / devices** |
-| v2.2 | Intelligent document management, Khmer OCR | In development — design in docs/V2.2-DESIGN.md; on-device OCR (Tesseract.js) **Requires approval** |
+| v2.2 | Intelligent document management, Khmer OCR | In development — step 1 (organisation, bin, versions, suggestions, AI rules by classification) Tested; bulk import and OCR queue next; on-device OCR (Tesseract.js) **Requires approval** |
 | v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Planned |
 | v2.4 | Project workspaces, multi-document reading, PDF tools | Planned |
 | v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Planned |
@@ -36,5 +36,29 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Changing the sync key (key rotation) | Tested | Settings → Change the sync key (also offered after removing a device). `tests/sync-engine.mjs` section 8b (14 checks incl. both kinds of interruption), `tests/sync-api.mjs` 8b (3 refusals), e2e-sync step 8b through the real screens. Synthetic data only |
 | Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 8/8 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords — also when alternated with the right password in Settings — turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
 | Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |
+
+## v2.2 — intelligent document management and Khmer OCR
+
+Design: docs/V2.2-DESIGN.md. No storage migration (new optional fields in the encrypted document details; the
+extracted text is a new encrypted `text:<id>` entry, kept on the device only). Synthetic documents only.
+
+| Spec item | Status | Notes |
+|---|---|---|
+| 1 Smart folders (nested, favourites) | Tested (rules) / Implemented (screen) | `A/B/C` paths ≤ 4 levels, chips with › parent and ↳ sub-folders; `docmeta.test.mjs`. Project associations and folder *suggestions*: Planned (v2.4 workspaces / bulk import) |
+| 2 Automatic naming, original name kept, confirm before renaming | Tested | Suggestions dialog: rename is **unticked** by default; `origName` stored on save and never overwritten. e2e-docmgmt step 5 |
+| 3 Categorisation (13 official forms + other) | Tested | on-device Khmer/English keyword table (`docintel.js`), shown with the matched words; e2e step 5 (synthetic invitation) |
+| 4 Suggested and custom tags | Tested | suggestions add, never remove manual tags; ≤ 30 tags, de-duplicated (e2e step 4) |
+| 5 Duplicates (hash) / near-duplicates / revisions, never silent deletion | Tested (hash, revision) | exact: SHA-256 on the device → warning, both kept (e2e step 2). Revisions: "possibly a revision (98 % similar)" in Related → *Link as version* (step 6). Duplicate check **before** saving in bulk import: with item 11 |
+| 6 Version history: view, restore | Tested | versions are linked documents; *Versions* lists them, *Make current* changes only which one is shown (step 7). *Compare* of two versions uses the existing Compare mode by opening them; a one-tap "compare with previous": Planned |
+| 7 Related documents with explanations | Tested | references ("refers to 123/25"), referred-by, shared tags, similar content %, same folder (step 6) |
+| 8 Recently viewed | Implemented (rules) | `docmeta.recent()` tested; a dedicated list screen: Planned with item 9 |
+| 9 Timelines (document / added / revision dates distinguished) | Implemented (rules) | `docmeta.timeline()` tested; screen: Planned |
+| 10 Recycle bin, safe permanent deletion | Tested | delete → bin on every synced device; restore; permanent delete asks again (step 3). Items are **not** removed automatically after 30 days (shown as "kept 30 days"; removal stays a manual, confirmed step) — automatic expiry deliberately not implemented to avoid silent deletion |
+| 11 Bulk upload (progress, duplicates, resume, errors, hundreds–thousands) | Planned (next step) | |
+| 12 Selective offline (*Keep on this device*) | Planned | v2.1 already downloads cloud-only documents on open |
+| 13 Statuses | Tested | six statuses, label + filter rule (step 4) |
+| 14 Confidentiality classifications with separate processing permissions | Tested | normal / internal / confidential (asks before any AI request carrying the document, naming it; remembered 15 min) / restricted (never sent). One check in `ai.js` covers ask, compare, chat, handwriting, overview, search-rank; general-scope questions unaffected (steps 8–10, mock AI). The label is **not** security by itself — the app says so in Details. Known gap: Compare checks the open document only |
+| 15 Khmer OCR | Requires approval (on-device Tesseract.js) | the AI page-reading path (existing, Claude) follows item 14 |
+| 16 Batch OCR / indexing queue | Planned | with item 11 |
 
 (Later versions get their own tables when they start.)
