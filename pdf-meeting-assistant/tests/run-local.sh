@@ -10,7 +10,7 @@ pkill -f "php -S 127.0.0.1:8099" 2>/dev/null || true
 sleep 0.3
 export APP_ENV=test
 if [ "${1:-}" = "real" ]; then
-  export APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S\",\"setup_key\":\"setupkey-123456\",\"lock_after_minutes\":10}"
+  export APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S\",\"setup_key\":\"setupkey-123456\",\"lock_after_minutes\":10,\"sync_enabled\":true}"
 else
   node tests/mock-anthropic.mjs 8787 "$S/mock.json" > "$S/mock.log" 2>&1 &
   export APP_TEST_ANTHROPIC_BASE_URL=http://127.0.0.1:8787

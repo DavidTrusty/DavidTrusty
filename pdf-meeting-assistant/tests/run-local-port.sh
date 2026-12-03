@@ -14,7 +14,7 @@ node tests/mock-anthropic.mjs $M "$S/mock.json" > "$S/mock.log" 2>&1 &
 export APP_ENV=test APP_TEST_ANTHROPIC_BASE_URL=http://127.0.0.1:$M
 # MAS_EXTRA_CONFIG='"key":"value",…' adds settings for one lane (e.g. the schedule fast-model test)
 EXTRA=${MAS_EXTRA_CONFIG:+,$MAS_EXTRA_CONFIG}
-export APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S\",\"anthropic_api_key\":\"sk-test-mock\",\"setup_key\":\"setupkey-123456\",\"lock_after_minutes\":10$EXTRA}"
+export APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S\",\"anthropic_api_key\":\"sk-test-mock\",\"setup_key\":\"setupkey-123456\",\"lock_after_minutes\":10,\"sync_enabled\":true$EXTRA}"
 php -r 'require "app/bootstrap.php"; Auth::setPassword("meeting-pass-2026");'
 php -S 127.0.0.1:$P -t public tests/router.php > "$S/php.log" 2>&1 &
 sleep 0.8

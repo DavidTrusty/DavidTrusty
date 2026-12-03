@@ -1,0 +1,39 @@
+# ChandyDocument master roadmap tracker (v2.0 → v3.0)
+
+Status words: **Planned** · **In development** · **Implemented** (code exists) · **Tested** (automated, emulated) ·
+**Passed** (all its tests pass in a full regression) · **Needs device test** (physical hardware) · **Blocked**
+(external dependency) · **Needs approval**. "Simulated" is always written where an AI or service is mocked.
+
+| Version | Theme | Status |
+|---|---|---|
+| v2.0 | Calendar, reminders, schedule reading | Passed (emulated, simulated AI) · Needs device test · Needs approval to deploy · real-API model comparison Blocked (no key) |
+| v2.1 | Secure cross-device sync | In development |
+| v2.2 | Intelligent document management, Khmer OCR | Planned |
+| v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Planned |
+| v2.4 | Project workspaces, multi-document reading, PDF tools | Planned |
+| v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Planned |
+| v2.6 | Official document writing and editing | Planned |
+| v2.7 | Meeting intelligence (recording, transcription, minutes) | Planned |
+| v2.8 | Integrations and device expansion | Planned |
+| v2.9 | Full quality and security review | Planned |
+| v3.0 | Integrated release | Planned |
+
+## v2.1 — secure sync
+
+| Feature | Status | Notes |
+|---|---|---|
+| Hosting capability check (PHP, SQLite, limits, disk) | Implemented in v2.0 (⚙ → hosting check) | real figures from the host: **Blocked** (owner) |
+| Server sync API (devices, records, pieces, versions, bin, quota) | Tested | `tests/sync-api.mjs`: 47/47 (local PHP 8.2 lane, synthetic data, two simulated devices); off by default → 403 `sync_off` |
+| Client encryption (Library Key, item keys, recovery code) | Tested | WebCrypto only; `tests/unit/sync.test.mjs` 8/8; server files checked to hold no plaintext |
+| Device pairing (ECDH + comparison code) | Implemented (crypto + server relay, tested); UI Planned | wrong-code guessing limited to 10 per 10 min |
+| Sync engine (incremental, offline queue, retry, resume) | Planned | |
+| Three-way merge and conflict list | Implemented (unit-tested); conflict screen Planned | |
+| Migration of existing local libraries (preview, backup first, no deletion) | Planned | synthetic data only |
+| Selective offline (cloud-only documents downloaded on open) | Planned | |
+| Device list and revocation | Server Tested; UI Planned | Removing a device cuts its server access at once. A removed device that still holds the Library Key could re-join while signed in → key rotation (new Library Key, re-encrypt) Planned for v2.1 |
+| Sync status indicator | Planned | |
+| Biometric unlock | Planned | WebAuthn PRF support varies by device: Needs device test |
+| Two-factor sign-in | Planned | |
+| Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |
+
+(Later versions get their own tables when they start.)

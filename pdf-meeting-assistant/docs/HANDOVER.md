@@ -1,0 +1,68 @@
+# ChandyDocument — project handover (read this first in a new session)
+
+Keep this file current at the end of every phase. It is the single place that says where the project stands.
+
+## 1. Where things are
+
+| | |
+|---|---|
+| Repository | `davidtrusty/davidtrusty`, folder `pdf-meeting-assistant/`, branch `claude/pdf-meeting-assistant-uqxz2r` (push only there; no PR unless asked) |
+| Live site | https://chandyhack.com — **runs v1.x/v2.0 as deployed by the owner; never deploy without written approval** |
+| Released / approved | v1.9.0 deployed (by the owner). **v2.0.0 = release candidate, not deployed** (commit `8828987`, package `dist/archive/pdf-meeting-assistant-v2.0.0.zip`, SHA-256 `e385a9ef…93a3bc`) |
+| Current work | v2.1 secure sync (see docs/ROADMAP-TRACKER.md) |
+| Never touch | live.chandyhack.com, vb.chandyhack.com, dnethmanagement.com, any other site; account-wide PHP settings |
+
+## 2. Architecture (short)
+
+- **Client**: vanilla ES modules in `public/assets/js/`, no build step for the app. PDF.js for documents. Service
+  worker `public/sw.js` (cache `mas-v<version>`) + update keeper `update.js` (never forces a reload during work).
+- **Server**: PHP 8.2 on GoDaddy cPanel. `public/` is the web root; `app/` (code, `config.php`, Composer vendor) and
+  `storage/` (sessions, usage, sync data) are outside the web root. Endpoints in `public/api/*.php`, each calls
+  `api_boot()`; POSTs use `require_post_json_csrf()` (same-origin + CSRF header + JSON) and `Auth::requireAuth()`.
+- **AI**: Anthropic PHP SDK, key only in `app/config.php` on the server. Structured outputs; streaming for answers.
+- **Local storage**: IndexedDB `mas-vault` (stores meta/docs/blobs/state/kv), AES-GCM-256 with a random data key
+  wrapped by PBKDF2-SHA-256 (600k) from the app password (`vault.js`). Documents are written in one transaction.
+  **DB_VERSION stays 1** so older versions can still open it after a roll-back (new data goes into `kv`).
+- **v2.1 sync** (in development): see docs/V2.1-SYNC-ARCHITECTURE.md and §5 below.
+
+## 3. Rules that always apply (from the owner)
+
+- No deployment, no purchases, no changes to other sites, no irreversible production migration without approval.
+- Real ministry documents never go to the server or to external services without the owner's authorisation;
+  development and tests use synthetic documents only. Real example letters are never committed.
+- Never hardcode the password or the API key anywhere (code, docs, previews, tests). Never ask for them in chat.
+- No sensitive content in logs. Preserve every existing document, note, annotation, conversation, calendar entry,
+  setting and key; never silently overwrite or delete.
+- Only reviewed cryptography (WebCrypto: AES-GCM, HKDF, HMAC, ECDH P-256, PBKDF2). Nothing home-made.
+- Never claim physical devices, the real API or production were tested unless they were. Never fake results.
+  Never claim the AI "learns". Do not weaken tests to pass; justify and document every test change.
+- Commit messages end with the Co-Authored-By / Claude-Session lines given by the session; no model names in the repo.
+
+## 4. How to test
+
+- Unit: `for f in tests/unit/*.test.mjs; do node --test $f; done`
+- One suite on its own lane: `bash tests/run-local-port.sh 5` then `BASE=http://127.0.0.1:8350/ STORE=/tmp/mas-lane-5 node tests/<suite>.cjs`
+- Everything: `bash tests/run-parallel.sh /tmp/out` (≈ 1.5 h) then `bash tests/run-sweep.sh /tmp/sweep` (28 profiles).
+- WebKit needs `PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-0/pwk/browsers` in this container.
+- Make sure no server from an interrupted run still holds a port (`ps aux | grep "php -S"`).
+- Preview: `ESBUILD_FROM=/tmp/claude-0/build/package.json node preview/build-preview.mjs`, tests `preview/test-preview*.cjs`.
+- Release ZIP: `bash tools/make-release-zip.sh`; smoke-test a fresh unpacked copy with its own store per suite.
+
+## 5. v2.1 sync — decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Server index | SQLite (PDO) file in `storage/sync/` | one user, no DB set-up in cPanel; `pdo_sqlite` is standard; MySQL can be added later |
+| Content | records and file pieces encrypted on the device; server stores ciphertext only | end-to-end encryption |
+| Keys | Library Key (random 256-bit) → HKDF sub-keys (wrap, mac, auth); per-record random item keys | standard key hierarchy |
+| Server object names | HMAC(mac key, local item key) | same item = same name on every device, reveals nothing |
+| Device registration | site session **and** proof of the Library Key (HKDF auth key; server stores its SHA-256) | a stolen site password alone cannot add a device |
+| New device | printed recovery code, or pairing (ECDH P-256 + 6-digit comparison code) | |
+| Conflicts | three-way merge per field / per item id; real conflicts keep both values in a conflict list | never silent loss |
+| Deletion | server keeps a 30-day bin and previous versions | recoverable |
+| Local sync state | in the vault's `kv` store under `sync:` keys (no IndexedDB version change) | roll-back to v2.0 keeps working |
+
+## 6. Status, open items and known limitations
+
+See docs/ROADMAP-TRACKER.md (always current). Open decisions for the owner: hosting check figures, authorisation to
+keep encrypted official documents on the shared host, recovery-code arrangement, real API key for the model test.

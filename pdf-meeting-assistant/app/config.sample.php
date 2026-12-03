@@ -34,6 +34,12 @@ return [
     // Leave it '' until its Khmer accuracy has been measured on your own documents (tests/schedule-eval.mjs).
     'schedule_model'      => '',
     'schedule_model_fast' => '',
+
+    // v2.1 encrypted sync between his devices (documents are encrypted on the device; the server stores only
+    // ciphertext in storage/sync/). OFF until the owner has approved keeping encrypted copies on this host.
+    'sync_enabled' => false,
+    // space limit for ChandyDocument's sync data, so other sites on the hosting account are never starved
+    'sync_quota_mb' => 15360,
     'schedule_effort'     => 'medium',
     // Only on a TEST copy while comparing models with tests/schedule-eval.mjs; keep false on the live site.
     'schedule_eval_allowed' => false,
