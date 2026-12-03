@@ -466,7 +466,7 @@ function paraBox(model, startIdx) {
   });
 
   await step('Sign out clears document and returns to sign-in', async () => {
-    if (await page.isVisible('#lock:not([hidden])')) { await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); }
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock:not([hidden])')) { await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); }
     await page.click('#btn-settings');
     await page.click('#btn-logout');
     await page.waitForSelector('#lock:not([hidden])');

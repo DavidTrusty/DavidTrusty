@@ -255,10 +255,6 @@ $v = rawurlencode(APP_VERSION);
             </div>
             <span class="home-secure" id="home-secure" hidden><svg><use href="#i-lock"/></svg><span data-i18n="homeSecure">អ៊ិនគ្រីប · រក្សាទុកក្នុងឧបករណ៍</span></span>
           </div>
-          <div class="home-sched" id="home-sched" hidden>
-            <section class="hs-pane"><h3><span data-i18n="homeToday">កាលវិភាគថ្ងៃនេះ</span><button type="button" class="link-btn hs-more" data-cal="day" data-i18n="calOpen">ប្រតិទិន ›</button></h3><div class="hs-list" id="home-today"></div></section>
-            <section class="hs-pane"><h3><span data-i18n="homeUpcoming">ការប្រជុំខាងមុខ</span><button type="button" class="link-btn hs-more" data-cal="upcoming" data-i18n="calAll">ទាំងអស់ ›</button></h3><div class="hs-list" id="home-later"></div></section>
-          </div>
           <div class="home-actions home-tiles">
             <button class="btn-primary btn-lg tile tile-main" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
             <button class="btn-secondary btn-lg tile empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
@@ -266,6 +262,10 @@ $v = rawurlencode(APP_VERSION);
             <button class="btn-secondary btn-lg tile home-chat" id="home-chat" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
             <button class="btn-secondary btn-lg tile" id="home-notes" type="button"><svg><use href="#i-notes"/></svg><span data-i18n="notesTab">កំណត់ត្រា</span></button>
             <button class="btn-secondary btn-lg tile" id="home-lib" type="button"><svg><use href="#i-library"/></svg><span data-i18n="homeLibrary">បណ្ណាល័យ</span></button>
+          </div>
+          <div class="home-sched" id="home-sched" hidden>
+            <section class="hs-pane"><h3><span data-i18n="homeToday">កាលវិភាគថ្ងៃនេះ</span><button type="button" class="link-btn hs-more" data-cal="day" data-i18n="calOpen">ប្រតិទិន ›</button></h3><div class="hs-list" id="home-today"></div></section>
+            <section class="hs-pane"><h3><span data-i18n="homeUpcoming">ការប្រជុំខាងមុខ</span><button type="button" class="link-btn hs-more" data-cal="upcoming" data-i18n="calAll">ទាំងអស់ ›</button></h3><div class="hs-list" id="home-later"></div></section>
           </div>
           <div class="home-continue" id="home-continue" hidden></div>
           <div class="home-warn" id="lib-warn" hidden></div>

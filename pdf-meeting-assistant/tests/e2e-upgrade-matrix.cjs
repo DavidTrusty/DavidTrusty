@@ -19,10 +19,13 @@ async function step(name, fn) {
   catch (e) { fails++; results.push({ name, ok: false, info: e.message.split('\n')[0] }); console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 4).join(' / ')}`); }
 }
 const assert = (c, m) => { if (!c) throw new Error(m); };
+// the version under test, from app/bootstrap.php (2.0.0 at the time of writing)
+const NEW = fs.readFileSync(path.join(ROOT, 'app', 'bootstrap.php'), 'utf8').match(/APP_VERSION = '([\d.]+)'/)[1];
+const NEW_RE = NEW.replace(/\./g, '\\.');
 
 (async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mas-upg-'));
-  const FROM = (process.env.FROM || '1.6.0 1.7.0 1.8.0 1.8.2').split(/\s+/).filter(Boolean);
+  const FROM = (process.env.FROM || '1.6.0 1.7.0 1.8.0 1.8.2 1.9.0').split(/\s+/).filter(Boolean);
   const pkg = {};
   for (const v of FROM) {
     execSync(`unzip -q "${path.join(ROOT, `dist/archive/pdf-meeting-assistant-v${v}.zip`)}" -d "${work}/v${v}"`);
@@ -113,12 +116,12 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
       return `1 document · handwriting ${JSON.parse(before.ann).length} stroke(s) · 1 answer · notes${before.chats ? ' · conversation of 2 messages' : ''}`;
     });
 
-    await step(`[${tag}] The server is switched from v${V} to v1.9.0: the next start runs v1.9.0 by itself, everything saved is there, no AI request`, async () => {
-      await use(ROOT); phase = `v${V} → v1.9.0${inApp ? ' (in-app)' : ''}`;
+    await step(`[${tag}] The server is switched from v${V} to v${NEW}: the next start runs v${NEW} by itself, everything saved is there, no AI request`, async () => {
+      await use(ROOT); phase = `v${V} → v${NEW}${inApp ? ' (in-app)' : ''}`;
       const n0 = ai.length;
       const t0 = Date.now();
       const p = await open(ctx);
-      await ready(p, '1.9.0');
+      await ready(p, NEW);
       const tReady = ((Date.now() - t0) / 1000).toFixed(1);
       await signIn(p);
       await p.waitForSelector('.lib-item', { timeout: 20000 });
@@ -137,21 +140,21 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
         let done = false;
         for (let i = 0; i < 60 && !done; i++) {
           await p.waitForTimeout(1000);
-          done = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && !r.waiting && (await caches.keys()).join() === 'mas-v1.9.0' && window.__masApp && window.__masApp.booted); }).catch(() => false);
+          done = await p.evaluate(async (nv) => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && !r.waiting && (await caches.keys()).join() === 'mas-v' + nv && window.__masApp && window.__masApp.booted); }, NEW).catch(() => false);
         }
         assert(done, 'update applied after locking');
-        await ready(p, '1.9.0'); await signIn(p);
+        await ready(p, NEW); await signIn(p);
       }
       await p.waitForSelector('#lib-list .lib-item', { timeout: 20000 }).catch(() => {});
-      const look = await p.evaluate(async () => ({ grid: document.getElementById('lib-list').classList.contains('grid') || document.getElementById('lib-list').classList.contains('list'), caches: navigator.serviceWorker ? (await caches.keys()).join(',') : 'n/a' }));
-      assert(look.grid, 'new library view present (all program files are v1.9.0): ' + JSON.stringify(look));
+      const look = await p.evaluate(async () => ({ v2: !!document.getElementById('appnav') && !!document.getElementById('calview'), grid: document.getElementById('lib-list').classList.contains('grid') || document.getElementById('lib-list').classList.contains('list'), caches: navigator.serviceWorker ? (await caches.keys()).join(',') : 'n/a' }));
+      assert(look.grid && look.v2, `new library view, navigation and calendar present (all program files are v${NEW}): ` + JSON.stringify(look));
       assert(ai.length === n0, `AI requests during the upgrade: ${ai.length - n0}`);
       await p.close();
-      return `version 1.9.0 shown after ${tReady} s (incl. a 2.5 s settle wait), applied ${applied}; document, handwriting (identical), answer, notes, conversation intact; old app caches removed: ${look.caches}; 0 AI requests`;
+      return `version ${NEW} shown after ${tReady} s (incl. a 2.5 s settle wait), applied ${applied}; document, handwriting (identical), answer, notes, conversation intact; old app caches removed: ${look.caches}; 0 AI requests`;
     });
 
     await step(`[${tag}] Roll back to v${V}: the next start runs v${V} again with the same data`, async () => {
-      await use(OLD); phase = `v1.9.0 → v${V} (roll-back)${inApp ? ' (in-app)' : ''}`;
+      await use(OLD); phase = `v${NEW} → v${V} (roll-back)${inApp ? ' (in-app)' : ''}`;
       const p = await open(ctx);
       await ready(p, V);
       await signIn(p);
@@ -170,9 +173,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   await step('No JavaScript errors, except the one documented mixed-version start that the update keeper repairs by itself', async () => {
     // Upgrading from v1.8.0 or older with a service worker, the first start can combine the new main script with an
     // old cached module (the v1.8.0 problem). The v1.8.1/1.8.2 update keeper detects that the app did not start,
-    // refreshes the files and reloads once; the steps above prove v1.9.0 then runs with all data. That error is
+    // refreshes the files and reloads once; the steps above prove the new version then runs with all data. That error is
     // allowed ONLY in an upgrade phase from <= 1.8.0, at most once per upgrade; anything else fails.
-    const repaired = errors.filter((e) => /^\[v1\.(6|7|8\.0)\.?\d* → v1\.9\.0\] The requested module '\.\/[a-z]+\.js' does not provide an export named/.test(e));
+    const repaired = errors.filter((e) => new RegExp('^\\[v1\\.(6|7|8\\.0)\\.?\\d* → v' + NEW_RE + "\\] The requested module '\\./[a-z]+\\.js' does not provide an export named").test(e));
     const perPhase = {}; repaired.forEach((e) => { const k = e.split(']')[0]; perPhase[k] = (perPhase[k] || 0) + 1; });
     const other = errors.filter((e) => !repaired.includes(e));
     console.log('      errors: ' + JSON.stringify(errors));

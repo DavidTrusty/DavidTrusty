@@ -1576,3 +1576,19 @@ html.fx-lite .cal-head { background: var(--surface); }
 @media (max-width: 560px) { .sr-fields { grid-template-columns: minmax(0, 1fr); } }
 .sr-hint { font-size: 14px; color: var(--accent); font-weight: 600; min-height: 1.4em; }
 .host-t { width: 100%; border-collapse: collapse; font-size: 14px; } .host-t th, .host-t td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .host-t th { color: var(--muted); font-weight: 500; }
+@media (max-width: 899px) {
+  /* phones: five destinations; Scan and Settings stay in the toolbar above */
+  .appnav [data-nav="scan"], .appnav [data-nav="settings"] { display: none; }
+  .appnav { overflow-x: visible; }
+  .appnav button { flex: 1 1 0; min-width: 0; }
+  .app:not(.has-doc):not([hidden]) ~ .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 600px) and (max-width: 899px) { .appnav [data-nav="scan"], .appnav [data-nav="settings"] { display: flex; } }
+/* phones: the reader toolbar keeps one row of tools; schedules are read from the home tile or the library menu */
+@media (max-width: 699px) { .app.has-doc #btn-sched { display: none; } }
+@media (min-width: 700px) and (max-width: 1240px) { .app.has-doc #btn-sched span { display: none; } .app.has-doc #btn-sched { padding: 0; justify-content: center; } }
+@media (max-width: 699px), (max-height: 520px) {
+  /* a full-screen conversation / notes panel needs every pixel (writing area + messages); its own tabs lead back */
+  .workspace.layout-panel ~ .appnav { display: none; }
+  .app:not(.has-doc) .workspace.layout-panel { margin-bottom: 0; }
+}

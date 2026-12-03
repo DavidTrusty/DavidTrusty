@@ -139,6 +139,16 @@ $schema = [
 // ---------------------------------------------------------------- call (fast model first if configured)
 $main = (string) (($cfg['schedule_model'] ?? '') ?: $cfg['model']);
 $fast = (string) ($cfg['schedule_model_fast'] ?? '');
+// Model comparison (tests/schedule-eval.mjs): a request may name the model ONLY on a test server or when
+// 'schedule_eval_allowed' is switched on temporarily in config.php. Production browsers never choose the model.
+if (isset($req['evalModel']) && (getenv('APP_ENV') === 'test' || !empty($cfg['schedule_eval_allowed']))) {
+    $want = (string) $req['evalModel'];
+    if (!isset($cfg['pricing'][$want])) {
+        json_out(['error' => 'bad_field', 'field' => 'evalModel'], 400);
+    }
+    $main = $want;
+    $fast = '';
+}
 $effort = in_array($cfg['schedule_effort'] ?? '', ['low', 'medium', 'high'], true) ? (string) $cfg['schedule_effort'] : 'medium';
 
 $build = static function (string $model) use ($system, $effort, $content): array {

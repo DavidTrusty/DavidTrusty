@@ -45,16 +45,19 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     assert(c.radius >= 24, 'rounded sign-in card ' + c.radius);
     await page.fill('#lock-password', 'meeting-pass-2026'); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' });
     const v = await M(() => document.querySelector('.version').textContent);
-    assert(/v1\.9\.0/.test(v) && /កំណែកម្មវិធី/.test(v), 'version line: ' + v);
+    // v2.0: the version line now also carries the app name; it must show the version in this tree
+    const want = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'bootstrap.php'), 'utf8').match(/APP_VERSION = '([\d.]+)'/)[1];
+    assert(v.includes('v' + want) && /កំណែកម្មវិធី/.test(v) && /ChandyDocument/.test(v), 'version line: ' + v);
     return `card ${c.w} px, radius ${c.radius}; “${v.trim()}”`;
   });
 
-  await step('Home dashboard: date in Khmer, five large labelled shortcuts, all reachable', async () => {
+  await step('Home dashboard: date in Khmer, six large labelled shortcuts (v2.0 adds «scan a schedule»), all reachable', async () => {
     await page.click('#lib-enable'); await page.waitForSelector('#lib:not([hidden])');
     const h = await M(() => ({ date: document.getElementById('home-date').textContent, tiles: [...document.querySelectorAll('.home-tiles .tile')].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height) }; }) }));
     assert(/^ថ្ងៃ.+ទី.+ខែ.+ឆ្នាំ/.test(h.date), 'Khmer date: ' + h.date);
-    assert(h.tiles.length === 5 && h.tiles.every((t) => t.h >= 56 && t.w >= 100 && t.t.length > 1), 'tiles: ' + JSON.stringify(h.tiles));
-    assert(h.tiles.map((t) => t.t).join('|') === 'បញ្ចូលឯកសារ|ស្កេនឯកសារ|សួរ AI|កំណត់ត្រា|បណ្ណាល័យ', 'labels: ' + h.tiles.map((t) => t.t).join('|'));
+    // v2.0: a sixth shortcut, «ស្កេនកាលវិភាគ», was added on purpose (feature change, not a relaxed check)
+    assert(h.tiles.length === 6 && h.tiles.every((t) => t.h >= 56 && t.w >= 100 && t.t.length > 1), 'tiles: ' + JSON.stringify(h.tiles));
+    assert(h.tiles.map((t) => t.t).join('|') === 'បញ្ចូលឯកសារ|ស្កេនឯកសារ|ស្កេនកាលវិភាគ|សួរ AI|កំណត់ត្រា|បណ្ណាល័យ', 'labels: ' + h.tiles.map((t) => t.t).join('|'));
     return h.date + ' · ' + h.tiles.map((t) => `${t.w}×${t.h}`).join(', ');
   });
 

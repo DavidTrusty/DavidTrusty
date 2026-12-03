@@ -35,6 +35,8 @@ return [
     'schedule_model'      => '',
     'schedule_model_fast' => '',
     'schedule_effort'     => 'medium',
+    // Only on a TEST copy while comparing models with tests/schedule-eval.mjs; keep false on the live site.
+    'schedule_eval_allowed' => false,
 
     // Server-side refusal fallback (beta). If the main model declines a
     // request, Anthropic retries on a recommended fallback model.

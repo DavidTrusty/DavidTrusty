@@ -374,7 +374,7 @@ async function setFinger(page, v) {
       const ls = await page.evaluate(() => localStorage.getItem('mas.notes.saved.v1'));
       await page.reload();
       await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])');
-      if (await page.isVisible('#lock:not([hidden])')) { await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#app:not([hidden])'); }
+      await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock:not([hidden])')) { await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#app:not([hidden])'); }
       if (!(await page.isVisible('#notes-editor'))) await page.click('#tab-notes');
       const txt = await page.innerText('#notes-editor');
       assert(/ចំណុចទី២/.test(txt), 'restored after reload');

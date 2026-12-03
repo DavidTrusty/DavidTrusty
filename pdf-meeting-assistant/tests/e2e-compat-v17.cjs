@@ -95,7 +95,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 
   await step('v1.8 restores the v1.7 backup: everything is there and identical; no AI request; the conversation panel is simply empty', async () => {
     cNew = await mk(); pNew = await open(cNew, NEW);
-    assert((await version(pNew)).match(/^1\.(8|9)/), 'current build: ' + await version(pNew));
+    assert((await version(pNew)).match(/^(1\.(8|9)|2\.)/), 'current build: ' + await version(pNew));
     const reqs = []; pNew.on('request', (q) => { if (/\/api\/(ask|compare|chat|handwriting)\.php/.test(q.url())) reqs.push(q.url()); });
     await restore(pNew, bOld, 1);
     await openDoc(pNew);

@@ -3,7 +3,7 @@
 // Usage: PLAYWRIGHT_BROWSERS_PATH=<webkit dir> node preview/test-preview-v17.cjs
 const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.9.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'chandydocument-preview-v2.0.html');
 const SHOTS = path.join(__dirname, 'screenshots');
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
@@ -24,9 +24,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const body = (pg, k) => M(async ([pg, k]) => { const v = window.__mas.viewer; const m = await v.getTextModel(pg); const l = m.lines.filter((x) => x.text.length > 45)[k]; v.scrollToRect(pg, { x0: 0, y0: l.y0 / m.hPts - 0.02, x1: 1, y1: l.y1 / m.hPts }, 0.5); await new Promise((q) => setTimeout(q, 250)); const b = v.pages[pg].el.getBoundingClientRect(), s = b.width / m.wPts; return { x0: b.left + l.x0 * s, x1: b.left + l.x1 * s, y0: b.top + l.y0 * s, y1: b.top + l.y1 * s }; }, [pg, k]);
 
     await page.goto(FILE);
-    await step('Preview notice names v1.9.0, the new pen features, and says AI is simulated', async () => {
+    await step('Preview notice names v2.0.0, the new pen features, and says AI is simulated', async () => {
       const t = await page.textContent('.preview-card');
-      assert(/v1\.9\.0/.test(t) && /simulated/i.test(t) && /ការកំណត់ប៊ិច/.test(t), t.slice(0, 80));
+      assert(/v2\.0\.0/.test(t) && /simulated/i.test(t) && /ការកំណត់ប៊ិច/.test(t), t.slice(0, 80));
       await page.click('.preview-card button');
       await page.waitForSelector('#app:not([hidden])');
     });

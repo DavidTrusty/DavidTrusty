@@ -370,9 +370,12 @@ export class Calendar {
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = (events.length === 1 ? (events[0].title || 'meeting').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) : 'ChandyDocument-calendar') + '.ics';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    // plain ASCII file name: some browsers replace a Khmer name with "download" (and then drop the .ics)
+    a.download = events.length === 1 && events[0].date ? `ChandyDocument-${events[0].date}${events[0].start ? '-' + events[0].start.replace(':', '') : ''}.ics` : 'ChandyDocument-calendar.ics';
+    a.rel = 'noopener'; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    // keep the link until the browser has read the file name (some browsers name it "download" otherwise)
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 4000);
   }
 
   async menu() {
@@ -433,7 +436,7 @@ export class Calendar {
     const today = C.todayIn();
     const todays = this.upcoming(0, today).filter((o) => o.date === today);
     const allToday = this.occurrencesOn(today).filter((o) => o.ev.status !== 'cancelled');
-    const later = this.upcoming(14, C.addDays(today, 1)).filter((o) => o.first).slice(0, 5);
+    const later = this.upcoming(14, C.addDays(today, 1)).filter((o) => o.first).slice(0, 4);
     return { today, todays, allToday, later };
   }
   renderHome(todayEl, laterEl) {

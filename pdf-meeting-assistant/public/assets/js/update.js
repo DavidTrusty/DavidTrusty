@@ -33,6 +33,7 @@
     'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js',
     'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js',
     'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js',
+    'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js',
     'assets/vendor/doclibs/doclibs.min.js', 'assets/vendor/heic/heic-worker.js', 'assets/vendor/heic/libheif-bundle.js',
     'assets/vendor/pdfjs/pdf.min.js', 'assets/vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest'];
   var GUARD = 'mas.update.reloads';
@@ -141,6 +142,8 @@
     var m = String((ev && ev.message) || '');
     if (!booted() && /export|import|module|Unexpected token|is not defined|SyntaxError/i.test(m)) setTimeout(repair, 300);
   }, true);
+  // The new app script found the previous version's page: load the fresh page now.
+  window.addEventListener('mas-stale-page', function () { setTimeout(repair, 0); });
   // Fallback: the module never reported that it started.
   window.addEventListener('load', function () {
     setTimeout(function () { if (!booted()) repair(); }, 8000);

@@ -65,6 +65,22 @@ export async function postJson(url, body) {
     return { readable: true, text: 'តើចំណុចនេះមានន័យយ៉ាងណា[?] (អត្ថបទសាកល្បង — កំណែនេះមិនអានអក្សរដៃពិតទេ សូមកែនៅទីនេះ)', uncertain: ['សាកល្បង'], language: 'km' };
   }
   if (url.includes('transcribe')) throw new ApiError('preview_unavailable', 0);   // scanned-page reading needs the real server
+  if (url.includes('hosting-check')) throw new ApiError('preview_unavailable', 0);
+  if (url.includes('schedule')) {
+    // v2.0: the preview does NOT read the document — it returns one clearly labelled sample meeting a week from
+    // today (one value deliberately left uncertain) so the review → calendar flow can be tried.
+    await new Promise((r) => setTimeout(r, 900));
+    const d = new Date(Date.now() + 7 * 86400000 + 7 * 3600000);
+    const ymd = d.toISOString().slice(0, 10);
+    const km = (s) => s.replace(/[0-9]/g, (x) => '០១២៣៤៥៦៧៨៩'[+x]);
+    const [y, m, dd] = ymd.split('-');
+    const months = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+    const quote = `(សាកល្បង — មិនបានអានឯកសារពិតទេ) ថ្ងៃទី${km(String(+dd))} ខែ${months[+m - 1]} ឆ្នាំ${km(y)} វេលាម៉ោង ០៨:៣០នាទីព្រឹក`;
+    return { is_schedule: true, document_type: 'simulated', document_ref: '', document_date: '', organizer: '', timezone: '',
+      notes: 'កំណែសាកល្បង៖ ការប្រជុំនេះជាគំរូ (SIMULATED) — ក្នុងកម្មវិធីពិត Claude អានលិខិតរបស់អ្នក។',
+      events: [{ title: 'កិច្ចប្រជុំគំរូ (សាកល្បង · SIMULATED)', date: ymd, end_date: '', date_text: '', start_time: '08:30', end_time: '', time_text: '', location: 'ទីស្តីការគំរូ', room: 'សាល ក ជាន់ទី២', organizer: 'អង្គភាពគំរូ', chair: '', participants: [], agenda: ['ចំណុចគំរូទី១', 'ចំណុចគំរូទី២'], instructions: '', ref_no: '', status: 'scheduled', previous_date: '', previous_start_time: '', rsvp_date: '', rsvp_text: '', contact: '', source_page: 1, source_quote: quote, confidence: 'medium', uncertain_fields: ['room'] }],
+      meta: { models: ['SIMULATED'] } };
+  }
   if (url.includes('login')) return { ok: true, csrf: 'preview' };
   if (url.includes('logout')) { SESSION.authenticated = true; return { ok: true }; }
   return { ok: true };

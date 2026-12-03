@@ -97,7 +97,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 
   await step('v1.7 restores the v1.6 backup: everything is there, identical, and drawn; no AI request is made', async () => {
     c17 = await mk(); p17 = await open(c17, NEW);
-    assert(/^1\.[789]/.test(await version(p17)), 'current build: ' + await version(p17));
+    assert(/^(1\.[789]|2\.)/.test(await version(p17)), 'current build: ' + await version(p17));
     const reqs = []; p17.on('request', (q) => { if (/\/api\/(ask|compare)\.php/.test(q.url())) reqs.push(q.url()); });
     await restore(p17, b16, 1);
     await openDoc(p17);

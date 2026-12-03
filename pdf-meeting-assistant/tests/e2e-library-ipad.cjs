@@ -39,7 +39,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
       await saved();
       await page.reload();
       await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])'); await page.waitForTimeout(600);
-      if (await page.isVisible('#lock')) await login();
+      await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) await login();
       await page.waitForSelector('.lib-item');
       const tb = await M(() => document.querySelector('.toolbar').scrollWidth <= innerWidth + 1);
       await page.click(`.lib-item[data-id="${ids[1]}"] .lib-open`);

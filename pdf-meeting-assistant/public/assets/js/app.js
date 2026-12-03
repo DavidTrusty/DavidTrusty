@@ -23,6 +23,13 @@ import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+// The previous version's page (kept by a browser without a service worker) running this version's script:
+// the elements of this version are missing. Stop here quietly and let the update keeper load the fresh page,
+// instead of failing on the first missing element.
+if (!$('appnav') || !$('calview')) {
+  window.dispatchEvent(new Event('mas-stale-page'));
+  await new Promise(() => {});
+}
 
 // ------------------------------------------------------------------ settings
 const store = {
@@ -1816,7 +1823,9 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule,
+  /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
+  async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 
 // Tells assets/js/update.js that every module loaded (no mixed versions) and whether a
 // waiting update can be applied without interrupting work (lock / sign-in screen showing).

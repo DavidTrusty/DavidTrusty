@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 492×192 px; 3 finger strokes; clear + undo"
+   "info": "pad 448×192 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -141,7 +141,7 @@
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
    "ok": true,
-   "info": "export 1810 chars; delete confirmed"
+   "info": "export 1809 chars; delete confirmed"
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",

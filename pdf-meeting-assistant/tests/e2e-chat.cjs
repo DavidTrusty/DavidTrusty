@@ -515,7 +515,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const a0 = count(), n0 = mockAll().length;
     await page.goto(BASE);
     await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])'); await page.waitForTimeout(600);
-    if (await page.isVisible('#lock')) await unlock();
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) await unlock();
     await page.waitForSelector('#lib-list .lib-item', { timeout: 20000 });
     await page.click('#home-chat'); await page.waitForTimeout(600);
     let c = await chat();

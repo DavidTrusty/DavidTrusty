@@ -75,6 +75,7 @@ html = html
   .replace(/<link rel="manifest"[^>]*>\n?/, '')
   .replace(/<script src="assets\/js\/update\.js[^"]*"><\/script>\n?/, '')   // v1.8.1+: the update keeper is for the hosted app only
   .replace(/<link rel="apple-touch-startup-image"[^>]*>\n?/g, '')
+  .replaceAll('src="assets/icons/icon.svg"', `src="data:image/svg+xml;base64,${iconSvg.toString('base64')}"`)
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="data:image/svg+xml;base64,${iconSvg.toString('base64')}">`)
   .replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="data:image/png;base64,${touchIcon}">`)
   // If JavaScript is not running (e.g. iPhone Files / Quick Look), the static sign-in screen explains why.
@@ -84,6 +85,6 @@ html = html
   .replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
 
 fs.mkdirSync(path.join(here, 'dist'), { recursive: true });
-const out = path.join(here, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.9.html');
+const out = path.join(here, 'dist', process.env.PREVIEW_NAME || 'chandydocument-preview-v2.0.html');
 fs.writeFileSync(out, html);
 console.log(`${out}  ${(fs.statSync(out).size / 1048576).toFixed(2)} MB`);

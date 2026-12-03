@@ -213,7 +213,7 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await page.goto(BASE);
     await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])');
     await page.waitForTimeout(600);
-    if (await page.isVisible('#lock')) { await login(); await unlocked(); }
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) { await login(); await unlocked(); }
     await page.waitForSelector('#lib-list .lib-item');
     const items = await page.locator('.lib-item').count();
     const cont = await page.textContent(`.lib-item[data-id="${docA}"] small`);
@@ -268,7 +268,7 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await page.reload();
     await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])');
     await page.waitForTimeout(500);
-    if (await page.isVisible('#lock')) { await login(); await unlocked(); }
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) { await login(); await unlocked(); }
     const s = await M(() => ({ offline: window.__mas.state.offline, auth: window.__mas.state.session.authenticated }));
     assert(!s.offline && s.auth, JSON.stringify(s));
     return 'online session re-established';
@@ -304,7 +304,7 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await page.goto(BASE);
     await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])');
     await page.waitForTimeout(500);
-    if (await page.isVisible('#lock')) { await login(); await unlocked(); }
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) { await login(); await unlocked(); }
     await page.click(`.lib-item[data-id="${docA}"] .lib-open`);
     await page.waitForFunction(() => window.__mas.viewer.pageCount > 50, null, { timeout: 40000 });
     await page.waitForTimeout(600);
@@ -383,7 +383,7 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await page.reload();
     await page.waitForSelector('#app:not([hidden]), #lock:not([hidden])');
     await page.waitForTimeout(500);
-    if (await page.isVisible('#lock')) { await login(); await unlocked(); }
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) { await login(); await unlocked(); }
     await page.waitForSelector('#lib-warn:not([hidden])');
     const w = await page.textContent('#lib-warn');
     assert(/លែងមាន/.test(w) && await page.isVisible('#lib-lost-restore'), w);

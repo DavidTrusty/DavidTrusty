@@ -2,7 +2,7 @@
 // WebKit iPhone 15 + Chromium Pixel 7. Usage: PLAYWRIGHT_BROWSERS_PATH=<webkit dir> node preview/test-preview-library.cjs
 const { webkit, chromium, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'meeting-assistant-preview-v1.9.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'chandydocument-preview-v2.0.html');
 const FIX = path.join(__dirname, '..', 'tests', 'fixtures');
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
@@ -32,7 +32,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await step('reload the preview → document and notes are still there', async () => {
       await start();
       await page.waitForTimeout(600);
-      if (await page.isVisible('#lock')) { await page.fill('#lock-password', 'preview-pass-1'); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); }
+      await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) { await page.fill('#lock-password', 'preview-pass-1'); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); }
       await page.waitForSelector('.lib-item', { timeout: 15000 });
       await page.click('.lib-item .lib-open');
       await page.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pageCount === 2, null, { timeout: 30000 });

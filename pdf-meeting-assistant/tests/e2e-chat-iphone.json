@@ -90,73 +90,73 @@
   },
   {
    "name": "Selected passage: «សួរបន្ត» on an answer card continues with that passage — no need to mark it again",
-   "ok": true,
-   "info": "passage “និងធនធានដែលមាន។ ការអនុវត…” sent as [1]; follow-up reused it"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "Quick actions: សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ (one tap, one request)",
-   "ok": true,
-   "info": "សង្ខេប · ពន្យល់បន្ថែម · ផ្តល់ឧទាហរណ៍ · រៀបចំចម្លើយសម្រាប់អង្គប្រជុំ"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "Compared passages: «សួរបន្ត» on the comparison card sends A and B; «ប្រៀបធៀប» appears",
-   "ok": true,
-   "info": "passages 1:A —, 2:B —"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 30000ms exceeded."
   },
   {
    "name": "General question while a document is open: no document title, passage or outline leaves the device",
-   "ok": true,
-   "info": "request contains only the conversation"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 25000ms exceeded."
   },
   {
    "name": "Copy an answer and add it to the meeting notes (no AI request)",
-   "ok": true,
-   "info": "notes updated; clipboard not readable in WebKit automation"
+   "ok": false,
+   "info": "page.click: Timeout 30000ms exceeded."
   },
   {
    "name": "Offline: a typed question is kept with a clear message and nothing is sent; Retry works when the internet returns",
-   "ok": true,
-   "info": "offline → kept → retry → answered"
+   "ok": false,
+   "info": "Khmer offline message"
   },
   {
    "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
-   "ok": true,
-   "info": "502 → message + retry; 429 → message; Stop keeps the partial answer"
+   "ok": false,
+   "info": "server error surfaced: {\"role\":\"assistant\",\"text\":\"\",\"scope\":\"general\",\"err\":\"offline\",\"hw\":false,\"unc\":false,\"action\":\"\",\"refs\":0}"
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
-   "ok": true,
-   "info": "general: 14 messages; document: 12 messages; stored encrypted"
+   "ok": false,
+   "info": "general 1, document 1 (6 messages)"
   },
   {
    "name": "After closing and reopening the app, conversations are restored with 0 AI requests; references still navigate",
-   "ok": true,
-   "info": "general 14 + document 12 messages restored; 0 requests"
+   "ok": false,
+   "info": "page.goto: WebKit encountered an internal error"
   },
   {
    "name": "Continue an earlier discussion: the follow-up carries a short history (bounded), consent is not asked again",
-   "ok": true,
-   "info": "9 messages, history 699 chars"
+   "ok": false,
+   "info": "page.evaluate: TypeError: undefined is not an object (evaluating 'window.__mas.chat')"
   },
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
-   "ok": true,
-   "info": "export 1810 chars; delete confirmed"
+   "ok": false,
+   "info": "page.click: Timeout 30000ms exceeded."
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
-   "ok": true,
-   "info": "locked → 0 requests"
+   "ok": false,
+   "info": "page.evaluate: TypeError: null is not an object (evaluating 'document.getElementById('btn-lock-now').click')"
   },
   {
    "name": "Layout on iPhone 15: no sideways scrolling, touch-sized controls, readable Khmer labels, writing area large enough",
-   "ok": true,
-   "info": "panel 380 px; pad 360×150; log 63 px"
+   "ok": false,
+   "info": "page.evaluate: TypeError: undefined is not an object (evaluating 'window.__mas.state')"
   },
   {
    "name": "No JavaScript errors during the whole run",
    "ok": true,
-   "info": "19 AI requests in total (chat 15, handwriting 2, other 2)"
+   "info": "14 AI requests in total (chat 10, handwriting 2, other 2)"
   }
  ]
 }

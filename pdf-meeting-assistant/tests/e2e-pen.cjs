@@ -510,7 +510,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     assert(folded <= 60, 'folded to a small button: ' + folded);
     await page.reload(); await page.waitForSelector('#lock:not([hidden]), #app:not([hidden])');
     await page.waitForTimeout(1500);                // the sign-in screen shows for a moment while the saved session is checked
-    if (await page.isVisible('#lock')) await login();
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) await login();
     await page.waitForSelector('.lib-item'); await page.click('.lib-item .lib-open');
     await page.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length, null, { timeout: 30000 });
     await settle(500);
@@ -547,7 +547,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     await page.click('#pen-settings-close');
     await page.reload(); await page.waitForSelector('#lock:not([hidden]), #app:not([hidden])');
     await page.waitForTimeout(1500);                // the sign-in screen shows for a moment while the saved session is checked
-    if (await page.isVisible('#lock')) await login();
+    await page.waitForFunction(() => { const l = document.getElementById('lock'), b = document.getElementById('lock-submit'); return l.hidden || !b.disabled; }, null, { timeout: 30000 }).catch(() => {}); /* v2.0: wait for the app's sign-in decision (see TESTING-REPORT) */ if (await page.isVisible('#lock')) await login();
     const again = await M(() => ({ ...window.__mas.input.pen, w: window.__mas.input.noteStyle.width, st: JSON.parse(localStorage.getItem('mas.pen1')) }));
     assert(again.smoothing === 0.3 && again.delay === 900 && again.palm === 'high' && again.w === 0.005 && again.st.hand === 'left', 'restored after restart: ' + JSON.stringify(again).slice(0, 160));
     return `Fast ${f.delay} ms / 0 % smoothing / palm low · Balanced ${d.delay} ms / ${d.smoothing * 100} % / normal · Precision ${p.delay} ms / ${p.smoothing * 100} % / high · custom values survive a restart`;

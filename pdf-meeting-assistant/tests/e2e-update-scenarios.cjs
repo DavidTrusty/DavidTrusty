@@ -1,5 +1,5 @@
 // v1.9 QA — update reliability in awkward moments. EMULATED Chromium (Galaxy Tab S4), MOCK Claude API.
-// The released v1.8.2 package is the "old" version; the server files are swapped like a cPanel folder swap.
+// The newest released package (OLDV, v1.9.0 since v2.0) is the "old" version; the version in this tree is the new one; the server files are swapped like a cPanel folder swap.
 //   node tests/e2e-update-scenarios.cjs          (starts its own servers on 8095 / 9095)
 const { chromium, devices } = require('playwright');
 const { execSync, spawn } = require('child_process');
@@ -8,6 +8,8 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+const OLDV = process.env.OLDV || '1.9.0';
+const NEWV = fs.readFileSync(path.join(ROOT, 'app', 'bootstrap.php'), 'utf8').match(/APP_VERSION = '([\d.]+)'/)[1];
 const PORT = 8095, MOCK = 9095, BASE = `http://127.0.0.1:${PORT}/`;
 const PW = 'meeting-pass-2026';
 const results = []; let fails = 0;
@@ -19,7 +21,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 
 (async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mas-upd-'));
-  execSync(`unzip -q "${path.join(ROOT, 'dist/archive/pdf-meeting-assistant-v1.8.2.zip')}" -d "${work}/old"`);
+  execSync(`unzip -q "${path.join(ROOT, `dist/archive/pdf-meeting-assistant-v${OLDV}.zip`)}" -d "${work}/old"`);
   const OLD = path.join(work, 'old', 'pdf-meeting-assistant');
   fs.mkdirSync(path.join(OLD, 'tests'), { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'router.php'), path.join(OLD, 'tests', 'router.php'));
@@ -45,7 +47,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const ctx = await browser.newContext({ ...devices['Galaxy Tab S4 landscape'] }); await ctx.addInitScript(init);
     const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push('[meeting] ' + e.message));
     let navigations = 0; p.on('framenavigated', (f) => { if (f === p.mainFrame()) navigations++; });
-    await p.goto(BASE); await booted(p, '1.8.2'); await signIn(p);
+    await p.goto(BASE); await booted(p, OLDV); await signIn(p);
     await p.click('#lib-enable'); await p.waitForSelector('#lib:not([hidden])');
     await p.setInputFiles('#file-input', path.join(__dirname, 'fixtures', 'outline', 'guideline.pdf'));
     await p.waitForFunction(() => window.__mas.state.doc && window.__mas.state.doc.libId && window.__mas.indexer.complete, null, { timeout: 40000 });
@@ -60,11 +62,11 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await p.click('#tab-notes'); await p.click('#notes-editor'); await p.keyboard.insertText('ក្នុងអំឡុងពេលប្រជុំ'); await p.click('#tab-answers');
     await saved(p);
     const mid = { nav: navigations - nav0, v: await versionOf(p), ann: await p.evaluate(() => window.__mas.annotations.count), bar: await p.evaluate(() => !!document.getElementById('update-bar')) };
-    assert(mid.nav === 0 && /1\.8\.2/.test(mid.v), 'no reload during the meeting: ' + JSON.stringify(mid));
+    assert(mid.nav === 0 && mid.v.includes(OLDV), 'no reload during the meeting: ' + JSON.stringify(mid));
     await p.evaluate(() => document.getElementById('btn-lock-now').click());       // end of the meeting: lock
     let ok = false;
-    for (let i = 0; i < 40 && !ok; i++) { await p.waitForTimeout(1000); ok = /1\.9\.0/.test(await versionOf(p)) && await p.evaluate(() => !!(window.__masApp && window.__masApp.booted)).catch(() => false); }
-    assert(ok, 'v1.9.0 after locking');
+    for (let i = 0; i < 40 && !ok; i++) { await p.waitForTimeout(1000); ok = (await versionOf(p)).includes(NEWV) && await p.evaluate(() => !!(window.__masApp && window.__masApp.booted)).catch(() => false); }
+    assert(ok, `v${NEWV} after locking`);
     await signIn(p);
     await p.click('.lib-item .lib-open'); await p.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length, null, { timeout: 30000 });
     const after = await p.evaluate(() => ({ ann: window.__mas.annotations.count, notes: document.getElementById('notes-editor').innerText }));
@@ -79,8 +81,8 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await use(OLD);
     const ctx = await browser.newContext({ ...devices['Galaxy Tab S4 landscape'] }); await ctx.addInitScript(init);
     let p = await ctx.newPage(); p.on('pageerror', (e) => errors.push('[interrupted] ' + e.message));
-    await p.goto(BASE); await booted(p, '1.8.2');
-    await p.waitForFunction(async () => (await caches.keys()).includes('mas-v1.8.2'), null, { timeout: 30000 });
+    await p.goto(BASE); await booted(p, OLDV);
+    await p.waitForFunction(async (v) => (await caches.keys()).includes('mas-v' + v), OLDV, { timeout: 30000 });
     await p.close();
     await use(ROOT);
     await ctx.route('**/assets/js/chat.js*', (r) => r.abort('connectionreset'));      // the connection drops during the download
@@ -94,15 +96,15 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     if (!mid.started) await p.click('#update-stuck button');                             // the person taps "Try again"
     else { await p.close(); p = await ctx.newPage(); p.on('pageerror', (e) => errors.push('[interrupted] ' + e.message)); await p.goto(BASE); }
     let ok = false;
-    for (let i = 0; i < 40 && !ok; i++) { await p.waitForTimeout(1000); ok = /1\.9\.0/.test(await versionOf(p)) && await p.evaluate(() => !!(window.__masApp && window.__masApp.booted)).catch(() => false); }
+    for (let i = 0; i < 40 && !ok; i++) { await p.waitForTimeout(1000); ok = (await versionOf(p)).includes(NEWV) && await p.evaluate(() => !!(window.__masApp && window.__masApp.booted)).catch(() => false); }
     assert(ok, 'completed after the connection came back');
     await signIn(p);
     await ctx.close();
-    return mid.started ? 'the old version kept working; the next start completed the update' : `clear message shown (“${mid.message}…”); “Try again” completed the update to v1.9.0; signed in`;
+    return mid.started ? 'the old version kept working; the next start completed the update' : `clear message shown (“${mid.message}…”); “Try again” completed the update to v${NEWV}; signed in`;
   });
 
   // ------------------------------------------------------------------ 3. old cached HTML, no service worker
-  await step('Old cached page (v1.8.2 HTML) with the new scripts, in a browser without service worker: the app still starts and signs in (the next start loads the new page)', async () => {
+  await step('Old cached page (the previous version HTML) with the new scripts, in a browser without service worker: the app still starts and signs in (the next start loads the new page)', async () => {
     fs.rmSync(store, { recursive: true, force: true }); fs.mkdirSync(store); execSync(`php -r 'require "app/bootstrap.php"; Auth::setPassword("${PW}");'`, { cwd: ROOT, env });
     await use(OLD);
     const oldHtml = await (await fetch(BASE)).text();
@@ -129,24 +131,24 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mas-profile-'));
     let ctx = await chromium.launchPersistentContext(dir, { ...devices['Galaxy Tab S4 landscape'] }); await ctx.addInitScript(init);
     let p = ctx.pages()[0] || await ctx.newPage(); p.on('pageerror', (e) => errors.push('[restart] ' + e.message));
-    await p.goto(BASE); await booted(p, '1.9.0'); await signIn(p);
+    await p.goto(BASE); await booted(p, NEWV); await signIn(p);
     await p.click('#lib-enable'); await p.waitForSelector('#lib:not([hidden])');
     await p.setInputFiles('#file-input', path.join(__dirname, 'fixtures', 'outline', 'guideline.pdf'));
     await p.waitForFunction(() => window.__mas.state.doc && window.__mas.state.doc.libId && window.__mas.indexer.complete, null, { timeout: 40000 });
     await p.click('#btn-note'); await stroke(p, 0);
     await p.evaluate(() => { document.getElementById('btn-settings').click(); document.querySelector('#set-theme [data-v="dark"]').click(); document.querySelector('#lib-view') && 0; document.getElementById('settings-close').click(); });
     await saved(p);
-    await p.waitForFunction(async () => (await caches.keys()).includes('mas-v1.9.0'), null, { timeout: 30000 });
+    await p.waitForFunction(async (v) => (await caches.keys()).includes('mas-v' + v), NEWV, { timeout: 30000 });
     await ctx.close();                                                     // the browser is closed completely
     ctx = await chromium.launchPersistentContext(dir, { ...devices['Galaxy Tab S4 landscape'] }); await ctx.addInitScript(init);
     p = ctx.pages()[0] || await ctx.newPage(); p.on('pageerror', (e) => errors.push('[restart] ' + e.message));
-    await p.goto(BASE); await booted(p, '1.9.0'); await signIn(p);
+    await p.goto(BASE); await booted(p, NEWV); await signIn(p);
     await p.waitForSelector('.lib-item', { timeout: 20000 });
     const a = await p.evaluate(() => ({ docs: window.__mas.library.docs.length, theme: document.documentElement.dataset.theme }));
     await ctx.close();
     ctx = await chromium.launchPersistentContext(dir, { ...devices['Galaxy Tab S4 landscape'], offline: true }); await ctx.addInitScript(init);
     p = ctx.pages()[0] || await ctx.newPage(); p.on('pageerror', (e) => errors.push('[restart offline] ' + e.message));
-    await p.goto(BASE); await booted(p, '1.9.0');
+    await p.goto(BASE); await booted(p, NEWV);
     await p.fill('#lock-password', PW); await p.click('#lock-submit'); await p.waitForSelector('#lock', { state: 'hidden', timeout: 20000 });
     await p.click('.lib-item .lib-open'); await p.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length, null, { timeout: 30000 });
     const b = await p.evaluate(() => ({ ann: window.__mas.annotations.count, offline: !document.getElementById('offline-bar').hidden }));

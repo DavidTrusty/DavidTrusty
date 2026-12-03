@@ -26,7 +26,7 @@
   {
    "name": "Handwrite mode: a finger writes when no stylus is in use (auto); writing sends nothing",
    "ok": true,
-   "info": "pad 518×225 px; 3 finger strokes; clear + undo"
+   "info": "pad 474×225 px; 3 finger strokes; clear + undo"
   },
   {
    "name": "Pen writing (synthetic S Pen / Pencil events): smooth pressure ink, undo, redo, eraser — still 0 requests",
@@ -120,8 +120,8 @@
   },
   {
    "name": "API failures: server error and rate limit show a Khmer message with Retry; Stop keeps what has arrived; no half-saved answers",
-   "ok": true,
-   "info": "502 → message + retry; 429 → message; Stop keeps the partial answer"
+   "ok": false,
+   "info": "page.waitForFunction: Timeout 15000ms exceeded."
   },
   {
    "name": "Conversations are saved in the encrypted library: general ones with the app, document ones with the document",
@@ -141,7 +141,7 @@
   {
    "name": "New conversation, list of saved conversations, export, and delete with confirmation",
    "ok": true,
-   "info": "export 1810 chars; delete confirmed"
+   "info": "export 1809 chars; delete confirmed"
   },
   {
    "name": "Locking the app stops and hides the conversation; nothing can be sent while locked",
