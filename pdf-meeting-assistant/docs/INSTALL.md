@@ -1,10 +1,10 @@
 # Installation guide (GoDaddy cPanel)
 
-## The short version (v1.9.0) — about 15 minutes
+## The short version (new installation, v2.0.0) — about 15 minutes
 Nothing here touches **Dneth Apartment** or any other site: the app gets its own subdomain, its own folder outside `public_html`, and no database.
 
 1. **cPanel → Domains → Create A New Domain**: e.g. `meeting.yourdomain.com`, *untick* "Share document root", document root `meeting-assistant/public`. Then **SSL/TLS Status → Run AutoSSL** for it, and **MultiPHP Manager → PHP 8.3** for that subdomain only.
-2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v1.9.0.zip` → Extract → rename the folder to `meeting-assistant`.
+2. **File Manager** → your home folder (the one that *contains* `public_html`) → upload `pdf-meeting-assistant-v2.0.0.zip` → Extract → rename the folder to `meeting-assistant`.
 3. **cPanel → Terminal**: `/opt/cpanel/ea-php83/root/usr/bin/php ~/meeting-assistant/app/bin/install.php`
    It asks — on your screen only — for the **Claude API key**, the spending limits and the **app password** (typed twice, not shown, at least 10 characters). It writes `app/config.php` (permission 600), stores only the password *hash*, and makes one real test call to Claude. The password is never written to any file, page or log.
    *(No Terminal on your plan? Follow sections 3–4 below: edit `config.php` in File Manager, then open `/setup.php` once.)*
@@ -165,6 +165,47 @@ Read the Khmer answers in the benchmark output and confirm the quality. Then sen
 ## 10. Updating
 
 Upload the new ZIP, extract it next to the old folder, copy over `app/config.php` and the `storage/` folder, then swap folder names. The service worker picks up new versions automatically.
+
+**Updating the live site (v1.9.0 or v1.8.2) to v2.0.0 — ChandyDocument** — only after you have approved the
+preview and the v2.0 checklist (docs/V2-CHECKLIST.md). The website address (https://chandyhack.com) does
+not change, and no other website or subdomain on the account is touched.
+
+What changes: the app's program files, two new server files (`public/api/schedule.php`,
+`public/api/hosting-check.php`), `app/lib/AiCall.php`, the name and icons. What does not: `app/config.php`
+(the API key and limits), `storage/` (password hash, usage log), the encrypted library on each device,
+notes, conversations, annotations, settings. There is no database and no migration. The new settings for
+schedule reading are optional; without them the main model is used.
+
+*Deploy*
+1. **Back up first.** cPanel → File Manager → select the live app folder → Compress → ZIP named with
+   today's date, kept in your home folder outside `public_html`; download a copy too. On each device:
+   ⚙ → **បម្រុងទុក (Backup)** and keep the file.
+2. Upload `pdf-meeting-assistant-v2.0.0.zip` next to the live folder and extract it (it creates
+   `pdf-meeting-assistant`).
+3. Copy `app/config.php` and the whole `storage/` folder from the live folder into the new one, without
+   opening or editing them.
+4. Rename the live folder to `<name>-v1.9.0` and the new one to the live folder's name. Do not change the
+   document root of chandyhack.com or of any other domain.
+5. Check from any browser: `https://chandyhack.com/api/session.php` shows `"version":"2.0.0"`; the sign-in
+   screen shows the ChandyDocument logo and name; `/assets/js/calendar.js`, `/assets/js/update.js` and
+   `/sw.js` load (HTTP 200); `/api/hosting-check.php` answers 401 when not signed in.
+6. On each device: open the app with internet. On the sign-in screen it updates by itself; if it was open
+   and unlocked, a bar offers the update, applied at the next lock. ⚙ shows **ChandyDocument · v2.0.0**.
+   An installed icon may keep the old name until it is removed and added to the home screen again
+   (optional; saved documents are not affected — they live in the browser, not in the icon).
+7. Signed in: ⚙ → **ពិនិត្យម៉ាស៊ីនមេ** and send me the result (it contains no secrets). It is the start of
+   the v2.1 hosting assessment (docs/HOSTING-CHECK.md).
+
+*Roll back* (if anything looks wrong)
+1. Rename the live folder to `<name>-v2.0.0-off` and `<name>-v1.9.0` back to the live name.
+2. Open the app on each device with internet: the update keeper moves it back the same way. Documents,
+   notes and conversations saved under 2.0.0 open unchanged in 1.9.0. **The calendar is not shown in
+   1.9.0** but stays stored on the device and is back when 2.0.0 returns (checked in the 1.9.0 code: it never
+   reads or removes that record, except when the whole on-device library is reset; its backups even carry it).
+   Export it first (Calendar → ⋯ → export all, .ics) if you want a copy outside the app. Roll-back from
+   2.0.0 to the earlier released versions was tested automatically (`tests/e2e-upgrade-matrix.cjs`); not on
+   the live server or the real devices.
+3. If you need it, the backup ZIP from step 1 restores the exact previous folder.
 
 **Updating the live v1.8.2 site to v1.9.0 (new design)** — only after you have approved the preview.
 v1.9.0 changes only the app's program files (HTML, CSS, JavaScript, service worker). No server file under

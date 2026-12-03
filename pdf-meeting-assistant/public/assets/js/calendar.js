@@ -306,7 +306,7 @@ export class Calendar {
     const e = ev ? { ...ev } : C.normalizeEvent({ date: this.selected || C.todayIn(), start: '08:00', end: '09:00', ...preset });
     const opt = (v, cur, label) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
     const remSel = [0, 15, 30, 60, 1440];
-    const html = `<form class="cal-form" id="cal-form" novalidate>
+    const html = `<form class="cal-form" id="cal-form" novalidate><div class="cal-fields sheet-scroll">
       <h2>${esc(T(ev ? 'editEvent' : 'newEvent'))}</h2>
       <label class="full">${esc(T('title'))}<input name="title" required maxlength="300" value="${esc(e.title)}" autocomplete="off"></label>
       <label>${esc(T('date'))}<input type="date" name="date" required value="${esc(e.date || '')}"></label>
@@ -326,8 +326,9 @@ export class Calendar {
       <label class="full">${esc(T('agenda'))}<textarea name="agenda" rows="3">${esc((e.agenda || []).join('\n'))}</textarea></label>
       <label class="full">${esc(T('instructions'))}<textarea name="instructions" rows="2">${esc(e.instructions)}</textarea></label>
       <label class="full">${esc(T('notes'))}<textarea name="notes" rows="2">${esc(e.notes)}</textarea></label>
-      <p class="cal-err full" id="cal-err" role="alert"></p>
-      <div class="cal-actions full"><button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button><button type="submit" class="btn-primary">${esc(T('save'))}</button></div>
+      </div>
+      <p class="cal-err" id="cal-err" role="alert"></p>
+      <div class="cal-actions"><button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button><button type="submit" class="btn-primary">${esc(T('save'))}</button></div>
     </form>`;
     this._openSheet(html, (a) => { if (a === 'close') { if (ev) this.showEvent(this.get(ev.id) || ev, ev.date); else this._closeSheet(); } });
     const f = $('cal-form');

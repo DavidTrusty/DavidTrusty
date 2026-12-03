@@ -88,7 +88,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   /** Audit what is on screen now. Only the top layer is audited (an open sheet hides what is behind it). */
   const audit = (label) => M(([label, touch]) => {
     const vw = window.innerWidth, vh = window.innerHeight;
-    const layers = ['.chat.hw-full .chat-input', '#nav', '#dialog', '#actions', '#settings', '#pen-settings', '#scanner', '#arrange', '#lock'].map((s) => document.querySelector(s)).filter((e) => e && !e.hidden && e.getClientRects().length);
+    const layers = ['.chat.hw-full .chat-input', '#nav', '#cal-sheet', '#dialog', '#actions', '#settings', '#pen-settings', '#scanner', '#arrange', '#lock'].map((s) => document.querySelector(s)).filter((e) => e && !e.hidden && e.getClientRects().length);
     const root = layers.length ? layers[layers.length - 1] : document.getElementById('app');
     const found = { label, overflowX: document.documentElement.scrollWidth - vw, covered: [], offscreen: [], small: [], clipped: [] };
     const visible = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) > 0.05 && !e.closest('[hidden]'); };
@@ -204,6 +204,18 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await M(() => document.getElementById('tab-answers').click());
     await tap('#btn-new'); await page.waitForTimeout(400); await record('home-dark'); await shot('home-dark');
     await setTheme('light'); await record('home'); await shot('home');
+    return '';
+  });
+
+  await step('v2.0 calendar: month, week, upcoming, a new meeting form, in light and dark', async () => {
+    await M(() => window.__mas.calendar.upsert({ title: 'ប្រជុំពិនិត្យរបាយការណ៍ប្រចាំខែ', date: window.__mas.calendar.selected, start: '09:00', end: '10:30', location: 'សាលប្រជុំធំ' }));
+    await tap('#appnav [data-nav=calendar]'); await page.waitForSelector('#calview:not([hidden])');
+    await record('cal-month'); await shot('cal-month');
+    for (const v of ['week', 'upcoming']) { await tap(`#cal-mode [data-v=${v}]`); await page.waitForTimeout(150); await record('cal-' + v); }
+    await tap('#cal-add'); await page.waitForSelector('#cal-sheet:not([hidden])'); await record('cal-form'); await shot('cal-form');
+    await tap('#cal-sheet-close'); await page.waitForSelector('#cal-sheet', { state: 'hidden' });
+    await setTheme('dark'); await tap('#cal-mode [data-v=month]'); await record('cal-month-dark');
+    await setTheme('light'); await tap('#appnav [data-nav=home]'); await page.waitForSelector('#calview', { state: 'hidden' });
     return '';
   });
 

@@ -179,13 +179,13 @@ export class ScheduleReader {
     }).join('');
     const count = this.items.filter((x) => x.selected).length;
     const models = (this.res.meta && this.res.meta.models || []).join(' → ');
-    const html = `<div class="sr">
+    const html = `<div class="sr"><div class="sheet-scroll">
       <h2>${esc(T('reviewTitle'))}</h2>
       <p class="sr-doc">▤ ${esc(this.c.state.doc ? (this.c.state.doc.title || this.c.state.doc.name) : '')}${models ? ` · <span class="muted">${esc(T('model', { m: models }))}</span>` : ''}</p>
       ${info.total > (info.read || 0) ? `<p class="cal-note warn">${esc(T('tooMany', { n: N(info.total), k: N(info.read) }))}</p>` : ''}
       <p class="cal-note ${allClear ? 'ok' : 'ai'}">${esc(allClear ? T('allClear') : T('reviewNote'))}</p>
       ${this.res.notes ? `<p class="cal-note warn">${esc(this.res.notes)}</p>` : ''}
-      <div class="sr-list">${cards}</div>
+      <div class="sr-list">${cards}</div></div>
       <p class="cal-err" id="sr-err" role="alert"></p>
       <div class="cal-actions sr-foot"><button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button><button type="button" class="btn-primary" data-a="add" id="sr-add"${count ? '' : ' disabled'}>${esc(T('addN', { n: N(count) }))}</button></div>
     </div>`;

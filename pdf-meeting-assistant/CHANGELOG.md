@@ -1,5 +1,96 @@
 # Changelog
 
+## v2.0.0 — ChandyDocument: calendar and schedule reading
+
+Not deployed: https://chandyhack.com stays on its current version until you approve. **No storage
+migration**: the encrypted library, notes, conversations, annotations, settings, sign-in, the API key and
+the server configuration are kept and read exactly as before. The calendar is a new, separate encrypted
+record on each device. Built on v1.9.0.
+
+### New name and logo
+- The app is now **ChandyDocument** everywhere: the sign-in screen (logo, name, Khmer tagline), the home
+  screen, the installed icon, splash screens, the browser tab, the manifest and the version line
+  ("ChandyDocument · កំណែកម្មវិធី v2.0.0").
+- New logo: an indigo square with a white document, a "C" arc and an amber dot. Icons for Android
+  (normal + maskable), iPhone/iPad (home-screen icon + 20 splash screens) and computers.
+- Internal storage names (`mas.` settings, the `mas-vault` database) and the manifest id are unchanged on
+  purpose, so installed copies, saved documents and sign-in keep working; an installed app may keep its old
+  name under the icon until it is re-added to the home screen (Android usually updates it by itself).
+
+### Personal calendar (on the device, encrypted)
+- **Month, week, day and "upcoming" views**, search, today/previous/next, Khmer numerals and dates,
+  Cambodia time (UTC+7).
+- Add / edit meetings: title, date, start–end (no time = all day), place and room, organiser, chair, participants,
+  agenda, notes, category (meeting · event · personal · deadline, each with its colour), reminders, repeat (daily / weekly / monthly / yearly, optionally until a date), instructions. The reply-by date and contact are kept when read from a letter.
+- **Clashes are shown** (two meetings at the same time) but never blocked.
+- **Nothing is overwritten or deleted silently**: deleting asks first; a cancelled meeting stays visible
+  (crossed out) and can be restored; every change keeps a short history inside the event.
+- **Linked to the original document**: a meeting read from a letter opens that letter at its page.
+- **Reminders** inside the app (banner + optional system notification). The notification text is private
+  by default ("You have a meeting at 14:30" — the title only if you switch that on). Reminders only work
+  while the app is open; for reminders when it is closed, **export to the phone's calendar (.ics)** — one
+  meeting or all of them.
+- Stored inside the encrypted vault like documents (AES-GCM with the device key). It is not sent to the
+  server. If the stored calendar cannot be read, the app refuses to save over it.
+- Included in the encrypted backup file (⚙ → Backup) and restored on a clean device. A restore does not
+  merge into a calendar that already exists on the device: that device keeps its own.
+
+### Reading meeting invitations into the calendar ("ស្កេនកាលវិភាគ")
+- From the home tile, the calendar, the reader toolbar or the library menu: scan a letter with the camera,
+  choose a file (PDF, photo, Word), or use the document that is open / a saved one.
+- The AI reads up to 8 pages and returns each meeting: title, date and time, place and room, organiser,
+  chair, participants, agenda, reference number, reply-by date and contact. Taught with the layouts of the
+  three real letter types you sent (label table "កម្មវត្ថុ / កាលបរិច្ឆេទ / ទីកន្លែង…", Council of Ministers
+  letter with RSVP, workshop invitation), Buddhist-era years, Khmer numerals and ព្រឹក / រសៀល / ល្ងាច.
+- **Quick confirmation before anything is added**: each meeting is shown as an editable card with the
+  exact sentence it came from ("show in document" jumps to the page). Fields the AI is unsure of are
+  highlighted. When everything is clear, one tap adds it.
+- **Never invents**: a date or time that does not appear in the quoted sentence is marked uncertain; a
+  meeting without a date cannot be added until a date is typed; empty fields stay empty.
+- **Programmes, postponements, cancellations and duplicates**: several meetings from one letter; a
+  postponement moves the existing meeting (you confirm); a cancellation marks it cancelled (not deleted);
+  the same meeting read twice is recognised as a duplicate; an update fills only empty fields.
+- An RSVP deadline can be added as its own reminder.
+- Documents leave the device only when he chooses to read a schedule, through the same server and the same
+  AI consent as the other AI features. Nothing is sent automatically, also not for shared files.
+- Optional cheaper model first (`schedule_model_fast` in `config.php`, off by default): its answer is used
+  only when every meeting is complete and high-confidence, otherwise the main model reads the letter again.
+  Which model is best for Khmer letters has **not been measured with the real API yet** — see
+  docs/SCHEDULE-MODEL-COMPARISON.md.
+
+### Home dashboard and navigation
+- Home shows **today's meetings** and the next upcoming ones next to the shortcuts (six tiles now, with
+  "ស្កេនកាលវិភាគ").
+- **Main navigation**: a rail on the left on tablets and computers, a bottom bar on phones (Home ·
+  Documents · Calendar · Ask AI · Notes; Scan and Settings stay in the toolbar on phones). Hidden in the
+  reader and when the conversation fills a phone screen.
+
+### Share to ChandyDocument (Android)
+- Installed on Android, ChandyDocument appears in the share menu (from Telegram, Files, Gallery…). A shared
+  file opens in the app; for a letter it asks whether to read the schedule. iPhone/iPad do not offer this
+  for web apps (Apple limitation): use "choose a file" instead.
+
+### Hosting check (for planning v2.1 sync)
+- ⚙ → **ពិនិត្យម៉ាស៊ីនមេ**: PHP version, extensions (MySQL, sodium…), upload and memory limits, disk
+  space PHP can see, whether `storage/` is outside the public folder. Signed-in only; shows configuration
+  facts, no secrets. It lists what PHP cannot see (cPanel quota, file-count limit, MySQL count, cron,
+  backups) — see docs/HOSTING-CHECK.md for checking those in cPanel.
+
+### Server changes
+- New: `public/api/schedule.php`, `public/api/hosting-check.php`. Changed: `app/lib/AiCall.php` (error codes
+  returned instead of thrown for the schedule reader), version number, names.
+- New optional settings in `app/config.sample.php`: `schedule_model`, `schedule_model_fast`,
+  `schedule_effort`, `schedule_eval_allowed`. **None is needed**: an existing `config.php` works unchanged
+  (the main model and "medium" effort are used).
+
+### Reliability fixes found while testing v2.0
+- The previous version's page kept by a browser without a service worker (Telegram etc.) with the new
+  scripts now stops quietly and loads the fresh page, instead of an error before the reload.
+- The update keeper also refreshes the three new calendar files.
+- Locking saves the calendar before clearing it from memory (an early v2.0 build could have lost changes
+  made just before locking).
+- Phones: the reader toolbar keeps one row (the schedule button lives on the home screen there).
+
 ## v1.9.0 — Premium interface redesign
 
 Not deployed: the live site stays on v1.8.2 until you approve. **No storage migration**: the encrypted

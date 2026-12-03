@@ -1,4 +1,6 @@
-# ជំនួយការឯកសារ AI — Private AI PDF Meeting Assistant
+# ChandyDocument — private AI document workspace
+
+(Formerly "ជំនួយការឯកសារ AI — Private AI PDF Meeting Assistant"; the repository folder keeps its old name.)
 
 A private, installable web app (PWA) for an Android tablet with a stylus / S Pen.
 **Upload a PDF → draw a circle or line with the pen → read a short Khmer summary (សេចក្តីសង្ខេប) and explanation (អត្ថន័យ).**
@@ -13,6 +15,9 @@ No typing, no Send button, no microphone, and the Claude app doesn't need to be 
 | [docs/INSTALL.md](docs/INSTALL.md) | GoDaddy/cPanel installation, API key configuration, hosting checks, alternatives |
 | [docs/TESTING-REPORT.md](docs/TESTING-REPORT.md) | What was tested, results, measured numbers, and what still needs your tablet and API key |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [docs/V2-CHECKLIST.md](docs/V2-CHECKLIST.md) | v2.0 checks on the real devices and with the real API (calendar, schedule reading, share) |
+| [docs/HOSTING-CHECK.md](docs/HOSTING-CHECK.md) | Is the cPanel hosting suitable for v2.1 sync — what the app shows, what to read in cPanel |
+| [docs/SCHEDULE-MODEL-COMPARISON.md](docs/SCHEDULE-MODEL-COMPARISON.md) | How to measure which model reads Khmer letters best (not measured yet) |
 | [docs/IPHONE-TEST-GUIDE.md](docs/IPHONE-TEST-GUIDE.md) | Deploy a separate preview subdomain and test on iPhone (Safari, Add to Home Screen, finger drawing) |
 | [docs/screenshots/](docs/screenshots/) | Screenshots from the automated tablet and iPhone tests |
 
@@ -53,6 +58,15 @@ Android tablet (Chrome, installed PWA)                         GoDaddy (PHP 8.2+
 - Opens **PDF, Word (.docx, .doc), ODT, RTF, TXT, JPEG, PNG, WebP, HEIC/HEIF** and **several photos as one document**. Everything is converted inside the browser (docx-preview, JSZip, SheetJS CFB, libheif WebAssembly); nothing is uploaded for conversion. Google Docs: download as .docx/PDF, or the optional Drive picker if configured.
 - **កំណត់ត្រាកិច្ចប្រជុំ** (meeting notes) beside the AI answers: formatting, lists, undo/redo, "add AI answer to notes" with page reference, export to Word/TXT, session autosave, permanent device storage only with permission. Typing never calls AI.
 - Layouts: document + answers / document + notes / full-screen document / full-screen notes (tablet); tabs in the bottom panel (phone).
+
+### Calendar and schedule reading (v2.0)
+- A personal calendar (month / week / day / upcoming), encrypted on the device with the documents, with
+  clash warnings, reminders while the app is open, and .ics export to the phone's calendar.
+- **ស្កេនកាលវិភាគ**: scan or choose an invitation letter; the AI lists the meetings with the sentence each
+  came from; he confirms (editing anything) before they are added. Missing values stay empty — nothing is
+  invented; postponements, cancellations and duplicates are recognised; the meeting links back to the letter.
+- Home dashboard with today's and upcoming meetings; a navigation rail (tablet) or bottom bar (phone);
+  "share to ChandyDocument" on Android.
 
 ### Premium interface (v1.9)
 - One layout, two themes: light "Frosted Executive" and dark "Midnight Intelligence" (`app.css`, v1.9 design layer, colour tokens only differ). Glass blur only on surfaces beside the document; `html.fx-lite` (⚙ → visual effects, automatic on weak devices) makes every surface solid. PDF pages are never recoloured.

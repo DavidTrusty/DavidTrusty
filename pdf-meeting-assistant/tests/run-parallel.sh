@@ -60,6 +60,7 @@ lane4() { # AI robustness: PHP's built-in server needs several workers here (see
   # v2.0: calendar and schedule reading
   suite 4 e2e-calendar-tablet   node tests/e2e-calendar.cjs
   suite 4 e2e-calendar-iphone   env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-calendar.cjs
+  suite 4 e2e-calendar-backup   node tests/e2e-calendar-backup.cjs
   suite 4 e2e-schedule-tablet   node tests/e2e-schedule.cjs
   suite 4 e2e-schedule-ipad     env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-schedule.cjs
   MAS_EXTRA_CONFIG='"schedule_model_fast":"claude-haiku-5-5"' suite 4 e2e-schedule-fast  node tests/e2e-schedule-fast.cjs
