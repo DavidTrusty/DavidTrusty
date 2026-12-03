@@ -134,10 +134,11 @@ $('bulk-errors').addEventListener('click', () => {
 
 // Reading the text of saved documents (on this device), while the library screen is showing
 async function extractText(doc, file, stop) {
-  if (doc.kind === 'pdf') return { ...(await pdfText(pdfjsLib, new Uint8Array(await file.data.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
-  if (doc.kind === 'txt') { const text = decodeText(await file.data.arrayBuffer()); return { text, source: 'doc', pages: 0 }; }
+  const blob = file.blob || file.data;            // vault.loadFiles gives {blob}
+  if (doc.kind === 'pdf') return { ...(await pdfText(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
+  if (doc.kind === 'txt') { const text = decodeText(await blob.arrayBuffer()); return { text, source: 'doc', pages: 0 }; }
   if (['docx', 'odt', 'rtf', 'doc'].includes(doc.kind)) {
-    const src = await prepareDocument(new File([file.data], doc.name || 'x'), doc.kind);
+    const src = await prepareDocument(new File([blob], doc.name || 'x'), doc.kind);
     try {
       const text = src.pages.map((p) => { const b = [...p.el.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,td,th')].map((x) => x.textContent.trim()).filter(Boolean); return b.length ? b.join('\n') : p.el.textContent; }).join('\n\n');
       return { text, source: 'doc', pages: src.pages.length };
@@ -2052,7 +2053,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null),
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

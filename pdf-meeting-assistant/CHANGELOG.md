@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.2.0 (in development) — document management (step 1)
+## v2.2.0 (in development) — document management (steps 1–2)
 
 Not deployed. **No storage migration**: new optional fields in the encrypted document details; documents saved by
 earlier versions work unchanged. Organisation suggestions are computed **on the device**; nothing is sent anywhere.
@@ -23,6 +23,12 @@ earlier versions work unchanged. Organisation suggestions are computed **on the 
 - **Duplicates**: saving a file identical to one already in the library shows a warning; both are kept.
 - **Nested folders** (`Ministry/Department/2025`, up to 4 levels) with parent and sub-folder chips.
 - The readable text of each saved document is kept encrypted on the device for the above.
+- **Import many documents** (library → *Import many documents*): several files, or a whole folder where the browser
+  offers one (not on iPad/iPhone Safari). Each file is saved as soon as it is read; identical files are skipped
+  (or kept, if ticked); sub-folders become nested folders; files that cannot be imported are listed with the reason;
+  *Pause*, *Cancel*, and choosing the same files again continues an interrupted import. A full device stops it.
+- **Reading the text** of documents that have none yet happens on the device while the library is showing (PDF text,
+  Word, ODT, RTF, DOC, TXT); scans and photos are marked as needing OCR — no text is guessed.
 
 ## v2.1.0 (in development) — sync between devices, end-to-end encrypted
 

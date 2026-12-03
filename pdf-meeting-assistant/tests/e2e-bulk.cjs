@@ -53,13 +53,18 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
   await ctx.addInitScript(() => { try { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); } catch (_) {} });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
-  let net = 0; page.on('request', (r) => { if (/\/api\/(ask|compare|chat|handwriting|overview|search|transcribe|schedule|sync)/.test(r.url())) net++; });
+  const netList = []; let net = 0; page.on('request', (r) => { // any AI request, or any sync action except the existing "is sync available" check (no document content; sync is off here)
+    if (/\/api\/(ask|compare|chat|handwriting|overview|search|transcribe|schedule|sync)/.test(r.url()) && !(/\/api\/sync\.php/.test(r.url()) && /^\{"a":"info"\}$/.test(r.postData() || ''))) { net++; netList.push(r.method() + ' ' + r.url().replace(/^.*\/api\//, 'api/') + ' ' + (r.postData() || '').slice(0, 80)); } });
   const M = (fn, a) => page.evaluate(fn, a);
   const step = async (name, fn) => { n++; try { const i = await fn(); console.log(`PASS  ${name}${i ? '  — ' + i : ''}`); } catch (e) { fails++; console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); } };
   const imp = () => M(() => { const s = window.__mas.importState(); return s && { total: s.total, done: s.done, saved: s.saved.length, skipped: s.skipped.length, failed: s.failed.length, running: s.running, cancelled: s.cancelled, ms: s.endedAt - s.startedAt }; });
   const heap = () => M(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null));
+  // iPad / iPhone Safari has no folder picker (the app offers "choose several files" there), so WebKit runs use the
+  // multiple-file picker with every file of the folder — the real iPad path; sub-folders are then not kept.
+  const FLAT = ENGINE === 'webkit';
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   const startDir = async (dir, folder = '') => {
-    await page.setInputFiles('#bulk-dir', dir);
+    if (FLAT) await page.setInputFiles('#bulk-files', walk(dir)); else await page.setInputFiles('#bulk-dir', dir);
     await page.waitForSelector('#dialog:not([hidden])');
     if (folder) await page.fill('#dialog-input', folder);
     await page.click('#dialog-ok');
@@ -81,7 +86,8 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
     assert(first.total === made && first.saved === expect.saved && first.skipped === expect.skipped && first.failed === expect.failed, JSON.stringify({ first, expect }));
     const docs = await M(() => window.__mas.library.all.map((d) => ({ f: d.folder, n: d.name, o: d.openedAt })));
     const f = new Set(docs.map((d) => d.f));
-    assert(f.has('នាំចូល ២០២៦/import-root/letters/in') /* 5 levels → kept to 4 */ && f.has('នាំចូល ២០២៦/import-root/PDF'), 'nested folders: ' + [...f].slice(0, 8).join(' | '));
+    if (FLAT) assert(f.size === 1 && f.has('នាំចូល ២០២៦'), 'one folder: ' + [...f].join(' | '));
+    else assert(f.has('នាំចូល ២០២៦/import-root/letters/in') /* 5 levels → kept to 4 */ && f.has('នាំចូល ២០២៦/import-root/PDF'), 'nested folders: ' + [...f].slice(0, 8).join(' | '));
     assert(docs.every((d) => !d.o), 'imported documents are not marked as opened');
     const h1 = await heap();
     return `${first.saved} saved, ${first.skipped} identical skipped, ${first.failed} listed · ${(first.ms / 1000).toFixed(1)} s (${Math.round(first.ms / made)} ms/file) · heap ${h0}→${h1} MB`;
@@ -118,7 +124,7 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
 
   await step('Pause / continue', async () => {
     const dir = path.join(TMP, 'set3'); fs.mkdirSync(dir);
-    for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(dir, `s3-${i}.txt`), letter(7000 + i));
+    for (let i = 0; i < 200; i++) fs.writeFileSync(path.join(dir, `s3-${i}.txt`), letter(7000 + i));   // enough that the import is still running when Pause is tapped
     await startDir(dir);
     await page.waitForFunction(() => window.__mas.importState().done >= 3, null, { timeout: 60000, polling: 50 });
     await page.click('#bulk-pause');
@@ -126,8 +132,8 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
     const label = await page.textContent('#bulk-title');
     await page.click('#bulk-pause'); await finished();
     const s = await imp();
-    assert(d1 - d0 <= 1 && /ផ្អាក|Paused/.test(label) && s.saved === 30, JSON.stringify({ d0, d1, label, s }));
-    return `paused at ${d1}, finished 30`;
+    assert(d1 - d0 <= 1 && /ផ្អាក|Paused/.test(label) && s.saved === 200, JSON.stringify({ d0, d1, label, s }));
+    return `paused at ${d1}, finished 200`;
   });
 
   await step('Text read on the device after importing: letters and text-layer PDFs searchable; the scan marked "needs OCR"; nothing sent', async () => {
@@ -141,7 +147,7 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
       return { letter: await get('letter-005.txt'), pdf: await get('khmer-textlayer.pdf'), scan: await get('khmer-scanned.pdf'), photo: await get('photo-1.jpg'), docx: await get('khmer-meeting.docx') };
     });
     assert(r.letter.s === 'doc' && r.letter.len > 100 && r.pdf.s === 'pdf' && r.pdf.len > 500 && r.scan.s === 'none' && r.scan.len === 0 && r.photo.s === 'none' && r.docx.s === 'doc', JSON.stringify(r));
-    assert(net === 0, 'network requests to AI/sync: ' + net);
+    assert(net === 0, 'network requests to AI/sync: ' + netList.join(' | '));
     return `${(ms / 1000).toFixed(0)} s for ${first.saved + 90} documents · ${JSON.stringify(r)}`;
   });
 
@@ -172,7 +178,7 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
       const t3 = performance.now(); const all = await l.vault.listDocs(); const listMs = performance.now() - t3;
       return { total: l.all.length, need, addMs: Math.round(addMs), renderMs: Math.round(renderMs), searchMs: Math.round(searchMs), shown, listMs: Math.round(listMs), listed: all.length };
     }, BIG);
-    assert(r.total >= BIG && r.listed >= BIG && r.shown >= 30, JSON.stringify(r));
+    assert(r.total >= BIG && r.listed >= BIG && r.shown >= Math.ceil(r.need / 50), JSON.stringify(r));   // every 50th generated title contains the search word
     assert(r.renderMs < 3000 && r.searchMs < 3000, 'too slow: ' + JSON.stringify(r));
     return `${r.total} documents · add ${r.need} in ${(r.addMs / 1000).toFixed(1)} s · render ${r.renderMs} ms · search ${r.searchMs} ms (${r.shown} shown) · decrypt list ${r.listMs} ms · heap ${await heap()} MB`;
   });

@@ -74,6 +74,8 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Suggestions | on the device only (`docintel.js`: keyword table, date/number/subject parsers, character 3-grams — Khmer has no spaces) | no document content leaves the device for organisation |
 | Versions | linked documents; current = latest `currentAt` | merges cleanly between synced devices; nothing is ever overwritten or deleted |
 | Recycle bin | `binnedAt` field (syncs); permanent delete = the existing `vault.deleteDoc` (sync tombstone) and the text entry | restore works on every device; deletion is always a separate confirmed step |
+| Bulk import | `bulkimport.js` ImportQueue: one file at a time, hash before saving, errors per file, pause/cancel; re-choosing the same files continues (recognised by hash) | no import state to persist or migrate; an interruption loses at most one file |
+| Text reading queue | `bulkimport.js` TextQueue, runs only on the library screen while unlocked, `text:<id>` with `source:'none'` marks documents needing OCR; documents that fail to read are skipped for the session | no background work while reading or in a meeting; the app's auto-lock is never kept open by it |
 | AI rules by classification | one check in `ai.js` (`setAiGuard`) before any request that carries the open document; restricted → refused locally, confidential → confirmation naming the document (15 min) | cannot be bypassed by a new button that forgets the rule; the label changes processing only, it is not presented as security |
 
 ## 6. Status, open items and known limitations
@@ -85,10 +87,10 @@ authenticator app. **Not deployed**; `sync_enabled` stays false until the owner 
 
 v2.2 step 1 (this session): organisation fields, nested folders, bin, versions, on-device suggestions, related
 documents and AI rules by classification are wired into the library and tested (`tests/e2e-docmgmt.cjs`, Chromium
-tablet and WebKit iPad emulation, mock AI). Next: bulk import with hash duplicates and an indexing queue. On-device
+tablet and WebKit iPad emulation, mock AI). Step 2 (bulk import and on-device text reading) is also tested (`tests/e2e-bulk.cjs`). Next for v2.2: timelines / recent screen, *Keep on this device*, one-tap version compare. On-device
 OCR (Tesseract.js, ≈ 10–20 MB, self-hosted) **waits for the owner's approval**. Known gaps: Compare checks the
 classification of the open document only; related-document search reads the stored text of every document each
-time (fine for hundreds, to be cached before thousands).
+time (fine for hundreds, to be cached before thousands). Encrypted backup files include the stored text. Playwright 1.63 cannot upload files from paths with Khmer characters (hangs / 0-byte files) — tests use ASCII paths on disk.
 
 See docs/ROADMAP-TRACKER.md (always current). Open decisions for the owner: hosting check figures, authorisation to
 keep encrypted official documents on the shared host, recovery-code arrangement, real API key for the model test.

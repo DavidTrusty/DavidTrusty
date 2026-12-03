@@ -14,7 +14,16 @@ import { normFolder } from './docmeta.js';
 export const MAX_FILE_BYTES = 200 * 1024 * 1024;
 export const MAX_TEXT_PAGES = 400;
 const SUPPORTED = new Set(['pdf', 'docx', 'doc', 'odt', 'rtf', 'txt', 'image', 'heic']);
-const tick = () => new Promise((r) => setTimeout(r, 0));
+// Between files: let the screen draw a frame (progress, Pause button — WebKit does not repaint between bare timer tasks);
+// in a background tab, where frames are not drawn, a timer keeps the work going.
+// At most one frame wait per ~50 ms of work, so a large import is not slowed to one file per frame.
+let lastFrame = 0;
+const tick = () => new Promise((r) => {
+  const now = Date.now();
+  if (now - lastFrame >= 50 && typeof requestAnimationFrame === 'function' && typeof document !== 'undefined' && !document.hidden) {
+    requestAnimationFrame(() => { lastFrame = Date.now(); setTimeout(r, 0); });
+  } else setTimeout(r, 0);
+});
 
 /** Library folder for a file: the chosen base folder + the file's own sub-folders when a folder was imported. */
 export function folderFor(file, base = '') {

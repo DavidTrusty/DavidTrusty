@@ -43,6 +43,8 @@ lane2() {
   suite 2 e2e-longrun           node tests/e2e-longrun.cjs
   suite 2 e2e-outline-chromium  node tests/e2e-outline.cjs
   suite 2 e2e-outline-webkit    env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-outline.cjs
+  suite 2 e2e-bulk              node tests/e2e-bulk.cjs
+  suite 2 e2e-bulk-ipad         env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-bulk.cjs
 }
 lane3() {
   suite 3 e2e-compare-chromium  node tests/e2e-compare.cjs

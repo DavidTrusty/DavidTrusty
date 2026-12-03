@@ -8,7 +8,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 |---|---|---|
 | v2.0 | Calendar, reminders, schedule reading | Passed (emulated, simulated AI) · Needs device test · Needs approval to deploy · real-API model comparison Blocked (no key) |
 | v2.1 | Secure cross-device sync | Tested (local, synthetic data) — physical-device tests and deployment **Require approval / devices** |
-| v2.2 | Intelligent document management, Khmer OCR | In development — step 1 (organisation, bin, versions, suggestions, AI rules by classification) Tested; bulk import and OCR queue next; on-device OCR (Tesseract.js) **Requires approval** |
+| v2.2 | Intelligent document management, Khmer OCR | In development — steps 1–2 (organisation, bin, versions, suggestions, AI rules by classification, bulk import, on-device text reading) Tested; on-device OCR (Tesseract.js) **Requires approval** |
 | v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Planned |
 | v2.4 | Project workspaces, multi-document reading, PDF tools | Planned |
 | v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Planned |
@@ -48,17 +48,18 @@ extracted text is a new encrypted `text:<id>` entry, kept on the device only). S
 | 2 Automatic naming, original name kept, confirm before renaming | Tested | Suggestions dialog: rename is **unticked** by default; `origName` stored on save and never overwritten. e2e-docmgmt step 5 |
 | 3 Categorisation (13 official forms + other) | Tested | on-device Khmer/English keyword table (`docintel.js`), shown with the matched words; e2e step 5 (synthetic invitation) |
 | 4 Suggested and custom tags | Tested | suggestions add, never remove manual tags; ≤ 30 tags, de-duplicated (e2e step 4) |
-| 5 Duplicates (hash) / near-duplicates / revisions, never silent deletion | Tested (hash, revision) | exact: SHA-256 on the device → warning, both kept (e2e step 2). Revisions: "possibly a revision (98 % similar)" in Related → *Link as version* (step 6). Duplicate check **before** saving in bulk import: with item 11 |
+| 5 Duplicates (hash) / near-duplicates / revisions, never silent deletion | Tested | exact: SHA-256 on the device → warning, both kept (e2e-docmgmt step 2); in bulk import checked **before** saving and skipped or kept as chosen. Revisions: "possibly a revision (98 % similar)" in Related → *Link as version* (step 6) |
 | 6 Version history: view, restore | Tested | versions are linked documents; *Versions* lists them, *Make current* changes only which one is shown (step 7). *Compare* of two versions uses the existing Compare mode by opening them; a one-tap "compare with previous": Planned |
 | 7 Related documents with explanations | Tested | references ("refers to 123/25"), referred-by, shared tags, similar content %, same folder (step 6) |
-| 8 Recently viewed | Implemented (rules) | `docmeta.recent()` tested; a dedicated list screen: Planned with item 9 |
+| 8 Recently viewed | Implemented (rules) | `docmeta.recent()` tested; imported documents are not counted as opened; a dedicated list screen: Planned with item 9 |
 | 9 Timelines (document / added / revision dates distinguished) | Implemented (rules) | `docmeta.timeline()` tested; screen: Planned |
 | 10 Recycle bin, safe permanent deletion | Tested | delete → bin on every synced device; restore; permanent delete asks again (step 3). Items are **not** removed automatically after 30 days (shown as "kept 30 days"; removal stays a manual, confirmed step) — automatic expiry deliberately not implemented to avoid silent deletion |
-| 11 Bulk upload (progress, duplicates, resume, errors, hundreds–thousands) | Planned (next step) | |
+| 11 Bulk upload (progress, duplicates, resume, errors, hundreds–thousands) | Tested | *Import many documents*: several files or a whole folder (folder picker where the browser has one — not iPad/iPhone Safari). Saved one by one (an interruption loses at most one file), identical files skipped by hash before saving (or kept, if ticked), errors listed with reasons, pause / cancel, choosing the same files again continues. `tests/e2e-bulk.cjs` 9/9 on Chromium tablet and WebKit iPad: 300 synthetic files 290 saved / 6 identical / 4 errors in 3.5 s (Chromium) and 17.7 s (WebKit); re-choosing recognises all 296 in < 3 s; cancel + continue; pause; device-full stops the import (unit test) |
+| Library size | Tested | 2 000 documents: list drawn in 62–68 ms (Chromium) / 185–211 ms (WebKit), name search 29–37 / 63–105 ms, decrypting the whole list 0.8 / 1.1 s (emulated, this container's CPU) |
 | 12 Selective offline (*Keep on this device*) | Planned | v2.1 already downloads cloud-only documents on open |
 | 13 Statuses | Tested | six statuses, label + filter rule (step 4) |
 | 14 Confidentiality classifications with separate processing permissions | Tested | normal / internal / confidential (asks before any AI request carrying the document, naming it; remembered 15 min) / restricted (never sent). One check in `ai.js` covers ask, compare, chat, handwriting, overview, search-rank; general-scope questions unaffected (steps 8–10, mock AI). The label is **not** security by itself — the app says so in Details. Known gap: Compare checks the open document only |
 | 15 Khmer OCR | Requires approval (on-device Tesseract.js) | the AI page-reading path (existing, Claude) follows item 14 |
-| 16 Batch OCR / indexing queue | Planned | with item 11 |
+| 16 Batch OCR / indexing queue | Tested (indexing) · OCR Requires approval | the text of every document without one is read **on the device** (PDF text layer, Word / ODT / RTF / DOC / TXT) while the library screen is showing; pauses when a document is opened or the app locks; scans and photos are marked "needs OCR" (pages listed), nothing guessed. 380 documents in 8 s (Chromium) / 24 s (WebKit), 0 network requests with content. Cost estimates apply only to an AI OCR path, not yet built |
 
 (Later versions get their own tables when they start.)
