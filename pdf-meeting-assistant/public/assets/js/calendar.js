@@ -412,7 +412,8 @@ export class Calendar {
     this._openSheet(html, (a) => { if (a === 'close') { if (ev) this.showEvent(this.get(ev.id) || ev, ev.date); else this._closeSheet(); } else if (a === 'remhow') this.reminderHelp(); });
     const f = $('cal-form');
     bindRemPicker(f, 'rem', (m) => { $('cal-err').textContent = m; });
-    setTimeout(() => { if (!ev) f.title.focus(); }, 60);
+    // only if he has not already tapped a field: a late focus would move his typing into the title
+    setTimeout(() => { if (!ev && !f.contains(document.activeElement)) f.title.focus(); }, 60);
     f.addEventListener('submit', (x) => {
       x.preventDefault();
       const lines = (s) => s.split('\n').map((v) => v.trim()).filter(Boolean);

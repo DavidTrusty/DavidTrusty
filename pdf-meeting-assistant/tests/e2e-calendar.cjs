@@ -69,6 +69,13 @@ async function step(name, fn) {
     return cells + ' occurrences shown this month';
   });
 
+  await step('3b. A field tapped right after opening the form keeps the typing (the title is not focused late)', async () => {
+    await page.click('#cal-add');
+    const r = await M(async () => { const l = document.querySelector('#cal-form [name=location]'); l.focus(); await new Promise((res) => setTimeout(res, 250)); return { active: document.activeElement && document.activeElement.name }; });
+    assert(r.active === 'location', 'focus moved to: ' + r.active);
+    await page.click('#cal-sheet-close');
+  });
+
   await step('4. A second meeting that overlaps is flagged as a conflict (both views and details)', async () => {
     await page.click('#cal-add');
     await fillEditor({ title: 'ជួបពិភាក្សាជាមួយដៃគូ', date: t0, start: '10:00', end: '11:00' });
@@ -152,6 +159,7 @@ async function step(name, fn) {
     await page.click('#cal-form button[type=submit]');
     await page.waitForSelector('.cal-detail');
     const ev = await M(() => window.__mas.calendar.events.find((e) => e.title === 'ពិធីសម្ពោធអគារថ្មី'));
+    if (!ev) throw new Error('meeting not saved: ' + JSON.stringify(await M(() => ({ titles: window.__mas.calendar.events.map((e) => e.title).slice(-4), detail: (document.querySelector('.cal-detail')?.textContent || '').slice(0, 120), err: document.getElementById('cal-err')?.textContent || '', form: !!document.getElementById('cal-form') }))));
     assert(JSON.stringify(ev.reminders) === JSON.stringify(['d2@17:00', 1440, 'd1@19:00', 60, 45, 30]), 'stored: ' + JSON.stringify(ev.reminders));
     const detail = await page.textContent('.cal-detail');
     assert(/ល្ងាចមុនមួយថ្ងៃ ម៉ោង ១៩:០០/.test(detail) && /៤៥ នាទីមុន/.test(detail) && /២ ថ្ងៃមុន ម៉ោង ១៧:០០/.test(detail), 'labels in the details');

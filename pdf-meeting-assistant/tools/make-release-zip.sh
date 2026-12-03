@@ -12,6 +12,8 @@ STAGE=$(mktemp -d)/pdf-meeting-assistant
 mkdir -p "$STAGE"
 git ls-files app public | grep -v '^app/config.php$' | while read -r f; do mkdir -p "$STAGE/$(dirname "$f")"; cp -p "$f" "$STAGE/$f"; done
 cp -rp app/vendor "$STAGE/app/vendor"
+# Composer may install some libraries as git checkouts: their .git history is not part of the app
+find "$STAGE/app/vendor" -name .git -prune -exec rm -rf {} +
 mkdir -p "$STAGE/storage" "$STAGE/tools" "$STAGE/docs"
 cp -p storage/.htaccess "$STAGE/storage/"
 cp -p tools/verify-live.sh "$STAGE/tools/"
