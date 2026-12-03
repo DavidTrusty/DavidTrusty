@@ -15,9 +15,12 @@ real letters you sent were used only to shape the layouts; they are not in the r
 
 ## Release candidate and final run
 
-Release candidate: commit `2e1e59c` (application code); later commits change only documents and one test guard
-(below). Full regression on 3 Dec 2026 from clean storage with `tests/run-parallel.sh` (four lanes, each with its
-own server, mock API and empty storage, then the fixed-port suites).
+Release candidate: commit `8828987` on branch `claude/pdf-meeting-assistant-uqxz2r` (the ZIP and the preview were
+built from it). The full regression ran on 3 Dec 2026 from clean storage with `tests/run-parallel.sh` (four lanes,
+each with its own server, mock API and empty storage, then the fixed-port suites) on commit `2e1e59c`. The only
+application change after that is a one-line fix found while checking the ZIP (the meeting form taking focus away,
+see below); after it, every suite that touches the calendar or schedule reading, the 28-profile sweep, all preview
+suites and the ZIP smoke test were run again on `8828987` and passed.
 
 **Result: 49 suites. 48 passed first time; the upgrade matrix failed because a server left over from an
 interrupted earlier run was still holding its port (see below) and passed 31/31 when run again on the same code.
@@ -26,7 +29,7 @@ Device sweep (`tests/run-sweep.sh`): 28 of 28 profiles — Android tablets, phon
 
 | Suite | Engine / profile | Result |
 |---|---|---|
-| **Calendar**: month/week/day/upcoming, add/edit/cancel/restore/delete, clashes, repeats, Khmer dates, reminders (incl. the new picker, custom reminders, default reminders, evening-before, help per platform), .ics export, lock/unlock, phone layout | Galaxy Tab S4 · iPhone 15 (WebKit) | 16/16 · 16/16 |
+| **Calendar**: month/week/day/upcoming, add/edit/cancel/restore/delete, clashes, repeats, Khmer dates, reminders (incl. the new picker, custom reminders, default reminders, evening-before, help per platform), .ics export, lock/unlock, phone layout | Galaxy Tab S4 · iPhone 15 (WebKit) | 16/16 · 16/16 in the full run; 17/17 · 17/17 with check 3b on `8828987` |
 | **Calendar in backup/restore** | Chromium | 4/4 |
 | **Reading letters into the calendar** (simulated AI): label table, letter with reference and reply-by, phone scans, duplicates, programme with clash, postponement, cancellation, report, missing date, date not in the quote, "show in document", home scan, library menu, server error, Android share, **new: same-day letter, letter without a meeting date, wrong weekday, English e-mail with dress code, numbered memo with three items** | Galaxy Tab S4 · iPad Pro 11 (WebKit) | 21/21 · 20/20 (Android share is Chromium only) |
 | Cheaper model first, main model as fallback (simulated) | Chromium | 4/4 |
@@ -38,6 +41,16 @@ Device sweep (`tests/run-sweep.sh`): 28 of 28 profiles — Android tablets, phon
 | Pen engine · compare · contents · search · library · meeting simulation · scanner · Note Pen and notes · basic phone flows | Chromium / WebKit | all passed (25 ×3, 24 ×3, 20 ×2, 15 ×2, 11 ×2, 12, 24, 25 + 2, 52 + 28, 13 ×3, 24) |
 | Unit tests (incl. reminder kinds, dress code export, weekday reader) · security · API smoke | Node · PHP | 67/67 · 68/68 · pass |
 
+## The deployment ZIP
+
+`dist/pdf-meeting-assistant-v2.0.0.zip` (31 MB, 6,824 files), built from `8828987`:
+SHA-256 `e385a9ef60bca666b84cf77c12dd7e4e61782dbd58bd4600b347cc7f5d93a3bc`.
+Unpacked into an empty folder and run as a fresh install (own storage, own mock API for each suite): no
+`config.php`, no stored data, no key or real password; `public/` identical file for file to the tested one;
+version 2.0.0, service-worker cache `mas-v2.0.0`. API smoke passed; basic tablet suite 24/24; calendar on
+iPhone 15 17/17; schedule reading 21/21. (Found while building it: Composer's `.git` folders had made the first
+build 93 MB; the build script now leaves them out.)
+
 ## Intermittent failures — investigated, not rerun away
 
 | Failure | Cause | What was done |
@@ -45,6 +58,7 @@ Device sweep (`tests/run-sweep.sh`): 28 of 28 profiles — Android tablets, phon
 | Ask AI "Stop keeps what has arrived" timed out on iPhone and iPad under load (twice in the earlier full run) | **Test timing, not the app.** The simulated answer streams completely in about 160 ms; the test had to press Stop in that window, and WebKit under a four-lane load checks the page less often. A diagnostic added to the test confirmed the answer had already finished. | For this one step the mock streams slowly (its existing "slow" mode, 3 s per piece) so Stop really lands mid-answer. The checks are unchanged. Passed in the final run on all three profiles. |
 | Schedule test steps 15b–15e failed once with "too many requests a minute" | **The app's own protection** (12 AI requests a minute) working as designed — the new steps sent letters faster than a person can. | The test now waits like a person when it would exceed 10 a minute (as the Ask AI test already did). The limit itself is unchanged. |
 | Upgrade matrix 5/31 in the final run | A web server from the interrupted earlier run (stopped to test the final code) was still on port 8096 and answered instead of the matrix's own server. | Stopped it; rerun 31/31. The matrix now refuses to start when its ports are taken, with a clear message, instead of testing the wrong server. |
+| Calendar on iPhone: a meeting typed in the test was "not saved" (1 run in 3, found while checking the ZIP) | **A real, small app bug.** The new-meeting form put the cursor in the title 60 ms after opening, without checking whether a field was already in use. When the device is busy that moment comes later, and it moved the cursor away from the field just tapped — the test's (or his) typing went into the title. | Fixed: the title is focused only if no field of the form has the cursor yet. New check 3b fails without the fix and passes with it; the calendar suite then passed 6 of 6 times, three at once in parallel on iPhone/WebKit. |
 | Calendar on iPhone: linked document opened before its page was restored; bottom bar hidden after full-screen chat; schedule tests on iPad could not intercept requests | Found earlier in v2.0 testing | Fixed in the app (wait for the restored page) or explained (the bar is hidden by design; WebKit cannot intercept requests of a service-worker page, so that suite blocks the worker on WebKit). Passed in the final run. |
 
 ### Tests that were changed, and why (none was weakened)
@@ -52,6 +66,7 @@ Device sweep (`tests/run-sweep.sh`): 28 of 28 profiles — Android tablets, phon
 - `e2e-schedule.cjs`: paced to the app's rate limit; review-card warnings about dates use their own marker, so
   the existing "clash" check still looks only at clashes; five new steps.
 - `e2e-upgrade-matrix.cjs`: refuses to run on a busy port.
+- `e2e-calendar.cjs`: new step 3b (above) and a clearer message when a meeting is not found.
 - `make-schedule-fixtures.cjs`: five new synthetic letters; the dress code of the label-table letter moved from
   "instructions" to its own field (the app now has one).
 
