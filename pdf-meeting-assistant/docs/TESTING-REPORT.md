@@ -1,5 +1,36 @@
 # Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
 
+## v2.2 checkpoint (steps 1–2) — document organisation, bulk import, on-device text reading: full regression
+
+Run on commit `df0f4d9` (no code changed during the run). Local PHP 8.2 server, mock Claude API, **emulated** devices
+(Chromium and WebKit), synthetic documents only. No physical device, no real API, nothing deployed.
+
+| Result | Suites |
+|---|---|
+| **58 of 58 passed first time** | all earlier suites, plus: unit `bulkimport` 6/6, `docintel` 8/8, `docmeta` 8/8; `e2e-docmgmt` 11/11 (Chromium tablet and WebKit iPad); `e2e-bulk` 9/9 (both); upgrade matrix 31/31; security 68/68; API smoke |
+
+New measurements (this container's CPU, emulated devices): 300-file import 3.5 s (Chromium) / 17.7 s (WebKit);
+text of 380 documents read on the device in 8 s / 24 s; a 2 000-document library draws its list in 62–68 /
+185–211 ms and searches names in 29–37 / 63–105 ms.
+
+Test changes made in this phase, each justified:
+- **Upgrade matrix**: the allowed, self-repaired mixed-version start is now accepted for any upgrade phase (still at
+  most once per upgrade, never on roll-back). Until v2.1 no existing module gained an export, so from v1.8.1+ the mix
+  went unnoticed; v2.2's `app.js` imports a new `ai.js` export, so a v1.8.2 / v1.9 service worker's cached `ai.js`
+  now fails visibly and the update keeper repairs it — the per-version steps prove the new version then runs with
+  all data. Before the change the suite failed (30/31) on exactly this; after, 31/31.
+- **e2e-docmgmt / e2e-bulk**: two waits used a page function returning a Promise, which Playwright treats as true at
+  once (they never waited) — replaced by polling from the test. The bin dialog assertion follows the new wording
+  ("nothing is removed automatically").
+- **e2e-bulk**: files and folders on disk use ASCII names, because Playwright 1.63's upload hangs when the chosen
+  folder's path contains Khmer and passes files under Khmer sub-folders as 0 bytes (reproduced in isolation; the app
+  correctly reported them as empty files). Khmer folder names are covered by the typed base folder and the unit test.
+  On WebKit the test uses the multiple-file picker, as iPad Safari has no folder picker. The single permitted request
+  is the existing `sync.php {"a":"info"}` availability check (no document content).
+
+Bugs found by these tests and fixed: text reading failed for every document (wrong file property, error swallowed);
+the import never let WebKit repaint (progress froze, Pause untappable on iPad); a stopped text queue was not restarted.
+
 ## v2.1 checkpoint — sync, two-step sign-in, fingerprint/face unlock, key change: full regression
 
 Run on commit `e5312a7` (no code changed during the run). Local PHP 8.2 server, mock Claude API, **emulated**
