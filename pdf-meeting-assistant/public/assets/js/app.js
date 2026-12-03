@@ -24,7 +24,7 @@ import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
 import { TotpUI } from './totpui.js';
 import { Bio } from './biometric.js';
-import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
+import { detect, prepareDocument, prepareImage, thumbnail, decodeText, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
 
@@ -134,7 +134,8 @@ $('bulk-errors').addEventListener('click', () => {
 // Reading the text of saved documents (on this device), while the library screen is showing
 async function extractText(doc, file, stop) {
   if (doc.kind === 'pdf') return { ...(await pdfText(pdfjsLib, new Uint8Array(await file.data.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
-  if (['docx', 'odt', 'rtf', 'doc', 'txt'].includes(doc.kind)) {
+  if (doc.kind === 'txt') { const text = decodeText(await file.data.arrayBuffer()); return { text, source: 'doc', pages: 0 }; }
+  if (['docx', 'odt', 'rtf', 'doc'].includes(doc.kind)) {
     const src = await prepareDocument(new File([file.data], doc.name || 'x'), doc.kind);
     try {
       const text = src.pages.map((p) => { const b = [...p.el.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,td,th')].map((x) => x.textContent.trim()).filter(Boolean); return b.length ? b.join('\n') : p.el.textContent; }).join('\n\n');

@@ -133,7 +133,7 @@ for (let i = 0; i < 60; i++) fs.writeFileSync(path.join(ROOT2, `s2-${i}.txt`), l
   await step('Text read on the device after importing: letters and text-layer PDFs searchable; the scan marked "needs OCR"; nothing sent', async () => {
     const t0 = Date.now();
     // polled from here (a page function returning a Promise would count as true at once)
-    while ((await M(() => window.__mas.library.textPending().then((p) => p.length))) > 0) { if (Date.now() - t0 > 900000) throw new Error('text queue did not finish'); await page.waitForTimeout(2000); }
+    while ((await M(() => window.__mas.library.textPending().then((p) => p.length))) > 0) { if (Date.now() - t0 > 900000) throw new Error('text queue did not finish'); await M(() => window.dispatchEvent(new WheelEvent("wheel", { deltaY: 0 }))); /* someone present: the app locks itself after 10 idle minutes, which stops the queue */ await page.waitForTimeout(2000); }
     const ms = Date.now() - t0;
     const r = await M(async () => {
       const l = window.__mas.library; const by = (n) => l.all.find((d) => d.name === n);

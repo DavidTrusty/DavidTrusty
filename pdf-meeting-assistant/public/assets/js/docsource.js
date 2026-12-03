@@ -204,7 +204,7 @@ async function fromDocx(buf, measure, styleHost) {
   return pages;
 }
 
-function decodeText(buf) {
+export function decodeText(buf) {
   const b = new Uint8Array(buf);
   if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b.subarray(2));
   if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b.subarray(2));
