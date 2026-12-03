@@ -11,7 +11,11 @@ test('records: sealed with a per-record key, bound to their name, padded; wrong 
   const value = { title: 'លិខិតសាកល្បង', n: 3 };
   const sealed = await k.seal(oid, 'doc:abc', value);
   assert.ok(!new TextDecoder().decode(sealed).includes('លិខិត'), 'no plaintext in the ciphertext');
-  assert.deepEqual(await k.open(oid, sealed), { key: 'doc:abc', value });
+  assert.deepEqual(await k.open(oid, sealed), { key: 'doc:abc', value, n: undefined, del: false });
+  const v5 = await k.open(oid, await k.seal(oid, 'doc:abc', value, 5));
+  assert.equal(v5.n, 5, 'the written version travels inside the encryption');
+  const tomb = await k.open(oid, await k.seal(oid, 'doc:abc', null, 6, true));
+  assert.equal(tomb.del, true, 'a deletion is an encrypted record');
   const a = await k.seal(oid, 'doc:abc', { t: 'x' }), b = await k.seal(oid, 'doc:abc', { t: 'x'.repeat(300) });
   assert.equal(a.length, b.length, 'small size differences are hidden by padding');
   await assert.rejects(k.open(await k.oid('doc:other'), sealed), { code: 'decrypt' }, 'a record moved to another name is refused');

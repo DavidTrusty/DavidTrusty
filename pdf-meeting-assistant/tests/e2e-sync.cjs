@@ -96,8 +96,10 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await B.waitForFunction(() => (window.__mas.state.doc && window.__mas.viewer.pages.length > 0) || !document.getElementById('dialog').hidden, null, { timeout: 60000 });
     const dlg = await B.evaluate(() => (document.getElementById('dialog').hidden ? '' : document.getElementById('dialog-body').textContent));
     if (dlg) { const d = await B.evaluate(async () => { const v = window.__mas.library.vault; const docs = await v.listDocs(); let err = ''; try { await window.__mas.syncui.engine.download(docs[0].id); } catch (e) { err = (e.code || '') + ' ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 4).join(' | '); } return err + JSON.stringify(docs.map((x) => ({ remote: x.remote, sf: x.syncFiles && x.syncFiles.map((f) => f.p.map((q) => q[2])) }))); }); throw new Error('dialog: ' + dlg + ' ' + d); }
+    // the pages show before the library finishes its bookkeeping for the open (last-opened time, list entry): wait for it
+    await B.waitForFunction(() => window.__mas.library.docs[0] && window.__mas.library.docs[0].remote === false, null, { timeout: 10000 }).catch(() => {});
     const st = await B.evaluate(() => ({ pages: window.__mas.viewer.pages.length, remote: window.__mas.library.docs[0].remote }));
-    if (st.remote) { const v = await B.evaluate(async () => { const d = (await window.__mas.library.vault.listDocs())[0]; return JSON.stringify({ remote: d.remote, gen: d.gen, chunks: d.files.map((f) => f.chunks), title: d.title, eng: window.__mas.syncui.engine.state }); }); throw new Error('list says remote; vault: ' + v); }
+    if (st.remote) { const v = await B.evaluate(async () => { const d = (await window.__mas.library.vault.listDocs())[0]; return JSON.stringify({ remote: d.remote, gen: d.gen, chunks: d.files.map((f) => f.chunks), title: d.title, eng: window.__mas.syncui.engine.state, mem: (({ remote, gen, openedAt, updatedAt }) => ({ remote, gen, openedAt, updatedAt }))(window.__mas.library.docs[0]), vOpened: d.openedAt, seq: window.__mas.library._refreshSeq }); }); throw new Error('list says remote; vault: ' + v); }
     await B.evaluate(() => document.getElementById('btn-new').click());
     await B.waitForFunction(() => !window.__mas.state.doc);
     return `${st.pages} pages`;

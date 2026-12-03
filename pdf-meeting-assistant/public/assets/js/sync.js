@@ -205,12 +205,16 @@ export class SyncEngine {
     if (typeof key !== 'string' || !/^(doc|state|kv):/.test(key)) throw new SyncError('decrypt');
     if (kindOf(key) === 'kv' && !KV_SYNCED.includes(idOf(key))) throw new SyncError('decrypt');
     if (await this._oid(key) !== rec.oid) throw new SyncError('decrypt');   // a record moved to another name
+    if (opened.n !== rec.ver) throw new SyncError('stale');                  // an older record passed off as a newer version
+    // only an encrypted deletion record counts; the server's own "deleted" flag alone is ignored
+    const isDel = opened.del;
+    if (rec.deleted && !isDel) return 'same';
     if (this.h.busy && this.h.busy(key)) return 'deferred';
     const ent = this.idx[key];
     const L = await this._local(key);
     const fpL = L === undefined ? null : await this._fp(key, L);
 
-    if (rec.deleted) {
+    if (isDel) {
       if (!ent) return 'same';                                             // never had it
       // a document and its working state are one unit: pen marks added here keep the document too
       let editedHere = L !== undefined && fpL !== ent.fp;
@@ -338,7 +342,10 @@ export class SyncEngine {
       if (present.has(key) || deferred.has(ent.oid)) continue;
       if (kindOf(key) === 'kv') continue;
       try {
-        await this._call('delete', { oid: ent.oid, base: ent.ver });
+        // an encrypted deletion record first (what other devices act on), then the server bin entry
+        const tomb = await this.keys.seal(ent.oid, key, null, ent.ver + 1, true);
+        const r = await this._call('put', { oid: ent.oid, base: ent.ver, data: b64(tomb), refs: [] });
+        await this._call('delete', { oid: ent.oid, base: r.ver }).catch(() => {});   // bin bookkeeping only
         delete this.idx[key];
         await this.vault.kvDel('sync:base:' + key).catch(() => {});
         res.deleted++;
@@ -358,7 +365,7 @@ export class SyncEngine {
       if (L.files === null) { value = { meta: L.meta, files: await this._uploadFiles(idOf(key), res) }; }
       refs = [...new Set(value.files.flatMap((f) => f.p.map((x) => x[0])))];
     }
-    const sealed = await this.keys.seal(oid, key, value);
+    const sealed = await this.keys.seal(oid, key, value, (ent ? ent.ver : 0) + 1);
     try {
       const r = await this._call('put', { oid, base: ent ? ent.ver : 0, data: b64(sealed), refs });
       const fgen = kindOf(key) === 'doc' ? await this._fgen(idOf(key)) : undefined;

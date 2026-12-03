@@ -165,6 +165,24 @@ await A.vault.kvSet('notes', { html: '<p>repaired SYNTHETIC</p>', at: 21 }); A.e
 r = await B.eng.sync();
 ok((await B.vault.kvGet('notes')).html.includes('repaired'), 'sync continues once a good version is stored');
 
+console.log('7b a server that misbehaves cannot delete or roll back');
+const calOid = A.eng.idx['kv:calendar'].oid, calVer = A.eng.idx['kv:calendar'].ver;
+const docKey = 'doc:' + d1.id, docOid = A.eng.idx[docKey].oid;
+await A.t.api('delete', { oid: docOid, base: A.eng.idx[docKey].ver }, A.eng.conf.token);   // bin entry without an encrypted deletion record
+r = await B.eng.sync();
+ok(await B.vault.getDoc(d1.id), 'a "deleted" flag set by the server alone does not delete the document on B');
+await A.t.api('restore', { oid: docOid }, A.eng.conf.token);
+await A.vault.kvSet('calendar', { ...(await A.vault.kvGet('calendar')), at: 99 }); await A.eng.sync();
+const recFiles = []; const w2 = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); f.isDirectory() ? w2(p) : recFiles.push(p); } }; w2(recDir);
+const oldF = recFiles.find((p) => path.basename(p) === `${calOid}.${calVer}`), newF = recFiles.find((p) => path.basename(p) === `${calOid}.${A.eng.idx['kv:calendar'].ver}`);
+fs.copyFileSync(oldF, newF);                                                        // old ciphertext served as the newest version
+const calBefore = JSON.stringify(await B.vault.kvGet('calendar'));
+err = null; try { await B.eng.sync(); } catch (e) { err = e; }
+ok(err && err.code === 'stale' && JSON.stringify(await B.vault.kvGet('calendar')) === calBefore, 'an old record passed off as the newest version is refused', err && err.code);
+await A.vault.kvSet('calendar', { ...(await A.vault.kvGet('calendar')), at: 100 }); await A.eng.sync();
+r = await B.eng.sync();
+ok((await B.vault.kvGet('calendar')).at === 100, 'sync continues with the next good version');
+
 console.log('8 removing device B');
 const devs = (await A.t.api('devices', {}, A.eng.conf.token)).devices;
 const bId = B.eng.conf.deviceId;

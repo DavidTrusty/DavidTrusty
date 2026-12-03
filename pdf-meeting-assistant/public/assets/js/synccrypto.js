@@ -55,10 +55,14 @@ export class LibraryKeys {
   /** Opaque server name of a local item ("doc:abc", "kv:calendar" …): same on every device, reveals nothing. */
   async oid(localKey) { return b64u(new Uint8Array(await subtle().sign('HMAC', this.name, te.encode('item:' + localKey)))).slice(0, 32); }
 
-  /** Encrypt a record. The payload carries its own local key so the receiving device knows what it is. */
-  async seal(oid, key, value) {
+  /**
+   * Encrypt a record. The payload carries its own local key (so the receiving device knows what it is), the
+   * version number it is written as (so a server cannot pass an old record off as a newer one) and, for a
+   * deletion, d = true (so only a device holding the key can delete — the server's own "deleted" flag is not trusted).
+   */
+  async seal(oid, key, value, n, del = false) {
     const itemKeyRaw = rnd(32);
-    const plain = te.encode(JSON.stringify({ k: key, v: value }));
+    const plain = te.encode(JSON.stringify({ k: key, v: value, ...(n !== undefined ? { n } : {}), ...(del ? { d: true } : {}) }));
     // pad to 512-byte steps so sizes reveal less
     const padded = cat(new Uint32Array([plain.byteLength]).buffer, plain, new Uint8Array((512 - ((plain.byteLength + 4) % 512)) % 512));
     const wk = await gcmEnc(this.wrap, itemKeyRaw, 'wk:' + oid);
@@ -75,7 +79,7 @@ export class LibraryKeys {
     const n = new DataView(padded.buffer, padded.byteOffset, 4).getUint32(0, true);
     if (n > padded.byteLength - 4) throw new SyncCryptoError('decrypt');
     const r = JSON.parse(td.decode(padded.subarray(4, 4 + n)));
-    return { key: r.k, value: r.v };
+    return { key: r.k, value: r.v, n: r.n, del: r.d === true };
   }
 
   /** Encrypt one part of a file. Returns {pid, data, sha} — sha is of the encrypted bytes (checked by the server). */
