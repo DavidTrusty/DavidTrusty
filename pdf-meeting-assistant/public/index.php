@@ -224,6 +224,7 @@ $v = rawurlencode(APP_VERSION);
     </div>
     <div class="tb-spacer"></div>
     <button class="tb tb-sched" id="btn-sched" type="button" title="អានកាលវិភាគ" aria-label="អានកាលវិភាគ"><svg><use href="#i-cal-scan"/></svg><span data-i18n="schedRead">អានកាលវិភាគ</span></button>
+    <button class="save-chip sync-chip" id="sync-chip" type="button" hidden><svg><use href="#i-sync"/></svg><span id="sync-chip-text"></span></button>
     <button class="save-chip" id="save-chip" type="button" hidden aria-live="polite"><svg><use href="#i-check"/></svg><span id="save-text"></span></button>
     <button class="tb-page" id="btn-page" type="button" aria-label="Go to page"><span id="page-ind">– / –</span></button>
     <div class="index-bar" id="index-bar" hidden><span></span></div>
@@ -437,6 +438,7 @@ $v = rawurlencode(APP_VERSION);
   </div>
 </div>
 
+<div id="print-sheet" aria-hidden="true"></div>
 <div class="sheet-backdrop" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="sheet-head">
@@ -464,6 +466,21 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-backup" type="button" data-i18n="backupMake">បម្រុងទុក (Backup)</button>
         <button class="btn-secondary" id="btn-restore" type="button" data-i18n="backupRestore">ស្តារពីឯកសារបម្រុង</button>
         <button class="btn-secondary" id="btn-lib-disable" type="button" data-i18n="libDisable">លុបទិន្នន័យដែលបានរក្សាទុកទាំងអស់</button>
+      </div>
+    </div>
+    <div class="set-group" id="set-sync" hidden>
+      <h3 data-i18n="syncTitle">ធ្វើសមកាលកម្មរវាងឧបករណ៍</h3>
+      <p class="muted" id="sync-status" aria-live="polite"></p>
+      <div class="set-btns">
+        <button class="btn-primary" id="btn-sync-on" type="button" data-i18n="syncOn" hidden>បើកការធ្វើសមកាលកម្ម</button>
+        <button class="btn-primary" id="btn-sync-join" type="button" data-i18n="syncJoin" hidden>ភ្ជាប់ឧបករណ៍នេះទៅបណ្ណាល័យដែលមានស្រាប់</button>
+        <button class="btn-secondary" id="btn-sync-now" type="button" data-i18n="syncNow" hidden>ធ្វើសមកាលកម្មឥឡូវ</button>
+        <button class="btn-secondary" id="btn-sync-conflicts" type="button" hidden></button>
+        <button class="btn-secondary" id="btn-sync-add" type="button" data-i18n="syncAddDevice" hidden>បន្ថែមឧបករណ៍</button>
+        <button class="btn-secondary" id="btn-sync-devices" type="button" data-i18n="syncDevices" hidden>ឧបករណ៍</button>
+        <button class="btn-secondary" id="btn-sync-code" type="button" data-i18n="syncRecovery" hidden>លេខកូដស្តារថ្មី</button>
+        <button class="btn-secondary" id="btn-sync-family" type="button" data-i18n="syncFamily" hidden>លេខកូដស្តារសម្រាប់គ្រួសារ</button>
+        <button class="btn-secondary" id="btn-sync-off" type="button" data-i18n="syncTurnOff" hidden>បិទលើឧបករណ៍នេះ</button>
       </div>
     </div>
     <div class="set-group">

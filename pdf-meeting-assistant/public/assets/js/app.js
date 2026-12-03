@@ -18,6 +18,7 @@ import { Library } from './library.js';
 import { Compare } from './compare.js';
 import { Calendar } from './calendar.js';
 import { ScheduleReader } from './schedule.js';
+import { SyncUI } from './syncui.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -83,7 +84,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 });
 
 // v1.2: background indexing + search / navigation drawer (created further below).
-let compare = null, penui = null, chat = null;
+let compare = null, penui = null, chat = null, syncui = null;
 let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null;
 
 // ------------------------------------------------------------------ helpers
@@ -1372,6 +1373,11 @@ library = new Library({
   notesSet: (html) => notes.setHtml(html),
   onChange: () => { notes.setVaultMode(library.active); updateDocUI(); },
   readSchedule: () => setTimeout(() => schedule.read(), 200),
+  // v2.1 sync
+  saved: () => { if (syncui) syncui.soon(); },
+  onUnlocked: () => { if (syncui) syncui.onUnlock(); },
+  onLocked: () => { if (syncui) syncui.onLock(); },
+  download: (id) => syncui.download(id),
 });
 notes.onChange = () => library.markNotesDirty();
 
@@ -1406,6 +1412,28 @@ $('btn-hosting')?.addEventListener('click', async () => {
     [t('hostingStorage'), `${yes(h.storage.writable)} · ${h.storage.outside_public_folder ? t('hostingOutside') : t('hostingInside')}`],
   ];
   await dialog({ title: t('hostingCheck'), html: `<table class="host-t">${rows.map(([k, v]) => `<tr><th>${escHtml(k)}</th><td>${escHtml(String(v))}</td></tr>`).join('')}</table><p class="muted">${escHtml(t('hostingNote'))} ${escHtml(h.not_visible_from_php.join(', '))}.</p>`, cancel: null });
+});
+
+// ------------------------------------------------------------------ v2.1 sync between devices
+syncui = new SyncUI({
+  library, dialog, toast, actionSheet, busy,
+  online: () => navigator.onLine,
+  // never change what the user is looking at or typing: the open document, notes being typed, a calendar form
+  isBusy: (k) => {
+    const id = state.doc && state.doc.libId;
+    if (id && (k === 'doc:' + id || k === 'state:' + id)) return true;
+    const ae = document.activeElement;
+    if (k === 'kv:notes') return !!library.notesDirty || !!(ae && ae.id === 'notes-editor');
+    if (k === 'kv:chats') return !!library.chatsDirty || state.requests.size > 0;
+    if (k === 'kv:calendar') return !!library.calDirty || !!document.querySelector('#cal-form, #cal-defrem');
+    return false;
+  },
+  applied: (k, v) => {
+    if (!v) return;
+    if (k === 'kv:notes') notes.setHtml(v.html || '');
+    else if (k === 'kv:chats' && chat) chat.replaceGeneral(Array.isArray(v.list) ? v.list : []);
+    else if (k === 'kv:calendar' && calendar) calendar.load(v);
+  },
 });
 
 /** v2.0: files shared from another app (Android "Share" → ChandyDocument) are opened after sign-in. */
@@ -1825,7 +1853,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule,
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; },
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

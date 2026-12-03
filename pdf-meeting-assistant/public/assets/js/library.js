@@ -84,12 +84,14 @@ export class Library {
     if (cache) await this.vault.cacheKey().catch(() => {});
     await this._loadNotes();
     await this.refresh();
+    if (this.c.onUnlocked) this.c.onUnlocked();
   }
   touch() { if (this.active) this.vault.touchCache(); }
 
   /** Lock: write everything first, then drop the key. Saved data stays (encrypted). */
   async lock() {
     await this.flush();
+    if (this.c.onLocked) this.c.onLocked();
     if (this.vault) { this.vault.lock(); await this.vault.clearCache(); }
     this.prepared = null;
     this.render();
@@ -119,6 +121,7 @@ export class Library {
       // bring along notes typed before the library was switched on
       this.notesDirty = !!this.c.notesGet().trim();
       await this.refresh();
+      if (this.c.onUnlocked) this.c.onUnlocked();
       this.c.toast(t(persisted ? 'libEnabled' : 'libEnabledNoPersist'), 5000);
       if (this.c.onChange) this.c.onChange();
       const cur = this.c.currentDoc();
@@ -135,6 +138,7 @@ export class Library {
     if (!this.exists) return;
     const r = await this.c.dialog({ title: t('libDisable'), html: `<p>${esc(t('libDisableBody', { n: num(this.docs.length) }))}</p>`, ok: t('libDisableOk'), danger: true });
     if (!r.ok) return;
+    if (this.c.onLocked) this.c.onLocked();
     clearTimeout(this.timer);
     this.dirty = this.notesDirty = false;
     await this.vault.destroy();
@@ -272,6 +276,7 @@ export class Library {
   _setStatus(s) {
     this.status = s;
     this.savedAt = s === 'saved' ? Date.now() : this.savedAt;
+    if (s === 'saved' && this.c.saved) this.c.saved();       // v2.1: sync a little later
     const chip = $('save-chip'), cur = this.c.currentDoc();
     const inDoc = !!cur;
     let show = inDoc || s === 'failed' || (s === 'saving' && this.notesDirty);
@@ -361,7 +366,7 @@ export class Library {
     this._renderContinue();
     $('lib-list').innerHTML = list.map((d) => {
       const pages = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
-      const meta = [pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ');
+      const meta = [d.remote ? '☁ ' + t('syncCloud') : '', pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ');
       return `<li class="lib-item${d.id === curId ? ' current' : ''}" data-id="${esc(d.id)}">
         <button type="button" class="lib-open" data-a="open"><span class="lib-thumb" aria-hidden="true"><i></i><i></i><i></i><i></i><svg class="lib-ico"><use href="#${d.scan ? 'i-scan' : d.kind === 'image' ? 'i-image' : 'i-doc'}"/></svg><span class="lib-type t-${typeOf(d).k}">${esc(typeOf(d).label)}</span></span>
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
@@ -410,6 +415,16 @@ export class Library {
     await this.flush();
     this.c.busy(true, t('libOpening'));
     try {
+      // v2.1: a document that arrived from another device is downloaded (and checked) the first time it is opened
+      const meta = await this.vault.getDoc(id);
+      if (meta && meta.remote) {
+        if (!this.c.download) throw Object.assign(new Error('missing'), { code: 'missing' });
+        try { await this.c.download(id); } catch (e) {
+          if (e && e.code === 'offline') { this.c.busy(false); await this.c.dialog({ title: t('openFailed'), html: `<p>${esc(t('syncNeedNet'))}</p>`, cancel: null }); return false; }
+          throw e;
+        }
+        this.c.busy(true, t('libOpening'));
+      }
       const { doc, files } = await this.vault.loadFiles(id);
       const state = await this.vault.loadState(id);
       const ok = await this.c.openStored(doc, files, state);
@@ -460,6 +475,7 @@ export class Library {
         this.docs = this.docs.filter((x) => x.id !== id);
         ls.set('lib.count', this.docs.length);
         this.render();
+        if (this.c.saved) this.c.saved();
         this.c.toast(t('libDeleted'));
       } catch (e) { this.c.toast(`${t('saveFailed')} — ${this._why(e)}`, 6000); }
     }
@@ -470,6 +486,7 @@ export class Library {
       const d = await this.vault.updateDoc(id, { ...patch, updatedAt: false });
       const i = this.docs.findIndex((x) => x.id === id); if (i >= 0) this.docs[i] = d;
       this.render();
+      if (this.c.saved) this.c.saved();
     } catch (e) { this.c.toast(`${t('saveFailed')} — ${this._why(e)}`, 6000); }
   }
 
@@ -501,9 +518,11 @@ export class Library {
       ls.set('lib.backupAt', Date.now());
       this.c.busy(false);
       await this.c.dialog({ title: t('backupMake'), html: `<p>${esc(t('backupDone', { size: fmtSize(blob.size) }))}</p>`, cancel: null });
+      return true;
     } catch (e) {
       this.c.busy(false);
       await this.c.dialog({ title: t('backupMake'), html: `<p>${esc(t('backupFailed'))}</p>`, cancel: null });
+      return false;
     }
   }
 

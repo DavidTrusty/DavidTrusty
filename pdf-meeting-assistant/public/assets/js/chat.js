@@ -56,6 +56,13 @@ export class Chat {
     this.render();
     return mine.length > 0;
   }
+  /** v2.1 sync: the stored list was updated from another device (already merged) — show exactly that. */
+  replaceGeneral(list) {
+    const curId = this.cur.general && this.cur.general.id;
+    this.general = clean(list);
+    this.cur.general = this.general.find((c) => c.id === curId) || this.general[this.general.length - 1] || null;
+    this.render();
+  }
   serializeGeneral() { return clean(this.general); }
   /** Conversations of the open document (saved inside the document's state). */
   loadDoc(list) { this.docConvs = clean(list); this.cur.doc = this.docConvs[this.docConvs.length - 1] || null; this.pinned = null; this.render(); }

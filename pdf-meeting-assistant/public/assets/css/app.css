@@ -1611,3 +1611,22 @@ html.fx-lite .cal-head { background: var(--surface); }
 .rem-plat.here { border-left-color: var(--navy-3, #6366f1); }
 .rem-plat h4 { margin: 0 0 4px; font-size: 15px; }
 .rem-plat p { margin: 0; line-height: 1.65; }
+
+/* v2.1 sync */
+.sync-chip[data-state="syncing"], .sync-chip[data-state="waiting"] { background: var(--surface-2); color: var(--muted); }
+.sync-chip[data-state="offline"], .sync-chip[data-state="signin"] { background: #fff4e0; color: #7a4a00; border-color: #f0c36d; }
+.sync-chip[data-state="error"], .sync-chip[data-state="revoked"] { background: #b3261e; color: #fff; }
+.sync-chip[data-state="syncing"] svg { animation: sync-spin 1.4s linear infinite; }
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-chip[data-state="syncing"] svg { animation: none; } }
+#sync-status[data-state="error"], #sync-status[data-state="revoked"] { color: #b3261e; }
+.sync-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 22px; letter-spacing: 1px; font-weight: 700; word-break: break-all; text-align: center; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; user-select: all; }
+.sync-conf { border-top: 1px solid var(--line); padding: 10px 0; }
+.sync-conf-text { white-space: pre-wrap; max-height: 180px; overflow: auto; background: var(--surface-2); padding: 8px; border-radius: 8px; font: inherit; font-size: 14px; }
+.action-note { white-space: pre-line; }
+#print-sheet { display: none; }
+@media print {
+  body.printing-code > *:not(#print-sheet) { display: none !important; }
+  body.printing-code #print-sheet { display: block; padding: 24px; color: #000; }
+  body.printing-code #print-sheet .sync-code { font-size: 26px; border-color: #000; }
+}

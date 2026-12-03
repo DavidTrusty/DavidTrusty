@@ -1,0 +1,160 @@
+// v2.1 — sync between devices through the real screens: turning sync on (recovery code), a second device joining
+// with the code, a third device joining by pairing (comparison number), edits travelling both ways, a document
+// downloaded on open, removing a device. EMULATED devices (three browser contexts on one local server), synthetic
+// documents only, no AI requests. Needs a lane with sync_enabled (tests/run-local-port.sh sets it).
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const BASE = process.env.BASE || 'http://127.0.0.1:8370/';
+const STORE = process.env.STORE || '/tmp/mas-lane-7';
+const FIX = path.join(__dirname, 'fixtures');
+const PW = 'meeting-pass-2026';
+let passed = 0, failed = 0;
+const assert = (c, m) => { if (!c) throw new Error(m); };
+async function step(name, fn) { try { const r = await fn(); console.log(`PASS  ${name}${r ? '  — ' + r : ''}`); passed++; } catch (e) { console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 4).join(' / ')}`); failed++; } }
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  const device = async (preset) => {
+    const ctx = await browser.newContext({ ...devices[preset], acceptDownloads: true });
+    await ctx.addInitScript(() => { localStorage.setItem('mas.debug', 'true'); localStorage.setItem('mas.ack.v1', 'true'); });
+    const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(preset + ': ' + e.message));
+    await p.goto(BASE);
+    await p.waitForFunction(() => window.__mas && !document.getElementById('lock-submit').disabled, null, { timeout: 30000 });
+    await p.fill('#lock-password', PW); await p.click('#lock-submit'); await p.waitForSelector('#lock', { state: 'hidden' });
+    await p.click('#lib-enable'); await p.waitForSelector('#lib:not([hidden])');
+    return p;
+  };
+  const saved = (p) => p.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.dirty && !l.saving && !l.calDirty && !l.notesDirty; }, null, { timeout: 20000 });
+  const dialogTitled = (p, title, timeout = 60000) => p.waitForFunction((t) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === t, title, { timeout });
+  const tr = (p, k) => p.evaluate((key) => import('./assets/js/i18n.js').then((m) => m.t(key)), k);
+  const openSettings = async (p, btn) => { await p.click('#btn-settings'); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
+  const syncNow = (p) => p.evaluate(() => window.__mas.syncui.engine.sync().catch((e) => e.code));
+  let A, B, C, code, docTitle;
+
+  await step('1. Device A (tablet): saved documents, notes and a meeting; Settings offers "Turn on sync"', async () => {
+    A = await device('Galaxy Tab S4 landscape');
+    await A.setInputFiles('#file-input', path.join(FIX, 'khmer-textlayer-long.pdf'));
+    await A.waitForFunction(() => window.__mas.state.doc && window.__mas.state.doc.libId, null, { timeout: 60000 });
+    docTitle = await A.evaluate(() => window.__mas.state.doc.title);
+    await A.evaluate(() => document.getElementById('btn-new').click());
+    await A.waitForFunction(() => !window.__mas.state.doc);
+    await A.evaluate(() => { window.__mas.notes.setHtml('<p>កំណត់ត្រាសាកល្បង SYNTHETIC-NOTE</p>'); window.__mas.library.markNotesDirty(); window.__mas.calendar.upsert({ title: 'ប្រជុំសាកល្បង SYNTHETIC-MEETING', date: '2026-12-21', start: '08:30' }); });
+    await saved(A);
+    await openSettings(A, '#btn-sync-on');
+    return `document "${docTitle}"`;
+  });
+
+  await step('2. Turning sync on: backup choice, recovery code must be confirmed, everything sent and checked', async () => {
+    await A.click('#btn-sync-on');
+    await A.waitForSelector('#actions:not([hidden])');
+    const note = await A.textContent('#actions-list .action-note');
+    assert(/១|1/.test(note) && note.includes(await tr(A, 'syncServerNote')), 'preview + server note shown: ' + note.slice(0, 120));
+    await A.click('#actions-list [data-k="go"]');
+    await dialogTitled(A, await tr(A, 'syncCodeTitle'), 10000);
+    code = (await A.textContent('#dialog-body .sync-code')).trim();
+    assert(/^([A-HJ-NP-Z2-9]{4}-){6}[A-HJ-NP-Z2-9]{2}$/.test(code), 'code format ' + code);
+    await A.fill('#dialog-input', 'ZZZZ'); await A.click('#dialog-ok');
+    await dialogTitled(A, await tr(A, 'syncCodeTitle'), 5000);            // wrong confirmation → asked again
+    await A.fill('#dialog-input', code.replace(/-/g, '').slice(-4).toLowerCase()); await A.click('#dialog-ok');
+    await dialogTitled(A, await tr(A, 'syncDoneTitle'));
+    const body = await A.textContent('#dialog-body');
+    await A.click('#dialog-ok');
+    const st = await A.evaluate(() => ({ docs: window.__mas.library.docs.length, state: window.__mas.syncui.engine.state }));
+    assert(st.docs === 1 && st.state === 'synced', JSON.stringify(st));
+    return body.trim().slice(0, 90);
+  });
+
+  await step('3. The server holds no readable title, notes, meeting or recovery code', async () => {
+    const all = [];
+    const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); f.isDirectory() ? walk(p) : all.push(fs.readFileSync(p)); } };
+    walk(path.join(STORE, 'sync'));
+    for (const w of [docTitle, 'SYNTHETIC-NOTE', 'SYNTHETIC-MEETING', code.replace(/-/g, ''), 'khmer-textlayer-long']) assert(!all.some((b) => b.includes(Buffer.from(w))), 'readable on server: ' + w);
+    return `${all.length} server files checked`;
+  });
+
+  await step('4. Device B (phone) joins with the recovery code: document listed "in the cloud", notes and meeting arrive', async () => {
+    B = await device('iPhone 13');
+    await openSettings(B, '#btn-sync-join');
+    await B.click('#btn-sync-join');
+    await B.click('#actions-list [data-k="code"]');
+    await dialogTitled(B, await tr(B, 'syncJoinCode'), 10000);
+    await B.fill('#dialog-input', code.replace(/-/g, ' ').toLowerCase());
+    await B.click('#dialog-ok');
+    await dialogTitled(B, await tr(B, 'syncDoneTitle'));
+    await B.click('#dialog-ok');
+    await B.click('#settings-close');
+    const st = await B.evaluate(() => ({ docs: window.__mas.library.docs.map((d) => [d.title, !!d.remote]), notes: window.__mas.notes.cleanHtml, cal: window.__mas.calendar.events.map((e) => e.title) }));
+    assert(st.docs.length === 1 && st.docs[0][1] === true, JSON.stringify(st.docs));
+    assert(st.notes.includes('SYNTHETIC-NOTE') && st.cal.includes('ប្រជុំសាកល្បង SYNTHETIC-MEETING'), JSON.stringify(st));
+    assert((await B.textContent('#lib-list')).includes(await tr(B, 'syncCloud')), 'cloud marker shown');
+  });
+
+  await step('5. Opening the document on B downloads it, checks it and shows its pages', async () => {
+    await B.click('#lib-list .lib-open');
+    await B.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length > 0, null, { timeout: 60000 });
+    const st = await B.evaluate(() => ({ pages: window.__mas.viewer.pages.length, remote: window.__mas.library.docs[0].remote }));
+    assert(!st.remote, 'now stored on B');
+    await B.evaluate(() => document.getElementById('btn-new').click());
+    await B.waitForFunction(() => !window.__mas.state.doc);
+    return `${st.pages} pages`;
+  });
+
+  await step('6. A meeting added on B and a rename on A reach the other device; nothing overwritten', async () => {
+    await B.evaluate(() => window.__mas.calendar.upsert({ title: 'Added on phone SYNTHETIC', date: '2026-12-22', start: '10:00' }));
+    await saved(B); await syncNow(B);
+    await A.evaluate(() => { const d = window.__mas.library.docs[0]; return window.__mas.library._patch(d.id, { title: 'Renamed on tablet' }); });
+    await syncNow(A); await syncNow(B);
+    const a = await A.evaluate(() => window.__mas.calendar.events.map((e) => e.title).sort());
+    const b = await B.evaluate(() => ({ cal: window.__mas.calendar.events.map((e) => e.title).sort(), title: window.__mas.library.docs[0].title }));
+    assert(a.length === 2 && JSON.stringify(a) === JSON.stringify(b.cal), JSON.stringify([a, b.cal]));
+    assert(b.title === 'Renamed on tablet', b.title);
+  });
+
+  await step('7. Device C joins by pairing: both screens show the same comparison number before the key is sent', async () => {
+    C = await device('iPad Mini');
+    await openSettings(C, '#btn-sync-join');
+    await C.click('#btn-sync-join');
+    await C.click('#actions-list [data-k="pair"]');
+    await dialogTitled(C, await tr(C, 'syncJoinPair'), 10000);
+    const pcode = (await C.textContent('#dialog-body .sync-code')).replace(/\D/g, '');
+    assert(/^\d{8}$/.test(pcode), 'pairing code ' + pcode);
+    await openSettings(A, '#btn-sync-add');
+    await A.click('#btn-sync-add');
+    await A.fill('#dialog-input', pcode); await A.click('#dialog-ok');
+    await dialogTitled(A, await tr(A, 'syncAddDevice'), 15000);
+    await A.waitForSelector('#dialog-body .sync-code');
+    const onA = (await A.textContent('#dialog-body .sync-code')).replace(/\D/g, '');
+    await C.waitForSelector('#sync-pair-msg .sync-code', { timeout: 15000 });
+    const onC = (await C.textContent('#sync-pair-msg .sync-code')).replace(/\D/g, '');
+    assert(onA === onC && onA.length === 6, `A ${onA} / C ${onC}`);
+    await A.click('#dialog-ok');                           // "Same"
+    await dialogTitled(C, await tr(C, 'syncDoneTitle'));
+    await C.click('#dialog-ok');
+    const n = await C.evaluate(() => window.__mas.library.docs.length);
+    assert(n === 1, 'C has the document list');
+    return 'number ' + onA;
+  });
+
+  await step('8. Removing device C from A: C stops syncing and keeps its documents', async () => {
+    await A.click('#settings-close').catch(() => {});
+    await openSettings(A, '#btn-sync-devices');
+    await A.click('#btn-sync-devices');
+    await A.waitForSelector('#actions:not([hidden])');
+    const items = await A.$$eval('#actions-list [data-k]', (bs) => bs.map((b) => [b.dataset.k, b.textContent]));
+    assert(items.length === 3, JSON.stringify(items));
+    const cId = await C.evaluate(() => window.__mas.syncui.engine.conf.deviceId);
+    await A.click(`#actions-list [data-k="${cId}"]`);
+    await A.click('#dialog-ok');
+    const r = await syncNow(C);
+    const st = await C.evaluate(() => ({ state: window.__mas.syncui.engine.state, docs: window.__mas.library.docs.length, on: window.__mas.syncui.engine.enabled }));
+    assert(r === 'device_revoked' && st.state === 'revoked' && !st.on && st.docs === 1, JSON.stringify([r, st]));
+  });
+
+  await step('9. No page errors on any device', async () => { assert(!errors.length, errors.join(' | ')); });
+
+  console.log(`\ne2e-sync: ${passed} passed, ${failed} failed`);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})();
