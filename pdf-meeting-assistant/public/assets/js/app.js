@@ -16,6 +16,7 @@ import { Notes } from './notes.js';
 import { Scanner } from './scanner.js';
 import { Library } from './library.js';
 import { Compare } from './compare.js';
+import { Calendar } from './calendar.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -75,7 +76,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 
 // v1.2: background indexing + search / navigation drawer (created further below).
 let compare = null, penui = null, chat = null;
-let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null;
+let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -354,6 +355,8 @@ async function lockNow() {
   $('settings').hidden = true;
   // Everything is written to the library first; then the key is dropped from memory.
   await library.lock();
+  // only after the final save: the calendar leaves memory with the key
+  if (calendar) calendar.onLock();
 }
 
 $('lock-form').addEventListener('submit', async (e) => {
@@ -549,7 +552,8 @@ function updateDocUI() {
   $('app').classList.toggle('has-doc', !!state.doc);
   $('app').classList.toggle('lib-on', library.active);
   $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab === 'answers');
-  if (!state.doc) library.render();
+  if (!state.doc) { library.render(); if (calendar) renderHomeSched(); }
+  else if (calendar && calendar.isOpen) calendar.close();
   library.updateIndicator();
   if (penui) penui.sync();
 }
@@ -1351,11 +1355,68 @@ library = new Library({
   relock: () => lockNow(),
   chatsGet: () => (chat ? chat.serializeGeneral() : []),
   chatsSet: (list) => (chat ? chat.loadGeneral(list) : false),
+  calGet: () => (calendar ? calendar.snapshot() : null),
+  calSet: (data, failed) => { if (calendar) calendar.load(data, failed); },
   notesGet: () => notes.cleanHtml,
   notesSet: (html) => notes.setHtml(html),
   onChange: () => { notes.setVaultMode(library.active); updateDocUI(); },
 });
 notes.onChange = () => library.markNotesDirty();
+
+// ------------------------------------------------------------------ v2.0 calendar
+calendar = new Calendar({
+  library, dialog, toast, actionSheet,
+  openDoc: (id, page) => openLinkedDoc(id, page),
+  scanSchedule: () => startScheduleFlow('scan'),
+  showEventFromAlert: (id, date) => { if (state.doc) return toast(t('calSeeHome')); calendar.open({ date, eventId: id }); setNav('calendar'); },
+  onChange: () => renderHomeSched(),
+});
+calendar.start();
+
+// schedule reading (filled in by the schedule module below)
+async function startScheduleFlow(src) { if (src === 'scan') openScanner(); }
+$('home-sched-scan').addEventListener('click', () => startScheduleFlow('scan'));
+
+/** Home screen: today's schedule and upcoming meetings (only with the encrypted library on). */
+function renderHomeSched() {
+  const box = $('home-sched');
+  if (!box) return;
+  box.hidden = !library.active;
+  if (library.active) calendar.renderHome($('home-today'), $('home-later'));
+}
+document.querySelectorAll('.hs-more').forEach((b) => b.addEventListener('click', () => { calendar.open({ view: b.dataset.cal, date: undefined }); setNav('calendar'); }));
+setInterval(() => { if (!state.doc && !state.locked) renderHomeSched(); }, 60000);   // "now" marker and today's list stay current
+
+/** Open the document an event links to, at its page. */
+async function openLinkedDoc(id, page) {
+  if (!library.active) return;
+  const cur = state.doc;
+  if (!(cur && cur.libId === id)) {
+    const ok = await library.open(id);
+    if (!ok) return;
+  }
+  if (Number.isInteger(page) && page >= 0) {
+    for (let i = 0; i < 100 && !viewer.pages.length; i++) await new Promise((r) => setTimeout(r, 100));
+    if (viewer.pages.length) viewer.goToPage(Math.min(page, viewer.pages.length - 1));
+  }
+}
+
+// ------------------------------------------------------------------ v2.0 main navigation
+function setNav(k) { document.querySelectorAll('#appnav [data-nav]').forEach((b) => { if (b.dataset.nav === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); }
+$('appnav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-nav]');
+  if (!b || state.locked) return;
+  const k = b.dataset.nav;
+  if (k === 'settings') { $('btn-settings').click(); return; }
+  if (k === 'scan') { openScanner(); return; }
+  if (k === 'calendar') { calendar.open(); setNav('calendar'); return; }
+  calendar.close();
+  setNav(k);
+  if (k === 'home') { setPanelTab('answers'); $('empty').scrollTo?.({ top: 0 }); $('viewer').scrollTop = 0; }
+  else if (k === 'docs') $('home-lib').click();
+  else if (k === 'chat') $('home-chat').click();
+  else if (k === 'notes') $('home-notes').click();
+});
 notes.onSaveRequest = () => library.enable();
 viewer.addEventListener('pagechange', () => library.markDirty(3000, true));
 viewer.addEventListener('scalechange', () => library.markDirty(3000, true));
@@ -1682,7 +1743,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat };
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar };
 
 // Tells assets/js/update.js that every module loaded (no mixed versions) and whether a
 // waiting update can be applied without interrupting work (lock / sign-in screen showing).

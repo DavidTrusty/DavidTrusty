@@ -115,6 +115,7 @@ export class Library {
       await this.vault.cacheKey().catch(() => {});
       const persisted = await this.vault.persist();
       ls.set('lib.on', true);
+      if (this.c.calSet) this.c.calSet(null);   // v2.0: a new, empty calendar
       // bring along notes typed before the library was switched on
       this.notesDirty = !!this.c.notesGet().trim();
       await this.refresh();
@@ -199,6 +200,12 @@ export class Library {
     if (this.status !== 'failed') this._setStatus('saving');
     this._schedule(900);
   }
+  /** v2.0: the calendar (events, fired reminders) changed — save it encrypted like notes. */
+  markCalDirty() {
+    if (!this.active) return;
+    this.calDirty = true;
+    this._schedule(500);
+  }
   markChatsDirty() {
     if (!this.active) return;
     this.chatsDirty = true;
@@ -211,15 +218,15 @@ export class Library {
   async flush() {
     clearTimeout(this.timer);
     if (this.saving) { await this.saving.catch(() => {}); }
-    if (!this.active || (!this.dirty && !this.notesDirty && !this.chatsDirty)) return this.status !== 'failed';
+    if (!this.active || (!this.dirty && !this.notesDirty && !this.chatsDirty && !this.calDirty)) return this.status !== 'failed';
     this.saving = this._save();
     try { return await this.saving; } finally { this.saving = null; }
   }
 
   async _save() {
     const cur = this.c.currentDoc();
-    const doDoc = this.dirty && cur && cur.libId, doNotes = this.notesDirty, doChats = !!this.chatsDirty && !!this.c.chatsGet;
-    this.dirty = false; this.notesDirty = false; this.chatsDirty = false;
+    const doDoc = this.dirty && cur && cur.libId, doNotes = this.notesDirty, doChats = !!this.chatsDirty && !!this.c.chatsGet, doCal = !!this.calDirty && !!this.c.calGet;
+    this.dirty = false; this.notesDirty = false; this.chatsDirty = false; this.calDirty = false;
     try {
       if (doDoc) {
         const st = this.c.collectState();
@@ -233,6 +240,8 @@ export class Library {
       if (doNotes) await this.vault.kvSet('notes', { html: this.c.notesGet(), at: Date.now() });
       // v1.8: general "សួរ AI" conversations (not tied to a document) are kept next to the notes, encrypted the same way
       if (doChats) await this.vault.kvSet('chats', { list: this.c.chatsGet(), at: Date.now() });
+      // v2.0: calendar events, encrypted with the same key
+      if (doCal) { const cal = this.c.calGet(); if (cal) await this.vault.kvSet('calendar', cal); }
       this.retry = 0;
       this._setStatus('saved');
       return true;
@@ -240,6 +249,7 @@ export class Library {
       if (doDoc) this.dirty = true;
       if (doNotes) this.notesDirty = true;
       if (doChats) this.chatsDirty = true;
+      if (doCal) this.calDirty = true;
       this._fail(e);
       // keep trying: the work stays in memory and is retried, the indicator stays red until it succeeds
       this.retry = Math.min(60000, (this.retry || 4000) * 2);
@@ -296,6 +306,9 @@ export class Library {
     try {
       if (this.c.chatsSet) { const ch = await this.vault.kvGet('chats'); if (this.c.chatsSet(ch && Array.isArray(ch.list) ? ch.list : [])) { this.chatsDirty = true; this._schedule(200); } }
     } catch (_) { /* conversations stay in memory */ }
+    try {
+      if (this.c.calSet) this.c.calSet(await this.vault.kvGet('calendar'));
+    } catch (_) { if (this.c.calSet) this.c.calSet(null, true); }   // unreadable: shown as an error, never overwritten
     this._setStatus(this.status === 'idle' ? 'saved' : this.status);
   }
 

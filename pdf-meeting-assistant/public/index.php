@@ -67,6 +67,11 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
   <symbol id="i-library" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="16" rx="1.5"/><rect x="12" y="4" width="8" height="7" rx="1.5"/><rect x="12" y="13" width="8" height="7" rx="1.5"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M8 17h2"/></symbol>
+  <symbol id="i-cal-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8" y="8.5" width="8" height="7.5" rx="1.2"/><path d="M8 11h8M10.5 7v2.5M13.5 7v2.5"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H14v-6h-4v6H5.5A1.5 1.5 0 0 1 4 19.5z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
@@ -249,9 +254,14 @@ $v = rawurlencode(APP_VERSION);
             </div>
             <span class="home-secure" id="home-secure" hidden><svg><use href="#i-lock"/></svg><span data-i18n="homeSecure">អ៊ិនគ្រីប · រក្សាទុកក្នុងឧបករណ៍</span></span>
           </div>
+          <div class="home-sched" id="home-sched" hidden>
+            <section class="hs-pane"><h3><span data-i18n="homeToday">កាលវិភាគថ្ងៃនេះ</span><button type="button" class="link-btn hs-more" data-cal="day" data-i18n="calOpen">ប្រតិទិន ›</button></h3><div class="hs-list" id="home-today"></div></section>
+            <section class="hs-pane"><h3><span data-i18n="homeUpcoming">ការប្រជុំខាងមុខ</span><button type="button" class="link-btn hs-more" data-cal="upcoming" data-i18n="calAll">ទាំងអស់ ›</button></h3><div class="hs-list" id="home-later"></div></section>
+          </div>
           <div class="home-actions home-tiles">
             <button class="btn-primary btn-lg tile tile-main" id="empty-upload" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="upload">បញ្ចូលឯកសារ</span></button>
             <button class="btn-secondary btn-lg tile empty-scan" id="empty-scan" type="button"><svg><use href="#i-scan"/></svg><span data-i18n="scanDoc">ស្កេនឯកសារ</span></button>
+            <button class="btn-secondary btn-lg tile tile-sched" id="home-sched-scan" type="button"><svg><use href="#i-cal-scan"/></svg><span data-i18n="schedScan">ស្កេនកាលវិភាគ</span></button>
             <button class="btn-secondary btn-lg tile home-chat" id="home-chat" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
             <button class="btn-secondary btn-lg tile" id="home-notes" type="button"><svg><use href="#i-notes"/></svg><span data-i18n="notesTab">កំណត់ត្រា</span></button>
             <button class="btn-secondary btn-lg tile" id="home-lib" type="button"><svg><use href="#i-library"/></svg><span data-i18n="homeLibrary">បណ្ណាល័យ</span></button>
@@ -359,6 +369,58 @@ $v = rawurlencode(APP_VERSION);
       </div>
     </aside>
   </div>
+
+  <!-- v2.0 calendar (ប្រតិទិន) -->
+  <section class="calview" id="calview" hidden aria-labelledby="cal-title">
+    <div class="cal-need-lib" id="cal-need-lib" hidden><p id="cal-need-lib-text"></p><button type="button" class="btn-primary" id="cal-enable"></button></div>
+    <div class="cal-main" id="cal-main">
+      <header class="cal-head">
+        <h2 id="cal-title">ប្រតិទិន</h2>
+        <div class="cal-nav">
+          <button type="button" class="icon-btn" id="cal-prev"><svg><use href="#i-chevron-left"/></svg></button>
+          <button type="button" class="btn-secondary cal-todaybtn" id="cal-today">ថ្ងៃនេះ</button>
+          <button type="button" class="icon-btn" id="cal-next"><svg><use href="#i-chevron-right"/></svg></button>
+          <span class="cal-label" id="cal-label" aria-live="polite"></span>
+        </div>
+        <div class="seg cal-mode" id="cal-mode" role="group"><button type="button" data-v="month">ខែ</button><button type="button" data-v="week">សប្តាហ៍</button><button type="button" data-v="day">ថ្ងៃ</button><button type="button" data-v="upcoming">ខាងមុខ</button></div>
+        <input type="search" class="cal-search" id="cal-search" autocomplete="off" enterkeyhint="search">
+        <div class="cal-headbtns">
+          <button type="button" class="btn-secondary" id="cal-scan"><svg><use href="#i-cal-scan"/></svg><span id="cal-scan-label">ស្កេនកាលវិភាគ</span></button>
+          <button type="button" class="btn-primary" id="cal-add"><svg><use href="#i-plus"/></svg><span id="cal-add-label">បន្ថែម</span></button>
+          <button type="button" class="icon-btn" id="cal-menu"><svg><use href="#i-dots"/></svg></button>
+        </div>
+      </header>
+      <div class="cal-grid">
+        <div class="cal-body" id="cal-body"></div>
+        <aside class="cal-side" id="cal-side"></aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- v2.0 main navigation (home screen and calendar; the document reader keeps its own toolbar) -->
+  <nav class="appnav" id="appnav" aria-label="ChandyDocument">
+    <button type="button" data-nav="home" aria-current="page"><svg><use href="#i-home"/></svg><span data-i18n="navHome">ទំព័រដើម</span></button>
+    <button type="button" data-nav="docs"><svg><use href="#i-library"/></svg><span data-i18n="navDocs">ឯកសារ</span></button>
+    <button type="button" data-nav="calendar"><svg><use href="#i-calendar"/></svg><span data-i18n="navCal">ប្រតិទិន</span></button>
+    <button type="button" data-nav="scan"><svg><use href="#i-scan"/></svg><span data-i18n="navScan">ស្កេន</span></button>
+    <button type="button" data-nav="chat"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>
+    <button type="button" data-nav="notes"><svg><use href="#i-notes"/></svg><span data-i18n="notesTab">កំណត់ត្រា</span></button>
+    <button type="button" data-nav="settings"><svg><use href="#i-gear"/></svg><span data-i18n="settings">ការកំណត់</span></button>
+  </nav>
+</div>
+
+<!-- v2.0 calendar sheets and reminder banner -->
+<div class="sheet-backdrop" id="cal-sheet" hidden>
+  <div class="sheet cal-sheet" role="dialog" aria-modal="true" aria-label="ប្រតិទិន">
+    <button class="icon-btn cal-sheet-x" id="cal-sheet-close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <div id="cal-sheet-body"></div>
+  </div>
+</div>
+<div class="cal-alert" id="cal-alert" role="alert" hidden>
+  <svg><use href="#i-calendar"/></svg>
+  <div><b id="cal-alert-title"></b><span id="cal-alert-text"></span></div>
+  <button type="button" class="btn-primary" id="cal-alert-open"></button>
+  <button type="button" class="btn-secondary" id="cal-alert-ok"></button>
 </div>
 
 <input type="file" id="file-input" multiple hidden>

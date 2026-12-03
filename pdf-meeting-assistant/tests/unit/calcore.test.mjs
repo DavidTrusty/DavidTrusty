@@ -1,0 +1,99 @@
+// TEST-ONLY unit tests for the v2.0 calendar core (node --test tests/unit/calcore.test.mjs)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../../public/assets/js/calcore.js';
+
+const ev = (o) => C.normalizeEvent({ title: 'Meeting', date: '2026-12-10', start: '09:00', end: '10:30', ...o }, 1);
+
+test('Khmer and ASCII digits convert both ways', () => {
+  assert.equal(C.asciiDigits('ថ្ងៃទី១៥ ខែធ្នូ ឆ្នាំ២០២៦ ម៉ោង ០៨:៣០'), 'ថ្ងៃទី15 ខែធ្នូ ឆ្នាំ2026 ម៉ោង 08:30');
+  assert.equal(C.khmerDigits('2026-12-15'), '២០២៦-១២-១៥');
+});
+
+test('date arithmetic: month ends, leap years, weekdays', () => {
+  assert.equal(C.addMonths('2026-01-31', 1), '2026-02-28');
+  assert.equal(C.addMonths('2028-01-31', 1), '2028-02-29');
+  assert.equal(C.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(C.weekday('2026-12-03'), 4);
+  assert.equal(C.daysBetween('2026-12-01', '2027-01-01'), 31);
+});
+
+test('Phnom Penh wall clock ↔ epoch (UTC+7, no daylight saving)', () => {
+  assert.equal(new Date(C.zonedEpoch('2026-12-10', '09:00')).toISOString(), '2026-12-10T02:00:00.000Z');
+  assert.equal(C.todayIn('Asia/Phnom_Penh', Date.parse('2026-12-02T18:30:00Z')), '2026-12-03');
+  assert.equal(C.nowHMIn('Asia/Phnom_Penh', Date.parse('2026-12-02T18:30:00Z')), '01:30');
+});
+
+test('another time zone is honoured when a document states it', () => {
+  // 09:00 in Bangkok (UTC+7) = 09:00 Phnom Penh; 09:00 in Tokyo (UTC+9) = 07:00 Phnom Penh
+  assert.equal(C.zonedEpoch('2026-12-10', '09:00', 'Asia/Tokyo'), C.zonedEpoch('2026-12-10', '07:00'));
+});
+
+test('normalizeEvent rejects malformed values instead of guessing', () => {
+  const e = C.normalizeEvent({ title: ' x ', date: '2026-13-40', start: '25:00', end: '9am', category: 'party', reminders: ['30', -5, 'x', 99999] });
+  assert.equal(e.date, null); assert.equal(e.start, null); assert.equal(e.end, null);
+  assert.equal(e.category, 'meeting'); assert.deepEqual(e.reminders, [30]);
+  assert.equal(e.title, 'x');
+});
+
+test('recurrence: weekly, monthly on the 31st, until, multi-day', () => {
+  const w = ev({ recur: { freq: 'weekly', interval: 1, until: '2027-01-07' } });
+  assert.deepEqual(C.occurrences(w, '2026-12-01', '2027-01-31').map((o) => o.date), ['2026-12-10', '2026-12-17', '2026-12-24', '2026-12-31', '2027-01-07']);
+  const m = ev({ date: '2026-01-31', recur: { freq: 'monthly', interval: 1 } });
+  assert.deepEqual(C.occurrences(m, '2026-01-01', '2026-05-31').map((o) => o.date), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
+  const md = ev({ endDate: '2026-12-12' });
+  assert.deepEqual(C.occurrences(md, '2026-12-01', '2026-12-31').map((o) => o.date), ['2026-12-10', '2026-12-11', '2026-12-12']);
+  // far-future window on a daily series stays fast and correct
+  const d = ev({ date: '2020-01-01', recur: { freq: 'daily', interval: 2 } });
+  assert.equal(C.occurrences(d, '2026-12-01', '2026-12-05').length, 3);
+});
+
+test('conflicts: overlapping times clash, cancelled and untimed do not', () => {
+  const a = ev({ id: 'a' }), b = ev({ id: 'b', start: '10:00', end: '11:00' }), c = ev({ id: 'c', start: '10:30', end: '11:00' });
+  assert.equal(C.conflictsFor(a, [b]).length, 1);
+  assert.equal(C.conflictsFor(a, [c]).length, 0);
+  assert.equal(C.conflictsFor(a, [ev({ id: 'd', start: null })]).length, 0);
+  assert.equal(C.conflictsFor(a, [ev({ id: 'e', status: 'cancelled' })]).length, 0);
+});
+
+test('relate(): duplicate, reschedule, cancellation, update and new', () => {
+  const base = ev({ id: 'x', title: 'ប្រជុំគណៈកម្មការអន្តរក្រសួង ស្តីពីថវិកា', refNo: '១២៣ សជណ', location: 'សាលប្រជុំ ក' });
+  assert.equal(C.relate({ ...base, id: 'n' }, [base]).kind, 'duplicate');
+  assert.equal(C.relate({ ...base, id: 'n', date: '2026-12-12' }, [base]).kind, 'reschedule');
+  assert.equal(C.relate({ ...base, id: 'n', status: 'cancelled' }, [base]).kind, 'cancellation');
+  assert.equal(C.relate({ ...base, id: 'n', location: 'សាលប្រជុំ ខ' }, [base]).kind, 'update');
+  assert.equal(C.relate(ev({ title: 'សិក្ខាសាលាបណ្តុះបណ្តាល' }), [base]).kind, 'new');
+});
+
+test('never invent: dates and times must appear in the quoted passage', () => {
+  const q = '…នឹងប្រព្រឹត្តទៅនៅថ្ងៃសៅរ៍ ទី៥ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០ព្រឹក…';
+  assert.ok(C.supportedBySource('date', '2026-12-05', q));
+  assert.ok(!C.supportedBySource('date', '2026-12-06', q));
+  assert.ok(C.supportedBySource('time', '08:30', q));
+  assert.ok(!C.supportedBySource('time', '09:00', q));
+  assert.ok(C.supportedBySource('time', '14:00', 'at 2:00 pm, 14/12/2026'));
+  assert.ok(C.supportedBySource('date', '2026-12-14', 'Date: 14/12/2026'));
+  assert.ok(!C.supportedBySource('date', '2026-12-14', ''));
+});
+
+test('.ics export: valid structure, Khmer text escaped and folded, alarms, recurrence, cancelled', () => {
+  const ics = C.toICS([ev({ id: 'i1', title: 'ប្រជុំ; ពិភាក្សា, ថវិកា', reminders: [30, 1440], recur: { freq: 'weekly', interval: 2 } }), ev({ id: 'i2', start: null, status: 'cancelled', reminders: [] })], { now: 0 });
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(ics, /DTSTART:20261210T020000Z/);
+  assert.match(ics, /SUMMARY:ប្រជុំ\\; ពិភាក្សា\\, ថវិកា/);
+  assert.match(ics, /RRULE:FREQ=WEEKLY;INTERVAL=2/);
+  assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, 2);
+  assert.match(ics, /DTSTART;VALUE=DATE:20261210/);
+  assert.match(ics, /STATUS:CANCELLED/);
+  for (const line of ics.split('\r\n')) assert.ok(new TextEncoder().encode(line).length <= 75, 'line too long: ' + line);
+});
+
+test('reminders fire once, at the right time, not for cancelled events', () => {
+  const e = ev({ id: 'r', reminders: [30] });
+  const at = C.zonedEpoch('2026-12-10', '09:00') - 30 * 60000;
+  assert.equal(C.dueReminders([e], {}, at - 60000, at - 1000).length, 0);
+  const due = C.dueReminders([e], {}, at - 60000, at + 1000);
+  assert.equal(due.length, 1);
+  assert.equal(C.dueReminders([e], { [due[0].key]: 1 }, at - 60000, at + 1000).length, 0);
+  assert.equal(C.dueReminders([ev({ id: 'c', status: 'cancelled' })], {}, at - 60000, at + 1000).length, 0);
+});

@@ -3,6 +3,8 @@ const STR = {
   km: {
     appName: 'ChandyDocument',
     appTagline: 'ឯកសារ ការប្រជុំ និងកាលវិភាគរបស់ខ្ញុំ',
+    schedScan: 'ស្កេនកាលវិភាគ', homeToday: 'កាលវិភាគថ្ងៃនេះ', homeUpcoming: 'ការប្រជុំខាងមុខ', calOpen: 'ប្រតិទិន ›', calAll: 'ទាំងអស់ ›',
+    navHome: 'ទំព័រដើម', navDocs: 'ឯកសារ', navCal: 'ប្រតិទិន', navScan: 'ស្កេន', calSeeHome: 'ការប្រជុំនឹងចាប់ផ្តើមឆាប់ៗ — មើលក្នុងប្រតិទិន',
     signInPrompt: 'សូមបញ្ចូលពាក្យសម្ងាត់ ដើម្បីបន្ត',
     lockedPrompt: 'កម្មវិធីត្រូវបានចាក់សោ ដោយសារមិនបានប្រើប្រាស់។ សូមបញ្ចូលពាក្យសម្ងាត់។',
     password: 'ពាក្យសម្ងាត់',
@@ -374,6 +376,8 @@ const STR = {
   en: {
     appName: 'ChandyDocument',
     appTagline: 'My documents, meetings and schedule',
+    schedScan: 'Scan a schedule', homeToday: "Today's schedule", homeUpcoming: 'Upcoming meetings', calOpen: 'Calendar ›', calAll: 'All ›',
+    navHome: 'Home', navDocs: 'Documents', navCal: 'Calendar', navScan: 'Scan', calSeeHome: 'A meeting starts soon — see the calendar',
     signInPrompt: 'Enter the password to continue',
     lockedPrompt: 'Locked after inactivity. Enter the password.',
     password: 'Password',
