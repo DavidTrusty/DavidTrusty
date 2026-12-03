@@ -59,6 +59,7 @@ setAiGuard(async (url, body) => {
 // ------------------------------------------------------------------ v2.2: importing many documents
 const fmtMB = (b) => (b / 1048576 >= 10 ? Math.round(b / 1048576) : Math.round(b / 104857.6) / 10) + ' MB';
 let importQ = null, textQ = null, textTimer = 0;
+const textFailed = new Set();   // documents whose text could not be read: not retried in this session
 async function pdfPageCount(file) {
   try { const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
 }
@@ -149,9 +150,12 @@ function stopTextQueue() { clearTimeout(textTimer); if (textQ) textQ.stop(); }
 function scheduleTextQueue(ms = 4000) {
   clearTimeout(textTimer);
   textTimer = setTimeout(async () => {
-    if (!textCanRun() || (textQ && textQ.state.running)) return;
+    if (!textCanRun()) return;
+    if (textQ && textQ.state.running) { if (textQ.state.cancelled) scheduleTextQueue(1000); return; }   // a stopped queue is finishing its current document
     textQ = new TextQueue({
-      pending: () => library.textPending(), load: (id) => library.vault.loadFiles(id), extract: extractText,
+      pending: async () => (await library.textPending()).filter((id) => !textFailed.has(id)),
+      load: (id) => library.vault.loadFiles(id).catch((e) => { textFailed.add(id); throw e; }),
+      extract: (doc, file, stop) => extractText(doc, file, stop).catch((e) => { textFailed.add(doc.id); throw e; }),
       store: (id, text, source, info) => library.storeText(id, text, source, info), canRun: textCanRun,
     });
     const line = $('lib-text-line');
@@ -160,6 +164,7 @@ function scheduleTextQueue(ms = 4000) {
       line.hidden = true;
       const s = e.detail;
       if (s.total && s.done === s.total && (s.needsOcr || s.partial)) toast(t('textDoneOcr', { n: num(s.needsOcr + s.partial) }), 6000);
+      if (s.total && !s.cancelled) scheduleTextQueue(2000);   // documents added meanwhile (finishes when none are left)
     });
     await textQ.run();
   }, ms);
