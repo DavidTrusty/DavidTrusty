@@ -1,4 +1,88 @@
-# Testing report — v1.9.0 (premium interface redesign + full quality-assurance pass)
+# Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
+
+## Read this first: what was tested, and how
+
+| Kind of testing | Done for v2.0.0? |
+|---|---|
+| **Automated, emulated devices** (Chromium, WebKit = Safari engine, Firefox; tablet, phone and desktop profiles; a local copy of the server) | **Yes — everything in this report** |
+| **Simulated AI** — schedule reading, answers, Ask AI, handwriting: a local mock of the Claude API returns the *expected* answer for each synthetic letter. It tests what the app does with an answer, **not** how well the real AI reads Khmer letters. | **Yes** |
+| **Real Claude API** (accuracy, speed and cost of the cheaper vs the main model) | **No — approved, but not run**: this container has no API key (see "Real model comparison" below). No numbers are simulated. |
+| **Physical devices** (Samsung tablet, Galaxy phones, iPhone, iPad, computers) and real system notifications | **No.** docs/V2-CHECKLIST.md lists what to check. |
+| **Live server** (chandyhack.com) | **No.** Not touched, not deployed. |
+
+All test letters are **synthetic** (`tests/fixtures/schedule/`, invented institutions, names and dates). The three
+real letters you sent were used only to shape the layouts; they are not in the repository.
+
+## Release candidate and final run
+
+Release candidate: commit `2e1e59c` (application code); later commits change only documents and one test guard
+(below). Full regression on 3 Dec 2026 from clean storage with `tests/run-parallel.sh` (four lanes, each with its
+own server, mock API and empty storage, then the fixed-port suites).
+
+**Result: 49 suites. 48 passed first time; the upgrade matrix failed because a server left over from an
+interrupted earlier run was still holding its port (see below) and passed 31/31 when run again on the same code.
+All 832 steps pass. Unit tests 67/67, security 68/68, API smoke passed. Preview suites 107/107.
+Device sweep (`tests/run-sweep.sh`): 28 of 28 profiles — Android tablets, phones and foldables, iPhones, iPads, Windows and Mac browsers, Firefox, Telegram / Facebook / Messenger-style in-app browsers — 7/7 each, now including the calendar month, week, upcoming and new-meeting form in light and dark.**
+
+| Suite | Engine / profile | Result |
+|---|---|---|
+| **Calendar**: month/week/day/upcoming, add/edit/cancel/restore/delete, clashes, repeats, Khmer dates, reminders (incl. the new picker, custom reminders, default reminders, evening-before, help per platform), .ics export, lock/unlock, phone layout | Galaxy Tab S4 · iPhone 15 (WebKit) | 16/16 · 16/16 |
+| **Calendar in backup/restore** | Chromium | 4/4 |
+| **Reading letters into the calendar** (simulated AI): label table, letter with reference and reply-by, phone scans, duplicates, programme with clash, postponement, cancellation, report, missing date, date not in the quote, "show in document", home scan, library menu, server error, Android share, **new: same-day letter, letter without a meeting date, wrong weekday, English e-mail with dress code, numbered memo with three items** | Galaxy Tab S4 · iPad Pro 11 (WebKit) | 21/21 · 20/20 (Android share is Chromium only) |
+| Cheaper model first, main model as fallback (simulated) | Chromium | 4/4 |
+| Ask AI and handwriting | Galaxy Tab S4 · iPhone 15 · iPad Pro 11 | 31/31 each |
+| Redesign / dashboard checks | Galaxy Tab S4 · iPad · iPhone 15 · desktop | 10 · 10 · 9 · 10 |
+| Robustness · AI robustness · damaged documents | tablet · iPhone / iPad | 10 · 9 · 8 · 8 · 12 · 12 |
+| Upgrade matrix v1.6.0 / 1.7.0 / 1.8.0 / 1.8.2 / 1.9.0 → 2.0.0 and roll-back | Chromium with SW · Telegram-style without SW | 31/31 (rerun, see below) |
+| Update scenarios · compatibility with v1.6 / v1.7 | Chromium | 5/5 · 5/5 · 6/6 |
+| Pen engine · compare · contents · search · library · meeting simulation · scanner · Note Pen and notes · basic phone flows | Chromium / WebKit | all passed (25 ×3, 24 ×3, 20 ×2, 15 ×2, 11 ×2, 12, 24, 25 + 2, 52 + 28, 13 ×3, 24) |
+| Unit tests (incl. reminder kinds, dress code export, weekday reader) · security · API smoke | Node · PHP | 67/67 · 68/68 · pass |
+
+## Intermittent failures — investigated, not rerun away
+
+| Failure | Cause | What was done |
+|---|---|---|
+| Ask AI "Stop keeps what has arrived" timed out on iPhone and iPad under load (twice in the earlier full run) | **Test timing, not the app.** The simulated answer streams completely in about 160 ms; the test had to press Stop in that window, and WebKit under a four-lane load checks the page less often. A diagnostic added to the test confirmed the answer had already finished. | For this one step the mock streams slowly (its existing "slow" mode, 3 s per piece) so Stop really lands mid-answer. The checks are unchanged. Passed in the final run on all three profiles. |
+| Schedule test steps 15b–15e failed once with "too many requests a minute" | **The app's own protection** (12 AI requests a minute) working as designed — the new steps sent letters faster than a person can. | The test now waits like a person when it would exceed 10 a minute (as the Ask AI test already did). The limit itself is unchanged. |
+| Upgrade matrix 5/31 in the final run | A web server from the interrupted earlier run (stopped to test the final code) was still on port 8096 and answered instead of the matrix's own server. | Stopped it; rerun 31/31. The matrix now refuses to start when its ports are taken, with a clear message, instead of testing the wrong server. |
+| Calendar on iPhone: linked document opened before its page was restored; bottom bar hidden after full-screen chat; schedule tests on iPad could not intercept requests | Found earlier in v2.0 testing | Fixed in the app (wait for the restored page) or explained (the bar is hidden by design; WebKit cannot intercept requests of a service-worker page, so that suite blocks the worker on WebKit). Passed in the final run. |
+
+### Tests that were changed, and why (none was weakened)
+- `e2e-chat.cjs`: slow simulated stream for the Stop step (above); a diagnostic message when the stream does not start.
+- `e2e-schedule.cjs`: paced to the app's rate limit; review-card warnings about dates use their own marker, so
+  the existing "clash" check still looks only at clashes; five new steps.
+- `e2e-upgrade-matrix.cjs`: refuses to run on a busy port.
+- `make-schedule-fixtures.cjs`: five new synthetic letters; the dress code of the label-table letter moved from
+  "instructions" to its own field (the app now has one).
+
+## Real model comparison (cheaper vs main model) — not run
+
+You approved a limited comparison with synthetic letters. It needs a Claude API key inside this environment,
+and none is available here: the environment cannot store a key for the Anthropic API as a network secret, and I
+will not ask for the key in chat. **No accuracy, speed or cost figures are claimed or simulated.** What is
+ready: the tool `tests/schedule-eval.mjs`, 15 synthetic letters and scans with correct answers (now covering dress code,
+same-day letters, missing dates, wrong weekdays, English e-mail and numbered memos), and new scores for
+"dates mixed up" (meeting date confused with the issue, reply-by or old date) and invented values. How to run it:
+docs/SCHEDULE-MODEL-COMPARISON.md. Until it is run, the app uses the main model for schedule reading; the cheaper
+model stays off.
+
+## Reminders — what was tested and what was not
+- Tested (emulated): presets and custom reminders are stored, shown in Khmer, exported in .ics (every reminder as
+  an alarm), the in-app banner fires at the right time, a missed reminder is shown "late" after reopening (up to
+  6 h, never after the start), default reminders apply to new meetings.
+- **Not tested**: real system notifications on a phone, tablet or computer, notifications with the app closed,
+  battery savers, iOS behaviour. The per-platform limits shown in the app are from the browsers' documented
+  behaviour, not from tests on real devices.
+
+## Known limitations and what is still unverified
+- Physical devices and real notifications: none tested.
+- Real Claude API: not called for v2.0.0 (see above).
+- iPhone / iPad: no reminders while the app is closed (needs server push — possible later); use .ics export.
+- Live hosting and the hosting check results: not seen yet (docs/HOSTING-CHECK.md).
+- A cancelled meeting that is not in the calendar (numbered memo, item 3) is shown as a card that is not selected;
+  adding it is possible but not needed.
+
+# Earlier: testing report — v1.9.0 (premium interface redesign + full quality-assurance pass)
 
 ## Read this first: what was tested, and how
 

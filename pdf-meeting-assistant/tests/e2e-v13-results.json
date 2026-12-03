@@ -1,35 +1,35 @@
 {
- "when": "2026-12-03T16:58:43.309Z",
+ "when": "2026-12-03T17:30:33.208Z",
  "emulated": true,
  "results": [
   {
    "name": "[Pixel 7 · Android Chrome] AI Pen + Automatic: ONE finger circle draws and triggers an AI answer (no scrolling)",
    "ok": true,
-   "ms": 1708,
+   "ms": 1737,
    "info": "card shown, scroll Δ=0"
   },
   {
    "name": "[Pixel 7 · Android Chrome] One-finger underline and vertical line also draw",
    "ok": true,
-   "ms": 2817,
+   "ms": 2851,
    "info": "3 cards"
   },
   {
    "name": "[Pixel 7 · Android Chrome] Two fingers scroll the document and pinch-zoom (no drawing, no AI)",
    "ok": true,
-   "ms": 1339,
+   "ms": 1323,
    "info": "pan 300 px, zoom ×2.60"
   },
   {
    "name": "[Pixel 7 · Android Chrome] S Pen draws; a palm touching during/just after pen is ignored; finger draws again afterwards",
    "ok": true,
-   "ms": 5807,
+   "ms": 5773,
    "info": "pen ✓, palm ignored ✓, finger after pen ✓ (fingerDraw=true)"
   },
   {
    "name": "[Pixel 7 · Android Chrome] Settings: \"Stylus only\" → finger scrolls, pen draws; \"Finger drawing\" → finger draws even right after pen",
    "ok": true,
-   "ms": 4688,
+   "ms": 4515,
    "info": "stylus-only ✓, finger-drawing ✓"
   },
   {
@@ -41,277 +41,277 @@
   {
    "name": "[Galaxy S9+ · Samsung Internet UA] AI Pen + Automatic: ONE finger circle draws and triggers an AI answer (no scrolling)",
    "ok": true,
-   "ms": 1458,
+   "ms": 1497,
    "info": "card shown, scroll Δ=0"
   },
   {
    "name": "[Galaxy S9+ · Samsung Internet UA] One-finger underline and vertical line also draw",
    "ok": true,
-   "ms": 2828,
+   "ms": 2883,
    "info": "3 cards"
   },
   {
    "name": "[Galaxy S9+ · Samsung Internet UA] Two fingers scroll the document and pinch-zoom (no drawing, no AI)",
    "ok": true,
-   "ms": 1331,
+   "ms": 1245,
    "info": "pan 300 px, zoom ×2.60"
   },
   {
    "name": "[Galaxy S9+ · Samsung Internet UA] S Pen draws; a palm touching during/just after pen is ignored; finger draws again afterwards",
    "ok": true,
-   "ms": 5842,
+   "ms": 5754,
    "info": "pen ✓, palm ignored ✓, finger after pen ✓ (fingerDraw=true)"
   },
   {
    "name": "[Galaxy S9+ · Samsung Internet UA] Settings: \"Stylus only\" → finger scrolls, pen draws; \"Finger drawing\" → finger draws even right after pen",
    "ok": true,
-   "ms": 2919,
+   "ms": 3107,
    "info": "stylus-only ✓, finger-drawing ✓"
   },
   {
    "name": "[Galaxy S9+ · Samsung Internet UA] Scroll mode: one finger scrolls, no drawing, no AI",
    "ok": true,
-   "ms": 1038,
+   "ms": 1063,
    "info": "scrolled 492 px"
   },
   {
    "name": "[Galaxy S-Pen phone · Samsung Internet UA · reports (pointer: fine) · 52 px finger] AI Pen + Automatic: ONE finger circle draws and triggers an AI answer (no scrolling)",
    "ok": true,
-   "ms": 758,
+   "ms": 752,
    "info": "card shown, scroll Δ=0"
   },
   {
    "name": "[Galaxy S-Pen phone · Samsung Internet UA · reports (pointer: fine) · 52 px finger] One-finger underline and vertical line also draw",
    "ok": true,
-   "ms": 1415,
+   "ms": 1506,
    "info": "3 cards"
   },
   {
    "name": "[Galaxy S-Pen phone · Samsung Internet UA · reports (pointer: fine) · 52 px finger] Two fingers scroll the document and pinch-zoom (no drawing, no AI)",
    "ok": true,
-   "ms": 1374,
+   "ms": 1376,
    "info": "pan 300 px, zoom ×2.60"
   },
   {
    "name": "[Galaxy S-Pen phone · Samsung Internet UA · reports (pointer: fine) · 52 px finger] S Pen draws; a palm touching during/just after pen is ignored; finger draws again afterwards",
    "ok": true,
-   "ms": 4403,
+   "ms": 4364,
    "info": "pen ✓, palm ignored ✓, finger after pen ✓ (fingerDraw=true)"
   },
   {
    "name": "[Galaxy S-Pen phone · Samsung Internet UA · reports (pointer: fine) · 52 px finger] Settings: \"Stylus only\" → finger scrolls, pen draws; \"Finger drawing\" → finger draws even right after pen",
    "ok": true,
-   "ms": 2979,
+   "ms": 3170,
    "info": "stylus-only ✓, finger-drawing ✓"
   },
   {
    "name": "[Galaxy S-Pen phone · Samsung Internet UA · reports (pointer: fine) · 52 px finger] Scroll mode: one finger scrolls, no drawing, no AI",
    "ok": true,
-   "ms": 1029,
+   "ms": 1055,
    "info": "scrolled 492 px"
   },
   {
    "name": "[Galaxy Tab S4 · tablet landscape] AI Pen + Automatic: ONE finger circle draws and triggers an AI answer (no scrolling)",
    "ok": true,
-   "ms": 1379,
+   "ms": 1003,
    "info": "card shown, scroll Δ=0"
   },
   {
    "name": "[Galaxy Tab S4 · tablet landscape] One-finger underline and vertical line also draw",
    "ok": true,
-   "ms": 1619,
+   "ms": 1548,
    "info": "3 cards"
   },
   {
    "name": "[Galaxy Tab S4 · tablet landscape] Two fingers scroll the document and pinch-zoom (no drawing, no AI)",
    "ok": true,
-   "ms": 1580,
+   "ms": 1504,
    "info": "pan 300 px, zoom ×2.60"
   },
   {
    "name": "[Galaxy Tab S4 · tablet landscape] S Pen draws; a palm touching during/just after pen is ignored; finger draws again afterwards",
    "ok": true,
-   "ms": 4535,
+   "ms": 4504,
    "info": "pen ✓, palm ignored ✓, finger after pen ✓ (fingerDraw=true)"
   },
   {
    "name": "[Galaxy Tab S4 · tablet landscape] Settings: \"Stylus only\" → finger scrolls, pen draws; \"Finger drawing\" → finger draws even right after pen",
    "ok": true,
-   "ms": 5529,
+   "ms": 5393,
    "info": "stylus-only ✓, finger-drawing ✓"
   },
   {
    "name": "[Galaxy Tab S4 · tablet landscape] Scroll mode: one finger scrolls, no drawing, no AI",
    "ok": true,
-   "ms": 1161,
+   "ms": 1247,
    "info": "scrolled 1300 px"
   },
   {
    "name": "Note Pen (ប៊ិចកត់ត្រា): finger + pen strokes are stored as annotations, never call AI",
    "ok": true,
-   "ms": 2592,
+   "ms": 2476,
    "info": "2 annotations, 0 AI requests"
   },
   {
    "name": "Note Pen: colour, thickness, highlighter, undo/redo, eraser",
    "ok": true,
-   "ms": 1904,
+   "ms": 1908,
    "info": "colour #1565c0, width 0.006, undo/redo/eraser ✓"
   },
   {
    "name": "Note Pen annotations stay aligned after zoom, scroll and device rotation",
    "ok": true,
-   "ms": 3668,
+   "ms": 3675,
    "info": "stroke pixel present at same page position: 255/255/255/255"
   },
   {
    "name": "Modes are distinct: AI Pen / Note Pen / Scroll each highlighted, viewer class changes",
    "ok": true,
-   "ms": 607,
+   "ms": 280,
    "info": "ok"
   },
   {
    "name": "Meeting notes: Khmer typing, bold, bullets, numbering, undo/redo — no AI requests",
    "ok": true,
-   "ms": 1306,
+   "ms": 903,
    "info": "formatting ✓, undo/redo ✓, 0 AI requests"
   },
   {
    "name": "Meeting notes autosave for the session (survive reload) and are not stored permanently without permission",
    "ok": true,
-   "ms": 1835,
+   "ms": 1721,
    "info": "restored from session storage; localStorage empty"
   },
   {
    "name": "Add an AI answer (with page reference) to the notes",
    "ok": true,
-   "ms": 2566,
+   "ms": 2662,
    "info": "reference: ទំព័រ ១ · khmer-textlayer"
   },
   {
    "name": "Export notes as TXT and Word (.docx) with Khmer text and formatting",
    "ok": true,
-   "ms": 461,
+   "ms": 434,
    "info": "TXT 398 chars (meeting-notes-2026-12-03.txt), DOCX meeting-notes-2026-12-03.docx"
   },
   {
    "name": "Save notes on this device only after explicit permission (v1.5: encrypted library, never plain text)",
    "ok": true,
-   "ms": 2025,
+   "ms": 1817,
    "info": "permission dialog ✓, encrypted ✓, no plain text ✓, delete-all ✓"
   },
   {
    "name": "Clear notes asks for confirmation",
    "ok": true,
-   "ms": 472,
+   "ms": 381,
    "info": "ok"
   },
   {
    "name": "Tablet layouts: document+answers, document+notes, full-screen document, full-screen notes",
    "ok": true,
-   "ms": 1446,
+   "ms": 2112,
    "info": "split 765/335, full-notes panel 1118, full-doc viewer 1062"
   },
   {
    "name": "Lock wipes the unsaved session notes on sign-out",
    "ok": true,
-   "ms": 982,
+   "ms": 879,
    "info": "ok"
   },
   {
    "name": "Phone: answers/notes tabs in collapsible bottom panel; notes usable",
    "ok": true,
-   "ms": 705,
+   "ms": 761,
    "info": "editor 374×104"
   },
   {
    "name": "Open khmer-meeting.docx: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 5095,
-   "info": "4 pages, 990 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 4226,
+   "info": "4 pages, 718 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.odt: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 3681,
-   "info": "3 pages, 570 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 3349,
+   "info": "3 pages, 568 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.rtf: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 3467,
-   "info": "2 pages, 574 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 3429,
+   "info": "2 pages, 712 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.txt: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 3155,
-   "info": "2 pages, 504 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 2526,
+   "info": "2 pages, 472 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "Open khmer-meeting.doc: unified viewer, local keyword search, outline, circle → text sent (no images)",
    "ok": true,
-   "ms": 2746,
-   "info": "2 pages, 587 ms, 4 results, 28 outline rows, 0 images"
+   "ms": 2908,
+   "info": "2 pages, 604 ms, 4 results, 28 outline rows, 0 images"
   },
   {
    "name": "PDF exported by LibreOffice with broken Khmer text layer → detected as garbled, circle uses page image",
    "ok": true,
-   "ms": 2742,
+   "ms": 2986,
    "info": "reason=garbled, 2 image(s) sent"
   },
   {
    "name": "Word formatting preserved: headings, bold, table, bullet list, Khmer font",
    "ok": true,
-   "ms": 681,
+   "ms": 633,
    "info": "{\"tables\":1,\"bold\":true,\"lists\":3,\"font\":\"\\\"Noto Sans Khmer\\\", \\\"Khmer OS System\\\", \\\"Khmer UI\\\", system-ui, -apple-system, \\\"Segoe UI\\\", Roboto, sans-serif\"}"
   },
   {
    "name": "Photos: several images arranged (reorder, rotate, remove) into one multi-page document",
    "ok": true,
-   "ms": 2850,
+   "ms": 2498,
    "info": "2 pages [{\"w\":794,\"h\":571},{\"w\":794,\"h\":1103}]"
   },
   {
    "name": "Photo page: circle sends a cropped image (no text layer), AI reading is consent-gated",
    "ok": true,
-   "ms": 2937,
+   "ms": 2816,
    "info": "2 image(s) sent for the circled region only"
   },
   {
    "name": "Open photo-1.heic as an image page",
    "ok": true,
-   "ms": 1213,
-   "info": "1145 ms 794×1103"
+   "ms": 1139,
+   "info": "1135 ms 794×1103"
   },
   {
    "name": "Open photo-exif-rotated.jpg as an image page",
    "ok": true,
-   "ms": 548,
-   "info": "494 ms 794×1103"
+   "ms": 498,
+   "info": "495 ms 794×1103"
   },
   {
    "name": "Open photo-2.png as an image page",
    "ok": true,
-   "ms": 583,
-   "info": "574 ms 794×1103"
+   "ms": 635,
+   "info": "598 ms 794×1103"
   },
   {
    "name": "Open photo-1.webp as an image page",
    "ok": true,
-   "ms": 515,
-   "info": "510 ms 794×1103"
+   "ms": 529,
+   "info": "509 ms 794×1103"
   },
   {
    "name": "Google Docs button explains the private import options (picker hidden unless configured)",
    "ok": true,
-   "ms": 430,
+   "ms": 343,
    "info": "ឯកសារ Google Docs៖ ក្នុងកម្មវិធី Google Docs ចុច ⋮ → «ចែករំលែក និងនាំចេញ» → «រក្សាទុកជា Wo…"
   },
   {
    "name": "Unsupported / damaged file shows a clear Khmer error",
    "ok": true,
-   "ms": 206,
+   "ms": 168,
    "info": "ទម្រង់ឯកសារនេះមិនទាន់គាំទ្រទេ។ សូមរក្សាទុកជា PDF ឬ Word (.docx)។"
   }
  ],

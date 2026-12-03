@@ -23,7 +23,11 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 const NEW = fs.readFileSync(path.join(ROOT, 'app', 'bootstrap.php'), 'utf8').match(/APP_VERSION = '([\d.]+)'/)[1];
 const NEW_RE = NEW.replace(/\./g, '\\.');
 
+const portBusy = (port) => new Promise((res) => { const c = require('net').connect(port, '127.0.0.1'); c.on('connect', () => { c.destroy(); res(true); }); c.on('error', () => res(false)); });
+
 (async () => {
+  // a server left over from an interrupted run would answer instead of ours and make every step fail
+  for (const p of [PORT, MOCK]) if (await portBusy(p)) { console.log(`FAIL  port ${p} is already in use (a server left from an earlier run?) — stop it first`); process.exit(1); }
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mas-upg-'));
   const FROM = (process.env.FROM || '1.6.0 1.7.0 1.8.0 1.8.2 1.9.0').split(/\s+/).filter(Boolean);
   const pkg = {};
