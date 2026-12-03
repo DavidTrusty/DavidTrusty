@@ -1,7 +1,8 @@
 // UI strings. Khmer is the default; English is optional. AI answers are always Khmer.
 const STR = {
   km: {
-    appName: 'ជំនួយការឯកសារ AI',
+    appName: 'ChandyDocument',
+    appTagline: 'ឯកសារ ការប្រជុំ និងកាលវិភាគរបស់ខ្ញុំ',
     signInPrompt: 'សូមបញ្ចូលពាក្យសម្ងាត់ ដើម្បីបន្ត',
     lockedPrompt: 'កម្មវិធីត្រូវបានចាក់សោ ដោយសារមិនបានប្រើប្រាស់។ សូមបញ្ចូលពាក្យសម្ងាត់។',
     password: 'ពាក្យសម្ងាត់',
@@ -371,7 +372,8 @@ const STR = {
     err_api_bad_output: 'ចម្លើយពី AI មិនត្រឹមត្រូវ។ សូមព្យាយាមម្តងទៀត។',
   },
   en: {
-    appName: 'AI Document Assistant',
+    appName: 'ChandyDocument',
+    appTagline: 'My documents, meetings and schedule',
     signInPrompt: 'Enter the password to continue',
     lockedPrompt: 'Locked after inactivity. Enter the password.',
     password: 'Password',

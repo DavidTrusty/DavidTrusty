@@ -32,7 +32,7 @@ function ask(string $q, bool $hidden = false): string
     return $v;
 }
 
-echo "\n=== ជំនួយការឯកសារ AI — installer ===\n\n";
+echo "\n=== ChandyDocument — installer ===\n\n";
 
 // 1. API key
 $cfgFile = $appDir . '/config.php';

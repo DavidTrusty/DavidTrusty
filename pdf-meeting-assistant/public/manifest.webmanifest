@@ -1,7 +1,7 @@
 {
-  "name": "ជំនួយការឯកសារ AI",
-  "short_name": "ឯកសារ AI",
-  "description": "Private AI document reader for meetings — saved documents, scanner, notes; circle text to get a Khmer summary and explanation.",
+  "name": "ChandyDocument",
+  "short_name": "ChandyDocument",
+  "description": "ChandyDocument — private document workspace: documents, meetings, schedule and calendar, scanner, notes and Khmer AI assistance.",
   "lang": "km",
   "dir": "ltr",
   "id": "./",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#14284b",
-  "theme_color": "#14284b",
+  "background_color": "#f3f1ff",
+  "theme_color": "#4b45c6",
   "categories": ["productivity", "business"],
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

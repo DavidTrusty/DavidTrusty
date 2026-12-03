@@ -107,7 +107,7 @@ function applyTheme() {
   // evaluated fresh each time: a kept MediaQueryList's value can lag in WebKit until its change event is delivered
   if (th === 'auto') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = th;
-  document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#0d1424' : '#14284b';
+  document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#0a1022' : '#efedfb';
   if (typeof input !== 'undefined' && input && input.themeChanged) input.themeChanged();
 }
 

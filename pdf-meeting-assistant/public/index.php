@@ -12,15 +12,16 @@ $v = rawurlencode(APP_VERSION);
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#14284b">
+<meta name="theme-color" content="#efedfb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="ឯកសារ AI">
-<meta name="application-name" content="ឯកសារ AI">
+<meta name="apple-mobile-web-app-title" content="ChandyDocument">
+<meta name="application-name" content="ChandyDocument">
 <meta name="format-detection" content="telephone=no">
 <meta name="color-scheme" content="light dark">
-<title>ជំនួយការឯកសារ AI</title>
+<title>ChandyDocument</title>
+<meta name="description" content="ChandyDocument — ឯកសារ ការប្រជុំ និងកាលវិភាគផ្ទាល់ខ្លួន">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -181,8 +182,9 @@ $v = rawurlencode(APP_VERSION);
 <!-- Lock / sign-in screen -->
 <div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-title">
   <form id="lock-form" class="lock-card" autocomplete="off">
-    <div class="brand-mark" aria-hidden="true"><svg><use href="#i-pen"/></svg></div>
-    <h1 id="lock-title" data-i18n="appName">ជំនួយការឯកសារ AI</h1>
+    <img class="brand-logo" src="assets/icons/icon.svg" alt="" width="76" height="76">
+    <h1 id="lock-title" class="brand-name">ChandyDocument</h1>
+    <p class="lock-tag" data-i18n="appTagline">ឯកសារ ការប្រជុំ និងកាលវិភាគរបស់ខ្ញុំ</p>
     <p class="lock-sub" id="lock-sub" data-i18n="signInPrompt">សូមបញ្ចូលពាក្យសម្ងាត់ ដើម្បីបន្ត</p>
     <input id="lock-password" type="password" inputmode="text" autocomplete="current-password" required aria-label="Password" data-i18n-placeholder="password" placeholder="ពាក្យសម្ងាត់">
     <button type="submit" class="btn-primary btn-lg" id="lock-submit" data-i18n="unlock" disabled>ចូល</button><!-- enabled by the app once it can sign in -->
@@ -421,7 +423,7 @@ $v = rawurlencode(APP_VERSION);
       <button class="btn-secondary" id="btn-lock-now" type="button"><svg><use href="#i-lock"/></svg><span data-i18n="lockNow">ចាក់សោឥឡូវ</span></button>
       <button class="btn-danger" id="btn-logout" type="button" data-i18n="logout">ចាកចេញ</button>
     </div>
-    <p class="version"><span data-i18n="appVersion">កំណែកម្មវិធី</span> <b>v<?= htmlspecialchars(APP_VERSION) ?></b></p>
+    <p class="version"><img src="assets/icons/icon.svg" alt="" width="22" height="22"> <b>ChandyDocument</b> · <span data-i18n="appVersion">កំណែកម្មវិធី</span> <b>v<?= htmlspecialchars(APP_VERSION) ?></b></p>
   </div>
 </div>
 

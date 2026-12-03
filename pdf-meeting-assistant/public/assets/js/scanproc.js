@@ -535,7 +535,7 @@ export function makePdf(pages, { title = 'Scanned document' } = {}) {
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] >>`);
   const t = title.replace(/[^\x20-\x7E]/g, '').replace(/[()\\]/g, '');
-  obj(3, `<< /Producer (AI Meeting Assistant scanner) /Title (${t}) >>`);
+  obj(3, `<< /Producer (ChandyDocument scanner) /Title (${t}) >>`);
   pages.forEach((p, i) => {
     const W = 595, H = Math.round(595 * p.h / p.w);
     obj(pageId(i), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${imgId(i)} 0 R >> >> /Contents ${conId(i)} 0 R >>`);

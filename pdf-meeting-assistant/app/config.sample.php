@@ -1,6 +1,6 @@
 <?php
 /**
- * PDF Meeting Assistant — configuration
+ * ChandyDocument — configuration
  *
  * 1. Copy this file to  app/config.php
  * 2. Fill in ANTHROPIC API key and a SETUP KEY (any long random phrase).

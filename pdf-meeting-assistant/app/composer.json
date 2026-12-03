@@ -1,6 +1,6 @@
 {
   "name": "meeting-assistant/app",
-  "description": "Private AI PDF meeting assistant backend",
+  "description": "ChandyDocument private document workspace backend",
   "type": "project",
   "license": "proprietary",
   "require": {
