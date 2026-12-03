@@ -80,7 +80,7 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="data:image/png;base64,${touchIcon}">`)
   // If JavaScript is not running (e.g. iPhone Files / Quick Look), the static sign-in screen explains why.
   .replace(/<p class="lock-sub" id="lock-sub"[^>]*>[^<]*<\/p>/, '<p class="lock-sub" id="lock-sub">កំណែសាកល្បង៖ បើអ្នកបានបើកការរក្សាទុកឯកសារ សូមបញ្ចូលពាក្យសម្ងាត់ដែលអ្នកបានជ្រើស។ បើមិនទាន់ទេ វាយអ្វីក៏បាន។ បើអ្នកឃើញអេក្រង់នេះ ហើយវាមិនបន្ត មានន័យថាកម្មវិធីមិនដំណើរការទេ — សូមបើកតំណក្នុង Safari។<br><small>Preview: if you turned on document saving, enter the password you chose; otherwise any text works. If this screen does not continue, the app is not running here (e.g. iPhone Files viewer). Open the link in Safari instead. If the app locks later, any text unlocks it.</small></p>')
-  .replace(/<title>[^<]*<\/title>/, '<title>ជំនួយការឯកសារ AI សាកល្បង ១.៩</title>')
+  .replace(/<title>[^<]*<\/title>/, '<title>ChandyDocument · សាកល្បង v2.0</title>')
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
   .replace(/<script type="module" src="[^"]*"><\/script>/, () => `<script type="module">\n${js}\n</script>`);
 
