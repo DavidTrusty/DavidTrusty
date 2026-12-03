@@ -39,7 +39,7 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 | Two-way conversation engine (auto direction, remembered partner language, manual override, Cantonese) | Complete; tested with scripted recognisers |
 | Meeting assistant, minutes (`api/summarize.php`), encrypted library, backup | Complete; tested with a stand-in model |
 | Word / PDF / text export | Complete; .docx validated against the Office schema, python-docx and LibreOffice; never opened in Microsoft Word |
-| Android companion app (`android/`) | See `docs/ANDROID_APP.md`; never run on a device |
+| Android companion app (`android/`) | Builds (debug APK in `release/`); 73 JVM tests of its logic pass, 5 against the real PHP backend; **never run on a device or emulator** — capture, service, audio focus, Bluetooth, overlay are compiled only |
 | iOS | Feasibility report + uncompiled proof of concept (`docs/IOS_FEASIBILITY.md`, `ios-poc/`) |
 | Translation engine (`app/src/core`) | Complete; 45 tests with scripted providers |
 | Free-tier operation: PHP provider router, spending modes, usage dashboard, confidential handling | Complete; tested against fake providers only |

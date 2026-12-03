@@ -13,7 +13,7 @@ The PWA, the PHP backend and cPanel compatibility are kept. `config.php` is unch
 - **Media:** translate an audio/video file from the device; desktop browser-tab audio; the screen states that a website cannot hear other apps.
 - **Terminology:** personal dictionary in Settings, added to the server's.
 - **Usage page:** provider in use, speed figures.
-- **Android companion app** (`android/`): native internal-audio capture and background translation. See `docs/ANDROID_APP.md` for exactly what was and was not verified.
+- **Android companion app** (`android/`, APK in `release/`): native Kotlin; captures other apps' media audio (MediaProjection + AudioPlaybackCapture, its own voice excluded), foreground service with Pause/Stop notification, Azure Khmer voice or the phone's own, three audio modes ("Khmer only" is strong ducking — Android cannot mute another app), clip-change detection from audio alone, optional floating controller, microphone source. 73 JVM tests; never run on a device. See `docs/ANDROID_APP.md`.
 - **iOS:** feasibility report and uncompiled proof of concept (`docs/IOS_FEASIBILITY.md`, `ios-poc/`).
 - Export file names use Latin letters only (Khmer names became "download" in testing).
 - Protocol version 3 (`direction`, `glossary`).

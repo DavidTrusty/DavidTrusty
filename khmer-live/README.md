@@ -13,7 +13,7 @@ Built for an older user — the home screen has four large buttons and each sect
 
 It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker, VPS or database), plus a native **Android companion app** for translating other apps' audio in the background.
 
-> **Status — read this first.** The PWA, the PHP backend and the engine pass 265 automated checks (176 unit/integration, 89 in a browser engine), **all with simulated or fake speech and translation services**. The Android app is described in `docs/ANDROID_APP.md` and has **never run on a device**. No API key and no phone were available during development: **no real speech has been recognised, translated or spoken, and nothing has been tested on a physical iPhone, Android phone, AirPods or Bluetooth headphones.** `docs/FEATURES.md` lists what works, what is limited and what needs a real device; `docs/TESTING_REPORT.md` has the detail.
+> **Status — read this first.** The PWA, the PHP backend and the engine pass 265 automated checks (176 unit/integration, 89 in a browser engine), **all with simulated or fake speech and translation services**. The Android app builds into an installable APK and its logic passes 73 further tests, but it has **never run on a phone or an emulator** (`docs/ANDROID_APP.md`). No API key and no phone were available during development: **no real speech has been recognised, translated or spoken, and nothing has been tested on a physical iPhone, Android phone, AirPods or Bluetooth headphones.** `docs/FEATURES.md` lists what works, what is limited and what needs a real device; `docs/TESTING_REPORT.md` has the detail.
 
 ![Home](docs/screenshots/00-home.png)
 
@@ -83,6 +83,7 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 | `server-node/` | Optional WebSocket relay running the same engine on a server (for a future native app or non-PHP hosting). Also holds the test suites for the engine and for the PHP backend. |
 | `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `make-icons.mjs`. |
 | `release/khmer-live-cpanel.zip` | The package to upload. |
+| `release/khmer-live-android-debug.apk` | The Android companion app (debug build, for testing on your own phone). |
 | `release/preview/` | (not committed) the interface preview built by `npm run build:preview`: simulated engines, no server. |
 | `docs/` | Installation, API setup, browser limits, research, testing report, native-app notes. |
 

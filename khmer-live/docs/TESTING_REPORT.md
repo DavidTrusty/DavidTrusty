@@ -6,7 +6,9 @@
 |---|---|---|
 | **Automated** unit and integration tests (PWA, engine, PHP backend) | Yes | 176 / 176 pass |
 | **Automated** browser tests of the built package (headless Chromium, fake microphone) | Yes | 89 / 89 pass |
-| **Automated** tests of the Android app's logic (JVM) and APK build | See `ANDROID_APP.md` | — |
+| **Automated** tests of the Android app's logic (JVM; 5 of them against the real PHP backend) | Yes | 73 / 73 pass |
+| Android app **build** (debug APK, lint) | Yes | builds; lint 0 errors, 15 warnings |
+| Android app **run** on an emulator or a phone | **No** | — |
 | **Simulated** services (fake recogniser, fake translation/minutes model, fake Azure token service) | Used by all of the above | — |
 | **Emulator** tests (Android emulator, iOS simulator) | **No** — none available | — |
 | **Real API** tests (Groq, Gemini, Azure, …) | **No** — no API key was available | — |
@@ -66,7 +68,7 @@ By the export worker, with real tools: the three example `.docx` files pass the 
 
 ## 4. Android and iOS
 
-- Android: see `ANDROID_APP.md` for the build result, the JVM test count and the list of behaviours that need a device. The app has not been installed or run anywhere.
+- Android: `./gradlew test assembleDebug` succeeds (re-run independently after the app was written): 73 JVM tests of the Android-free logic — recording chunker, ordered pipeline, stream parser, voice fallback, clip-change detector, backlog policy, Khmer numbers — of which 5 start the real PHP backend against fake providers (full round trip; a used-up free allowance stops it and the configured paid provider is never called; the Azure voice allowance running out falls to the phone's voice; a bad token; a simulated server is refused). **Everything that touches Android itself — audio capture, the foreground service, the notification, audio focus, Bluetooth, the overlay, the Azure SDK on a device — is compiled only.** The app has not been installed or run anywhere. `ANDROID_APP.md` lists 14 assumptions a device must confirm.
 - iOS: nothing was compiled. `IOS_FEASIBILITY.md` separates what Apple's documentation states from what is unknown.
 
 ## 5. Financial and security tests (all automated, fake providers)
