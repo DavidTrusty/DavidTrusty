@@ -1,0 +1,456 @@
+// v2.1 sync engine: keeps this device's encrypted library and the server copy in step.
+//
+// What is synced (each one an encrypted record on the server, named by an opaque HMAC):
+//   doc:<id>     document details (title, folder, favourite, reading position…) + the list of encrypted file pieces
+//   state:<id>   the document's working state (pen marks, selections, answers, comparisons…)
+//   kv:notes · kv:chats · kv:calendar   meeting notes, general AI conversations, calendar
+// Device-only settings live under kv "sync:" keys (never synced, never in backup files).
+//
+// Safety rules carried out here:
+//   • nothing is uploaded unencrypted; the server only sees opaque names, sizes and ciphertext
+//   • a record is only stored on the base version this device last saw (server answers 409 otherwise → merge)
+//   • an item changed on both devices is merged (syncmerge.js); edits are never dropped silently, conflicts are listed
+//   • the document open on screen, notes being typed, a calendar form being edited are never changed under the user:
+//     changes for them wait ("deferred") until they are free
+//   • remote deletions only remove a local item that was not changed here; the server keeps deleted items 30 days
+//   • the first sync (migration) only READS local data; nothing local is deleted by enabling sync
+import { LibraryKeys, b64, unb64, b64u, unb64u, fingerprint } from './synccrypto.js';
+import { merge3 } from './syncmerge.js';
+
+const KV_SYNCED = ['notes', 'chats', 'calendar'];
+// fields of a stored document that belong to this device only
+const LOCAL_ONLY = new Set(['id', 'files', 'size', 'gen', 'openedAt', 'remote', 'damaged', 'syncFiles']);
+const PART_MAX = 4 << 20;
+
+export class SyncError extends Error { constructor(code, extra) { super(code); this.code = code; this.extra = extra || {}; } }
+
+const pickMeta = (d) => { const o = {}; for (const k of Object.keys(d)) if (!LOCAL_ONLY.has(k)) o[k] = d[k]; return o; };
+const fgenOf = (d) => `${d.gen || 0}:${d.size || 0}:${(d.files || []).length}`;
+const kindOf = (key) => key.slice(0, key.indexOf(':'));
+const idOf = (key) => key.slice(key.indexOf(':') + 1);
+
+export class SyncEngine {
+  /**
+   * @param {object} o
+   *  vault  — the unlocked Vault
+   *  api(a, body, token) → Promise<json>; throws {code, status, extra} on HTTP errors
+   *  hooks  — busy(key):bool, applied(key, value), docsChanged(), status(s, detail), progress(p), beforeSync()
+   */
+  constructor({ vault, api, hooks = {} }) {
+    this.vault = vault; this.api = api; this.h = hooks;
+    this.conf = null; this.keys = null; this.idx = {}; this.info = null;
+    this.running = null; this.again = false; this.state = 'off';
+  }
+
+  // ------------------------------------------------------------------ device settings
+  async load() {
+    this.conf = await this.vault.kvGet('sync:conf').catch(() => null);
+    if (!this.conf || !this.conf.lk || !this.conf.token) { this.conf = null; this.keys = null; this._set('off'); return false; }
+    this.keys = await LibraryKeys.from(unb64u(this.conf.lk));
+    this.idx = (await this.vault.kvGet('sync:idx')) || {};
+    this._set('idle');
+    return true;
+  }
+  get enabled() { return !!this.conf; }
+  async _saveConf() { await this.vault.kvSet('sync:conf', this.conf); }
+  async _saveIdx() { await this.vault.kvSet('sync:idx', this.idx); }
+  _base(key) { return this.vault.kvGet('sync:base:' + key); }
+  _setBase(key, v) { return this.vault.kvSet('sync:base:' + key, v); }
+  _set(s, detail) { this.state = s; if (this.h.status) this.h.status(s, detail); }
+  _call(a, body = {}) { return this.api(a, body, this.conf ? this.conf.token : ''); }
+
+  /** First device: create the library on the server. Returns nothing; throws SyncError. */
+  async create(lk, envelopes, label) {
+    const keys = await LibraryKeys.from(lk);
+    const r = await this.api('setup', { auth: keys.auth, envelopes, label }, '');
+    await this._adopt(lk, r.device, label);
+  }
+  /** Another device that obtained the Library Key (recovery code or pairing). */
+  async join(lk, label) {
+    const keys = await LibraryKeys.from(lk);
+    const r = await this.api('register', { auth: keys.auth, label }, '');
+    await this._adopt(lk, r.device, label);
+  }
+  async _adopt(lk, device, label) {
+    this.conf = { lk: b64u(lk), token: device.token, deviceId: device.id, label, cursor: 0, since: Date.now(), lastSync: 0, first: true };
+    this.keys = await LibraryKeys.from(lk);
+    this.idx = {};
+    await this._saveConf(); await this._saveIdx();
+    this._set('idle');
+  }
+
+  /** Stop syncing on this device. Local documents stay; the server copy stays. */
+  async turnOff() {
+    for (const k of await this.vault.kvKeys('sync:')) await this.vault.kvDel(k);
+    this.conf = null; this.keys = null; this.idx = {};
+    this._set('off');
+  }
+
+  // ------------------------------------------------------------------ running
+  /** Sync now (or right after the running sync). Resolves with the result of the run. */
+  sync() {
+    if (!this.conf) return Promise.resolve(null);
+    if (this.running) { this.again = true; return this.running; }
+    this.running = (async () => {
+      let res = null;
+      try {
+        do { this.again = false; res = await this._run(); } while (this.again && this.conf);
+      } finally { this.running = null; }
+      return res;
+    })();
+    return this.running;
+  }
+
+  async _run() {
+    this._set('syncing');
+    const res = { pulled: 0, pushed: 0, deleted: 0, conflicts: 0, deferred: 0, uploaded: 0 };
+    try {
+      if (this.h.beforeSync) await this.h.beforeSync();
+      this.info = await this._call('info');
+      if (this.info.deviceRevoked) throw new SyncError('device_revoked');
+      await this._pull(res);
+      await this._push(res);
+      this.conf.lastSync = Date.now();
+      this.conf.first = false;
+      await this._saveConf();
+      this._set(res.deferred ? 'waiting' : 'synced', res);
+      return res;
+    } catch (e) {
+      const code = e.code || 'net';
+      if (code === 'device_revoked') { await this.turnOff(); this._set('revoked'); }
+      else this._set(code === 'unauthorized' ? 'signin' : code === 'net' ? 'offline' : 'error', { code });
+      throw e instanceof SyncError ? e : new SyncError(code, e.extra);
+    } finally {
+      if (this.conf) await this._saveIdx().catch(() => {});
+    }
+  }
+
+  // ------------------------------------------------------------------ local view
+  /** The synced value of a local item, or undefined if it does not exist here. Documents: files === null → changed here, needs upload. */
+  async _local(key) {
+    const kind = kindOf(key), id = idOf(key);
+    if (kind === 'doc') {
+      const d = await this.vault.getDoc(id).catch(() => null);
+      if (!d || d.damaged) return undefined;
+      const ent = this.idx[key];
+      let files = null;
+      if (ent && ent.fgen === fgenOf(d)) files = d.syncFiles || (await this._base(key) || {}).files || null;
+      return { meta: pickMeta(d), files };
+    }
+    if (kind === 'state') { const s = await this.vault.loadState(id).catch(() => null); return s == null ? undefined : s; }
+    if (kind === 'kv') { const v = await this.vault.kvGet(id).catch(() => null); return v == null ? undefined : v; }
+    return undefined;
+  }
+  async _localKeys() {
+    const keys = [];
+    for (const d of await this.vault.listDocs()) {
+      if (d.damaged) continue;
+      keys.push('doc:' + d.id, 'state:' + d.id);
+    }
+    for (const k of KV_SYNCED) keys.push('kv:' + k);
+    return keys;
+  }
+
+  // ------------------------------------------------------------------ pull
+  async _pull(res) {
+    const byOid = new Map(Object.entries(this.idx).map(([k, e]) => [e.oid, k]));
+    // records that had to wait last time (open document, notes being typed…) are looked at again first
+    const deferred = new Set((await this.vault.kvGet('sync:deferred')) || []);
+    let cursor = this.conf.cursor || 0;
+    const todo = new Map();          // oid → change
+    for (;;) {
+      const r = await this._call('changes', { since: cursor, limit: 500 });
+      for (const c of r.changes) todo.set(c.oid, c);
+      cursor = r.cursor;
+      if (!r.more) break;
+    }
+    for (const oid of deferred) if (!todo.has(oid)) todo.set(oid, { oid, deferred: true });
+    const stillDeferred = new Set();
+    const fetchList = [];
+    for (const c of todo.values()) {
+      const key = byOid.get(c.oid);
+      if (key && this.idx[key].ver === c.ver && !c.deleted && !c.deferred) continue;      // our own write coming back
+      fetchList.push(c);
+    }
+    let done = 0;
+    for (let i = 0; i < fetchList.length; i += 20) {
+      const batch = fetchList.slice(i, i + 20);
+      const got = await this._call('get', { oids: batch.map((c) => c.oid) });
+      for (const rec of got.records) {
+        const r = await this._applyRemote(rec, byOid, res);
+        if (r === 'deferred') stillDeferred.add(rec.oid);
+      }
+      done += batch.length;
+      if (this.h.progress) this.h.progress({ phase: 'pull', done, total: fetchList.length });
+    }
+    res.deferred = stillDeferred.size;
+    await this.vault.kvSet('sync:deferred', [...stillDeferred]);
+    this.conf.cursor = cursor;
+    await this._saveConf();
+  }
+
+  /** Bring one server record into the local library. Returns 'applied' | 'merged' | 'deferred' | 'same'. */
+  async _applyRemote(rec, byOid, res) {
+    let opened;
+    try { opened = await this.keys.open(rec.oid, unb64(rec.data)); }
+    catch (_) { throw new SyncError('decrypt'); }      // never applied: a record that does not open is not ours or was tampered with
+    const key = opened.key;
+    if (typeof key !== 'string' || !/^(doc|state|kv):/.test(key)) throw new SyncError('decrypt');
+    if (kindOf(key) === 'kv' && !KV_SYNCED.includes(idOf(key))) throw new SyncError('decrypt');
+    if (await this._oid(key) !== rec.oid) throw new SyncError('decrypt');   // a record moved to another name
+    if (this.h.busy && this.h.busy(key)) return 'deferred';
+    const ent = this.idx[key];
+    const L = await this._local(key);
+    const fpL = L === undefined ? null : await this._fp(key, L);
+
+    if (rec.deleted) {
+      if (!ent) return 'same';                                             // never had it
+      // a document and its working state are one unit: pen marks added here keep the document too
+      let editedHere = L !== undefined && fpL !== ent.fp;
+      if (!editedHere && L !== undefined && kindOf(key) === 'doc') {
+        const sk = 'state:' + idOf(key), se = this.idx[sk], sl = await this._local(sk);
+        editedHere = sl !== undefined && (!se || await this._fp(sk, sl) !== se.fp);
+      }
+      if (editedHere) {                                                    // changed here after it was deleted there → keep
+        this._conflict(key, '', 'kept-edited');
+        res.conflicts++;
+        this.idx[key] = { ...ent, ver: rec.current, fp: 'kept-' + ent.fp };   // push stores it again on top of the deletion
+        return 'merged';
+      }
+      if (L !== undefined) await this._removeLocal(key);
+      delete this.idx[key]; byOid.delete(rec.oid);
+      await this.vault.kvDel('sync:base:' + key).catch(() => {});
+      res.deleted++;
+      return 'applied';
+    }
+
+    const R = opened.value;
+    const fpR = await this._fp(key, R);
+    let value = R, merged = false;
+    if (L !== undefined && fpL !== fpR && !(ent && fpL === ent.fp)) {
+      // changed on both devices (or never synced on either): merge
+      const B = ent ? await this._base(key) : undefined;
+      if (kindOf(key) === 'doc' && L.files === null) {
+        // the file itself was replaced here: keep this device's file (uploaded by push); the other version stays in the server history
+        const m = merge3(B && B.meta, L.meta, R.meta);
+        if (B && JSON.stringify(R.files) !== JSON.stringify(B.files)) { this._conflict(key, '/files', 'kept-local-file'); res.conflicts++; }
+        value = { meta: m.value, files: null };
+        for (const c of m.conflicts) { this._conflict(key, '/meta' + c.path, c.kind || 'both-changed', c.local, c.remote); res.conflicts++; }
+      } else {
+        const m = merge3(B, L, R);
+        value = m.value;
+        for (const c of m.conflicts) { this._conflict(key, c.path, c.kind || 'both-changed', c.local, c.remote); res.conflicts++; }
+      }
+      merged = true;
+    }
+    if (L === undefined || fpL !== fpR) await this._writeLocal(key, value, R);
+    // what both sides agreed on last is the server version; a merged value differs from it and is pushed next
+    this.idx[key] = { oid: rec.oid, ver: rec.current, fp: fpR, fgen: kindOf(key) === 'doc' ? await this._fgen(idOf(key)) : undefined };
+    byOid.set(rec.oid, key);
+    await this._setBase(key, R);
+    if (merged && kindOf(key) === 'doc' && value.files === null) this.idx[key].fgen = 'changed-here';
+    res.pulled++;
+    if (this.h.applied) this.h.applied(key, kindOf(key) === 'doc' ? null : value);
+    return merged ? 'merged' : 'applied';
+  }
+
+  async _fgen(id) { const d = await this.vault.getDoc(id).catch(() => null); return d ? fgenOf(d) : undefined; }
+
+  async _writeLocal(key, value, remote) {
+    const kind = kindOf(key), id = idOf(key);
+    if (kind === 'doc') {
+      const d = await this.vault.getDoc(id).catch(() => null);
+      const files = value.files || (remote && remote.files) || [];
+      const sameFiles = d && d.syncFiles && JSON.stringify(d.syncFiles) === JSON.stringify(files);
+      if (!d) {
+        // arrived from another device: details now, the file itself is downloaded when opened (or in the background)
+        await this.vault.putDocMeta(id, { ...value.meta, files: files.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })), size: files.reduce((a, f) => a + (f.size || 0), 0), remote: true, syncFiles: files, openedAt: 0 });
+      } else if (value.files && !sameFiles && !d.remote) {
+        // the file was replaced on the other device (e.g. pages added to a scan): download the new one on open
+        await this.vault.putDocMeta(id, { ...d, ...value.meta, remote: true, syncFiles: files });
+      } else {
+        await this.vault.putDocMeta(id, { ...d, ...value.meta, ...(value.files ? { syncFiles: value.files } : {}), ...(d.remote && value.files ? { files: value.files.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })) } : {}) });
+      }
+      if (this.h.docsChanged) this.h.docsChanged();
+    } else if (kind === 'state') await this.vault.putState(id, value);
+    else if (kind === 'kv') await this.vault.kvSet(id, value);
+  }
+
+  async _removeLocal(key) {
+    const kind = kindOf(key), id = idOf(key);
+    if (kind === 'doc') { await this.vault.deleteDoc(id); if (this.h.docsChanged) this.h.docsChanged(); }
+    // state goes with its document; kv items are never removed by another device
+  }
+
+  _conflict(key, path, kind, local, remote) {
+    (this._conflicts || (this._conflicts = [])).push({ key, path, kind, local, remote, at: Date.now() });
+  }
+  /** Conflicts found by the last runs (newest first, at most 50), kept on this device. */
+  async conflicts() {
+    const old = (await this.vault.kvGet('sync:conflicts')) || [];
+    if (this._conflicts && this._conflicts.length) {
+      const all = [...this._conflicts.reverse(), ...old].slice(0, 50);
+      this._conflicts = [];
+      await this.vault.kvSet('sync:conflicts', all);
+      return all;
+    }
+    return old;
+  }
+  async clearConflicts() { this._conflicts = []; await this.vault.kvDel('sync:conflicts'); }
+
+  async _oid(key) { return this.keys.oid(key); }
+  async _fp(key, v) {
+    if (kindOf(key) === 'doc') return fingerprint({ meta: v.meta, files: v.files === null ? 'changed-here' : v.files });
+    return fingerprint(v);
+  }
+
+  // ------------------------------------------------------------------ push
+  async _push(res) {
+    const deferred = new Set((await this.vault.kvGet('sync:deferred')) || []);
+    const keys = await this._localKeys();
+    const present = new Set(keys);
+    const work = [];
+    for (const key of keys) {
+      const ent = this.idx[key];
+      if (ent && deferred.has(ent.oid)) continue;            // the other device's version is waiting to be merged first
+      const L = await this._local(key);
+      if (L === undefined) continue;
+      if (ent && ent.fgen === 'changed-here' && kindOf(key) === 'doc') L.files = null;
+      const fp = await this._fp(key, L);
+      if (ent && ent.fp === fp) continue;
+      work.push([key, L]);
+    }
+    let done = 0;
+    for (const [key, L] of work) {
+      await this._pushOne(key, L, res, 0);
+      done++;
+      if (this.h.progress) this.h.progress({ phase: 'push', done, total: work.length });
+    }
+    // removed on this device → move to the server bin (restorable for 30 days)
+    for (const [key, ent] of Object.entries(this.idx)) {
+      if (present.has(key) || deferred.has(ent.oid)) continue;
+      if (kindOf(key) === 'kv') continue;
+      try {
+        await this._call('delete', { oid: ent.oid, base: ent.ver });
+        delete this.idx[key];
+        await this.vault.kvDel('sync:base:' + key).catch(() => {});
+        res.deleted++;
+      } catch (e) {
+        if (e.code === 'missing') { delete this.idx[key]; continue; }
+        if (e.code === 'conflict') { this.again = true; continue; }   // changed on the other device meanwhile: pull decides (edit wins)
+        throw e;
+      }
+    }
+  }
+
+  async _pushOne(key, L, res, attempt) {
+    const ent = this.idx[key];
+    const oid = ent ? ent.oid : await this._oid(key);
+    let value = L, refs = [];
+    if (kindOf(key) === 'doc') {
+      if (L.files === null) { value = { meta: L.meta, files: await this._uploadFiles(idOf(key), res) }; }
+      refs = [...new Set(value.files.flatMap((f) => f.p.map((x) => x[0])))];
+    }
+    const sealed = await this.keys.seal(oid, key, value);
+    try {
+      const r = await this._call('put', { oid, base: ent ? ent.ver : 0, data: b64(sealed), refs });
+      const fgen = kindOf(key) === 'doc' ? await this._fgen(idOf(key)) : undefined;
+      this.idx[key] = { oid, ver: r.ver, fp: await this._fp(key, value), fgen };
+      await this._setBase(key, value);
+      if (kindOf(key) === 'doc') {
+        const d = await this.vault.getDoc(idOf(key)).catch(() => null);
+        if (d) await this.vault.putDocMeta(d.id, { ...d, syncFiles: value.files });
+        this.idx[key].fgen = await this._fgen(idOf(key));
+      }
+      res.pushed++;
+    } catch (e) {
+      if (e.code !== 'conflict' || attempt >= 3) throw e;
+      // stored by the other device first: merge its version in, then try again on top of it
+      const cur = e.extra && e.extra.current;
+      if (!cur) throw e;
+      const byOid = new Map(Object.entries(this.idx).map(([k, x]) => [x.oid, k]));
+      const r = await this._applyRemote(cur, byOid, res);
+      if (r === 'deferred') { res.deferred++; return; }
+      const L2 = await this._local(key);
+      if (L2 === undefined) return;
+      if (this.idx[key] && this.idx[key].fgen === 'changed-here') L2.files = null;
+      if (this.idx[key] && this.idx[key].fp === await this._fp(key, L2)) return;
+      await this._pushOne(key, L2, res, attempt + 1);
+    }
+  }
+
+  /** Encrypt and upload a document's files in pieces; returns the file list kept inside the encrypted record. */
+  async _uploadFiles(id, res) {
+    const { files } = await this.vault.loadFiles(id);
+    const partMax = Math.max(64 << 10, Math.min(PART_MAX, (this.info && this.info.pieceMax ? this.info.pieceMax : 1 << 20) - 1024));
+    const out = [];
+    for (const f of files) {
+      const p = [];
+      for (let at = 0; at < f.blob.size || (at === 0 && f.blob.size === 0); at += partMax) {
+        const part = new Uint8Array(await f.blob.slice(at, at + partMax).arrayBuffer());
+        const pc = await this.keys.sealPiece(part);
+        const have = await this._call('has', { pids: [pc.pid] });
+        if (!have.have.includes(pc.pid)) { await this._call('piece-put', { pid: pc.pid, data: b64(pc.data), sha: pc.sha }); res.uploaded += pc.data.byteLength; }
+        p.push([pc.pid, pc.plainSha, part.byteLength]);
+        if (f.blob.size === 0) break;
+      }
+      out.push({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.blob.size, p });
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ files that are only in the cloud
+  /** Download, check and store the files of a document that arrived from another device. */
+  async download(id, onProgress) {
+    const d = await this.vault.getDoc(id);
+    const list = d && d.syncFiles;
+    if (!list) throw new SyncError('missing');
+    const total = list.reduce((a, f) => a + f.p.length, 0);
+    let done = 0;
+    const files = [];
+    for (const f of list) {
+      const parts = [];
+      for (const [pid, sha] of f.p) {
+        const r = await this._call('piece-get', { pid });
+        parts.push(await this.keys.openPiece(pid, unb64(r.data), sha));     // checked against the hash in the encrypted list
+        done++;
+        if (onProgress) onProgress(done, total);
+      }
+      files.push({ name: f.name, type: f.type, role: f.role, info: f.info, data: new Blob(parts, { type: f.type }) });
+    }
+    const nd = await this.vault.replaceFiles(id, files, { remote: false, updatedAt: false, syncFiles: list });
+    const key = 'doc:' + id;
+    if (this.idx[key]) { this.idx[key].fgen = fgenOf(nd); await this._saveIdx(); }
+    return nd;
+  }
+
+  // ------------------------------------------------------------------ after the first upload
+  /** Read everything back from the server and check it opens and matches this device. */
+  async verify() {
+    const res = { records: 0, ok: 0, pieces: 0, missingPieces: 0, mismatched: [] };
+    const want = Object.entries(this.idx);
+    for (let i = 0; i < want.length; i += 20) {
+      const batch = want.slice(i, i + 20);
+      const got = await this._call('get', { oids: batch.map(([, e]) => e.oid) });
+      const byOid = new Map(got.records.map((r) => [r.oid, r]));
+      for (const [key, e] of batch) {
+        res.records++;
+        const rec = byOid.get(e.oid);
+        if (!rec || rec.deleted) { res.mismatched.push(key); continue; }
+        try {
+          const o = await this.keys.open(e.oid, unb64(rec.data));
+          if (o.key === key && await this._fp(key, o.value) === e.fp) res.ok++; else res.mismatched.push(key);
+          if (kindOf(key) === 'doc') {
+            const pids = [...new Set(o.value.files.flatMap((f) => f.p.map((x) => x[0])))];
+            for (let j = 0; j < pids.length; j += 500) {
+              const h = await this._call('has', { pids: pids.slice(j, j + 500) });
+              res.pieces += pids.slice(j, j + 500).length; res.missingPieces += pids.slice(j, j + 500).length - h.have.length;
+            }
+          }
+        } catch (_) { res.mismatched.push(key); }
+      }
+    }
+    res.allGood = res.records === res.ok && res.missingPieces === 0;
+    return res;
+  }
+}

@@ -237,9 +237,9 @@ export class Vault {
       fileMeta.push({ name: files[f].name, type: files[f].type || '', role: files[f].role || 'file', info: files[f].info || null, size: buf.byteLength, chunks: n, slot: `g${gen}-${f}` });
     }
     const now = Date.now();
-    const full = { ...cur, ...patch, files: fileMeta, size: total, gen, updatedAt: now };
+    const full = { ...cur, ...patch, files: fileMeta, size: total, gen, updatedAt: patch.updatedAt === false ? cur.updatedAt : now };
     delete full.id;
-    const row = { id, enc: await encJson(key, full, 'doc:' + id), updatedAt: now };
+    const row = { id, enc: await encJson(key, full, 'doc:' + id), updatedAt: full.updatedAt };
     await this._write(['docs', 'blobs'], (tx) => {
       const bs = tx.objectStore('blobs');
       bs.delete(IDBKeyRange.bound(id + '/', id + '/' + HI));
@@ -323,6 +323,40 @@ export class Vault {
     return buf ? decJson(this._need(), buf, 'kv:' + k) : null;
   }
 
+  async kvDel(k) {
+    await this._write('kv', (tx) => {
+      tx.objectStore('kv').delete(k);
+    });
+  }
+  /** Names of the small values (optionally only those starting with `prefix`). */
+  async kvKeys(prefix = '') {
+    const keys = await reqP(this.db.transaction('kv').objectStore('kv').getAllKeys());
+    return keys.map(String).filter((k) => k.startsWith(prefix));
+  }
+
+  /**
+   * v2.1 sync: write a document's metadata under a given id (a document that arrived from another device).
+   * Existing files and state are left as they are.
+   */
+  async putDocMeta(id, meta) {
+    const key = this._need();
+    const full = { ...meta };
+    delete full.id;
+    if (!full.updatedAt) full.updatedAt = Date.now();
+    const encDoc = await encJson(key, full, 'doc:' + id);
+    await this._write('docs', (tx) => {
+      tx.objectStore('docs').put({ id, enc: encDoc, updatedAt: full.updatedAt });
+    });
+    return { ...full, id };
+  }
+  /** v2.1 sync: write a document's working state without touching its metadata. */
+  async putState(id, state) {
+    const e = await encJson(this._need(), state, 'state:' + id);
+    await this._write('state', (tx) => {
+      tx.objectStore('state').put(e, id);
+    });
+  }
+
   // ------------------------------------------------------------------ storage health
   async estimate() {
     try { const e = await navigator.storage.estimate(); return { usage: e.usage || 0, quota: e.quota || 0 }; } catch (_) { return { usage: 0, quota: 0 }; }
@@ -362,6 +396,8 @@ export class Vault {
       const os = this.db.transaction(store).objectStore(store);
       const keys = await reqP(os.getAllKeys());
       for (const k of keys) {
+        // v2.1: sync settings (device token, library key) belong to this device and are never put in a backup file
+        if (store === 'kv' && String(k).startsWith('sync:')) continue;
         const v = await this._get(store, k);
         const buf = store === 'docs' ? v.enc : v;
         header.records.push({ s: store, k: String(k), n: buf.byteLength, ...(store === 'docs' ? { u: v.updatedAt } : {}) });
@@ -423,7 +459,7 @@ export class Vault {
       local.has(d.k) ? res.updated++ : res.added++;
     }
     // notes and other small values: restored only where this device has none
-    for (const r of recs.filter((x) => x.s === 'kv')) {
+    for (const r of recs.filter((x) => x.s === 'kv' && !x.k.startsWith('sync:'))) {
       if (await this._get('kv', r.k)) continue;
       const v = await recrypt(r);
       await this._write('kv', (tx) => {
