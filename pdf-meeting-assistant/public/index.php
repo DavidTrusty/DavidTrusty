@@ -194,6 +194,7 @@ $v = rawurlencode(APP_VERSION);
     <input id="lock-password" type="password" inputmode="text" autocomplete="current-password" required aria-label="Password" data-i18n-placeholder="password" placeholder="ពាក្យសម្ងាត់">
     <input id="lock-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" hidden aria-label="Code" data-i18n-placeholder="otpPlaceholder" placeholder="លេខកូដ ៦ ខ្ទង់">
     <button type="submit" class="btn-primary btn-lg" id="lock-submit" data-i18n="unlock" disabled>ចូល</button><!-- enabled by the app once it can sign in -->
+    <button type="button" class="btn-secondary btn-lg" id="lock-bio" data-i18n="bioUnlock" hidden>ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ</button>
     <p class="lock-msg" id="lock-msg" role="alert"></p>
     <button type="button" class="link-btn" id="lock-lang">English</button>
   </form>
@@ -478,6 +479,14 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-2fa-off" type="button" data-i18n="otpOff" hidden>បិទការចូលពីរជំហាន</button>
       </div>
     </div>
+    <div class="set-group" id="set-bio" hidden>
+      <h3 data-i18n="bioTitle">ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ</h3>
+      <p class="muted" id="bio-status"></p>
+      <div class="set-btns">
+        <button class="btn-secondary" id="btn-bio-on" type="button" data-i18n="bioOn" hidden>បើកនៅលើឧបករណ៍នេះ</button>
+        <button class="btn-secondary" id="btn-bio-off" type="button" data-i18n="bioOff" hidden>បិទនៅលើឧបករណ៍នេះ</button>
+      </div>
+    </div>
     <div class="set-group" id="set-sync" hidden>
       <h3 data-i18n="syncTitle">ធ្វើសមកាលកម្មរវាងឧបករណ៍</h3>
       <p class="muted" id="sync-status" aria-live="polite"></p>
@@ -490,6 +499,7 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-sync-devices" type="button" data-i18n="syncDevices" hidden>ឧបករណ៍</button>
         <button class="btn-secondary" id="btn-sync-code" type="button" data-i18n="syncRecovery" hidden>លេខកូដស្តារថ្មី</button>
         <button class="btn-secondary" id="btn-sync-family" type="button" data-i18n="syncFamily" hidden>លេខកូដស្តារសម្រាប់គ្រួសារ</button>
+        <button class="btn-secondary" id="btn-sync-rotate" type="button" data-i18n="syncRotate" hidden>ប្តូរសោសមកាលកម្ម</button>
         <button class="btn-secondary" id="btn-sync-off" type="button" data-i18n="syncTurnOff" hidden>បិទលើឧបករណ៍នេះ</button>
       </div>
     </div>

@@ -26,6 +26,15 @@ chandyhack.com needs the owner's approval. Nothing changes for a device until it
   code yet). Each code works once; ten one-time backup codes are shown once (only their hashes are stored); wrong
   codes count toward the same lock-out as wrong passwords; turning it off or renewing backup codes needs the
   password and a code. It protects signing in to the server, not unlocking documents already on a device.
+- **Unlock with fingerprint or face** (Settings, per device, off until turned on): the device's own authenticator
+  (WebAuthn with the PRF extension) unlocks a copy of the password encrypted on that device; signing in then works
+  exactly as if it were typed (two-step sign-in still asks for its code). Devices that cannot do this securely say
+  so. Changing the password switches it off. Tested with a *virtual* authenticator only; real devices still to test.
+- **Change the sync key** (Settings, and offered after removing a device): makes a new Library Key and recovery code,
+  removes every other device, downloads anything that was only in the cloud, uploads everything again under the new
+  key, reads it back, and only then tells the server to switch and delete the old copy. If it is interrupted, the
+  old key and recovery code keep working (or the switch is finished at the next sync). Nothing on the device is
+  deleted. A removed device that still has the old key can no longer add itself back.
 - Fixes found while building it: the document list could show an older result when two refreshes overlapped.
 
 ## v2.0.0 — ChandyDocument: calendar and schedule reading

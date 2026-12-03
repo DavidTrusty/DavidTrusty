@@ -103,7 +103,7 @@ export class SyncUI {
     const libExists = !!(this.serverInfo && this.serverInfo.library);
     show('btn-sync-on', !on && this.available && !libExists);
     show('btn-sync-join', !on && this.available && libExists);
-    for (const id of ['btn-sync-now', 'btn-sync-devices', 'btn-sync-add', 'btn-sync-code', 'btn-sync-family', 'btn-sync-off']) show(id, on);
+    for (const id of ['btn-sync-now', 'btn-sync-devices', 'btn-sync-add', 'btn-sync-code', 'btn-sync-family', 'btn-sync-rotate', 'btn-sync-off']) show(id, on);
     if (on) this.engine.conflicts().then((list) => { const b = $('btn-sync-conflicts'); if (b) { b.hidden = !list.length; b.textContent = t('syncConflicts', { n: num(list.length) }); } }).catch(() => {});
     else show('btn-sync-conflicts', false);
   }
@@ -276,7 +276,33 @@ export class SyncUI {
     if (!dev || dev.id === list.me || +dev.revoked) return;
     const r = await this.c.dialog({ title: t('syncRemove'), html: `<p>${esc(t('syncRemoveAsk', { name: dev.label }))}</p>`, ok: t('syncRemove'), danger: true });
     if (!r.ok) return;
-    try { await api('revoke', { id: dev.id }, this.engine.conf.token); this.c.toast(t('syncRemoved')); } catch (e) { this.c.toast(t('syncStError', { c: e.code || 'error' }), 6000); }
+    try { await api('revoke', { id: dev.id }, this.engine.conf.token); this.c.toast(t('syncRemoved')); } catch (e) { return this.c.toast(t('syncStError', { c: e.code || 'error' }), 6000); }
+    // the removed device may still hold the key (lost or stolen): offer to change it
+    const k = await this.c.dialog({ title: t('syncRotate'), html: `<p>${esc(t('syncRotateAfterRemove'))}</p>`, ok: t('syncRotate'), cancel: t('later') });
+    if (k.ok) await this.rotateKey(true);
+  }
+
+  // ------------------------------------------------------------------ changing the key (v2.1)
+  async rotateKey(asked = false) {
+    if (!this.c.online()) return this.c.toast(t('syncStOffline'));
+    if (!asked) { const r = await this.c.dialog({ title: t('syncRotate'), html: `<p>${esc(t('syncRotateAsk'))}</p>`, ok: t('syncRotate'), danger: true }); if (!r.ok) return; }
+    const lk = SC.LibraryKeys.generate();
+    const code = SC.newRecoveryCode();
+    if (!(await this._showCode(code, t('syncCodeTitle'), t('syncCodeBody')))) { lk.fill(0); return; }
+    const label = { sync: t('syncStSyncing'), download: t('syncRotDownload'), begin: t('syncRotBegin'), upload: t('syncRotUpload'), verify: t('syncVerifying'), commit: t('syncRotCommit'), done: '' };
+    let step = 'sync';
+    this._onProgress = (p) => this.c.busy(true, label[step] + (p && p.total ? ` (${num(p.done)}/${num(p.total)})` : ''));
+    try {
+      this.c.busy(true, label.sync);
+      const r = await this.engine.rotate(lk, { recovery: await SC.wrapWithCode(lk, code, 'recovery') }, (s) => { step = s; this.c.busy(true, label[s] || ''); });
+      this.c.busy(false);
+      await this.c.dialog({ title: t('syncRotate'), html: `<p>${esc(t('syncRotateDone', { n: num(r.verify.records), d: num(r.removedDevices) }))}</p>`, cancel: null });
+      this.c.library.refresh();          // downloaded documents are no longer marked "in the cloud"
+    } catch (e) {
+      this.c.busy(false);
+      const why = e.code === 'busy' ? t('syncRotBusy') : e.code === 'quota' ? t('syncRotQuota') : e.code === 'download_failed' ? t('syncRotDownloadFail') : t('syncStError', { c: e.code || 'error' });
+      await this.c.dialog({ title: t('syncRotate'), html: `<p>${esc(why)}</p><p>${esc(t('syncRotSafe'))}</p>`, cancel: null });
+    } finally { this._onProgress = null; lk.fill(0); this.render(); }
   }
 
   async newCode(kind) {
@@ -329,7 +355,7 @@ export class SyncUI {
     on('btn-sync-on', this.enable); on('btn-sync-join', this.join); on('btn-sync-now', this.syncNow);
     on('btn-sync-devices', this.devices); on('btn-sync-add', this.addDevice);
     on('btn-sync-code', () => this.newCode('recovery')); on('btn-sync-family', () => this.newCode('family'));
-    on('btn-sync-off', this.turnOff); on('btn-sync-conflicts', this.showConflicts);
+    on('btn-sync-off', this.turnOff); on('btn-sync-rotate', () => this.rotateKey()); on('btn-sync-conflicts', this.showConflicts);
     on('sync-chip', () => { const b = $('btn-settings'); if (b) b.click(); });
     window.addEventListener('online', () => this.soon(1000));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.soon(1500); });

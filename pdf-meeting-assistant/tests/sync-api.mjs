@@ -128,6 +128,11 @@ ok((await B.sync('changes')).status === 401, 'B is refused at once');
 r = await B.sync('info');
 ok(r.body.deviceRevoked === true, 'B is told it was removed');
 
+console.log('8b key change: refusals (the full change is tested in sync-engine.mjs)');
+ok((await A.sync('rotate-begin', { auth: S.b64u(new Uint8Array(32)) })).body.error === 'bad_key', 'rotate-begin with a wrong key is refused');
+ok((await A.sync('rotate-commit', { auth: keys.auth, newAuth: S.b64u(new Uint8Array(32).fill(1)) })).body.error === 'not_started', 'rotate-commit without rotate-begin is refused');
+ok((await B.sync('rotate-begin', { auth: keys.auth })).status === 401, 'a removed device cannot start a key change');
+
 console.log('9 the server holds no plaintext');
 if (STORE && fs.existsSync(STORE + '/sync')) {
   const all = [];

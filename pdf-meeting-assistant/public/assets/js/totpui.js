@@ -16,12 +16,13 @@ export class TotpUI {
     $('btn-2fa-renew')?.addEventListener('click', () => this.renew());
   }
 
-  async refresh() {
+  /** known: the status from api/session.php (Settings already asks for it), so opening Settings sends nothing extra */
+  async refresh(known) {
     const g = $('set-2fa');
     if (!g) return;
     if (!this.c.online()) { g.hidden = true; return; }
     try {
-      const s = await postJson('api/totp.php', { a: 'status' });
+      const s = known || await postJson('api/totp.php', { a: 'status' });
       g.hidden = false;
       $('otp-status').textContent = s.enabled ? t('otpOnText', { n: num(s.backupLeft) }) : t('otpOffText');
       $('btn-2fa-on').hidden = s.enabled; $('btn-2fa-off').hidden = !s.enabled; $('btn-2fa-renew').hidden = !s.enabled;

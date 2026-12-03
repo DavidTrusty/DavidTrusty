@@ -30,9 +30,10 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Three-way merge and conflict list | Tested | conflict screen in Settings (not yet covered by a browser test) |
 | Migration of existing local libraries (preview, backup first, no deletion) | Tested | synthetic data only; read-back check after the first upload; real libraries: **Needs approval** |
 | Selective offline (cloud-only documents downloaded on open) | Tested | e2e-sync step 5 (101-page PDF) |
-| Device list and revocation | Tested | Removing a device cuts its server access at once. A removed device that still holds the Library Key could re-join while signed in → key rotation (new Library Key, re-encrypt) Planned for v2.1 |
+| Device list and revocation | Tested | Removing a device cuts its server access at once (sync-api, e2e-sync step 8); the app then offers a key change |
 | Sync status indicator | Implemented | header chip + Settings line |
-| Biometric unlock | Planned | WebAuthn PRF support varies by device: Needs device test |
+| Unlock with fingerprint / face (WebAuthn PRF) | Tested — **Requires physical-device testing** | Off by default, per device. `tests/e2e-bio.cjs` 7/7 with Chromium's *virtual* authenticator (turn on, unlock, not-verified refused, switched off after a password change, stale password dropped). Real Touch ID / Face ID / Android fingerprint / Windows Hello: not tested. Devices without the PRF extension say so and stay on the password |
+| Changing the sync key (key rotation) | Tested | Settings → Change the sync key (also offered after removing a device). `tests/sync-engine.mjs` section 8b (14 checks incl. both kinds of interruption), `tests/sync-api.mjs` 8b (3 refusals), e2e-sync step 8b through the real screens. Synthetic data only |
 | Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 7/7 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords, turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
 | Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |
 

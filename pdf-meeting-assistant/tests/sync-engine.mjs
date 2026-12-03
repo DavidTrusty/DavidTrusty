@@ -192,6 +192,62 @@ err = null; try { await B.eng.sync(); } catch (e) { err = e; }
 ok(err && err.code === 'device_revoked' && B.eng.state === 'revoked' && !B.eng.enabled, 'B learns it was removed and stops syncing', devs.length);
 ok((await B.vault.listDocs()).length === docsOnB && !(await B.vault.kvKeys('sync:')).length, 'B keeps its documents; its sync keys are removed');
 
+console.log('8b changing the Library Key: other devices removed, everything re-encrypted, old key useless');
+{
+  const C = device('C'); await C.t.login();
+  const oldLk = S.unb64u(A.eng.conf.lk);
+  await C.eng.join(oldLk, 'C'); await C.eng.sync();
+  const dc = await C.vault.addDoc({ name: 'synthetic-from-c.pdf', title: 'From C SYNTHETIC', kind: 'pdf', pageCount: 2 }, [{ name: 'synthetic-from-c.pdf', type: 'application/pdf', data: bytes(300000, 11) }]);
+  await C.eng.sync(); await A.eng.sync();
+  ok((await A.vault.getDoc(dc.id))?.remote === true, 'before: A has a document that is only in the cloud');
+  const oldOids = Object.values(A.eng.idx).map((e) => e.oid);
+  const newLk = S.LibraryKeys.generate();
+  const code = S.newRecoveryCode();
+  const env = { recovery: await S.wrapWithCode(newLk, code, 'recovery') };
+  // interruption 1: the server switches, but the answer never reaches the device
+  const realApi = A.eng.api; let cut = true;
+  A.eng.api = async (a, b, tok) => { const r = await realApi(a, b, tok); if (a === 'rotate-commit' && cut) { cut = false; const e = new Error('net'); e.code = 'net'; throw e; } return r; };
+  const steps = []; let err = null;
+  try { await A.eng.rotate(newLk, env, (s) => steps.push(s)); } catch (e) { err = e; }
+  ok(err && err.code === 'net' && steps.join() === 'sync,download,begin,upload,verify,commit', 'all steps ran up to the switch', steps.join());
+  ok((await A.vault.getDoc(dc.id))?.remote === false, 'the cloud-only document was downloaded first');
+  ok(S.b64u(newLk) !== A.eng.conf.lk, 'device not yet switched (answer lost)');
+  await A.eng.sync();
+  ok(A.eng.conf.lk === S.b64u(newLk) && !(await A.vault.kvKeys('sync:new:')).length, 'next sync finishes the switch on the device');
+  A.eng.api = realApi;
+  err = null; try { await C.eng.sync(); } catch (e) { err = e; }
+  ok(err && err.code === 'device_revoked' && (await C.vault.listDocs()).length >= 1, 'the other device was removed and keeps its documents');
+  const X = device('X'); await X.t.login();
+  err = null; try { await X.eng.join(oldLk, 'X'); } catch (e) { err = e; }
+  ok(err && err.code === 'bad_key', 'the OLD key can no longer add a device', err && err.code);
+  const gone = await A.t.api('get', { oids: oldOids.slice(0, 50) }, A.eng.conf.token);
+  ok(gone.records.length === 0, 'records under the old key are deleted from the server', gone.records.length);
+  const envs = (await X.t.api('envelopes', {}, '')).envelopes;
+  ok(S.b64u(await S.unwrapWithCode(envs.recovery.data, code, 'recovery')) === S.b64u(newLk), 'the NEW recovery code opens the new key');
+  const D = device('D'); await D.t.login();
+  await D.eng.join(newLk, 'D'); await D.eng.sync();
+  const want = (await A.vault.listDocs()).length;
+  ok((await D.vault.listDocs()).length === want, 'a device joining with the new key gets every document', `${(await D.vault.listDocs()).length}/${want}`);
+  const got = await D.eng.download(dc.id);
+  ok(got && !got.remote && await same((await D.vault.loadFiles(dc.id)).files[0].blob, (await A.vault.loadFiles(dc.id)).files[0].blob), 'its files open and match exactly');
+  ok(JSON.stringify(await D.vault.kvGet('calendar')) === JSON.stringify(await A.vault.kvGet('calendar')), 'meetings match');
+  // interruption 2: the switch request never reaches the server → the old (current) key stays; the next sync completes it
+  const lk3 = S.LibraryKeys.generate();
+  cut = true;
+  A.eng.api = async (a, b, tok) => { if (a === 'rotate-commit' && cut) { cut = false; const e = new Error('net'); e.code = 'net'; throw e; } return realApi(a, b, tok); };
+  err = null; try { await A.eng.rotate(lk3, { recovery: await S.wrapWithCode(lk3, code, 'recovery') }); } catch (e) { err = e; }
+  const Y = device('Y'); await Y.t.login();
+  let regOld = null; try { await Y.eng.join(newLk, 'Y'); regOld = 'ok'; } catch (e) { regOld = e.code; }
+  ok(err && err.code === 'net' && regOld === 'ok', 'interrupted before the server switched: the current key still works', regOld);
+  await A.eng.sync();
+  A.eng.api = realApi;
+  ok(A.eng.conf.lk === S.b64u(lk3), 'the next sync completes the change');
+  err = null; try { await Y.eng.sync(); } catch (e) { err = e; }
+  ok(err && err.code === 'device_revoked', 'a device added with the old key during the change is removed by the switch', err && err.code);
+  const r3 = await A.eng.verify();
+  ok(r3.allGood, 'everything on the server opens with the newest key', r3);
+}
+
 console.log('9 turning sync off keeps local data');
 const n = (await A.vault.listDocs()).length;
 await A.eng.turnOff();

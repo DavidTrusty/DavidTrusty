@@ -135,6 +135,14 @@ export class Vault {
 
   lock() { this.key = null; }
 
+  /** Does this password open the vault? (no change to the unlocked state) */
+  async check(password) {
+    if (!this.meta) return false;
+    const raw = await this._rawDek(password);
+    if (raw) raw.fill(0);
+    return !!raw;
+  }
+
   /** Password change: re-wrap the same data key with the new password. Data is untouched. */
   async rewrap(oldPassword, newPassword) {
     const raw = await this._rawDek(oldPassword);

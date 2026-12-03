@@ -158,6 +158,25 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(r === 'device_revoked' && st.state === 'revoked' && !st.on && st.docs === 1, JSON.stringify([r, st]));
   });
 
+  await step('8b. A accepts the offer to change the key: new recovery code, B is removed but keeps its documents, everything re-checked', async () => {
+    const oldLk = await A.evaluate(() => window.__mas.syncui.engine.conf.lk);
+    await A.waitForSelector('#dialog:not([hidden]) #dialog-ok');          // the offer shown right after removing C
+    await A.click('#dialog-ok');
+    await A.waitForSelector('#dialog:not([hidden]) .sync-code');
+    const code = (await A.textContent('#dialog-body .sync-code')).trim();
+    await A.fill('#dialog-input', code.replace(/-/g, '').slice(-4)); await A.click('#dialog-ok');
+    await A.waitForFunction((o) => window.__mas.syncui.engine.conf && window.__mas.syncui.engine.conf.lk !== o && !document.getElementById('dialog').hidden, oldLk, { timeout: 180000 });
+    const doneText = await A.textContent('#dialog-body');
+    await A.click('#dialog-ok');
+    const docsB = await B.evaluate(() => window.__mas.library.docs.length);
+    const r = await syncNow(B);
+    const stB = await B.evaluate(() => ({ state: window.__mas.syncui.engine.state, docs: window.__mas.library.docs.length }));
+    assert(r === 'device_revoked' && stB.docs === docsB, JSON.stringify([r, stB, docsB]));
+    const v = await A.evaluate(() => window.__mas.syncui.engine.verify());
+    assert(v.allGood && v.records >= 4, JSON.stringify(v));
+    return doneText.slice(0, 90);
+  });
+
   await step('9. No page errors on any device', async () => { assert(!errors.length, errors.join(' | ')); });
 
   console.log(`\ne2e-sync: ${passed} passed, ${failed} failed`);

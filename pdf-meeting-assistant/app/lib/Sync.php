@@ -231,6 +231,130 @@ final class Sync
         self::db()->prepare('UPDATE devices SET label = ? WHERE id = ?')->execute([$label, $id]);
     }
 
+    // ------------------------------------------------------------------ changing the Library Key (v2.1)
+    /*
+     * Two steps, so the server always keeps a complete copy that some key can open:
+     *  1. rotateBegin: proves the current key; removes every OTHER device (they keep their local documents but can no
+     *     longer read or write here) and remembers how far the old data goes (rotate_seq). A half-finished earlier
+     *     attempt is cleared first.
+     *  2. the device uploads everything again under the NEW key (new opaque ids), and reads it back to check.
+     *  3. rotateCommit: proves the current key again, switches to the new key and recovery envelopes, and only then
+     *     deletes the old data (everything at or before rotate_seq) and the pieces nothing uses any more.
+     * Interrupted before 3: the old data and the old recovery code still work. Repeating 3 is harmless.
+     */
+    public static function rotateBegin(string $auth, string $devId): array
+    {
+        $db = self::db();
+        $h = self::metaGet('auth_hash');
+        if ($h === null || !hash_equals($h, hash('sha256', $auth))) {
+            return ['error' => 'bad_key'];
+        }
+        $db->beginTransaction();
+        try {
+            $junk = [];
+            $prev = self::metaGet('rotate_seq');
+            if ($prev !== null) {
+                $junk = self::dropObjects('seq > ?', [(int) $prev]);     // an abandoned earlier attempt
+            }
+            $seq = (int) (self::metaGet('seq') ?? '0');
+            self::metaSet('rotate_seq', (string) $seq);
+            self::metaSet('rotate_dev', $devId);
+            $st = $db->prepare('SELECT id FROM devices WHERE revoked = 0 AND id <> ?');
+            $st->execute([$devId]);
+            $removed = 0;
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $other) {
+                $removed += self::revoke((string) $other) ? 1 : 0;
+            }
+            $db->exec('DELETE FROM pairing');
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+        self::unlinkAll($junk);
+        self::dropOrphanPieces();
+        return ['ok' => true, 'seq' => $seq, 'removedDevices' => $removed];
+    }
+
+    public static function rotateCommit(string $oldAuth, string $newAuth, array $envelopes, string $devId): array
+    {
+        $db = self::db();
+        $h = self::metaGet('auth_hash');
+        if ($h !== null && self::metaGet('rotate_seq') === null && hash_equals($h, hash('sha256', $newAuth))) {
+            return ['ok' => true, 'again' => true];                       // already done (a repeated request)
+        }
+        if ($h === null || !hash_equals($h, hash('sha256', $oldAuth))) {
+            return ['error' => 'bad_key'];
+        }
+        if (self::metaGet('rotate_seq') === null || self::metaGet('rotate_dev') !== $devId) {
+            return ['error' => 'not_started'];
+        }
+        $db->beginTransaction();
+        try {
+            self::metaSet('auth_hash', hash('sha256', $newAuth));
+            $db->exec('DELETE FROM envelopes');
+            foreach ($envelopes as $kind => $data) {
+                if ((string) $data !== '') {
+                    self::putEnvelopeRaw((string) $kind, (string) $data);
+                }
+            }
+            $files = self::dropObjects('seq <= ?', [(int) self::metaGet('rotate_seq')]);
+            // a device added with the old key while the change was running must not survive it
+            $st = $db->prepare('SELECT id FROM devices WHERE revoked = 0 AND id <> ?');
+            $st->execute([$devId]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $other) {
+                self::revoke((string) $other);
+            }
+            $db->exec('DELETE FROM pairing');
+            $db->exec("DELETE FROM meta WHERE k IN ('rotate_seq', 'rotate_dev')");
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+        self::unlinkAll($files);           // files only after the index no longer points at them
+        $pieces = self::dropOrphanPieces();
+        return ['ok' => true, 'removedRecords' => count($files), 'removedPieces' => $pieces];
+    }
+
+    /** Delete objects matching $where from the index; returns their record files (to unlink after commit). */
+    private static function dropObjects(string $where, array $args): array
+    {
+        $db = self::db();
+        $st = $db->prepare("SELECT oid FROM objects WHERE $where");
+        $st->execute($args);
+        $files = [];
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $oid) {
+            foreach (self::history((string) $oid) as $v) {
+                $files[] = self::recPath((string) $oid, (int) $v['ver']);
+            }
+            $db->prepare('DELETE FROM versions WHERE oid = ?')->execute([$oid]);
+            $db->prepare('DELETE FROM refs WHERE oid = ?')->execute([$oid]);
+            $db->prepare('DELETE FROM objects WHERE oid = ?')->execute([$oid]);
+        }
+        return $files;
+    }
+
+    private static function unlinkAll(array $files): void
+    {
+        foreach ($files as $f) {
+            @unlink($f);
+        }
+    }
+
+    /** Pieces no record refers to. Only called while one device holds the library alone (during a key change). */
+    private static function dropOrphanPieces(): int
+    {
+        $db = self::db();
+        $n = 0;
+        foreach ($db->query('SELECT pid FROM pieces WHERE pid NOT IN (SELECT pid FROM refs)')->fetchAll(PDO::FETCH_COLUMN) as $pid) {
+            @unlink(self::piecePath((string) $pid));
+            $db->prepare('DELETE FROM pieces WHERE pid = ?')->execute([$pid]);
+            $n++;
+        }
+        return $n;
+    }
+
     // ------------------------------------------------------------------ envelopes (wrapped Library Key)
     private static function putEnvelopeRaw(string $kind, string $data): void
     {

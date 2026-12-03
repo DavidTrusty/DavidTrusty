@@ -39,6 +39,27 @@
 ⚙ → ធ្វើសមកាលកម្ម → **ឧបករណ៍** → ជ្រើសឧបករណ៍ → **ដកចេញ**។ វាឈប់ធ្វើសមកាលកម្មភ្លាម។
 ឯកសារដែលនៅលើឧបករណ៍នោះរួចហើយ មិនអាចលុបពីចម្ងាយបានទេ — សូម **ប្តូរពាក្យសម្ងាត់កម្មវិធី** ផងដែរ។
 
+បន្ទាប់ពីដកចេញ កម្មវិធីនឹងសួរថា **ប្តូរសោសមកាលកម្ម** ឬទេ (ក៏មាននៅក្នុង ⚙ → ធ្វើសមកាលកម្មផងដែរ)។ ការប្តូរសោ៖
+- បង្ហាញ **លេខកូដស្តារថ្មី** (សរសេរ ឬបោះពុម្ព ហើយវាយ ៤ តួចុងក្រោយ)
+- ទាញយកឯកសារដែលនៅលើម៉ាស៊ីនមេតែប៉ុណ្ណោះ មកឧបករណ៍នេះសិន
+- ដកឧបករណ៍ផ្សេងទៀតទាំងអស់ចេញ (ពួកវារក្សាឯកសាររបស់ខ្លួន ហើយត្រូវភ្ជាប់ម្តងទៀតដោយលេខកូដថ្មី)
+- អ៊ិនគ្រីប និងផ្ញើអ្វីៗទាំងអស់ម្តងទៀត ពិនិត្យឡើងវិញ ហើយទើបលុបច្បាប់ចម្លងចាស់នៅលើម៉ាស៊ីនមេ
+ប្រសិនបើវាត្រូវបានរំខាន (អ៊ីនធឺណិតដាច់) គ្មានអ្វីបាត់ទេ៖ សោចាស់ និងលេខកូដចាស់ នៅតែប្រើបាន។
+បន្ទាប់ពីប្តូរ ឧបករណ៍ដែលមានសោចាស់ មិនអាចភ្ជាប់ម្តងទៀតបានទេ។ លេខកូដគ្រួសារ ត្រូវបង្កើតថ្មី។
+
+## ការចូលពីរជំហាន (ជម្រើស)
+
+⚙ → **ការចូលពីរជំហាន** → បើក។ បន្ថែមកូដសម្ងាត់ក្នុងកម្មវិធីផ្ទៀងផ្ទាត់នៅលើទូរស័ព្ទ (Google Authenticator,
+Microsoft Authenticator…) វាយលេខកូដ ៦ ខ្ទង់ និងពាក្យសម្ងាត់ ហើយ **រក្សាលេខកូដបម្រុងទាំង ១០** នៅកន្លែងសុវត្ថិភាព។
+ចាប់ពីពេលនេះ ការចូលទៅម៉ាស៊ីនមេ ត្រូវការពាក្យសម្ងាត់ និងលេខកូដ។ លេខកូដនីមួយៗប្រើបានតែម្តង។
+ការបើកឯកសារលើឧបករណ៍ពេលគ្មានអ៊ីនធឺណិត នៅតែប្រើពាក្យសម្ងាត់ប៉ុណ្ណោះ។
+
+## ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ (ជម្រើស តាមឧបករណ៍)
+
+⚙ → **ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ** → បើកនៅលើឧបករណ៍នេះ (វាយពាក្យសម្ងាត់ម្តង)។ បន្ទាប់មក អេក្រង់ចូលមានប៊ូតុង
+ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ។ អ្នកណាដែលអាចដោះសោឧបករណ៍នេះបាន ក៏អាចបើកកម្មវិធីបានដែរ — ប្រើតែលើឧបករណ៍ផ្ទាល់ខ្លួន។
+ឧបករណ៍ខ្លះមិនគាំទ្រ (កម្មវិធីនឹងប្រាប់)។ ពេលប្តូរពាក្យសម្ងាត់ វានឹងបិទដោយខ្លួនឯង ហើយត្រូវបើកម្តងទៀត។
+
 ## លេខកូដស្តារសម្រាប់គ្រួសារ
 
 ⚙ → ធ្វើសមកាលកម្ម → **លេខកូដស្តារសម្រាប់គ្រួសារ**៖ លេខកូដទីពីរ ឱ្យសមាជិកគ្រួសារដែលទុកចិត្ត។
@@ -55,4 +76,6 @@ both screens must show the same 6-digit number before the key is sent) or with t
 devices show ☁ and download (with integrity checks) when first opened. Edits on two devices are merged; real clashes
 are listed under *Changes that clashed*. The open document and notes being typed are never changed underneath the user.
 Deleted items stay 30 days on the server. Removing a device stops its sync at once; it cannot erase copies already on
-that device, so also change the app password. **Not deployed; not government-approved; not for classified information.**
+that device, so also change the app password and accept the offer to **change the sync key** (new recovery code;
+other devices re-join; the old key becomes useless; interruption is safe). Optional: **two-step sign-in** (authenticator
+app codes + 10 backup codes) and **fingerprint / face unlock** per device. **Not deployed; not government-approved; not for classified information.**

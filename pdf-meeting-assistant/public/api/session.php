@@ -17,5 +17,7 @@ json_out([
     'version' => APP_VERSION,
     'usage' => $authed ? Limits::summary() : null,
     'google' => ($authed && $cfg['google_client_id'] !== '') ? ['clientId' => (string) $cfg['google_client_id'], 'apiKey' => (string) $cfg['google_api_key'], 'appId' => (string) $cfg['google_app_id']] : null,
+    // v2.1 two-step sign-in status for Settings (signed-in only; no secret, just on/off and how many backup codes are left)
+    'totp' => $authed ? (static function (): array { require_once APP_DIR . '/lib/Totp.php'; return ['enabled' => Totp::enabled(), 'backupLeft' => Totp::backupLeft()]; })() : null,
     'aiPricing' => $authed ? ($cfg['pricing'][(string) $cfg['model']] ?? null) : null,
 ]);

@@ -87,6 +87,13 @@ try {
         case 'relabel':
             Sync::relabel($id('id'), $label());
             json_out(['ok' => true]);
+        case 'rotate-begin':
+            $r = Sync::rotateBegin($small('auth', 100), $dev['id']);
+            json_out($r, isset($r['error']) ? 403 : 200);
+        case 'rotate-commit':
+            $env = is_array($data['envelopes'] ?? null) ? $data['envelopes'] : [];
+            $r = Sync::rotateCommit($small('auth', 100), $small('newAuth', 100), array_map(static fn ($v) => is_string($v) ? $v : '', $env), $dev['id']);
+            json_out($r, isset($r['error']) ? 403 : 200);
         case 'envelope-put':
             $kind = (string) ($data['kind'] ?? '');
             Sync::putEnvelope($kind, $small('data'));

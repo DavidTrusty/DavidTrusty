@@ -20,6 +20,7 @@ import { Calendar } from './calendar.js';
 import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
 import { TotpUI } from './totpui.js';
+import { Bio } from './biometric.js';
 import { detect, prepareDocument, prepareImage, thumbnail, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
@@ -317,6 +318,7 @@ function showLock(message, disabled = false) {
   // every later lock clears the field, as before.
   if (lockShownBefore) $('lock-password').value = '';
   if ($('lock-otp')) { $('lock-otp').hidden = true; $('lock-otp').value = ''; }
+  $('lock-bio').hidden = disabled || !Bio.enabled();
   lockShownBefore = true;
   $('lock-password').disabled = disabled;
   $('lock-submit').disabled = disabled;
@@ -373,7 +375,10 @@ async function lockNow() {
 
 $('lock-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const pw = $('lock-password').value;
+  // v2.1: a password from fingerprint / face unlock (decrypted on this device) is used exactly like a typed one
+  const fromBio = !!state.bioPw;
+  const pw = state.bioPw || $('lock-password').value;
+  state.bioPw = null;
   if (!pw) { $('lock-password').focus(); return; }
   $('lock-submit').disabled = true;
   $('lock-msg').textContent = '';
@@ -413,14 +418,25 @@ $('lock-form').addEventListener('submit', async (e) => {
         if (!state.session) state.session = { offline: true, lockAfterMinutes: store.get('lockAfter', 10) };
         unlockUI();
         toast(t('offlineMode'), 6000);
-      } else { localThrottle(true); $('lock-msg').textContent = t('wrongPassword'); }
+      } else if (fromBio) { Bio.disable(); $('lock-bio').hidden = true; $('lock-msg').textContent = t('bioStale'); }
+      else { localThrottle(true); $('lock-msg').textContent = t('wrongPassword'); }
     }
     else if (err.code === 'bad_csrf') { await refreshSession(); $('lock-msg').textContent = t('err_unauthorized'); }
+    else if (fromBio && err.code === 'invalid') { Bio.disable(); $('lock-bio').hidden = true; $('lock-msg').textContent = t('bioStale'); }
     else $('lock-msg').textContent = t('wrongPassword');
     $('lock-password').select();
   } finally {
     $('lock-submit').disabled = false;
   }
+});
+$('lock-bio').addEventListener('click', async () => {
+  $('lock-msg').textContent = '';
+  try { state.bioPw = await Bio.unlock(); } catch (e) {
+    $('lock-msg').textContent = t(e.code === 'cancelled' ? 'bioCancelled' : e.code === 'unsupported' ? 'bioUnsupported' : 'bioFailed');
+    return;
+  }
+  // not requestSubmit(): the (empty) password field is `required`, and the browser would refuse the form
+  $('lock-form').dispatchEvent(new Event('submit', { cancelable: true }));
 });
 $('lock-lang').addEventListener('click', () => { settings.lang = getLang() === 'km' ? 'en' : 'km'; store.set('lang', settings.lang); applySettingsUI(); });
 
@@ -1755,12 +1771,34 @@ $('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ?
 
 // ------------------------------------------------------------------ settings
 const totpui = new TotpUI({ dialog, toast, online: () => navigator.onLine && !state.offline });
+async function bioRefresh() {
+  const ok = await Bio.available();
+  $('set-bio').hidden = !ok && !Bio.enabled();
+  const on = Bio.enabled();
+  $('bio-status').textContent = t(on ? 'bioOnText' : 'bioOffText');
+  $('btn-bio-on').hidden = on || !ok; $('btn-bio-off').hidden = !on;
+}
+$('btn-bio-on').addEventListener('click', async () => {
+  const r = await dialog({ title: t('bioTitle'), html: `<p>${t('bioOffText')}</p><p>${t('otpNeedPw')}</p>`, input: { type: 'password' } });
+  if (!r.ok || !r.value) return;
+  // the password is checked first (on the server when online, else against this device's documents)
+  let good = false;
+  if (navigator.onLine && !state.offline) { try { await postJson('api/verify-password.php', { password: r.value }); good = true; } catch (_) {} }
+  else if (library.exists) good = await library.vault.check(r.value);
+  if (!good) { await dialog({ title: t('bioTitle'), html: `<p>${t('wrongPassword')}</p>`, cancel: null }); return; }
+  try { await Bio.enable(r.value); toast(t('bioDone'), 5000); } catch (e) {
+    toast(t(e.code === 'cancelled' ? 'bioCancelled' : e.code === 'unsupported' ? 'bioUnsupported' : 'bioFailed'), 6000);
+  }
+  bioRefresh();
+});
+$('btn-bio-off').addEventListener('click', () => { Bio.disable(); toast(t('bioOffDone'), 4000); bioRefresh(); });
 $('btn-settings').addEventListener('click', async () => {
   $('settings').hidden = false;
-  totpui.refresh();
+  bioRefresh();
   try {
     const s = await getJson('api/session.php');
     if (s.usage) updateUsage(s.usage);
+    if (s.totp) totpui.refresh(s.totp); else $('set-2fa').hidden = true;
   } catch (_) { /* offline */ }
 });
 $('settings-close').addEventListener('click', () => { $('settings').hidden = true; });
@@ -1836,7 +1874,10 @@ $('btn-change-pw').addEventListener('click', async () => {
   try {
     const r = await postJson('api/change-password.php', { current: a.value, new: b.value });
     if (r.csrf) setCsrf(r.csrf);
-    await dialog({ title: t('changePw'), html: `<p>${t('changePwDone')}</p>`, cancel: null });
+    const hadBio = Bio.enabled();
+    if (hadBio) Bio.disable();   // the password kept for fingerprint / face unlock is now out of date
+    await dialog({ title: t('changePw'), html: `<p>${t('changePwDone')}</p>${hadBio ? `<p>${t('bioPwChanged')}</p>` : ''}`, cancel: null });
+    if (hadBio) bioRefresh();
   } catch (err) {
     if (library.exists) await library.vault.rewrap(b.value, a.value);
     const msg = err.code === 'locked' ? t('tooManyAttempts', { m: num(Math.ceil(((err.extra || {}).retry_after || 900) / 60)) }) : err.code === 'invalid' ? t('wrongPassword') : t('changePwFailed');
@@ -1867,7 +1908,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; },
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

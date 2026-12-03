@@ -61,8 +61,16 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Conflicts | three-way merge per field / per item id; real conflicts keep both values in a conflict list | never silent loss |
 | Deletion | server keeps a 30-day bin and previous versions | recoverable |
 | Local sync state | in the vault's `kv` store under `sync:` keys (no IndexedDB version change) | roll-back to v2.0 keeps working |
+| Key change | two-step server change (`rotate-begin` / `rotate-commit`), re-upload staged under `sync:new:` | the server always keeps one complete copy some key can open; interruption is safe |
+| Two-step sign-in | RFC 6238 TOTP in `app/lib/Totp.php`, secret in `storage/totp.json` (0600), backup codes hashed | standard authenticator apps; no SMS or e-mail service needed (no cost, no third party) |
+| Fingerprint / face unlock | WebAuthn PRF wraps the password on the device (`public/assets/js/biometric.js`, localStorage `mas.bio.v1`) | no server change; unlocking reuses the normal sign-in, so 2FA and limits still apply |
 
 ## 6. Status, open items and known limitations
+
+v2.1 state (this session): sync, pairing, conflicts, migration, two-step sign-in, fingerprint/face unlock and key
+change are implemented and tested on local lanes with synthetic data. **Requires physical-device testing:**
+fingerprint/face unlock on real phones/tablets (only Chromium's virtual authenticator was used) and a real
+authenticator app. **Not deployed**; `sync_enabled` stays false until the owner approves.
 
 See docs/ROADMAP-TRACKER.md (always current). Open decisions for the owner: hosting check figures, authorisation to
 keep encrypted official documents on the shared host, recovery-code arrangement, real API key for the model test.

@@ -115,7 +115,7 @@
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
    "ok": true,
-   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 16.0 ms; answer completed"
+   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 0.8 ms; answer completed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",

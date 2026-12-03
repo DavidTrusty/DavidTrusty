@@ -41,6 +41,7 @@ export class SyncEngine {
     this.conf = null; this.keys = null; this.idx = {}; this.info = null;
     this.running = null; this.again = false; this.state = 'off';
     this._lock = Promise.resolve();
+    this.prefix = 'sync:';          // where this engine keeps its settings in the vault (a key change uses 'sync:new:')
   }
   /** Sync runs and downloads change the same records: never let them overlap. */
   _exclusive(fn) {
@@ -51,18 +52,18 @@ export class SyncEngine {
 
   // ------------------------------------------------------------------ device settings
   async load() {
-    this.conf = await this.vault.kvGet('sync:conf').catch(() => null);
+    this.conf = await this.vault.kvGet(this.prefix + 'conf').catch(() => null);
     if (!this.conf || !this.conf.lk || !this.conf.token) { this.conf = null; this.keys = null; this._set('off'); return false; }
     this.keys = await LibraryKeys.from(unb64u(this.conf.lk));
-    this.idx = (await this.vault.kvGet('sync:idx')) || {};
+    this.idx = (await this.vault.kvGet(this.prefix + 'idx')) || {};
     this._set('idle');
     return true;
   }
   get enabled() { return !!this.conf; }
-  async _saveConf() { await this.vault.kvSet('sync:conf', this.conf); }
-  async _saveIdx() { await this.vault.kvSet('sync:idx', this.idx); }
-  _base(key) { return this.vault.kvGet('sync:base:' + key); }
-  _setBase(key, v) { return this.vault.kvSet('sync:base:' + key, v); }
+  async _saveConf() { await this.vault.kvSet(this.prefix + 'conf', this.conf); }
+  async _saveIdx() { await this.vault.kvSet(this.prefix + 'idx', this.idx); }
+  _base(key) { return this.vault.kvGet(this.prefix + 'base:' + key); }
+  _setBase(key, v) { return this.vault.kvSet(this.prefix + 'base:' + key, v); }
   _set(s, detail) { this.state = s; if (this.h.status) this.h.status(s, detail); }
   _call(a, body = {}) { return this.api(a, body, this.conf ? this.conf.token : ''); }
 
@@ -93,6 +94,79 @@ export class SyncEngine {
     this._set('off');
   }
 
+  // ------------------------------------------------------------------ changing the Library Key
+  /**
+   * Replace the Library Key (after removing a device, or if the recovery code may be known to someone else).
+   * newLk: the new key; envelopes: the new key wrapped by the new recovery code ({recovery}).
+   * Steps (onStep(name) reports them): sync → download everything that is only in the cloud → server 'rotate-begin'
+   * (every other device is removed) → upload everything again under the new key → read it all back →
+   * 'rotate-commit' (server switches key, then deletes the old copy) → this device switches.
+   * Nothing on this device is deleted. If it stops before the commit, the old key and recovery code keep working
+   * and the next attempt starts over.
+   */
+  rotate(newLk, envelopes, onStep = () => {}) {
+    if (!this.conf) return Promise.reject(new SyncError('off'));
+    return this._exclusive(async () => {
+      onStep('sync');
+      const r0 = await this._run();
+      if (r0.deferred) throw new SyncError('busy');          // a change from another device still waits: close it first
+      onStep('download');
+      for (const d of await this.vault.listDocs()) {
+        if (d.remote) await this._download(d.id, (done, total) => this.h.progress && this.h.progress({ phase: 'download', done, total }));
+      }
+      if ((await this.vault.listDocs()).some((d) => d.remote)) throw new SyncError('download_failed');
+      const info = await this._call('info');
+      if (info.quota && info.used * 2 > info.quota) throw new SyncError('quota');   // the two copies exist for a moment
+      onStep('begin');
+      const b = await this._call('rotate-begin', { auth: this.keys.auth });
+      const tmp = new SyncEngine({ vault: this.vault, api: this.api, hooks: { busy: () => false, progress: this.h.progress } });
+      tmp.prefix = 'sync:new:'; tmp.staging = true;
+      for (const k of await this.vault.kvKeys('sync:new:')) await this.vault.kvDel(k);
+      tmp.conf = { ...this.conf, lk: b64u(newLk), cursor: b.seq, first: true, lastSync: 0 };
+      tmp.keys = await LibraryKeys.from(newLk);
+      tmp.idx = {};
+      await tmp._saveConf(); await tmp._saveIdx();
+      onStep('upload');
+      await tmp._run();
+      onStep('verify');
+      const v = await tmp.verify();
+      if (!v.allGood) throw new SyncError('verify_failed', v);
+      onStep('commit');
+      tmp.conf.commit = { oldAuth: this.keys.auth, envelopes };     // kept so an interrupted switch can be finished
+      await tmp._saveConf();
+      await this._finishRotate(tmp.conf);
+      onStep('done');
+      return { removedDevices: b.removedDevices || 0, verify: v };
+    });
+  }
+
+  /** Tell the server to switch keys (repeatable), then make the staged settings this device's settings. */
+  async _finishRotate(staged) {
+    const newKeys = await LibraryKeys.from(unb64u(staged.lk));
+    try {
+      await this.api('rotate-commit', { auth: staged.commit.oldAuth, newAuth: newKeys.auth, envelopes: staged.commit.envelopes }, staged.token);
+    } catch (e) {
+      // the server never started this change (or a newer attempt replaced it): the old key is still the key
+      if (e.code === 'not_started' || e.code === 'bad_key') { for (const k of await this.vault.kvKeys('sync:new:')) await this.vault.kvDel(k); }
+      throw e;
+    }
+    // switch locally: drop the old settings, move the new ones in, give each document its new file list
+    for (const k of await this.vault.kvKeys('sync:')) if (!k.startsWith('sync:new:')) await this.vault.kvDel(k);
+    const moved = await this.vault.kvKeys('sync:new:');
+    for (const k of moved) { const v = await this.vault.kvGet(k); await this.vault.kvSet('sync:' + k.slice(9), v); }
+    const conf = { ...staged }; delete conf.commit;
+    await this.vault.kvSet('sync:conf', conf);
+    for (const k of moved) await this.vault.kvDel(k);
+    await this.load();
+    for (const key of Object.keys(this.idx)) {
+      if (kindOf(key) !== 'doc') continue;
+      const base = await this._base(key);
+      const d = await this.vault.getDoc(idOf(key)).catch(() => null);
+      if (d && base && base.files) { await this.vault.putDocMeta(d.id, { ...d, syncFiles: base.files }); this.idx[key].fgen = await this._fgen(d.id); }
+    }
+    await this._saveIdx();
+  }
+
   // ------------------------------------------------------------------ running
   /** Sync now (or right after the running sync). Resolves with the result of the run. */
   sync() {
@@ -113,6 +187,8 @@ export class SyncEngine {
     const res = { pulled: 0, pushed: 0, deleted: 0, conflicts: 0, deferred: 0, uploaded: 0 };
     try {
       if (this.h.beforeSync) await this.h.beforeSync();
+      // a key change that the server may already have made but this device did not finish switching to
+      if (!this.staging) { const st = await this.vault.kvGet('sync:new:conf').catch(() => null); if (st && st.commit) await this._finishRotate(st); }
       this.info = await this._call('info');
       if (this.info.deviceRevoked) throw new SyncError('device_revoked');
       await this._pull(res);
@@ -162,7 +238,7 @@ export class SyncEngine {
   async _pull(res) {
     const byOid = new Map(Object.entries(this.idx).map(([k, e]) => [e.oid, k]));
     // records that had to wait last time (open document, notes being typed…) are looked at again first
-    const deferred = new Set((await this.vault.kvGet('sync:deferred')) || []);
+    const deferred = new Set((await this.vault.kvGet(this.prefix + 'deferred')) || []);
     let cursor = this.conf.cursor || 0;
     const todo = new Map();          // oid → change
     for (;;) {
@@ -191,7 +267,7 @@ export class SyncEngine {
       if (this.h.progress) this.h.progress({ phase: 'pull', done, total: fetchList.length });
     }
     res.deferred = stillDeferred.size;
-    await this.vault.kvSet('sync:deferred', [...stillDeferred]);
+    await this.vault.kvSet(this.prefix + 'deferred', [...stillDeferred]);
     this.conf.cursor = cursor;
     await this._saveConf();
   }
@@ -230,7 +306,7 @@ export class SyncEngine {
       }
       if (L !== undefined) await this._removeLocal(key);
       delete this.idx[key]; byOid.delete(rec.oid);
-      await this.vault.kvDel('sync:base:' + key).catch(() => {});
+      await this.vault.kvDel(this.prefix + 'base:' + key).catch(() => {});
       res.deleted++;
       return 'applied';
     }
@@ -298,16 +374,16 @@ export class SyncEngine {
   }
   /** Conflicts found by the last runs (newest first, at most 50), kept on this device. */
   async conflicts() {
-    const old = (await this.vault.kvGet('sync:conflicts')) || [];
+    const old = (await this.vault.kvGet(this.prefix + 'conflicts')) || [];
     if (this._conflicts && this._conflicts.length) {
       const all = [...this._conflicts.reverse(), ...old].slice(0, 50);
       this._conflicts = [];
-      await this.vault.kvSet('sync:conflicts', all);
+      await this.vault.kvSet(this.prefix + 'conflicts', all);
       return all;
     }
     return old;
   }
-  async clearConflicts() { this._conflicts = []; await this.vault.kvDel('sync:conflicts'); }
+  async clearConflicts() { this._conflicts = []; await this.vault.kvDel(this.prefix + 'conflicts'); }
 
   async _oid(key) { return this.keys.oid(key); }
   async _fp(key, v) {
@@ -317,7 +393,7 @@ export class SyncEngine {
 
   // ------------------------------------------------------------------ push
   async _push(res) {
-    const deferred = new Set((await this.vault.kvGet('sync:deferred')) || []);
+    const deferred = new Set((await this.vault.kvGet(this.prefix + 'deferred')) || []);
     const keys = await this._localKeys();
     const present = new Set(keys);
     const work = [];
@@ -347,7 +423,7 @@ export class SyncEngine {
         const r = await this._call('put', { oid: ent.oid, base: ent.ver, data: b64(tomb), refs: [] });
         await this._call('delete', { oid: ent.oid, base: r.ver }).catch(() => {});   // bin bookkeeping only
         delete this.idx[key];
-        await this.vault.kvDel('sync:base:' + key).catch(() => {});
+        await this.vault.kvDel(this.prefix + 'base:' + key).catch(() => {});
         res.deleted++;
       } catch (e) {
         if (e.code === 'missing') { delete this.idx[key]; continue; }
@@ -371,7 +447,7 @@ export class SyncEngine {
       const fgen = kindOf(key) === 'doc' ? await this._fgen(idOf(key)) : undefined;
       this.idx[key] = { oid, ver: r.ver, fp: await this._fp(key, value), fgen };
       await this._setBase(key, value);
-      if (kindOf(key) === 'doc') {
+      if (kindOf(key) === 'doc' && !this.staging) {       // a key change in progress keeps document records as they are
         const d = await this.vault.getDoc(idOf(key)).catch(() => null);
         if (d) await this.vault.putDocMeta(d.id, { ...d, syncFiles: value.files });
         this.idx[key].fgen = await this._fgen(idOf(key));
