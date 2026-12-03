@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { deviceHasVoice } from '../engine/deviceVoice';
 import { exampleDashboard, fetchDashboard, type Dashboard, type ProviderRow, type Source } from '../engine/dashboard';
 import type { Api } from '../engine/phpProviders';
+import type { Stats } from '../engine/TranslatorClient';
 import type { SpendMode } from '../core/protocol';
 import { useT } from '../i18n';
 import { PREVIEW } from '../store';
@@ -20,7 +21,7 @@ export function when(at: number | null | undefined): string {
 }
 
 /** The usage dashboard: what is left of each free allowance, and where each number comes from. */
-export function Usage({ api, mode, onClose }: { api: Api; mode: SpendMode; onClose: () => void }) {
+export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode; onClose: () => void; stats?: Stats }) {
   const th = useTheme();
   const { t } = useT();
   const [data, setData] = useState<Dashboard | null>(null);
@@ -54,6 +55,7 @@ export function Usage({ api, mode, onClose }: { api: Api; mode: SpendMode; onClo
       <Txt testID={testID} size={26} weight="bold" color={th.accent}>{value}</Txt>
     </View>
   );
+  const current = data?.current ? [data.current.recognition, data.current.translation].filter((x): x is string => !!x) : [];
   const provider = (r: ProviderRow) => {
     const ok = r.state === 'ok' || r.state === 'busy';
     return (
@@ -61,6 +63,7 @@ export function Usage({ api, mode, onClose }: { api: Api; mode: SpendMode; onClo
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <Ionicons name={ok ? 'checkmark-circle' : r.state === 'bad_key' ? 'alert-circle' : 'time'} size={18} color={ok ? th.accent : r.state === 'bad_key' ? th.danger : th.warn} />
           <Txt size={16} weight="semibold" style={{ flexShrink: 1 }} numberOfLines={1}>{r.name}</Txt>
+          {current.includes(r.name) && <Txt testID={`inuse-${r.name}`} size={12} weight="semibold" color={th.accent}>● {t.inUse}</Txt>}
           <Txt size={12} color={r.tier === 'paid' ? th.warn : th.textFaint}>{r.tier === 'paid' ? t.paid : t.free}</Txt>
           {tag(r.source)}
         </View>
@@ -76,6 +79,7 @@ export function Usage({ api, mode, onClose }: { api: Api; mode: SpendMode; onClo
     );
   };
 
+  const ms = (v: number | null) => (v === null ? '—' : `${(v / 1000).toFixed(1)}s`);
   const modeName = (m: SpendMode) => (m === 'free' ? t.s_spendFree : m === 'automatic' ? t.s_spendAuto : t.s_spendPremium);
   return (
     <View style={{ flex: 1, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
@@ -162,6 +166,16 @@ export function Usage({ api, mode, onClose }: { api: Api; mode: SpendMode; onClo
               <Txt testID="usage-today" size={15}>{t.u_today}: {t.u_listened} {dur(Math.round(data.usage.today.listenMinutes))} · {data.usage.today.recognitionRequests + data.usage.today.translationRequests} {t.u_requests} · {t.u_paid} ${data.usage.today.paidUsd.toFixed(2)} ({t.u_budget} ${data.usage.budget.dailyUsd.toFixed(2)})</Txt>
               <Txt testID="usage-month" size={15}>{t.u_month}: {t.u_listened} {dur(Math.round(data.usage.month.listenMinutes))} · {t.u_paid} ${data.usage.month.paidUsd.toFixed(2)} ({t.u_budget} ${data.usage.budget.monthlyUsd.toFixed(2)})</Txt>
               <Txt size={12} color={th.textFaint}>{t.u_resets}: {t.u_today} {when(data.resets.dailyAt)} · {t.u_month} {when(data.resets.monthlyAt)}</Txt>
+            </Section>
+            <Section title={t.perf}>
+              {stats && stats.total.n > 0 ? (
+                <>
+                  {big(t.perfTotal, `${((stats.total.median ?? 0) / 1000).toFixed(1)} s`, 'perf-total')}
+                  <Txt testID="perf-detail" size={13} color={th.textDim}>
+                    {t.median} / 95%: {t.u_recognition.split(' (')[0]} {ms(stats.recognition.median)} / {ms(stats.recognition.p95)} · {t.u_translation.split(' (')[0]} {ms(stats.translation.median)} / {ms(stats.translation.p95)} · {t.u_voice.split(' (')[0]} {ms(stats.voice.median)} / {ms(stats.voice.p95)} · {t.perfTotal} {ms(stats.total.median)} / {ms(stats.total.p95)} (n={stats.total.n})
+                  </Txt>
+                </>
+              ) : <Txt testID="perf-none" size={14} color={th.textFaint}>{t.perfNone}</Txt>}
             </Section>
             <Txt size={12} color={th.textFaint} center>{t.u_legend}</Txt>
           </>

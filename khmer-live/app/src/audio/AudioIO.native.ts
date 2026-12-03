@@ -198,3 +198,4 @@ class NativeAudioIO implements AudioIO {
 }
 
 export function createAudioIO(_opts?: { synthetic?: boolean }): AudioIO { return new NativeAudioIO(); }
+export const canShareTab = (): boolean => false;

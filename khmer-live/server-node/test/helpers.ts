@@ -11,7 +11,7 @@ export const testConfig = (over: Record<string, string> = {}): Config =>
   loadConfig({ DATA_DIR: mkdtempSync(join(tmpdir(), 'khl-')), ...over } as NodeJS.ProcessEnv);
 
 /** Scriptable providers: the test plays the recogniser by hand. */
-export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Record<string, string>; translateDelay?: number; ttsDelay?: number; failTranslate?: (r: TranslateRequest) => boolean; failTts?: (r: TtsRequest) => boolean; translateError?: (r: TranslateRequest) => Error | null; session?: { wholeFinals?: boolean } } = {}) {
+export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Record<string, string>; translateDelay?: number; ttsDelay?: number; failTranslate?: (r: TranslateRequest) => boolean; failTts?: (r: TtsRequest) => boolean; translateError?: (r: TranslateRequest) => Error | null; session?: { wholeFinals?: boolean }; glossary?: string; streamTranslation?: string[]; onTts?: (text: string) => void; onTranslated?: () => void } = {}) {
   const cfg = testConfig(opts.cfg);
   const json: ServerMsg[] = [];
   const audio: { header: AudioHeader; bytes: number }[] = [];
@@ -30,6 +30,12 @@ export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Recor
         if (opts.failTranslate?.(req)) throw new Error('boom');
         const te = opts.translateError?.(req);
         if (te) throw te;
+        if (opts.streamTranslation) {
+          // deliver the answer piece by piece, like a real streaming model
+          for (const part of opts.streamTranslation) { onDelta(part); await new Promise((r) => setTimeout(r, opts.translateDelay ?? 5)); }
+          opts.onTranslated?.();
+          return { text: opts.streamTranslation.join(''), inTokens: 100, outTokens: 20 };
+        }
         const text = `ខ្មែរ<${req.text}>`;
         onDelta(text.slice(0, 3)); onDelta(text.slice(3));
         return { text, inTokens: 100, outTokens: 20 };
@@ -39,6 +45,7 @@ export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Recor
       name: 'fake-tts',
       synthesize: async (req, onChunk) => {
         ttsCalls.push(req);
+        opts.onTts?.(req.text);
         // later sentences finish FIRST, to prove the session re-orders audio
         await new Promise((r) => setTimeout(r, Math.max(1, (opts.ttsDelay ?? 30) - ttsCalls.length * 3)));
         if (opts.failTts?.(req)) throw new Error('tts boom');
@@ -52,7 +59,7 @@ export function harness(opts: { settings?: Partial<SessionSettings>; cfg?: Recor
     close: () => { transportClosed = true; },
   };
   const ledger = new UsageLedger(cfg, false);
-  const session = new Session({ spellNumbers: cfg.TTS_SPELL_NUMBERS, maxSessionHours: cfg.MAX_SESSION_HOURS, ...opts.session }, providers, ledger, tx, '');
+  const session = new Session({ spellNumbers: cfg.TTS_SPELL_NUMBERS, maxSessionHours: cfg.MAX_SESSION_HOURS, ...opts.session }, providers, ledger, tx, opts.glossary ?? '');
   session.start({ ...DEFAULT_SETTINGS, ...opts.settings }, false);
   const done = () => json.filter((m): m is Extract<ServerMsg, { t: 'tr' }> => m.t === 'tr' && m.done);
   return { session, json, audio, translateCalls, ttsCalls, stt, ledger, cfg, done, isClosed: () => transportClosed };

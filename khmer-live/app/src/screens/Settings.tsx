@@ -114,9 +114,16 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
           <ToggleRow testID="datasaver" label={t.s_data} hint={t.s_dataHint} value={settings.audioOut === 'mp3'} onChange={(v) => update({ audioOut: v ? 'mp3' : 'pcm' })} />
         </Section>
 
+        <Section title={t.g_title}>
+          <Txt size={13} color={th.textFaint}>{t.g_hint}</Txt>
+          <TextInput testID="glossary" defaultValue={settings.glossary} onEndEditing={(e) => update({ glossary: e.nativeEvent.text.slice(0, 2000) })} multiline placeholder="Élysée = វិមានអេលីហ្សេ" placeholderTextColor={th.textFaint} style={{ ...input, minHeight: 110, paddingVertical: 10 }} />
+        </Section>
+
         <Section title={t.s_history}>
           <ToggleRow testID="history" label={t.s_historySave} hint={t.s_historyHint} value={settings.historyEnabled} onChange={(historyEnabled) => update({ historyEnabled })} />
-          <Button testID="history-open" kind="ghost" icon="time-outline" label={t.s_historyOpen} onPress={onOpenHistory} />
+          <Label>{t.d_header}</Label>
+          <TextInput testID="doc-header" defaultValue={settings.docHeader} onEndEditing={(e) => update({ docHeader: e.nativeEvent.text.slice(0, 200) })} style={input} />
+          <Button testID="history-open" kind="ghost" icon="folder-open-outline" label={t.hubDocs} onPress={onOpenHistory} />
         </Section>
 
         <Section title={t.s_server}>

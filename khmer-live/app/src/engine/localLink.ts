@@ -58,7 +58,7 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
       const confidential = isConfidential(msg);
       api.ctx = { spend: msg.spend, confidential };
       let info: SessionInfo;
-      try { info = await api.json<SessionInfo>(`session.php?mode=${msg.spend}&confidential=${confidential ? 1 : 0}`, 'GET'); }
+      try { info = await api.json<SessionInfo>(`session.php?mode=${msg.spend}&confidential=${confidential ? 1 : 0}&kind=${msg.mode}`, 'GET'); }
       catch (e) {
         if (!open) return;
         const err = e as ApiError;
@@ -77,7 +77,8 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
         const voices: TtsProvider[] = [];
         for (const kind of info.tts) {
           if (kind === 'azure') voices.push(new AzureTts(sdk!, { region: info.azure.region, token: ttsToken }, { female: info.azure.voiceFemale, male: info.azure.voiceMale }));
-          else if (kind === 'device') { if (await deviceHasVoice('km')) voices.push(new DeviceTts()); }
+          // the phone's own voices: needed for Khmer, and in a conversation for the other person's language
+          else if (kind === 'device') { if (msg.mode === 'conversation' || (await deviceHasVoice('km'))) voices.push(new DeviceTts()); }
           else voices.push(new MockTts());
         }
         const isAzure = (t: TtsProvider | null) => t instanceof AzureTts;
@@ -114,6 +115,7 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
       );
       session.start(fix(settings), !!mem);
       if (voiceNote && open) h.onMessage({ t: 'error', code: 'voice_fallback', message: voiceNote, fatal: false });
+      if (msg.mode === 'conversation' && info.khmerRecognition === 'weak' && open) h.onMessage({ t: 'error', code: 'weak_khmer_recognition', message: '', fatal: false });
     };
 
     const fix = <T extends Partial<SessionSettings>>(s: T): T => (noVoice ? { ...s, speak: false } : s);

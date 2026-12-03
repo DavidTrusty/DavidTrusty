@@ -1,14 +1,21 @@
 # Khmer Live
 
-**Open the app → press Start → listen in Khmer.**
+**A personal interpreter in Khmer: conversation, meetings, live video, saved documents.**
 
-A mobile-first web app (PWA) that listens to foreign speech — television, meetings, a person in front of you — detects the language, translates it into Khmer and reads the translation aloud through headphones or the speaker, with live Khmer subtitles. Built for an older user: one large button, Khmer interface, large type.
+Built for an older user — the home screen has four large buttons and each section has one Start button.
 
-It installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS). No Node.js, Docker, VPS or database.
+| Section | What it does |
+|---|---|
+| ការសន្ទនា (Conversation) | Two people talk normally; Khmer is spoken back in the other person's language and the other way round, with no buttons |
+| ការប្រជុំ (Meeting) | Listens, translates into formal Khmer, saves everything, and writes minutes as Word or PDF |
+| បកប្រែវីដេអូផ្ទាល់ (Live video) | Translates a television, a media file — and, with the **Android app**, YouTube / TikTok / Facebook while the phone is used normally |
+| ឯកសាររក្សាទុក (Saved documents) | Meetings and reports, encrypted on the device: search, edit, export |
 
-> **Status — read this first.** The app, the PHP backend and the translation engine are complete and pass 153 automated checks, **all with simulated or fake speech services**. No API keys were available during development, so **no real speech has been recognised, translated or spoken yet**, and **nothing has been tested on a physical iPhone, Android phone, AirPods or Bluetooth headphones**. `docs/TESTING_REPORT.md` says exactly what was and was not tested and gives the checklist for the first real test.
+It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker, VPS or database), plus a native **Android companion app** for translating other apps' audio in the background.
 
-![Home screen](docs/screenshots/02-home-translating.png)
+> **Status — read this first.** The PWA, the PHP backend and the engine pass 265 automated checks (176 unit/integration, 89 in a browser engine), **all with simulated or fake speech and translation services**. The Android app is described in `docs/ANDROID_APP.md` and has **never run on a device**. No API key and no phone were available during development: **no real speech has been recognised, translated or spoken, and nothing has been tested on a physical iPhone, Android phone, AirPods or Bluetooth headphones.** `docs/FEATURES.md` lists what works, what is limited and what needs a real device; `docs/TESTING_REPORT.md` has the detail.
+
+![Home](docs/screenshots/00-home.png)
 
 ## Install on your hosting
 
@@ -67,9 +74,12 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 | Path | What |
 |---|---|
 | `app/` | The app (TypeScript, React Native + react-native-web via Expo). Its web export is the PWA; the same code is the starting point for a native app. |
+| `app/src/docs/` | Saved documents: encrypted library, Word / PDF / text export. |
 | `app/src/core/` | The translation engine: segmenter, session, prompt, Khmer numbers, provider adapters. Runs in the browser **and** in Node. |
 | `app/pwa/` | Manifest, service worker, icons, iPhone launch images. |
 | `server-php/` | The PHP backend that goes on the hosting (`api/*.php`, `config.sample.php`, `.htaccess`). |
+| `android/` | Native Kotlin companion app: captures other apps' audio and translates in the background. |
+| `ios-poc/` | Uncompiled Swift proof of concept for iPhone/iPad. |
 | `server-node/` | Optional WebSocket relay running the same engine on a server (for a future native app or non-PHP hosting). Also holds the test suites for the engine and for the PHP backend. |
 | `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `make-icons.mjs`. |
 | `release/khmer-live-cpanel.zip` | The package to upload. |
@@ -97,6 +107,12 @@ For interface work, edit files under `app/src`, then `npm run build && npm run p
 
 ## Documents
 
+- [`docs/FEATURES.md`](docs/FEATURES.md) — **what works, what is limited, what needs a real device**
+- [`docs/ANDROID_APP.md`](docs/ANDROID_APP.md) — the Android companion app: install, permissions, what is verified
+- [`docs/IOS_FEASIBILITY.md`](docs/IOS_FEASIBILITY.md) — what iPhone/iPad allow, and the proof of concept in `ios-poc/`
+- [`docs/SECURITY.md`](docs/SECURITY.md) — keys, documents, confidential meetings, sharing a domain
+- [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) — where the delay comes from, how to measure it
+- [`docs/examples/`](docs/examples) — sample Word and PDF documents (fictional meeting)
 - [`docs/INSTALL_CPANEL.txt`](docs/INSTALL_CPANEL.txt) — upload and configure
 - [`docs/API_SETUP.md`](docs/API_SETUP.md) — which keys, sign-up links, free allowances, what 1/3/5 hours a day needs, delay, free voices, spending modes, confidential meetings
 - [`docs/BROWSER_LIMITS.md`](docs/BROWSER_LIMITS.md) — microphone, Bluetooth, screen lock: what browsers allow; device test matrix

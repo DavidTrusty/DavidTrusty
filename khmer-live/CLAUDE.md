@@ -4,11 +4,11 @@ Read `PROJECT_HANDOVER.md` first for the current state. This file holds the rule
 
 ## The product rule
 
-**Open → press Start → listen in Khmer.** The user is an older person. Do not add a step, a choice or a technical word to the main path. New options go in Settings with a sensible default.
+**Open → choose one of four big sections → press Start.** The user is an older person: the owner's father. He wants a personal interpreter, a meeting secretary and a live media translator that work by themselves. Do not add a step, a choice or a technical word to a main path. New options go in Settings with a sensible default. The home screen has exactly four sections: ការសន្ទនា, ការប្រជុំ, បកប្រែវីដេអូផ្ទាល់, ឯកសាររក្សាទុក.
 
 ## Rules that must not be broken
 
-**Cost comes first for this owner: the target is $0 a month.** Rules 9–13 exist because of that and are as binding as the others.
+**Cost comes first for this owner: the target is $0 a month.** Rules 9–13 and 17 exist because of that and are as binding as the others.
 
 1. **No provider key in anything the phone downloads.** Keys live in `server-php/config.php` (or `server-node/.env`). The browser gets a device token and a 10-minute Azure authorization token, nothing else. Never add a key to `app/`, to an `EXPO_PUBLIC_*` variable, or to a response body. `EXPO_PUBLIC_ACCESS_CODE` is an access code, not a provider key.
 2. **Simulated must look simulated.** If any stage uses a mock provider, `simulated` is true and the banner stays. Never present mock output as a real translation.
@@ -23,9 +23,17 @@ Read `PROJECT_HANDOVER.md` first for the current state. This file holds the rule
 11. **Stay inside providers' terms.** One account/key per provider; rotate between different services only. No unofficial or scraped endpoints (e.g. browser "read aloud" or translate-site audio).
 12. **Estimated is not reported.** Any allowance or usage number shown to the user is labelled as the provider's own report or as this server's estimate. Limits and model names in `config.sample.php` are examples with a date; never present them as verified.
 13. **Hosting constraint.** Everything must run on shared PHP hosting: no Node process, no VPS, no Docker, no database, no long-running request. Do not deploy to the owner's sites; deliver the ZIP.
+14. **Minutes never invent.** Meeting minutes come only from the transcript. The prompt is built on the server (`_minutes.php`), the model's answer is reduced to the fixed `Minutes` shape there, an empty field stays empty and is shown as "not stated", recommendations are always separated from decisions, and every exported document carries the automatic-translation disclaimer. Never add a field the model can fill freely, never default an owner, a date or a name.
+15. **Saved documents stay on the device, encrypted.** Transcripts and minutes are written only through `docs/library.ts` (AES-GCM, non-extractable device key). The server stores no document. Do not add sync or server storage of documents without the owner's explicit decision. Audio is not recorded (rule 5): do not add raw-audio recording unless the owner asks again and it is off by default with a visible indicator.
+16. **A website cannot hear other apps, and the app must never suggest it can.** System-wide media translation exists only in the native Android app (`android/`); iOS is a feasibility report and an uncompiled proof of concept. Never bypass DRM or an app's capture opt-out; never read notifications, messages or screen content; never claim another app can be muted.
+17. **Do not buy or enable anything.** No hosting, domain, VPS, paid API credit or developer account without the owner's approval. Do not deploy to `chandyhack.com`; other applications on that domain (including the owner's PDF Meeting Assistant) must not be touched.
 
 ## Conventions
 
+- Export file names are Latin-only (`DocView.fileName`): browsers turned Khmer names into "download".
+- Document content goes `SavedDoc → buildBlocks → toDocx / toHtml / toPlainText` (`app/src/docs`); all printed words come from `docLabels(t)`; Khmer text passes through `breakKhmer`. Do not build document text anywhere else.
+- Conversation direction is decided by language (Khmer or not) in `session.ts`; `direction` is the manual override. Two-way conversation needs a recogniser that understands Khmer — `session.php` picks Azure for `kind=conversation` when permitted.
+- The Android app (`android/`) is plain Kotlin and talks to the same PHP API; keep its pipeline logic in Android-free classes with JVM tests. It must follow rules 1, 9, 11 and 16 exactly like the PWA.
 - `app/src/core` is platform-neutral: no Node or DOM-only APIs, no `Buffer`, no React. It runs in the browser and in Node. Audio is `Uint8Array` (PCM16LE mono; 16 kHz in, 24 kHz out).
 - New provider = implement an interface from `core/providers/types.ts` and wire it in `localLink.ts` and/or `server-node/src/providers/registry.ts`. No provider logic in `session.ts`.
 - `core/prompt.ts` and `server-php/api/_prompt.php` must produce identical text; `php-backend.test.ts` enforces it. Change both together.
@@ -44,11 +52,12 @@ Read `PROJECT_HANDOVER.md` first for the current state. This file holds the rule
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (35) + engine, relay and PHP backend (58; PHP tests need php on PATH)
+npm test            # app (108) + engine, relay and PHP backend (68; PHP tests need php on PATH)
 npm run typecheck
 npm run build       # → release/khmer-live-cpanel.zip
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
-npm run e2e         # 60 browser checks of the built package and the preview (Playwright Chromium + php)
+npm run e2e         # 89 browser checks of the built package and the preview (Playwright Chromium + php)
+cd android && ./gradlew test assembleDebug   # Android app: JVM tests + debug APK (needs the Android SDK)
 npm run preview     # http://127.0.0.1:8080, simulated, access code 000000
 ```
 

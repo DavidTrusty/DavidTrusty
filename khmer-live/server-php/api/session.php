@@ -1,6 +1,6 @@
 <?php
 /**
- * GET ?mode=free|automatic|premium&confidential=0|1
+ * GET ?mode=free|automatic|premium&confidential=0|1&kind=tv|meeting|conversation
  * Decides which engines this session may use — within the spending mode the owner allows and,
  * for confidential sessions, only with approved providers. Called when the user presses Start.
  */
@@ -10,6 +10,7 @@ kl_guard_minutes($cfg);
 $ctx = kl_ctx($cfg, $_GET);
 $mode = $ctx['mode']; $conf = $ctx['confidential'];
 $sim = kl_simulated($cfg);
+$kind = in_array($_GET['kind'] ?? '', ['tv', 'meeting', 'conversation'], true) ? $_GET['kind'] : 'tv';
 
 // ---- recognition ----------------------------------------------------------------------------------
 $whyW = null;
@@ -20,8 +21,10 @@ $azureOk = fn(array $a) => $a['enabled'] && (!$conf || $a['confidential_ok']) &&
 $stt = 'demo';
 if (kl_has_stt($cfg)) {
     $az = $azureOk($azStt);
-    // premium: live streaming first. Otherwise the free recording-based recogniser first.
-    if ($mode === 'premium' && $az) $stt = 'azure';
+    // premium: live streaming first. Otherwise the free recording-based recogniser first — except in
+    // a two-way conversation, where Khmer itself must be recognised: Whisper-type recognisers are
+    // poor at Khmer speech, so Azure is used whenever this mode may use it (its free plan included).
+    if (($mode === 'premium' || $kind === 'conversation') && $az) $stt = 'azure';
     elseif ($whisper) $stt = 'whisper';
     elseif ($az) $stt = 'azure';
     else {
@@ -51,4 +54,6 @@ kl_json([
     'stt' => $stt, 'translate' => $translate, 'tts' => $sim && $stt === 'demo' ? ['demo'] : $tts,
     'azure' => ['region' => $cfg['azure']['region'], 'voiceFemale' => $cfg['azure']['voice_female'], 'voiceMale' => $cfg['azure']['voice_male']],
     'spellNumbers' => (bool) $cfg['spell_numbers'],
+    // can the recogniser chosen for this session understand spoken Khmer well?
+    'khmerRecognition' => $stt === 'azure' ? 'good' : ($stt === 'demo' ? 'simulated' : 'weak'),
 ]);

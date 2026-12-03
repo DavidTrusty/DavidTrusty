@@ -57,6 +57,8 @@ export interface SessionInfo {
   tts: ('azure' | 'device' | 'demo')[];
   azure: { region: string; voiceFemale: string; voiceMale: string };
   spellNumbers: boolean;
+  /** whether this session's recogniser handles spoken Khmer well (matters for two-way conversation) */
+  khmerRecognition?: 'good' | 'weak' | 'simulated';
 }
 
 /** Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced. */
@@ -85,7 +87,7 @@ export class PhpTranslator implements Translator {
       headers: await this.api.headers({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         text: req.text, srcLang: req.srcLang, tgtLang: req.tgtLang, mode: req.mode, register: req.register, endOfPhrase: req.endOfPhrase, context: req.context,
-        spend: this.api.ctx.spend, confidential: this.api.ctx.confidential,
+        spend: this.api.ctx.spend, confidential: this.api.ctx.confidential, glossary: req.glossary,
       }),
     });
     if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
@@ -213,7 +215,9 @@ export class WhisperHttpStt implements SttProvider {
   readonly name = 'whisper-http';
   constructor(private api: Api, private pace: () => Pace = () => 'balanced') {}
 
-  open(_languages: string[], cb: SttCallbacks): SttStream {
+  open(languages: string[], cb: SttCallbacks): SttStream {
+    // exactly one possible language (the user fixed who is speaking): tell the recogniser, always
+    const fixed = languages.length === 1 ? languages[0]! : '';
     let chunks: Uint8Array[] = [];
     let bytes = 0, quietMs = 0, voicedMs = 0, closed = false, failures = 0;
     let seq = 0, nextDeliver = 0, inFlight = 0;
@@ -242,19 +246,19 @@ export class WhisperHttpStt implements SttProvider {
       try {
         if (closed) return;
         // hint the language when it has been stable; every 6th recording goes without, as a re-check
-        const useHint = lang !== '' && langRuns >= 2 && sinceCheck < 5;
+        const useHint = fixed !== '' || (lang !== '' && langRuns >= 2 && sinceCheck < 5);
         sinceCheck = useHint ? sinceCheck + 1 : 0;
         const res = await fetch(this.api.url('transcribe.php'), {
           method: 'POST', cache: 'no-store', body: body as unknown as BodyInit,
           headers: await this.api.headers({
             'Content-Type': 'audio/wav', 'X-KL-Spend': this.api.ctx.spend, 'X-KL-Confidential': this.api.ctx.confidential ? '1' : '0',
-            ...(useHint ? { 'X-KL-Lang': lang } : {}), ...(tail ? { 'X-KL-Prompt': b64utf8(tail) } : {}),
+            ...(useHint ? { 'X-KL-Lang': fixed || lang } : {}), ...(tail ? { 'X-KL-Prompt': b64utf8(tail) } : {}),
           }),
         });
         if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
         const j = (await res.json()) as TranscribeReply;
         failures = 0;
-        const l = normLang(j.language) === 'und' ? lang : normLang(j.language);
+        const l = fixed || (normLang(j.language) === 'und' ? lang : normLang(j.language));
         if (j.text) {
           if (l === lang) langRuns++; else { lang = l; langRuns = 1; }
           tail = (tail + ' ' + j.text).slice(-200);

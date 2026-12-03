@@ -23,6 +23,8 @@ const settingsShape = {
   catchUp: z.boolean(),
   audioOut: z.enum(['pcm', 'mp3']),
   spend: z.enum(['free', 'automatic', 'premium']),
+  direction: z.enum(['auto', 'km', 'partner']),
+  glossary: z.string().max(2000),
   confidential: z.boolean(),
 };
 const clientMsg = z.discriminatedUnion('t', [

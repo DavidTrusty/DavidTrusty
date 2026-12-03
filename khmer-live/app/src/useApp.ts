@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Library, memoryVault, newDoc } from './docs/library';
+import type { SavedDoc } from './docs/model';
+import type { Line } from './engine/TranslatorClient';
 import { createAudioIO } from './audio/AudioIO';
 import { TranslatorClient, type Snapshot } from './engine/TranslatorClient';
 import { wsLink } from './engine/link';
@@ -8,7 +11,7 @@ import { isConfidential } from './core/protocol';
 import { loadSpeechSdk } from './engine/sdkLoader';
 import { strings } from './i18n';
 import { keepScreenOn } from './wakeLock';
-import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, appendHistory, autoLogin, clearToken, getToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
+import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, autoLogin, clearToken, getToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
 
 /** Wires settings, the audio device and the streaming client together for the screens. */
 export function useApp() {
@@ -43,11 +46,52 @@ export function useApp() {
     return () => { void client.stop(); };
   }, [client]);
 
-  // optional history: only finished sentences, only text, only when switched on
+  // ---- saved documents ---------------------------------------------------------------------------
+  const [library, setLibrary] = useState<Library | null>(null);
+  const [libVersion, setLibVersion] = useState(0);
+  const [recording, setRecording] = useState<SavedDoc | null>(null);
+  const recRef = useRef<SavedDoc | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const libRef = useRef<Library | null>(null);
   useEffect(() => {
-    // a confidential meeting is never written to the history, whatever the history switch says
-    client.onLineDone(settings.historyEnabled && !isConfidential(settings) ? appendHistory : null);
-  }, [client, settings.historyEnabled, settings.mode, settings.confidential]);
+    Library.open()
+      // the interface preview may run where the browser gives no storage: keep its documents in memory
+      .catch((e) => (PREVIEW ? Library.open(memoryVault()) : Promise.reject(e)))
+      .then((l) => { libRef.current = l; setLibrary(l); })
+      .catch(() => setLibrary(null));
+  }, []);
+
+  const persist = useCallback((now = false) => {
+    const write = () => { const d = recRef.current; if (d && libRef.current) void libRef.current.put(d).then(() => setLibVersion((v) => v + 1)); };
+    clearTimeout(saveTimer.current);
+    if (now) write(); else saveTimer.current = setTimeout(write, 800); // every new sentence reaches storage within a second
+  }, []);
+
+  /** Start writing what is heard into a saved document (a meeting always; other modes only if history is on). */
+  const beginRecording = useCallback((doc: SavedDoc) => { recRef.current = doc; setRecording(doc); persist(true); }, [persist]);
+  const endRecording = useCallback((): SavedDoc | null => {
+    const d = recRef.current;
+    if (!d) return null;
+    const done = { ...d, endedAt: Date.now() };
+    recRef.current = done; persist(true);
+    recRef.current = null; setRecording(null);
+    return done;
+  }, [persist]);
+  const patchRecording = useCallback((patch: Partial<SavedDoc>) => {
+    if (!recRef.current) return;
+    recRef.current = { ...recRef.current, ...patch }; setRecording(recRef.current); persist();
+  }, [persist]);
+
+  useEffect(() => {
+    client.onLineDone((l: Line) => {
+      const d = recRef.current;
+      if (!d) return;
+      const line = { at: l.at, speaker: '', src: l.src, srcLang: l.srcLang, text: l.text, tgtLang: l.tgtLang };
+      recRef.current = { ...d, lines: [...d.lines, line] };
+      setRecording(recRef.current);
+      persist();
+    });
+  }, [client, persist]);
 
   const api = useMemo(() => new Api(() => ref.current.serverUrl, getToken), []);
 
@@ -71,11 +115,22 @@ export function useApp() {
 
   const toggle = useCallback(() => {
     if (client.snapshot.phase === 'off') {
+      // conversations and media are kept only if the user switched history on; never when confidential
+      const st = ref.current;
+      if (st.historyEnabled && !recRef.current && st.mode !== 'meeting') {
+        const d = new Date();
+        const p2 = (n: number) => String(n).padStart(2, '0');
+        const name = st.mode === 'conversation' ? strings[st.ui].hubConversation : strings[st.ui].hubMedia;
+        beginRecording(newDoc(st.mode === 'conversation' ? 'conversation' : 'media', `${name} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`, false));
+      }
       client.setVolume(ref.current.volume);
       if (ref.current.outputHint !== 'auto') client.setOutputHint(ref.current.outputHint);
       void client.start(sessionSettings(ref.current));
-    } else void client.stop();
-  }, [client]);
+    } else {
+      void client.stop();
+      if (recRef.current && recRef.current.kind !== 'meeting') { const d = endRecording(); if (d && !d.lines.length) void libRef.current?.remove(d.id).then(() => setLibVersion((v) => v + 1)); }
+    }
+  }, [client, beginRecording, endRecording]);
 
   const setOutputHint = useCallback(
     (outputHint: 'bluetooth' | 'speaker') => { update({ outputHint }); client.setOutputHint(outputHint); },
@@ -84,5 +139,5 @@ export function useApp() {
 
   const onLevel = useCallback((fn: (l: number) => void) => client.onLevel(fn), [client]);
 
-  return { settings, update, snap, client, toggle, onLevel, loaded, setOutputHint, api };
+  return { settings, update, snap, client, toggle, onLevel, loaded, setOutputHint, api, library, libVersion, bumpLibrary: () => setLibVersion((v) => v + 1), recording, beginRecording, endRecording, patchRecording };
 }

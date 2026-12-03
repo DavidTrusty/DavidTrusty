@@ -25,7 +25,17 @@ export interface AudioCallbacks {
  * AudioIO.native.ts (react-native-audio-api: iOS + Android development builds) and
  * AudioIO.web.ts (browser preview).
  */
+/** Where the sound to translate comes from (browser only; the default is the microphone). */
+export type AudioSource =
+  | { kind: 'mic' }
+  /** an audio or video file the user chose from their own device */
+  | { kind: 'file'; file: Blob }
+  /** desktop browsers: the sound of another browser tab or window, shared by the user */
+  | { kind: 'tab' };
+
 export interface AudioIO {
+  /** Web only: choose the source before start(). */
+  setSource?(src: AudioSource): void;
   /** Web only: must run synchronously inside the user's tap, before anything is awaited. */
   prime?(): void;
   /** Web only: the user says where the sound comes out, because the browser cannot know. */

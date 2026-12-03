@@ -23,6 +23,8 @@ export interface Dashboard {
   mode: SpendMode;
   modeCeiling: SpendMode;
   simulated: boolean;
+  /** providers that answered in the last few minutes */
+  current?: { recognition: string | null; translation: string | null };
   /** true only in the interface preview: every number below is an example */
   example?: boolean;
   recognition: {

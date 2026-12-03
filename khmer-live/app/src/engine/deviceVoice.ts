@@ -44,7 +44,7 @@ export class DeviceTts implements TtsProvider {
     const s = synth();
     if (!s) throw new Error('this device has no speech synthesis');
     const voices = voicesFor(await loadVoices(), req.lang);
-    if (!voices.length) throw new Error(`this device has no ${req.lang} voice`);
+    if (!voices.length) throw Object.assign(new Error(`this device has no ${req.lang} voice`), { code: 'no_voice' });
     // devices rarely label gender; a name hint is the best available
     const want = req.gender === 'male' ? /male|man|piseth|#male/i : /female|woman|sreymom/i;
     const voice = voices.find((v) => want.test(v.name) && !(req.gender === 'male' && /female/i.test(v.name))) ?? voices[0]!;
@@ -77,17 +77,22 @@ export class FallbackTts implements TtsProvider {
   get current(): TtsProvider | null { return this.engines[this.i] ?? null; }
 
   async synthesize(req: TtsRequest, onChunk: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void> {
+    // an engine without a voice for THIS language is skipped for this sentence only (a phone has
+    // English and French voices even when it has no Khmer one, and the other way round)
+    let skip = 0;
     for (;;) {
-      const engine = this.engines[this.i];
+      const engine = this.engines[this.i + skip];
       if (!engine) return; // nothing left: subtitles only (already announced)
       let produced = false;
       try {
         await engine.synthesize(req, (a) => { produced = true; onChunk(a); }, signal);
-        this.strikes = 0;
+        if (!skip) this.strikes = 0;
         return;
       } catch (e) {
         if (signal.aborted || produced) throw e;
         const err = e as Error & { code?: string };
+        if (err.code === 'no_voice' || /no voice for language/.test(err.message)) { skip++; continue; }
+        if (skip) return; // a fallback engine failed for another reason: this sentence stays text-only
         // an allowance problem switches at once; anything else gets two more chances
         const quota = /free_exhausted|limit_reached|not_approved|quota|429/i.test(err.code ?? err.message);
         if (!quota && ++this.strikes < 3) throw e;

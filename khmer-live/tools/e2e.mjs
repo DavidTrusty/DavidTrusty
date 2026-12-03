@@ -1,7 +1,7 @@
 // End-to-end check of the built PWA (release/khmerlive) in headless Chromium with a fake microphone.
 // AUTOMATED + SIMULATED: no real phone, no real speech service. See docs/TESTING_REPORT.md.
 //   node tools/build-pwa.mjs && node tools/e2e.mjs
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -74,7 +74,7 @@ async function newPage(url, device, extra = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto(url + '/', { waitUntil: 'networkidle' });
-  await page.waitForSelector(id('main-button'));
+  await page.waitForSelector(id('hub-media'));
   return { ctx, page, errors };
 }
 
@@ -93,9 +93,14 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   const php = await startPhp({ KHMERLIVE_DATA: data, KHMERLIVE_CONFIG: join(tmp, 'none.php') });
   const { ctx, page, errors } = await newPage(php.url, devices['Pixel 7']);
 
-  check('page is in Khmer and shows the app name', (await page.textContent(id('app-name'))) === 'Khmer Live' && (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
+  check('home shows the app name and the four sections in Khmer', (await page.textContent(id('app-name'))) === 'Khmer Live'
+    && (await page.textContent(id('hub-conversation')))?.includes('ការសន្ទនា') && (await page.textContent(id('hub-meeting')))?.includes('ការប្រជុំ')
+    && (await page.textContent(id('hub-media')))?.includes('បកប្រែវីដេអូផ្ទាល់') && (await page.textContent(id('hub-library')))?.includes('ឯកសាររក្សាទុក'));
   check('settings button says ការកំណត់', (await page.textContent(id('open-settings')))?.includes('ការកំណត់'));
-  check('three mode buttons', (await page.textContent(id('mode-tv')))?.includes('ទូរទស្សន៍') && (await page.textContent(id('mode-meeting')))?.includes('ការប្រជុំ') && (await page.textContent(id('mode-conversation')))?.includes('ការសន្ទនា'));
+  await page.screenshot({ path: join(shots, '00-home.png') });
+  await page.click(id('hub-media'));
+  check('media section has the one Start button', (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
+  check('media section says plainly that a website cannot hear other apps', (await page.textContent(id('android-note')))?.includes('Android'));
   check('Khmer font is loaded', await page.evaluate(() => document.fonts.check('16px KantumruyPro_700Bold')));
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
   check('web app manifest: standalone, icons, relative start_url', manifest.display === 'standalone' && manifest.start_url === './' && manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
@@ -107,8 +112,10 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   await page.waitForSelector(id('problem'));
   check('without an access code the app says so in Khmer', (await page.textContent(id('problem')))?.includes('លេខកូដ'));
   await page.click(id('problem-ok'));
+  await page.click(id('back'));
 
   await signIn(page, '000000');
+  await page.click(id('hub-media'));
   await page.click(id('main-button'));
   await page.waitForSelector(id('simulated-banner'), { timeout: 10000 });
   check('SIMULATED banner is shown', (await page.textContent(id('simulated-banner')))?.includes('SIMULATED'));
@@ -163,6 +170,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   check('Stop returns to the start state', true);
 
   // settings
+  await page.click(id('back'));
   await page.click(id('open-settings'));
   await page.screenshot({ path: join(shots, '06-settings.png') });
   await page.click(id('voice-male'));
@@ -172,7 +180,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   await page.click(id('settings-close'));
   await page.screenshot({ path: join(shots, '07-home-light.png') });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector(id('main-button'));
+  await page.waitForSelector(id('hub-media'));
   check('settings are remembered after closing the app', await page.evaluate(() => getComputedStyle(document.querySelector('#root > div')).backgroundColor !== 'rgb(8, 20, 37)'));
   await page.click(id('open-settings')); await page.click(id('theme-dark')); await page.click(id('settings-close'));
 
@@ -182,7 +190,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   check('service worker controls the page', await page.evaluate(() => !!navigator.serviceWorker.controller));
   await ctx.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForSelector(id('main-button'), { timeout: 10000 });
+  await page.waitForSelector(id('hub-media'), { timeout: 10000 });
   check('app opens with no connection (shell from the phone)', (await page.textContent(id('app-name'))) === 'Khmer Live');
   await ctx.setOffline(false);
   check('no JavaScript errors', errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -218,6 +226,7 @@ console.log('\n2. Configured server: free-tier style engines (whisper transcript
   const { ctx, page, errors } = await newPage(php.url, devices['iPad Pro 11 landscape']);
   await page.screenshot({ path: join(shots, '08-tablet-landscape.png') });
   await signIn(page, '246-813-579');
+  await page.click(id('hub-media'));
   await page.click(id('main-button'));
   await page.waitForFunction((sel) => /ប្រធានាធិបតី|សួស្តី/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitles'), { timeout: 30000 });
   check('microphone -> transcribe.php -> translate.php -> Khmer subtitle', true, `${transcribed} recordings transcribed, ${translated} translations`);
@@ -248,6 +257,7 @@ console.log('\n3. Azure engines selected: token exchange and SDK wiring (the Azu
   const sockets = [];
   page.on('websocket', (ws) => sockets.push(ws.url()));
   await signIn(page, '135-792-468');
+  await page.click(id('hub-media'));
   await page.click(id('main-button'));
   await page.waitForFunction(() => !!window.SpeechSDK, null, { timeout: 15000 });
   check('Speech SDK bundle loads from the app folder (no CDN)', true);
@@ -318,6 +328,7 @@ console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting,
   await page.click(id('settings-close'));
 
   // translate until the 2-request free allowance is gone
+  await page.click(id('hub-media'));
   await page.click(id('main-button'));
   await page.waitForSelector(id('problem'), { timeout: 60000 });
   const problem = await page.textContent(id('problem'));
@@ -335,13 +346,15 @@ console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting,
 
   // confidential meeting: nothing is approved on this server, so nothing is sent
   const before = translated;
-  await page.click(id('mode-meeting'));
-  check('meeting mode shows the confidential banner', (await page.textContent(id('confidential-banner')))?.includes('សម្ងាត់'));
-  await page.click(id('main-button'));
+  await page.click(id('back'));
+  await page.click(id('hub-meeting'));
+  check('the meeting screen asks for consent to transcribe', (await page.textContent(id('meeting-consent')))?.includes('យល់ព្រម'));
+  await page.click(id('meeting-start'));
   await page.waitForSelector(id('problem'), { timeout: 15000 });
   check('confidential meeting without an approved service is refused, in Khmer', (await page.textContent(id('problem')))?.includes('ការប្រជុំសម្ងាត់') && translated === before);
   await page.click(id('problem-ok'));
-  await page.click(id('mode-tv'));
+  await page.click(id('meeting-stop')).catch(() => {});
+  await page.waitForSelector(id('hub-media'), { timeout: 5000 }).catch(async () => { await page.click(id('back')).catch(() => {}); await page.click(id('back')).catch(() => {}); });
 
   // device test page
   await page.click(id('open-settings'));
@@ -375,13 +388,15 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     const requests = [];
     page.on('request', (r) => requests.push(r.url()));
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
-    await page.waitForSelector(id('main-button'));
+    await page.waitForSelector(id('hub-media'));
+    await page.click(id('hub-media'));
     await page.click(id('main-button'));
     await page.waitForSelector(id('simulated-banner'), { timeout: 10000 });
     await page.waitForFunction((sel) => /[\u1780-\u17FF]{6,}/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitle-latest'), { timeout: 20000 });
     check('preview runs with no server and no microphone, always marked SIMULATED', true);
     check('preview makes no API calls', !requests.some((u) => u.includes('/api/')));
     await page.click(id('main-button'));
+    await page.click(id('back'));
     await page.click(id('open-settings'));
     await page.click(id('usage-open'));
     await page.waitForSelector(id('usage-example'));
@@ -391,6 +406,164 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     await ctx.close();
     proc.kill();
   }
+}
+
+// ====================================================================================================
+console.log('\n6. Khmer Live 2.0: two-way conversation, meeting assistant, saved documents, file translation');
+{
+  const heard = [];   // language hints the recogniser was given
+  let turn = 0, minutesCalls = 0;
+  const upstream = createServer((req, res) => {
+    let body = '';
+    req.setEncoding('latin1');
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      if (req.url.endsWith('/audio/transcriptions')) {
+        heard.push((/name="language"\r\n\r\n(\w+)/.exec(body) ?? [])[1] ?? '');
+        // a French speaker and a Khmer speaker taking turns
+        const fr = turn++ % 2 === 0;
+        res.setHeader('content-type', 'application/json');
+        return res.end(JSON.stringify(fr ? { text: 'Bonjour, le budget est approuvé.', language: 'french' } : { text: 'អរគុណច្រើន។', language: 'khmer' }));
+      }
+      if (req.url.endsWith('/chat/completions')) {
+        const utf = Buffer.from(body, 'latin1').toString('utf8');
+        if (utf.includes('minute-taker')) {
+          minutesCalls++;
+          res.setHeader('content-type', 'application/json');
+          return res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ summary: 'កិច្ចប្រជុំបានអនុម័តថវិកា។', objectives: [], keyPoints: ['ថវិកាត្រូវបានពិភាក្សា'], statements: [], decisions: ['អនុម័តថវិកា'], agreements: [], actions: [{ task: 'រៀបចំរបាយការណ៍', owner: '', deadline: '' }], unresolved: [], followUps: [], recommendations: [] }) } }] }));
+        }
+        const toFrench = /translate live speech into French/.test(utf);
+        res.setHeader('content-type', 'text/event-stream');
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: toFrench ? 'Merci beaucoup.' : 'សួស្តី ថវិកាត្រូវបានអនុម័ត។' } }] })}\n\n`);
+        return res.end('data: [DONE]\n\n');
+      }
+      res.statusCode = 404; res.end();
+    });
+  });
+  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  const up = `http://127.0.0.1:${upstream.address().port}/v1`;
+  const cfg = join(tmp, 'config6.php');
+  // every provider is marked approved here so that a (default: confidential) meeting can run
+  writeFileSync(cfg, `<?php return ['access_codes' => ['975-310-864' => 'Papa'],
+    'whisper' => [['name' => 'w', 'tier' => 'free', 'base_url' => '${up}', 'api_key' => 'k', 'model' => 'w', 'confidential_ok' => true]],
+    'llm' => [['name' => 'approved-llm', 'tier' => 'free', 'base_url' => '${up}', 'api_key' => 'k', 'model' => 'm', 'confidential_ok' => true]]];`);
+  const php = await startPhp({ KHMERLIVE_DATA: join(tmp, 'd6'), KHMERLIVE_CONFIG: cfg });
+  const { ctx, page, errors } = await newPage(php.url, { ...devices['Galaxy S9+'], acceptDownloads: true });
+  await signIn(page, '975-310-864');
+
+  // ---- conversation
+  await page.click(id('hub-conversation'));
+  check('conversation starts with the other language on automatic', (await page.textContent(id('conv-partner-label')))?.includes('ស្វ័យប្រវត្តិ'));
+  await page.click(id('main-button'));
+  await page.waitForFunction((sel) => (document.querySelector(sel)?.textContent ?? '').includes('Azure'), id('notice'), { timeout: 15000 });
+  check('without a recogniser that understands Khmer well, the app says so at the start', true);
+  await page.waitForSelector(id('bubble-them'), { timeout: 30000 });
+  await page.waitForSelector(id('bubble-me'), { timeout: 30000 });
+  check('foreign speech and Khmer speech appear as separate bubbles, each with original and translation',
+    (await page.textContent(id('bubble-them')))?.includes('Bonjour') && (await page.textContent(id('bubble-them')))?.includes('ថវិកា')
+    && (await page.textContent(id('bubble-me')))?.includes('អរគុណ') && (await page.textContent(id('bubble-me')))?.includes('Merci'));
+  check('the other person\'s language was recognised and remembered', (await page.textContent(id('conv-partner-label')))?.includes('បារាំង'));
+  await page.screenshot({ path: join(shots, '14-conversation.png') });
+  heard.length = 0;
+  await page.click(id('conv-direction-km'));
+  await page.waitForTimeout(9000);
+  check('"I speak" tells the recogniser the language instead of guessing', heard.includes('km'), `hints: ${[...new Set(heard)].join(',') || 'none'}`);
+  await page.click(id('main-button'));
+  await page.click(id('back'));
+
+  // ---- meeting with automatic minutes, an accidental close, and recovery
+  await page.click(id('hub-meeting'));
+  await page.click(id('meeting-kind-minutes'));
+  check('meeting mode explains itself in Khmer', (await page.textContent(id('meeting-kind-hint')))?.includes('កំណត់ហេតុ'));
+  await page.fill(id('meeting-title'), 'កិច្ចប្រជុំថវិកា');
+  await page.fill(id('meeting-location'), 'Phnom Penh');
+  await page.fill(id('meeting-participants'), 'លោក ក, Ms. B');
+  await page.screenshot({ path: join(shots, '15-meeting-setup.png') });
+  await page.click(id('meeting-start'));
+  await page.waitForFunction((sel) => (document.querySelector(sel)?.textContent ?? '').includes('កំពុងកត់ត្រា'), id('recording-indicator'), { timeout: 15000 });
+  check('a clear "being transcribed" indicator is shown', true);
+  await page.waitForFunction((sel) => /[2-9] ប្រយោគ/.test(document.querySelector(sel)?.textContent ?? ''), id('meeting-saved'), { timeout: 40000 });
+  check('the meeting is saved as it goes', true, await page.textContent(id('meeting-saved')));
+  await page.fill(id('meeting-notes'), 'ចំណាំរបស់ខ្ញុំ');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: join(shots, '16-meeting-live.png') });
+  await page.reload({ waitUntil: 'networkidle' }); // the app is closed by accident in the middle of the meeting
+  await page.waitForSelector(id('unfinished'), { timeout: 10000 });
+  check('after an accidental close the unfinished meeting is offered again', (await page.textContent(id('unfinished')))?.includes('កិច្ចប្រជុំថវិកា'));
+  await page.click(id('unfinished-continue'));
+  await page.waitForSelector(id('recording-indicator'));
+  const kept = await page.textContent(id('meeting-saved'));
+  check('continuing keeps everything that was already heard', /[2-9]\d* ប្រយោគ/.test(kept), kept);
+  await page.click(id('meeting-stop'));
+  await page.waitForSelector(id('doc-minutes'), { timeout: 30000 });
+  check('minutes are written automatically when the meeting ends', (await page.textContent(id('doc-summary')))?.includes('អនុម័តថវិកា') && minutesCalls >= 1);
+  check('an action item with no stated owner or deadline says "not stated" — nothing is filled in', (await page.textContent(id('doc-action')))?.includes('មិនបានបញ្ជាក់'));
+  check('recommendations are marked as the assistant\'s, not the meeting\'s', (await page.textContent(id('doc-reco-note')))?.includes('មិនមែនជាសេចក្តីសម្រេច'));
+  check('the document carries the meeting details', (await page.textContent(id('doc-meta')))?.includes('Phnom Penh') && (await page.textContent(id('doc-meta')))?.includes('សម្ងាត់'));
+  await page.screenshot({ path: join(shots, '17-document-summary.png') });
+
+  // export: a real .docx file
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click(id('export-docx'))]);
+  const docx = join(tmp, 'meeting.docx');
+  await dl.saveAs(docx);
+  const py = spawnSync('python3', ['-c', 'import docx,sys; d=docx.Document(sys.argv[1]); t=" ".join(p.text for p in d.paragraphs)+" ".join(c.text for tb in d.tables for r in tb.rows for c in r.cells); print(len(d.paragraphs), len(d.tables)); sys.exit(0 if "អនុម័ត" in t.replace("​","") else 3)', docx], { encoding: 'utf8' });
+  check('Word export downloads a .docx that opens (python-docx) and contains the Khmer minutes', /^khmer-live-meeting-[\d-]+\.docx$/.test(dl.suggestedFilename()) && py.status === 0, `${dl.suggestedFilename()} — paragraphs/tables: ${py.stdout.trim()}`);
+  await page.click(id('export-preview'));
+  await page.waitForSelector(id('doc-preview'));
+  const frame = page.frameLocator('iframe[title="preview"]');
+  check('preview shows the A4 document with its Khmer headings', (await frame.locator('body').textContent())?.replace(/​/g, '').includes('សេចក្តីសម្រេច'));
+  await page.screenshot({ path: join(shots, '18-document-preview.png') });
+  await page.click(id('preview-close'));
+  const [txt] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click(id('export-txt'))]);
+  check('text export downloads a .txt', /\.txt$/.test(txt.suggestedFilename()));
+
+  // full transcript: search and correct a line
+  await page.click(id('doc-tab-full'));
+  const before = await page.locator(id('doc-line')).count();
+  await page.fill(id('doc-search'), 'Bonjour');
+  check('search inside the transcript', (await page.locator(id('doc-line')).count()) >= 1 && (await page.locator(id('doc-line')).count()) <= before);
+  await page.locator(id('doc-line')).first().click();
+  await page.fill(id('line-speaker'), 'លោក ក');
+  await page.fill(id('line-text'), 'សួស្តី ថវិកាឆ្នាំ 2027 ត្រូវបានអនុម័ត។');
+  await page.click(id('line-save'));
+  await page.fill(id('doc-search'), '2027');
+  check('a transcript line can be corrected and given a speaker', (await page.locator(id('doc-line')).first().textContent())?.includes('លោក ក'));
+  await page.click(id('doc-fav'));
+  await page.click(id('back'));
+
+  // library
+  await page.waitForSelector(id('library-item'));
+  check('the meeting is in the saved documents', (await page.textContent(id('library-item')))?.includes('កិច្ចប្រជុំថវិកា') && (await page.locator(id('library-item')).count()) === 1, 'conversation and media were not saved (history is off by default)');
+  await page.screenshot({ path: join(shots, '19-library.png') });
+  await page.fill(id('library-search'), 'nothing-like-this');
+  check('library search filters', (await page.locator(id('library-item')).count()) === 0);
+  await page.fill(id('library-search'), '2027');
+  check('library search reaches into the transcript', (await page.locator(id('library-item')).count()) === 1);
+  await page.click(id('library-filter-fav'));
+  check('favourites filter', (await page.locator(id('library-item')).count()) === 1);
+  const stored = await page.evaluate(() => new Promise((resolve) => { const r = indexedDB.open('khmerlive-docs'); r.onsuccess = () => { const g = r.result.transaction('docs').objectStore('docs').getAll(); g.onsuccess = () => resolve(g.result.map((x) => new TextDecoder().decode(new Uint8Array(x.data))).join('')); }; }));
+  check('documents are stored encrypted on the device', stored.length > 100 && !stored.includes('ថវិកា') && !stored.includes('Bonjour') && !stored.includes('Phnom'));
+  // delete
+  await page.locator(id('library-item')).first().click();
+  await page.click(id('doc-delete'));
+  await page.click(id('doc-delete-yes'));
+  await page.waitForSelector(id('library-empty'));
+  check('a document can be deleted', true);
+  await page.click(id('back'));
+
+  // ---- translate a media file from the device
+  await page.click(id('hub-media'));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click(id('source-file'))]);
+  await chooser.setFiles(join(tmp, 'mic.wav'));
+  check('a chosen media file is shown as the source', (await page.textContent(id('source-file-name')))?.includes('mic.wav'));
+  await page.click(id('main-button'));
+  await page.waitForFunction((sel) => /[ក-៿]{6,}/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitle-latest'), { timeout: 30000 });
+  check('a media file from the device is translated while it plays', true);
+  await page.click(id('main-button'));
+  const real = errors.filter((e) => !/stt error|translate error|file ended/.test(e));
+  check('no JavaScript errors', real.length === 0, real.slice(0, 3).join(' | '));
+  await ctx.close();
+  php.proc.kill(); upstream.close();
 }
 
 await browser.close();

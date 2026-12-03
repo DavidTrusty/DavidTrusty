@@ -17,11 +17,15 @@ export const KHMER: Lang = {
   azureVoice: { female: 'km-KH-SreymomNeural', male: 'km-KH-PisethNeural' },
 };
 
-/** Order = priority. Azure continuous language identification accepts at most 10 candidates. */
+/**
+ * Order = priority. Azure continuous language identification accepts at most 10 candidates, so with
+ * Azure the list is cut after the tenth (see session.ts); recording-based recognisers detect any of them.
+ */
 export const SOURCE_LANGS: Lang[] = [
   { code: 'fr', azure: 'fr-FR', en: 'French', km: 'បារាំង', azureVoice: { female: 'fr-FR-DeniseNeural', male: 'fr-FR-HenriNeural' } },
   { code: 'en', azure: 'en-US', en: 'English', km: 'អង់គ្លេស', azureVoice: { female: 'en-US-JennyNeural', male: 'en-US-GuyNeural' } },
   { code: 'zh', azure: 'zh-CN', en: 'Chinese', km: 'ចិន', unspaced: true, azureVoice: { female: 'zh-CN-XiaoxiaoNeural', male: 'zh-CN-YunxiNeural' } },
+  { code: 'yue', azure: 'zh-HK', en: 'Cantonese', km: 'កាតាំង', unspaced: true, azureVoice: { female: 'zh-HK-HiuMaanNeural', male: 'zh-HK-WanLungNeural' } },
   { code: 'vi', azure: 'vi-VN', en: 'Vietnamese', km: 'វៀតណាម', azureVoice: { female: 'vi-VN-HoaiMyNeural', male: 'vi-VN-NamMinhNeural' } },
   { code: 'th', azure: 'th-TH', en: 'Thai', km: 'ថៃ', unspaced: true, azureVoice: { female: 'th-TH-PremwadeeNeural', male: 'th-TH-NiwatNeural' } },
   { code: 'ja', azure: 'ja-JP', en: 'Japanese', km: 'ជប៉ុន', verbFinal: true, unspaced: true, azureVoice: { female: 'ja-JP-NanamiNeural', male: 'ja-JP-KeitaNeural' } },
@@ -39,8 +43,10 @@ export function normLang(code: string | undefined | null): string {
   const c = code.trim().toLowerCase();
   const byName = ALL.find((l) => l.en.toLowerCase() === c);
   if (byName) return byName.code;
+  if (c === 'zh-hk' || c === 'zh_hk' || c === 'yue-hk') return 'yue';
+  if (c === 'mandarin') return 'zh';
   const short = c.split(/[-_]/)[0] ?? c;
-  if (short === 'cmn' || short === 'yue') return 'zh';
+  if (short === 'cmn') return 'zh';
   if (short === 'khm') return 'km';
   return short;
 }

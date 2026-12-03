@@ -48,7 +48,7 @@ describe('PhpTranslator', () => {
   it('sends the sentence and settings, never a prompt', async () => {
     const calls = stubFetch(() => new Response('x\x1e{"ok":true}'));
     await new PhpTranslator(api).translate(req, () => {}, new AbortController().signal);
-    expect(Object.keys(JSON.parse(calls[0]!.init.body as string)).sort()).toEqual(['confidential', 'context', 'endOfPhrase', 'mode', 'register', 'spend', 'srcLang', 'text', 'tgtLang']);
+    expect(Object.keys(JSON.parse(calls[0]!.init.body as string)).sort()).toEqual(['confidential', 'context', 'endOfPhrase', 'glossary', 'mode', 'register', 'spend', 'srcLang', 'text', 'tgtLang']);
     expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ spend: 'free', confidential: false });
   });
 });
@@ -140,7 +140,7 @@ describe('WhisperHttpStt', () => {
 
   it('sends the previous words as context and, once the language is clear, a language hint', async () => {
     const calls = stubFetch(() => reply('Le président a parlé.', 'french'));
-    const s = new WhisperHttpStt(api).open(['fr'], { onPartial: () => {}, onFinal: () => {}, onError: () => {} });
+    const s = new WhisperHttpStt(api).open(['fr', 'en', 'zh'], { onPartial: () => {}, onFinal: () => {}, onError: () => {} });
     for (let k = 0; k < 4; k++) await speak(s);
     const h = (i: number) => calls[i]!.init.headers as Record<string, string>;
     expect(h(0)['X-KL-Lang']).toBeUndefined(); // first recordings: let the recogniser detect the language
@@ -149,6 +149,15 @@ describe('WhisperHttpStt', () => {
     expect(h(3)['X-KL-Lang']).toBe('fr');
     expect(h(3)['X-KL-Spend']).toBe('free');
     expect(h(3)['X-KL-Confidential']).toBe('0');
+  });
+
+  it('when the user says who is speaking (one possible language), the recogniser is always told', async () => {
+    const calls = stubFetch(() => reply('សួស្តី', 'thai')); // a recogniser that mistakes Khmer for Thai
+    const finals: string[] = [];
+    const s = new WhisperHttpStt(api).open(['km'], { onPartial: () => {}, onFinal: (_t, l) => finals.push(l), onError: () => {} });
+    await speak(s);
+    expect((calls[0]!.init.headers as Record<string, string>)['X-KL-Lang']).toBe('km');
+    expect(finals).toEqual(['km']); // and its guess is not believed
   });
 
   it('makes recordings longer by itself when the daily allowance runs low', async () => {
@@ -210,6 +219,21 @@ describe('voices', () => {
     await expect(tts.synthesize(ttsReq, () => {}, new AbortController().signal)).rejects.toThrow('socket closed');
     await tts.synthesize(ttsReq, () => {}, new AbortController().signal);
     expect(tts.name).toBe('azure');
+  });
+
+  it('a voice engine without a voice for one language is skipped for that sentence only', async () => {
+    // a phone with English but no Khmer voice: Khmer goes to the cloud voice, English may use either
+    const azure = engine('azure');
+    const device = engine('device', () => null);
+    const noKhmer: TtsProvider & { calls: number } = { name: 'device', calls: 0, async synthesize(r, onChunk) { this.calls++; if (r.lang === 'km') throw Object.assign(new Error('this device has no km voice'), { code: 'no_voice' }); onChunk(new Uint8Array(2)); } };
+    const tts = new FallbackTts([noKhmer, azure], () => { throw new Error('must not switch permanently'); });
+    const sig = new AbortController().signal;
+    await tts.synthesize(ttsReq, () => {}, sig);                 // Khmer: device has none -> azure, this once
+    await tts.synthesize({ ...ttsReq, lang: 'fr', text: 'Bonjour' }, () => {}, sig); // French: the device voice
+    expect(azure.calls).toBe(1);
+    expect(noKhmer.calls).toBe(2);
+    expect(tts.name).toBe('device');
+    expect(device.calls).toBe(0);
   });
 
   it('finds Khmer device voices however the platform spells the language', () => {

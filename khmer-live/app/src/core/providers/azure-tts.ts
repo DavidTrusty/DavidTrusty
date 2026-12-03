@@ -56,7 +56,7 @@ export class AzureTts implements TtsProvider {
   async synthesize(req: TtsRequest, onChunk: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void> {
     const sdk = this.sdk;
     const info = langInfo(req.lang);
-    if (!info) throw new Error(`no voice for language ${req.lang}`);
+    if (!info) throw Object.assign(new Error(`no voice for language ${req.lang}`), { code: 'no_voice' });
     const voice = req.lang === 'km' ? this.khmerVoices[req.gender] : info.azureVoice[req.gender];
     const ssml = buildSsml(req.text, voice, info.azure, req.rate);
     const entry = await this.pick(req.format);

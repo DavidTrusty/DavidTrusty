@@ -1,10 +1,10 @@
 # Khmer Live — project handover
 
-Version 0.2.0 · 2 December 2026
+Version 2.0.0 · 3 December 2026
 
 ## What it is
 
-A PWA that translates live foreign speech into spoken and written Khmer, for an older user who finds general translation apps too complicated. Guiding rule: **open → press Start → listen in Khmer.** Hosted on the owner's existing GoDaddy cPanel PHP hosting.
+A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (planned address `https://chandyhack.com/khmerlive/`), plus a native Android companion app for translating other apps' audio in the background. Guiding rule: **open → choose one of four sections → press Start.**
 
 ## Owner's standing requirements (do not lose these)
 
@@ -17,18 +17,35 @@ A PWA that translates live foreign speech into spoken and written Khmer, for an 
 7. **Device compatibility:** a test mode for iPhone + AirPods, Samsung phones + Bluetooth headphones, Samsung tablets, iPad. Keep investigating microphone routing. **Never claim hardware compatibility without a real device test.**
 8. **Privacy:** confidential government meeting audio and transcripts must not go to unapproved free providers; public television translation is kept separate from confidential meeting translation. All permanent credentials stay on the PHP backend.
 9. **Do not deploy** to the owner's websites; deliver the cPanel ZIP and an interactive preview. Keep the PWA interface, the PHP architecture and all earlier features.
-10. The product rule: **open → press Start → listen in Khmer**, usable by an older person without instruction.
+10. The product rule: usable by an older person without instruction.
+
+**Added with 2.0 (3 December 2026):**
+
+11. **Two-way conversation** that needs no button presses: detects and remembers the other person's language, translates Khmer ↔ that language, speaks both, shows bubbles, offers a manual override. Priority languages: Khmer, English, French, Mandarin, Cantonese, Vietnamese, Thai, Japanese, Korean, Russian.
+12. **System-wide live media translation is a top priority:** press Start once, minimise, open YouTube / Shorts / TikTok / Facebook / Instagram, scroll normally, hear a Khmer interpreter in headphones. Native Android first (Samsung Galaxy phones and tablets; MediaProjection + AudioPlaybackCapture, foreground service, notification, optional floating controller, audio modes Khmer priority / mixed / Khmer only, transition handling when scrolling). iPhone/iPad: investigate honestly, closest legitimate alternative. Never bypass DRM or capture restrictions; never pretend a website can hear other apps.
+13. **Meeting assistant:** live, silent, and minutes modes; hours-long meetings; automatic saving and crash recovery; editable, searchable transcript; minutes with summary, objectives, key points, statements, decisions, agreements, action items, responsible persons, deadlines, unresolved issues, follow-up, and recommendations clearly separated. **Never fabricate** names, statements, decisions, responsibilities or deadlines; mark unclear speech.
+14. **Documents:** Word, PDF, text; templates (Khmer transcript, bilingual, summary, minutes, action items, custom); Khmer official formatting (A4, 12 pt, Khmer Unicode fonts, justified, margins, page numbers, no broken Khmer); preview, edit, rename, download, print, share (Telegram, e-mail, Files). Support the owner's own templates where practical; never invent letterheads, logos or approvals.
+15. **Saved-document library:** search, date filter, rename, favourite, delete, reopen, regenerate, export; private local storage by default, optional authenticated sync, secure backup. Media history optional, not automatic.
+16. **Speed:** target the Khmer voice starting about 1–2 seconds after enough speech under good conditions (a goal, not a promise), without sacrificing meaning. Measure before optimising. In media mode outdated translations may be cancelled at a reliable video change; in meetings and conversations nothing is dropped.
+17. **Security:** confidential government meetings — encryption of saved documents, clear recording indicators, consent, raw audio recording off by default, no confidential material to unapproved providers, no silent provider switch for confidential sessions, investigate local-only processing, say plainly when safe processing is not available.
+18. **Hosting and money:** keep PHP 8.3 / cPanel; deploy address `https://chandyhack.com/khmerlive/`; do not interfere with the owner's PDF Meeting Assistant, other sites, databases, sessions or files; keep folders, cookies, service workers, caches and credentials isolated; buy nothing (hosting, domain, VPS, API credit) without approval; do not deploy without approval.
+19. **Testing honesty:** distinguish automated, simulated, emulator, real-API and physical-device tests; never claim a phone, AirPods or a live media app was tested unless it was.
 
 ## Current state
 
 | Part | State |
 |---|---|
-| App UI (Khmer/English, dark/light, phone/tablet, 3 modes, settings, transcript, full-screen subtitles) | Complete; exercised in headless Chromium |
-| Translation engine (`app/src/core`) | Complete; 40 tests with scripted providers |
+| App UI: four-section home, conversation with bubbles, meeting assistant, media screen, saved documents, document viewer, settings, usage, device test | Complete; exercised in headless Chromium |
+| Two-way conversation engine (auto direction, remembered partner language, manual override, Cantonese) | Complete; tested with scripted recognisers |
+| Meeting assistant, minutes (`api/summarize.php`), encrypted library, backup | Complete; tested with a stand-in model |
+| Word / PDF / text export | Complete; .docx validated against the Office schema, python-docx and LibreOffice; never opened in Microsoft Word |
+| Android companion app (`android/`) | See `docs/ANDROID_APP.md`; never run on a device |
+| iOS | Feasibility report + uncompiled proof of concept (`docs/IOS_FEASIBILITY.md`, `ios-poc/`) |
+| Translation engine (`app/src/core`) | Complete; 45 tests with scripted providers |
 | Free-tier operation: PHP provider router, spending modes, usage dashboard, confidential handling | Complete; tested against fake providers only |
 | Free recognition (Whisper-style) and voice fallback chain | Complete; never run against Groq, never run on a phone with a Khmer voice |
 | Device test page | Complete; exercised in headless Chromium only |
-| PHP backend (`server-php`) | Complete; 18 tests against real PHP with fake upstreams |
+| PHP backend (`server-php`) | Complete; 23 tests against real PHP with fake upstreams |
 | PWA install (manifest, icons, launch images, service worker, wake lock) | Complete; checked in Chromium only |
 | Azure recognition / voice in the browser | Written; verified only up to "opens the right WebSocket with a server-issued token" |
 | Real services, real phones, real headphones | **Never tested.** No API keys or devices were available |
@@ -55,12 +72,21 @@ app/src/
     phpProviders.ts      Api, PhpTranslator, WhisperHttpStt (recording-based recognition), PhpMeter, Azure token cache
     deviceVoice.ts       the phone's own voice (Web Speech) and FallbackTts (cloud voice → device voice → none)
     dashboard.ts         Usage page data (and example data for the preview)
+    minutes.ts           meeting minutes client: transcript in parts → api/summarize.php → merge
+  docs/                saved documents: model.ts (SavedDoc, Minutes, Block), library.ts (encrypted IndexedDB, backup),
+                       blocks.ts → docx.ts / html.ts / text.ts, khmerBreak.ts (word break points), zip.ts
+  web.ts               browser helpers: pick a file, save or share, print
     sdkLoader.ts         loads vendor/speech-sdk.js on demand
   audio/               AudioIO.web.ts (PWA), AudioIO.native.ts (future), pcm.ts (gate, resampler)
-  screens/, ui/        Home, Settings, Usage, DeviceTest, Transcript, Fullscreen; kit, BigButton, Waveform, Subtitles
+  screens/, ui/        Hub (home), Conversation, Meeting, Home (media), LibraryScreen, DocView, Settings, Usage,
+                       DeviceTest, Transcript, Fullscreen; kit, BigButton, Waveform, Subtitles
   store.ts, i18n.ts, theme.ts, wakeLock.ts, exporter.ts
 app/pwa/             manifest, service worker template, head/body snippets, icons, launch images
-server-php/api/      auth, session, token, translate, transcribe, usage, dashboard, ping, health, check, _lib, _router, _prompt
+server-php/api/      auth, session, token, translate, transcribe, summarize, usage, dashboard, ping, health, check,
+                     _lib, _router, _prompt, _minutes
+android/             native Kotlin companion app (internal audio capture, background translation)
+ios-poc/             uncompiled Swift proof of concept
+docs/examples/       sample generated documents (fictional meeting)
 server-node/         optional relay (Fastify + ws) running core/session.ts; all engine + PHP tests
 tools/               build-pwa.mjs, e2e.mjs, make-icons.mjs
 ```
@@ -76,6 +102,16 @@ tools/               build-pwa.mjs, e2e.mjs, make-icons.mjs
 7. `api/dashboard.php` serves the Usage page from the router's state.
 
 Premium path (`azure.recognition` + mode `premium`, or no Whisper provider): the Azure Speech SDK streams from the browser with a token from `api/token.php?purpose=stt`, and the segmenter cuts units from partial results.
+
+### 2.0 flows
+
+- **Navigation** (`App.tsx`): `hub` → `conversation` | `meeting` | `media` | `library` → `doc`; plus settings, usage, device test. Opening a section sets `settings.mode` (`conversation` / `meeting` / `tv`).
+- **Conversation:** `session.php?kind=conversation` chooses Azure recognition when permitted (it understands Khmer; free Whisper does not). `Session.listenLanguages()`: Khmer + nine candidates when the partner is automatic; Khmer + partner when chosen; one language when the user pressed "I speak" / "They speak" (`direction`). Target language: Khmer speech → the remembered partner language (`mem.partner`), anything else → Khmer. Voices are chosen per sentence language (`FallbackTts` skips an engine that has no voice for that language, for that sentence only).
+- **Meeting:** `useApp.beginRecording(doc)` → every finished line (translated or not) is appended and written to the encrypted library within a second → `endRecording()`. `Library.unfinished()` finds a meeting whose `endedAt` is null after a restart; the home screen offers continue / finish. Modes: live (`speak: true`), silent, minutes (silent + `autoMinutes` on the document screen).
+- **Minutes:** `engine/minutes.ts` sends the Khmer transcript in parts (≤ 9,000 characters) to `summarize.php` stage `notes`, then stage `merge`. The server builds the prompt (`_minutes.php`), calls the router with the session's spending mode and confidential flag, and reduces the answer with `kl_minutes_clean()`.
+- **Export:** `DocView` → `buildBlocks(doc, {template, labels: docLabels(t), header})` → `toDocx` / `toHtml` (print or preview) / `toPlainText` → `saveOrShare` (share sheet if the browser shares files, else download).
+- **Early voice:** in `Session.translateUnit`, `speakReady()` sends each completed sentence of the streaming translation to the voice while the rest is still arriving.
+- **Media sources** (`AudioIO.web.setSource`): microphone, a media file (played and fed to the translator), or a desktop browser tab (`getDisplayMedia`).
 
 ### The router (`server-php/api/_router.php`)
 
@@ -93,6 +129,11 @@ Premium path (`azure.recognition` + mode `premium`, or no Whisper provider): the
 | Cascade (recognition → LLM → voice) rather than one speech-to-speech model | The only speech-to-speech model listing Khmer is a preview; the cascade allows formal/everyday register, terminology, subtitles and provider choice. |
 | Translation from stable partial results | Presenters speak 20–30 s without pausing; waiting for final results would make the voice hopelessly late. |
 | Prompt built on the server | The endpoint cannot be used as a general chatbot; terminology (glossary) lives with the keys. |
+| Android companion as a small native Kotlin app, not a build of the React Native project | Internal audio capture, a foreground service and an overlay are pure platform work; a lean app builds quickly, stays small, and reuses the PHP API unchanged. The React Native project remains the shared UI for a later unified app. |
+| Direction of a conversation from the language heard | Khmer or not-Khmer is a reliable signal; voice-based speaker identification is slower and wrong more often. |
+| Minutes shape fixed on the server | The model cannot add fields; empty stays empty. |
+| Documents encrypted on the device, no server copy, no sync | Confidential meetings; the owner has not decided to store documents on shared hosting. |
+| Latin-only export file names | Khmer names turned into "download" without extension in testing. |
 | Provider router in PHP | Free tiers rate-limit; this gives FreeLLMAPI-style pooling without a Node process. |
 | Server decides engines and spending per session; the phone can only ask for less | Spending protection cannot be bypassed from a phone. |
 | FREE is the default everywhere; paid needs both a `paid` provider and a raised `spending_mode` | The owner's explicit authorisation is a deliberate edit of `config.php`. |
@@ -127,15 +168,19 @@ Premium path (`azure.recognition` + mode `premium`, or no Whisper provider): the
 - Uplink audio is uncompressed.
 - `.htaccess` behaviour on the real host is assumed, not verified.
 
+## Not built in 2.0 (decided or deferred — do not assume they exist)
+
+Device-to-device sync and user accounts · raw audio recording · automatic speaker identification · the owner's own Word templates · a screen for the "custom" template · translating existing captions / embedded media · an iOS app (report and uncompiled proof of concept only) · any measurement with real providers · anything verified on a physical device.
+
 ## Next steps, in order
 
-1. Owner: get the Groq and Gemini keys (no card), install, run `check.php`.
-2. Device test page on each phone/headphone combination → reports back → update `BROWSER_LIMITS.md` and `TESTING_REPORT.md` with real results; fix what they show (Android "Speakerphone" selection, iPhone audio session).
-3. First real sessions: measure delay per pace, check the Usage page against the providers' consoles, correct limits and model names in `config.sample.php`.
-4. Native-speaker review of translation quality per provider; order the `llm` list by Khmer quality; tune the prompt (both copies) and glossary.
-5. Decide on the voice: Azure free allowance + device voice, or authorise the paid Azure plan.
-6. Decide on the native app from the iPhone + headphone results (`docs/NATIVE_APP.md`).
-7. Candidates: Cloudflare Whisper adapter (more free recognition), Gemini Live Translate prototype, on-device Khmer voice (licence and speed permitting), compressed uplink.
+1. Owner: Groq + Gemini keys (no card), optional Azure F0; upload the ZIP to `chandyhack.com/khmerlive/`; `check.php`.
+2. Install the Android APK on a Samsung phone; run the test table in `docs/ANDROID_APP.md` (which apps allow capture, background running, audio modes, Bluetooth). Fix what the first real run shows — expect fixes.
+3. Device test page on each phone/headphone combination; first real conversation, meeting and document export; open the Word file in Microsoft Word.
+4. Measure delay as described in `docs/PERFORMANCE.md`; native-speaker review of translations and minutes; order providers by Khmer quality.
+5. Decide: Azure paid voice or not; which provider (if any) is approved for confidential meetings; own subdomain or shared domain; whether documents may be synchronised.
+6. iPhone: decide whether to build from `ios-poc/` (needs a Mac; a free Apple account installs for 7 days at a time, a paid account is US$99/year).
+7. Candidates: Gemini Live Translate prototype, streaming free recognition if one appears, on-device Khmer voice, custom template screen.
 
 ## Commands
 

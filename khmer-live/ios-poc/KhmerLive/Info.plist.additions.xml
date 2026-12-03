@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UNCOMPILED PROOF OF CONCEPT. Keys to ADD to the app target's Info (bundle id
+     com.chandyhack.khmerlive). Not a complete Info.plist: Xcode generates the rest. -->
+<plist version="1.0">
+<dict>
+	<!-- Folder of the PHP package, without /api. Replace before building. Must be https. -->
+	<key>KLServerURL</key>
+	<string>https://REPLACE-WITH-YOUR-SITE.example/khmerlive</string>
+
+	<!-- Signing & Capabilities → Background Modes.
+	     "audio": the app plays the Khmer voice while another app is in front.
+	     "screen-capture": iOS 27 — Apple's documentation: "The app captures and streams screen content
+	     while in the background" (ScreenCaptureKit). Without it a 2026 forum report says the stream
+	     ends with SCStreamError.missingBackgroundMode when the app leaves the foreground.
+	     If an older Xcode rejects the value, remove it (the ReplayKit route does not need it). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>screen-capture</string>
+	</array>
+
+	<!-- Named in Apple's ScreenCaptureKit overview as required before capturing. The reference page
+	     for this key could not be opened (404) when this was written; keep the text honest. -->
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Khmer Live listens to the sound of the video you are watching in order to translate it into Khmer. It does not record or keep the screen or the sound.</string>
+
+	<!-- The microphone is NOT used: no NSMicrophoneUsageDescription on purpose. -->
+</dict>
+</plist>

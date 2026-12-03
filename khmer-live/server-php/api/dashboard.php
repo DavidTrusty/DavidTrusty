@@ -48,6 +48,7 @@ $out = kl_store('router', function (array &$d) use ($cfg, $mode, $now) {
             'reportedAt' => $rep['at'] ?? null,
             'resetAt' => $rep['resetRequestsAt'] ?? kl_next_day($p['reset_tz']),
             'lastMs' => $s['lastMs'] ?? null,
+            'lastUsedAt' => ($s['lastOkAt'] ?? 0) ?: null,
         ];
     };
     $whisper = array_map(fn($p) => $row($p, 'whisper'), kl_providers($cfg, 'whisper'));
@@ -58,7 +59,14 @@ $out = kl_store('router', function (array &$d) use ($cfg, $mode, $now) {
     $unknown = fn(array $rows) => (bool) array_filter($rows, fn($r) => in_array($r['state'], ['ok', 'busy'], true) && $r['remainingMinutes'] === null);
     $azureInMode = fn(array $a) => $a['enabled'] && ($a['tier'] === 'free' || $mode !== 'free');
     $day = kl_day_state($d); $month = kl_month_state($d);
+    // the provider that answered most recently (within the last 10 minutes) is "in use now"
+    $current = function (array $rows) use ($now) {
+        $best = null;
+        foreach ($rows as $r) if ($r['lastUsedAt'] && $r['lastUsedAt'] > $now - 600 && (!$best || $r['lastUsedAt'] > $best['lastUsedAt'])) $best = $r;
+        return $best['name'] ?? null;
+    };
     return [
+        'current' => ['recognition' => $current($whisper), 'translation' => $current($llm)],
         'now' => $now, 'mode' => $mode, 'modeCeiling' => $cfg['spending_mode'], 'simulated' => kl_simulated($cfg),
         'recognition' => [
             'providers' => $whisper,

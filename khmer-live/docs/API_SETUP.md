@@ -39,6 +39,16 @@ Assumptions: continuous speech, "balanced" pace (one recording about every 6 sec
 
 If you later want the natural voice all day, Azure's paid plan costs about $15 per million characters [?], i.e. roughly **$0.80 per hour of speech**: about $25/month for 1 hour a day, $75 for 3, $125 for 5. That needs `'plan' => 'S0'` **and** `'spending_mode' => 'automatic'` — it never happens by itself.
 
+### What each part of 2.0 uses
+
+| Use | Recognition | Translation | Voice | Notes |
+|---|---|---|---|---|
+| Video / TV | free Whisper | free models | Azure free → phone voice → none | as in the table above |
+| **Silent meeting** | free Whisper | free models | **none** | no voice allowance used at all; the cheapest mode |
+| Meeting minutes | — | 1 request per ~9,000 characters of transcript, plus one to combine | — | a 1-hour meeting ≈ 4–6 requests |
+| **Two-way conversation** | **Azure** (free plan: 5 hours a month) when a key is configured — free Whisper cannot understand Khmer speech well | free models | both languages: Azure, or the phone's own voices | without Azure the app warns and offers "I speak / They speak" |
+| Confidential meeting | approved providers only | approved providers only | approved only | nothing is approved by default; see section 6 |
+
 ## 3. Expected delay
 
 From the moment words are spoken to the Khmer voice starting. **Design estimates — not measured.**

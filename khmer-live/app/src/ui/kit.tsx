@@ -132,6 +132,20 @@ export function Section({ title, children, style }: { title: string; children: R
   );
 }
 
+/** Top bar of every inner screen: a large back button, the title, and optional actions on the right. */
+export function ScreenHeader({ title, onBack, right, testID }: { title: string; onBack: () => void; right?: ReactNode; testID?: string }) {
+  const th = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 8 }}>
+      <Pressable testID={testID ?? 'back'} accessibilityRole="button" accessibilityLabel="back" onPress={onBack} style={{ width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: th.surface, borderColor: th.border, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="chevron-back" size={26} color={th.text} />
+      </Pressable>
+      <Txt size={22} weight="bold" style={{ flex: 1 }} numberOfLines={1}>{title}</Txt>
+      {right}
+    </View>
+  );
+}
+
 export function Label({ children }: { children: ReactNode }) {
   const th = useTheme();
   return <Txt size={14} weight="medium" color={th.textDim}>{children}</Txt>;

@@ -3,7 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform, Share } from 'react-native';
-import type { HistoryItem } from './store';
+export interface HistoryItem { at: number; src: string; text: string; srcLang: string; tgtLang: string; }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export function stamp(at: number): string {

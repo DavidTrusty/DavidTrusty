@@ -34,7 +34,7 @@ export interface Snapshot {
   liveSrc: string;
   problem: Problem;
   /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
-  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | null;
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | null;
   /** unix seconds at which a used-up allowance comes back (with problem 'free_exhausted' / 'limit') */
   resetAt: number | null;
   online: boolean;
@@ -42,6 +42,9 @@ export interface Snapshot {
   sessionUsd: number;
   canReplay: boolean;
 }
+
+export interface StatRow { median: number | null; p95: number | null; n: number }
+export interface Stats { recognition: StatRow; translation: StatRow; voice: StatRow; total: StatRow }
 
 export interface ClientDeps {
   audio: AudioIO;
@@ -179,6 +182,20 @@ export class TranslatorClient {
     for (const m of a.mp3) void this.deps.audio.playEncoded(m.slice(0));
   }
 
+  /** Browser: translate from the microphone, a media file the user chose, or (desktop) a browser tab. */
+  setSource(src: import('../audio/types').AudioSource): void { this.deps.audio.setSource?.(src); }
+
+  /**
+   * How fast this session has been, from the timings the engine attaches to every sentence:
+   * recognition, translation, voice, and the total until the first translated sound.
+   */
+  stats(): Stats {
+    const pick = (f: (l: Latency) => number | undefined) => this.snap.lines.map((l) => (l.lat ? f(l.lat) : undefined)).filter((v): v is number => typeof v === 'number').sort((a, b) => a - b);
+    const q = (a: number[], p: number) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))]! : null);
+    const row = (a: number[]) => ({ median: q(a, 0.5), p95: q(a, 0.95), n: a.length });
+    return { recognition: row(pick((l) => l.sttMs)), translation: row(pick((l) => l.translateMs)), voice: row(pick((l) => l.ttsFirstMs)), total: row(pick((l) => l.totalMs)) };
+  }
+
   clearProblem(): void { this.set({ problem: null, resetAt: null }); }
 
   // ------------------------------------------------------------ microphone
@@ -281,7 +298,7 @@ export class TranslatorClient {
     if (i >= 0) lines[i] = line; else lines.push(line);
     if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
     this.set({ lines, liveSrc: m.done ? '' : this.snap.liveSrc });
-    if (m.done && m.text) this.lineDone?.(line);
+    if (m.done) this.lineDone?.(line); // also untranslated lines: a meeting record must not lose them
   }
 
   private patchLine(id: number, patch: Partial<Line>): void {
@@ -308,6 +325,7 @@ export class TranslatorClient {
 
   private onError(code: ErrorCode, fatal: boolean, message = '', resetAt?: number): void {
     if (!fatal) {
+      if (code === 'weak_khmer_recognition') { this.notify('weak_khmer', 12000); return; }
       if (code === 'voice_fallback') { this.deps.audio.flush(); this.notify(message === 'device' ? 'voice_device' : 'voice_none', 9000); return; }
       if (code === 'translate_failed') this.notify('translate_failed');
       else if (code === 'tts_failed') this.notify('tts_failed');

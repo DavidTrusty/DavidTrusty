@@ -6,7 +6,7 @@ import type { Mode } from '../core/protocol';
 import type { AppSettings } from '../store';
 import { TOUCH, useTheme } from '../theme';
 import { BigButton } from '../ui/BigButton';
-import { Button, Chip, IconButton, Segmented, Txt, type IconName } from '../ui/kit';
+import { Button, Chip, IconButton, ScreenHeader, Segmented, Txt, type IconName } from '../ui/kit';
 import { Subtitles } from '../ui/Subtitles';
 import { isConfidential } from '../core/protocol';
 import { when } from './Usage';
@@ -25,6 +25,13 @@ export interface HomeProps {
   dismissProblem: () => void;
   /** Browser only: lets the user say whether headphones are worn. */
   setOutputHint?: (kind: 'bluetooth' | 'speaker') => void;
+  /** shown as one section of the app: a back button instead of the app header, no mode tabs */
+  onBack?: () => void;
+  /** browser: where the sound comes from */
+  source?: 'mic' | 'file' | 'tab';
+  onSource?: (s: 'mic' | 'file' | 'tab') => void;
+  canTab?: boolean;
+  fileName?: string;
 }
 
 export function Home(p: HomeProps) {
@@ -61,7 +68,24 @@ export function Home(p: HomeProps) {
     ? `${t.khmer} ⇄ ${settings.partnerLang === 'auto' ? t.auto : langLabel(settings.partnerLang, ui)}`
     : `${snap.lang && snap.lang !== 'km' ? langLabel(snap.lang, ui) : t.auto} → ${t.khmer}`;
 
-  const header = (
+  const sources = p.onSource && !on ? (
+    <View style={{ gap: 6 }}>
+      <Segmented<'mic' | 'file' | 'tab'>
+        testID="source"
+        value={p.source ?? 'mic'}
+        onChange={p.onSource}
+        options={[{ value: 'mic', label: t.m_mic, icon: 'mic-outline' }, { value: 'file', label: t.m_file, icon: 'film-outline' }, ...(p.canTab ? [{ value: 'tab' as const, label: t.m_tab, icon: 'browsers-outline' as const }] : [])]}
+      />
+      {p.source === 'file' && p.fileName ? <Txt testID="source-file-name" size={13} color={th.textDim} center numberOfLines={1}>{p.fileName}</Txt> : null}
+      {(p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
+    </View>
+  ) : null;
+
+  const header = p.onBack ? (
+    <View style={{ marginHorizontal: -18 }}>
+      <ScreenHeader title={t.hubMedia} onBack={p.onBack} />
+    </View>
+  ) : (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: narrow ? 6 : 10, flexShrink: 1 }}>
         <View style={{ width: narrow ? 34 : 40, height: narrow ? 34 : 40, borderRadius: 12, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -142,7 +166,7 @@ export function Home(p: HomeProps) {
     </View>
   );
 
-  const modes = (
+  const modes = p.onBack ? sources : (
     <Segmented<Mode>
       testID="mode"
       value={settings.mode}

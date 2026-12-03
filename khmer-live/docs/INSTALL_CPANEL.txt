@@ -2,7 +2,11 @@ KHMER LIVE — INSTALLATION ON cPANEL (GoDaddy Linux hosting, PHP 8.x, HTTPS)
 ===========================================================================
 
 Everything stays inside ONE new folder called "khmerlive". Nothing else on your
-hosting is read, changed or deleted. No database is used.
+hosting is read, changed or deleted. No database is used, no cookies are set.
+
+Planned address:  https://chandyhack.com/khmerlive/
+(Other applications on the same domain, such as your PDF Meeting Assistant,
+are not touched. See SECURITY.md about sharing one domain.)
 
 Time needed: about 10 minutes.
 
@@ -83,6 +87,14 @@ Time needed: about 10 minutes.
    Then allow the microphone when the phone asks.
 
  After that:  open the app > press the big button > listen in Khmer.
+
+
+ANDROID APP (Samsung phones and tablets)
+----------------------------------------
+ To translate YouTube, TikTok, Facebook or Instagram while using the phone
+ normally you need the separate Android app (a website cannot hear other
+ apps). See ANDROID_APP.md in the project. It uses this same server and the
+ same access code.
 
 
 UPDATING

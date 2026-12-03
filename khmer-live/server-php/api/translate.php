@@ -26,7 +26,10 @@ $context = [];
 foreach (array_slice(is_array($b['context'] ?? null) ? $b['context'] : [], -6) as $c) {
     if (is_array($c) && isset($c['src'], $c['tgt'])) $context[] = ['src' => mb_substr((string) $c['src'], 0, 1000), 'tgt' => mb_substr((string) $c['tgt'], 0, 1500)];
 }
-$system = kl_system_prompt($mode, $register, $tgt, (string) $cfg['glossary']);
+// terminology: the owner's (config.php) first, then the user's own from the app
+$userGlossary = trim(mb_substr((string) ($b['glossary'] ?? ''), 0, 2000));
+$glossary = implode("\n", array_filter([trim((string) $cfg['glossary']), $userGlossary], fn($g) => $g !== ''));
+$system = kl_system_prompt($mode, $register, $tgt, $glossary);
 $user = kl_user_prompt($text, $src, !empty($b['endOfPhrase']), $context);
 
 $why = null;

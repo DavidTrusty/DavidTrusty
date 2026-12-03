@@ -83,7 +83,7 @@ cpSync(join(php, 'data'), join(out, 'data'), { recursive: true, filter: (s) => !
 cpSync(join(php, '.htaccess'), join(out, '.htaccess'));
 cpSync(join(php, 'config.sample.php'), join(out, 'config.sample.php'));
 cpSync(join(root, 'docs', 'INSTALL_CPANEL.txt'), join(out, 'INSTALL.txt'));
-for (const d of ['API_SETUP.md', 'BROWSER_LIMITS.md']) cpSync(join(root, 'docs', d), join(out, d)); // not served: .htaccess blocks *.md
+for (const d of ['API_SETUP.md', 'BROWSER_LIMITS.md', 'SECURITY.md']) cpSync(join(root, 'docs', d), join(out, d)); // not served: .htaccess blocks *.md
 
 // 5. service worker: list of files to keep on the phone, and a version that changes with them
 const files = [];

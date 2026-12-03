@@ -52,7 +52,7 @@ function kl_next_month(): int { return (new DateTime('first day of next month 00
 function &kl_pstate(array &$d, array $p): array {
     $day = kl_day($p['reset_tz']);
     $s = $d['prov'][$p['id']] ?? [];
-    if (($s['day'] ?? '') !== $day) $s = ['day' => $day, 'req' => 0, 'tok' => 0, 'audio' => 0, 'strikes' => 0, 'cooldown' => ($s['cooldown'] ?? 0), 'win' => [], 'reported' => $s['reported'] ?? null, 'lastMs' => $s['lastMs'] ?? null, 'badKey' => $s['badKey'] ?? false];
+    if (($s['day'] ?? '') !== $day) $s = ['day' => $day, 'req' => 0, 'tok' => 0, 'audio' => 0, 'strikes' => 0, 'cooldown' => ($s['cooldown'] ?? 0), 'win' => [], 'reported' => $s['reported'] ?? null, 'lastMs' => $s['lastMs'] ?? null, 'badKey' => $s['badKey'] ?? false, 'lastOkAt' => $s['lastOkAt'] ?? 0];
     $d['prov'][$p['id']] = $s;
     return $d['prov'][$p['id']];
 }
@@ -175,6 +175,7 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
         $s['win'][] = $now;
         $s['req']++;
         $s['lastStatus'] = $status; $s['lastAt'] = $now;
+        if ($status === 200) $s['lastOkAt'] = $now;
         $rep = kl_reported($headers, $now);
         if ($rep) $s['reported'] = $rep;
         $retry = isset($headers['retry-after']) ? kl_duration($headers['retry-after']) : 0.0;

@@ -1,5 +1,25 @@
 # Changelog — Khmer Live
 
+## 2.0.0 — 2026-12-03 (personal interpreter, meeting assistant, documents, Android companion)
+
+The PWA, the PHP backend and cPanel compatibility are kept. `config.php` is unchanged from 0.2.0.
+
+- **Home screen** rebuilt around four sections: ការសន្ទនា, ការប្រជុំ, បកប្រែវីដេអូផ្ទាល់, ឯកសាររក្សាទុក.
+- **Two-way conversation:** Khmer ↔ the other person's language with no button presses; the other language is detected and remembered; "I speak / They speak" override; speech bubbles with original and translation; voices for both languages; Cantonese added. Azure recognition is chosen automatically for conversations when permitted, because free recognisers understand Khmer poorly.
+- **Meeting assistant:** spoken, silent, or silent with automatic minutes; continuous encrypted saving; recovery after an accidental close; notes; editable transcript with typed speaker names and search; minutes (summary, objectives, key points, statements, decisions, agreements, action items, unresolved, follow-up, recommendations kept apart) through the new `api/summarize.php`, which builds the prompt and reduces any answer to a fixed shape.
+- **Documents:** Word (.docx), PDF (print), text; five templates; A4 Khmer formatting with word-boundary break points; preview; share sheet or download.
+- **Saved documents:** encrypted on the device, search, filters, favourites, delete, passphrase-protected backup and restore. Conversation and media history are off by default.
+- **Speed:** the voice starts on the first finished sentence of a translation. In-app speed figures (median / 95 %).
+- **Media:** translate an audio/video file from the device; desktop browser-tab audio; the screen states that a website cannot hear other apps.
+- **Terminology:** personal dictionary in Settings, added to the server's.
+- **Usage page:** provider in use, speed figures.
+- **Android companion app** (`android/`): native internal-audio capture and background translation. See `docs/ANDROID_APP.md` for exactly what was and was not verified.
+- **iOS:** feasibility report and uncompiled proof of concept (`docs/IOS_FEASIBILITY.md`, `ios-poc/`).
+- Export file names use Latin letters only (Khmer names became "download" in testing).
+- Protocol version 3 (`direction`, `glossary`).
+- Not built: device sync, raw audio recording, automatic speaker identification, custom Word templates, caption translation. See `docs/FEATURES.md`.
+- Still no real provider and no physical device has been used.
+
 ## 0.2.0 — 2026-12-02 (free-tier operation)
 
 Goal: $0 a month for personal television use. Interface, PHP architecture and cPanel compatibility unchanged; `config.php` has a new layout (see `config.sample.php`).

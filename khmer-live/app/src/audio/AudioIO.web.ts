@@ -1,5 +1,5 @@
 import { AutoGain, Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
-import type { AudioCallbacks, AudioDevice, AudioIO, OutputKind, RouteInfo } from './types';
+import type { AudioCallbacks, AudioDevice, AudioIO, AudioSource, OutputKind, RouteInfo } from './types';
 
 /**
  * Browser implementation (the PWA). Standard Web Audio + getUserMedia.
@@ -33,6 +33,10 @@ class WebAudioIO implements AudioIO {
   private reopening = false;
   private autoInputId = '';
   private fake: ReturnType<typeof setInterval> | undefined;
+  private src: AudioSource = { kind: 'mic' };
+  private media: HTMLAudioElement | null = null;
+  private mediaUrl = '';
+  private onEnded: (() => void) | null = null;
 
   constructor(private synthetic = false) {}
 
@@ -53,8 +57,25 @@ class WebAudioIO implements AudioIO {
     void this.ctx.resume();
   }
 
+  setSource(src: AudioSource): void { this.src = src; }
+
+  /** Desktop browsers can share the sound of a tab; phones cannot. */
+  static canShareTab(): boolean {
+    return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  }
+
   async requestPermission(): Promise<boolean> {
-    if (this.synthetic) return true;
+    if (this.synthetic || this.src.kind === 'file') return true;
+    if (this.src.kind === 'tab') {
+      try {
+        // the browser shows its own picker; the user must tick "share tab audio"
+        const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        s.getVideoTracks().forEach((t) => t.stop());
+        if (!s.getAudioTracks().length) { s.getTracks().forEach((t) => t.stop()); return false; }
+        this.stream = new MediaStream(s.getAudioTracks());
+        return true;
+      } catch { return false; }
+    }
     if (!navigator.mediaDevices?.getUserMedia) return false;
     try {
       // keep this stream: on iPhone every new getUserMedia call can ask the user again
@@ -91,7 +112,13 @@ class WebAudioIO implements AudioIO {
     this.gain.gain.value = this.volume;
     this.gain.connect(ctx.destination);
     if (this.synthetic) this.startSynthetic();
-    else {
+    else if (this.src.kind === 'file') this.startFile(this.src.file);
+    else if (this.src.kind === 'tab') {
+      if (!this.stream) throw new Error('no shared tab');
+      this.wire();
+      // the shared tab stays audible in its own tab; when the user stops sharing, we stop listening
+      for (const t of this.stream.getAudioTracks()) t.onended = () => this.cb?.onError('sharing stopped');
+    } else {
       this.stream ??= await this.getStream();
       await this.preferPhoneMic();
       this.wire();
@@ -121,6 +148,32 @@ class WebAudioIO implements AudioIO {
       this.stream = s;
       this.autoInputId = phone.deviceId;
     } catch { /* keep the default microphone */ }
+  }
+
+  /**
+   * Translate a media file from the user's own device: it is played (audibly) and what is played is
+   * fed to the translator at the same time, exactly like a television in the room but without the
+   * room. Nothing is uploaded as a file; only the same short recordings as with the microphone.
+   */
+  private startFile(file: Blob): void {
+    const ctx = this.ctx!, cb = this.cb!;
+    this.mediaUrl = URL.createObjectURL(file);
+    const el = new Audio(this.mediaUrl);
+    el.crossOrigin = 'anonymous';
+    this.media = el;
+    const src = ctx.createMediaElementSource(el);
+    const resampler = new Resampler(ctx.sampleRate, MIC_RATE);
+    const framer = new Framer(1600, (f) => cb.onFrame(f));
+    const node = ctx.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = (e) => framer.push(floatToInt16(resampler.process(e.inputBuffer.getChannelData(0))));
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    const original = ctx.createGain(); original.gain.value = 0.35; // the original stays audible, under the Khmer voice
+    src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+    src.connect(original); original.connect(ctx.destination);
+    this.node = node;
+    this.onEnded = () => cb.onError('file ended');
+    el.addEventListener('ended', this.onEnded);
+    void el.play().catch(() => cb.onError('file could not be played'));
   }
 
   /** Interface preview only: pretend someone is speaking, without touching the microphone. */
@@ -154,7 +207,7 @@ class WebAudioIO implements AudioIO {
 
   /** Get the microphone back after the system took it. */
   private async reopen(): Promise<void> {
-    if (!this.running || this.reopening) return;
+    if (!this.running || this.reopening || this.synthetic || this.src.kind !== 'mic') return;
     if (document.visibilityState !== 'visible') return; // will run when the page is visible again
     this.reopening = true;
     try {
@@ -170,7 +223,7 @@ class WebAudioIO implements AudioIO {
 
   private onVisible = () => {
     if (document.visibilityState !== 'visible' || !this.running) { if (this.running) this.cb?.onInterruption(true); return; }
-    const dead = !this.stream || this.stream.getAudioTracks().every((t) => t.readyState !== 'live' || t.muted);
+    const dead = this.src.kind === 'mic' && !this.synthetic && (!this.stream || this.stream.getAudioTracks().every((t) => t.readyState !== 'live' || t.muted));
     if (dead) void this.reopen();
     else void this.ctx?.resume();
   };
@@ -258,6 +311,8 @@ class WebAudioIO implements AudioIO {
   async stop(): Promise<void> {
     this.running = false;
     clearInterval(this.fake);
+    if (this.media) { if (this.onEnded) this.media.removeEventListener('ended', this.onEnded); this.media.pause(); this.media.src = ''; this.media = null; }
+    if (this.mediaUrl) { URL.revokeObjectURL(this.mediaUrl); this.mediaUrl = ''; }
     navigator.mediaDevices?.removeEventListener?.('devicechange', this.onDevices);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.flush();
@@ -276,3 +331,4 @@ class WebAudioIO implements AudioIO {
 }
 
 export function createAudioIO(opts?: { synthetic?: boolean }): AudioIO { return new WebAudioIO(!!opts?.synthetic); }
+export const canShareTab = (): boolean => WebAudioIO.canShareTab();

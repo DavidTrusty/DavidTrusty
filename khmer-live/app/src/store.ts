@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import type { Line } from './engine/TranslatorClient';
 import type { UiLang } from './i18n';
 import { DEFAULT_SETTINGS, type SessionSettings } from './core/protocol';
 import type { Pace } from './engine/phpProviders';
@@ -19,6 +18,10 @@ export interface AppSettings extends SessionSettings {
   outputHint: 'auto' | 'bluetooth' | 'speaker';
   /** Recording length for free (recording-based) recognition: sooner voice vs more hours per day. */
   pace: Pace;
+  /** how meetings are run: spoken translation, silent transcription, or silent + automatic minutes */
+  meetingKind: 'live' | 'silent' | 'minutes';
+  /** optional organisation line printed at the top of exported documents (never invented) */
+  docHeader: string;
 }
 
 /** 'php' = the engine runs in the app with the PHP backend (the PWA). 'relay' = Node WebSocket relay. */
@@ -53,6 +56,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   serverUrl: defaultServer(),
   outputHint: 'auto',
   pace: 'balanced',
+  meetingKind: 'silent',
+  docHeader: '',
+  partnerLang: 'auto', // conversation: recognise the other person's language by itself
 };
 
 const K_SETTINGS = 'khmerlive.settings.v1';
@@ -73,7 +79,7 @@ export async function saveSettings(s: AppSettings): Promise<void> {
 }
 
 export function sessionSettings(s: AppSettings): SessionSettings {
-  return { mode: s.mode, register: s.register, voice: s.voice, rate: s.rate, partnerLang: s.partnerLang, speak: s.speak, catchUp: s.catchUp, audioOut: s.audioOut, spend: s.spend, confidential: s.confidential };
+  return { mode: s.mode, register: s.register, voice: s.voice, rate: s.rate, partnerLang: s.partnerLang, speak: s.speak, catchUp: s.catchUp, audioOut: s.audioOut, spend: s.spend, confidential: s.confidential, direction: s.direction, glossary: s.glossary };
 }
 
 // ---- device token (never a provider key: those live only on the server) --------------------------
@@ -114,28 +120,6 @@ export async function autoLogin(serverUrl: string): Promise<void> {
   const code = process.env.EXPO_PUBLIC_ACCESS_CODE;
   if (!code || !serverUrl || (await getToken())) return;
   await login(serverUrl, code);
-}
-
-// ---- optional history ---------------------------------------------------------------------------
-
-export interface HistoryItem { at: number; src: string; text: string; srcLang: string; tgtLang: string; }
-
-export async function loadHistory(): Promise<HistoryItem[]> {
-  try { return JSON.parse((await AsyncStorage.getItem(K_HISTORY)) ?? '[]') as HistoryItem[]; } catch { return []; }
-}
-
-let pending: Promise<void> = Promise.resolve();
-export function appendHistory(l: Line): void {
-  pending = pending.then(async () => {
-    const all = await loadHistory();
-    all.push({ at: l.at, src: l.src, text: l.text, srcLang: l.srcLang, tgtLang: l.tgtLang });
-    await AsyncStorage.setItem(K_HISTORY, JSON.stringify(all.slice(-HISTORY_MAX))).catch(() => undefined);
-  });
-}
-
-export async function clearHistory(): Promise<void> {
-  await pending;
-  await AsyncStorage.removeItem(K_HISTORY).catch(() => undefined);
 }
 
 export const clearToken = (): Promise<void> => setToken(null);

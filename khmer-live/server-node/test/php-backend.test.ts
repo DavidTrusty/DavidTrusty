@@ -19,6 +19,7 @@ const phpDir = fileURLToPath(new URL('../../server-php', import.meta.url));
 let upstream: Server, php: ChildProcess, base = '', upPort = 0;
 const seen: { path: string; auth: string; body: string }[] = [];
 let failFirst = true;
+let minutesAnswer: string | null = null;
 
 function writeConfig(dir: string, extra = ''): string {
   const file = join(dir, 'config.php');
@@ -59,6 +60,16 @@ beforeAll(async () => {
       seen.push({ path: req.url ?? '', auth: String(req.headers.authorization ?? req.headers['ocp-apim-subscription-key'] ?? ''), body });
       if (req.url === '/issueToken') return void res.end('AZURE-SHORT-LIVED-TOKEN');
       if (req.url === '/flaky/v1/chat/completions' && failFirst) { res.statusCode = 429; res.setHeader('retry-after', '120'); return void res.end('{"error":"rate limited"}'); }
+      if (req.url?.endsWith('/chat/completions') && body.includes('minute-taker')) {
+        // a model answering the minutes prompt: fenced JSON with extra, invented and malformed fields
+        res.setHeader('content-type', 'application/json');
+        const answer = minutesAnswer ?? '```json\n' + JSON.stringify({
+          summary: 'កិច្ចប្រជុំបានអនុម័តថវិកា។', objectives: ['ពិនិត្យថវិកា'], keyPoints: ['ថវិកា 2027'], statements: [], decisions: ['អនុម័តថវិកា'], agreements: [],
+          actions: [{ task: 'រៀបចំរបាយការណ៍', owner: '', deadline: '' }, { owner: 'nobody', deadline: 'never' }, 'not an object'],
+          unresolved: [], followUps: [], recommendations: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], signedBy: 'The Minister', approved: true,
+        }) + '\n```';
+        return void res.end(JSON.stringify({ choices: [{ message: { content: answer } }], usage: { prompt_tokens: 900, completion_tokens: 200 } }));
+      }
       if (req.url?.endsWith('/chat/completions')) {
         res.setHeader('content-type', 'text/event-stream');
         res.setHeader('x-ratelimit-remaining-requests', '777'); res.setHeader('x-ratelimit-limit-requests', '1000'); res.setHeader('x-ratelimit-reset-requests', '2h30m');
@@ -89,7 +100,7 @@ const login = async () => ((await (await post('auth.php', { code: '123-456-789' 
 
 describe.skipIf(!hasPhp)('PHP backend (real PHP, fake upstream services)', () => {
   it('every PHP file passes the syntax check', () => {
-    for (const f of ['_lib.php', '_router.php', 'dashboard.php', 'check.php', '_prompt.php', 'auth.php', 'session.php', 'token.php', 'translate.php', 'transcribe.php', 'usage.php', 'ping.php', 'health.php']) {
+    for (const f of ['_lib.php', '_router.php', '_minutes.php', 'summarize.php', 'dashboard.php', 'check.php', '_prompt.php', 'auth.php', 'session.php', 'token.php', 'translate.php', 'transcribe.php', 'usage.php', 'ping.php', 'health.php']) {
       expect(spawnSync('php', ['-l', join(phpDir, 'api', f)]).status, f).toBe(0);
     }
     expect(spawnSync('php', ['-l', join(phpDir, 'config.sample.php')]).status).toBe(0);
@@ -329,6 +340,98 @@ describe.skipIf(!hasPhp)('PHP backend (real PHP, fake upstream services)', () =>
       expect(stored).not.toMatch(/Bonjour|RIFF/);
       expect(existsSync(join(s.dir, 'data', 'secret.json'))).toBe(true);
     } finally { s.proc.kill(); }
+  });
+
+  // ---- 2.0: conversation, terminology, meeting minutes ------------------------------------------------
+
+  it('a two-way conversation gets a recogniser that understands Khmer (Azure) when one is permitted', async () => {
+    const s = await fresh();
+    try {
+      const tv = (await (await s.get('session.php?kind=tv', s.token)).json()) as any;
+      expect(tv).toMatchObject({ stt: 'whisper', khmerRecognition: 'weak' });
+      const conv = (await (await s.get('session.php?kind=conversation', s.token)).json()) as any;
+      expect(conv).toMatchObject({ stt: 'azure', khmerRecognition: 'good', mode: 'free' }); // Azure's free plan: still FREE mode
+    } finally { s.proc.kill(); }
+    const noAzure = await fresh("'azure' => ['key' => ''],");
+    try {
+      const conv = (await (await noAzure.get('session.php?kind=conversation', noAzure.token)).json()) as any;
+      expect(conv).toMatchObject({ stt: 'whisper', khmerRecognition: 'weak' }); // the app warns the user
+    } finally { noAzure.proc.kill(); }
+  });
+
+  it("the user's terminology is appended to the owner's, and the prompt still matches the TypeScript one", async () => {
+    const s = await fresh();
+    try {
+      failFirst = false; seen.length = 0;
+      const req = { text: 'At the summit', srcLang: 'en', tgtLang: 'km', mode: 'tv' as const, register: 'everyday' as const, endOfPhrase: true, context: [] };
+      await s.translate({ ...req, glossary: 'summit = កិច្ចប្រជុំកំពូល' });
+      const sent = JSON.parse(Buffer.from(seen[0]!.body, 'latin1').toString('utf8'));
+      expect(sent.messages[0].content).toBe(systemPrompt({ ...req, glossary: 'Élysée = វិមានអេលីហ្សេ\nsummit = កិច្ចប្រជុំកំពូល' }));
+      seen.length = 0;
+      await s.translate({ ...req, tgtLang: 'yue', srcLang: 'km' });
+      const sent2 = JSON.parse(Buffer.from(seen[0]!.body, 'latin1').toString('utf8'));
+      expect(sent2.messages[0].content).toContain('Cantonese');
+      expect(sent2.messages[0].content).toBe(systemPrompt({ ...req, tgtLang: 'yue', glossary: 'Élysée = វិមានអេលីហ្សេ' }));
+    } finally { s.proc.kill(); }
+  });
+
+  it('summarize.php returns minutes in the fixed shape: nothing the model added beyond it survives', async () => {
+    const s = await fresh();
+    try {
+      failFirst = false; seen.length = 0; minutesAnswer = null;
+      const r = await s.call('summarize.php', { stage: 'notes', text: '[09:00] ថវិកាឆ្នាំ 2027 ត្រូវបានអនុម័ត។', meta: { title: 'Budget', date: '03/12/2026', participants: 'A, B' } }, s.token);
+      expect(r.status).toBe(200);
+      const j = (await r.json()) as any;
+      expect(j.provider).toBe('flaky-free-tier');
+      expect(Object.keys(j.minutes).sort()).toEqual(['actions', 'agreements', 'decisions', 'followUps', 'keyPoints', 'objectives', 'recommendations', 'statements', 'summary', 'unresolved']);
+      expect(j.minutes.decisions).toEqual(['អនុម័តថវិកា']);
+      expect(j.minutes.actions).toEqual([{ task: 'រៀបចំរបាយការណ៍', owner: '', deadline: '' }]); // the item without a task and the junk entry are gone; empty owner stays empty
+      expect(j.minutes.recommendations.length).toBe(5);
+      expect(JSON.stringify(j)).not.toMatch(/Minister|signedBy|approved/);
+      // the prompt is the server's, with the no-invention rules and the meeting details
+      const sent = JSON.parse(Buffer.from(seen[0]!.body, 'latin1').toString('utf8'));
+      expect(sent.messages[0].content).toMatch(/Never invent or guess a name/);
+      expect(sent.messages[0].content).toContain('Élysée = វិមានអេលីហ្សេ');
+      expect(sent.messages[1].content).toContain('Title: Budget');
+      expect(sent.messages[1].content).toContain('<transcript>');
+      const merge = await s.call('summarize.php', { stage: 'merge', text: '--- 1 ---\n{}\n--- 2 ---\n{}' }, s.token);
+      expect(merge.status).toBe(200);
+      expect(JSON.parse(Buffer.from(seen[1]!.body, 'latin1').toString('utf8')).messages[1].content).toContain('<notes>');
+    } finally { s.proc.kill(); }
+  });
+
+  it('summarize.php: an answer that is not minutes is an error, never passed on; junk requests are refused', async () => {
+    const s = await fresh();
+    try {
+      failFirst = false;
+      minutesAnswer = 'I am sorry, I cannot help with that.';
+      expect((await s.call('summarize.php', { stage: 'notes', text: 'some transcript' }, s.token)).status).toBe(502);
+      minutesAnswer = JSON.stringify({ summary: '', decisions: [], actions: [] }); // empty minutes are not minutes
+      expect((await s.call('summarize.php', { stage: 'notes', text: 'some transcript' }, s.token)).status).toBe(502);
+      minutesAnswer = null;
+      expect((await s.call('summarize.php', { stage: 'notes', text: '' }, s.token)).status).toBe(400);
+      expect((await s.call('summarize.php', { stage: 'notes', text: 'x'.repeat(30000) }, s.token)).status).toBe(400);
+      expect((await s.call('summarize.php', { stage: 'notes', text: 'ok' }, '')).status).toBe(401);
+    } finally { s.proc.kill(); minutesAnswer = null; }
+  });
+
+  it('summarize.php: a confidential meeting is not sent to unapproved providers, and free mode never uses a paid one', async () => {
+    const s = await fresh();
+    try {
+      seen.length = 0;
+      const r = await s.call('summarize.php', { stage: 'notes', text: 'confidential transcript', confidential: true }, s.token);
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as any).error).toBe('not_approved');
+      expect(seen.length).toBe(0);
+    } finally { s.proc.kill(); }
+    const up = `http://127.0.0.1:${upPort}`;
+    const paidOnly = await fresh(`'llm' => [['name' => 'paid-one', 'tier' => 'paid', 'base_url' => '${up}/paid/v1', 'api_key' => 'k', 'model' => 'm']],`);
+    try {
+      seen.length = 0;
+      const r = await paidOnly.call('summarize.php', { stage: 'notes', text: 'a transcript', spend: 'premium' }, paidOnly.token);
+      expect(r.status).toBe(402);
+      expect(seen.length).toBe(0);
+    } finally { paidOnly.proc.kill(); }
   });
 
   it('too many wrong codes are rate-limited', async () => {

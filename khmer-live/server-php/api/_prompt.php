@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 const KL_LANG_NAMES = [
-    'km' => 'Khmer', 'fr' => 'French', 'en' => 'English', 'zh' => 'Chinese', 'vi' => 'Vietnamese', 'th' => 'Thai',
+    'km' => 'Khmer', 'fr' => 'French', 'en' => 'English', 'zh' => 'Chinese', 'yue' => 'Cantonese', 'vi' => 'Vietnamese', 'th' => 'Thai',
     'ja' => 'Japanese', 'ko' => 'Korean', 'ru' => 'Russian', 'de' => 'German', 'es' => 'Spanish',
 ];
 

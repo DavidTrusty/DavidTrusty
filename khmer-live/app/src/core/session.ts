@@ -204,6 +204,8 @@ export class Session {
       catchUp: s.catchUp !== false,
       audioOut: s.audioOut === 'mp3' ? 'mp3' : 'pcm',
       spend: s.spend === 'automatic' || s.spend === 'premium' ? s.spend : 'free',
+      direction: s.direction === 'km' || s.direction === 'partner' ? s.direction : 'auto',
+      glossary: typeof s.glossary === 'string' ? s.glossary.slice(0, 2000) : '',
       confidential: s.confidential !== false,
     };
     const before = this.listenLanguages().join();
@@ -220,7 +222,12 @@ export class Session {
   private listenLanguages(): string[] {
     const s = this.settings;
     if (s.mode === 'conversation') {
+      const partner = s.partnerLang !== 'auto' ? s.partnerLang : this.mem.partner;
+      // the user took over: only one language can be spoken right now
+      if (s.direction === 'km') return ['km'];
+      if (s.direction === 'partner' && partner) return [partner];
       if (s.partnerLang !== 'auto') return ['km', s.partnerLang];
+      // automatic: Khmer plus the nine most likely languages of the other person
       return ['km', ...SOURCE_LANGS.slice(0, 9).map((l) => l.code)];
     }
     return SOURCE_LANGS.map((l) => l.code);
@@ -378,15 +385,34 @@ export class Session {
     this.setState('translating');
     const lat: Latency = { sttMs: this.lastSpeechAt ? Math.max(0, p.cutAt - this.lastSpeechAt) : undefined };
     let acc = '', lastSent = 0, result = null;
+    let spoken = 0; // characters of the translation already handed to the voice
+    // Start the voice as soon as the first complete sentence of the translation exists, instead of
+    // waiting for the whole answer. Only whole sentences are sent, so nothing is spoken twice or cut.
+    const speakReady = (final: boolean) => {
+      if (!this.settings.speak) return;
+      const text = cleanTranslation(acc);
+      let end = final ? text.length : -1;
+      if (!final) {
+        const re = /[។៕!?！？。](?=\s|$)|\.(?=\s)/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(text))) if (m.index + 1 < text.length) end = m.index + 1; // a later part exists: this sentence is complete
+      }
+      if (end <= spoken) return;
+      const part = text.slice(spoken, end).trim();
+      spoken = end;
+      if (part) this.speak(id, part, tgtLang, lat, p.cutAt);
+    };
     for (let attempt = 0; attempt < 2 && !result && !this.closed; attempt++) {
+      if (spoken > 0) break; // part of it is already being spoken: a second, different answer would not match
       acc = '';
       try {
         result = await this.providers.translate.translate(
-          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: [...this.mem.context], endOfPhrase: p.endOfPhrase, glossary: this.glossary },
+          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: [...this.mem.context], endOfPhrase: p.endOfPhrase, glossary: [this.glossary, this.settings.glossary].filter((g) => g.trim()).join('\n') },
           (d) => {
             if (lat.translateFirstMs === undefined) lat.translateFirstMs = this.now() - p.cutAt;
             acc += d;
             if (this.now() - lastSent > 120) { lastSent = this.now(); this.tx.sendJson({ ...base, text: cleanTranslation(acc), done: false }); }
+            speakReady(false);
           },
           this.abortAll.signal,
         );
@@ -406,6 +432,16 @@ export class Session {
       }
     }
     if (this.closed) return;
+    if (!result && spoken > 0) {
+      // the stream broke after the voice had started: keep what was translated, and say so
+      const partial = cleanTranslation(acc);
+      this.tx.sendJson({ ...base, text: partial, done: true, lat });
+      this.tx.sendJson({ t: 'error', code: 'translate_failed', message: 'translation was cut short for one sentence', fatal: false });
+      this.mem.context.push({ src: p.text, tgt: partial });
+      if (this.mem.context.length > CONTEXT_PAIRS) this.mem.context.shift();
+      speakReady(true);
+      return;
+    }
     if (!result) {
       // Never lose content silently: the listener sees the original words and is told the translation failed.
       this.tx.sendJson({ ...base, text: '', done: true });
@@ -420,7 +456,8 @@ export class Session {
     if (!text) return; // filler / noise: nothing to say
     this.mem.context.push({ src: p.text, tgt: text });
     if (this.mem.context.length > CONTEXT_PAIRS) this.mem.context.shift();
-    if (this.settings.speak) this.speak(id, text, tgtLang, lat, p.cutAt);
+    acc = result.text;
+    speakReady(true);
   }
 
   // ---------------------------------------------------------------- voice

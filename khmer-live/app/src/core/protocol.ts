@@ -9,7 +9,7 @@
  *                server -> client = [u32 BE header length][UTF-8 JSON AudioHeader][audio payload].
  */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
@@ -24,6 +24,7 @@ export type AudioOut = 'pcm' | 'mp3';
  *  premium   — fastest and most accurate services first, within the same approved budget.
  * The server has the last word: it never goes above the mode set in its own configuration.
  */
+export type Direction = 'auto' | 'km' | 'partner';
 export type SpendMode = 'free' | 'automatic' | 'premium';
 
 export interface SessionSettings {
@@ -40,6 +41,14 @@ export interface SessionSettings {
   catchUp: boolean;
   audioOut: AudioOut;
   spend: SpendMode;
+  /**
+   * Conversation mode: who is speaking. 'auto' = decided from the language heard (Khmer → the other
+   * person's language, anything else → Khmer). 'km' / 'partner' = the user says so by hand, for the
+   * moments when automatic detection gets it wrong.
+   */
+  direction: Direction;
+  /** The user's own terminology, one "source = translation" per line. Added to the server's glossary. */
+  glossary: string;
   /** Meeting mode only: the meeting is confidential, so only providers the owner approved may see it. */
   confidential: boolean;
 }
@@ -107,6 +116,7 @@ export type ErrorCode =
   | 'limit_reached'
   | 'free_exhausted' // the free allowance is used up; nothing switches to a paid service by itself
   | 'not_approved' // confidential session and no approved provider
+  | 'weak_khmer_recognition' // conversation without a recogniser that handles Khmer speech well
   | 'voice_fallback' // the cloud voice is unavailable; the device's own voice (or subtitles only) is used
   | 'stt_failed'
   | 'translate_failed'
@@ -150,5 +160,7 @@ export const DEFAULT_SETTINGS: SessionSettings = {
   catchUp: true,
   audioOut: 'pcm',
   spend: 'free',
+  direction: 'auto',
+  glossary: '',
   confidential: true,
 };

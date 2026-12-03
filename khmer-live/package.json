@@ -1,7 +1,7 @@
 {
   "name": "khmer-live",
   "private": true,
-  "version": "0.2.0",
+  "version": "2.0.0",
   "description": "Khmer Live — real-time voice translation into Khmer (PWA + PHP backend)",
   "scripts": {
     "setup": "npm install --prefix app && npm install --prefix server-node",

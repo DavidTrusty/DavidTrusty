@@ -168,7 +168,7 @@ describe('Session pipeline', () => {
 
   it('changing mode restarts the recogniser with the right languages', () => {
     const h = harness();
-    expect(h.stt.opens[0]!.length).toBe(10);
+    expect(h.stt.opens[0]!.length).toBe(11); // incl. Cantonese; a recogniser limited to ten takes the first ten
     expect(h.stt.opens[0]).not.toContain('km');
     h.session.onMessage({ t: 'config', mode: 'conversation', partnerLang: 'vi' });
     expect(h.stt.opens[1]).toEqual(['km', 'vi']);
@@ -206,5 +206,74 @@ describe('Session pipeline', () => {
     na.stt.cb!.onFinal('Confidential words.', 'en');
     await until(() => na.isClosed());
     expect(na.json.find((m) => m.t === 'error')).toMatchObject({ code: 'not_approved', fatal: true });
+  });
+
+  // ---- 2.0: automatic two-way conversation -----------------------------------------------------------
+
+  it('conversation: finds the other person\'s language by itself and remembers it for the reply', async () => {
+    const h = harness({ settings: { mode: 'conversation', partnerLang: 'auto' } });
+    expect(h.stt.opens[0]![0]).toBe('km');
+    expect(h.stt.opens[0]!.length).toBe(10); // Khmer + the nine most likely languages
+    h.stt.cb!.onFinal('Bonjour, comment allez-vous ?', 'fr');
+    await until(() => h.done().length === 1);
+    expect(h.done()[0]).toMatchObject({ srcLang: 'fr', tgtLang: 'km' });
+    h.stt.cb!.onFinal('ខ្ញុំសុខសប្បាយ។', 'km');
+    await until(() => h.done().length === 2);
+    expect(h.done()[1]).toMatchObject({ srcLang: 'km', tgtLang: 'fr' }); // answered in the language just heard
+    await until(() => h.ttsCalls.length === 2);
+    expect(h.ttsCalls.map((c) => c.lang)).toEqual(['km', 'fr']); // a voice for each side
+    // a new person speaking Vietnamese: the direction follows
+    h.stt.cb!.onFinal('Xin chào.', 'vi');
+    h.stt.cb!.onFinal('សួស្តី។', 'km');
+    await until(() => h.done().length === 4);
+    expect(h.done()[3]!.tgtLang).toBe('vi');
+    h.session.close();
+  });
+
+  it('conversation: the user can say who is speaking when detection is wrong', async () => {
+    const h = harness({ settings: { mode: 'conversation', partnerLang: 'zh' } });
+    expect(h.stt.opens[0]).toEqual(['km', 'zh']);
+    h.session.onMessage({ t: 'config', direction: 'km' });
+    expect(h.stt.opens[1]).toEqual(['km']); // only Khmer can be heard now
+    h.session.onMessage({ t: 'config', direction: 'partner' });
+    expect(h.stt.opens[2]).toEqual(['zh']);
+    h.session.onMessage({ t: 'config', direction: 'auto' });
+    expect(h.stt.opens[3]).toEqual(['km', 'zh']);
+    h.session.close();
+  });
+
+  it('Cantonese is a language of its own', async () => {
+    const h = harness({ settings: { mode: 'conversation', partnerLang: 'yue' } });
+    expect(h.stt.opens[0]).toEqual(['km', 'yue']);
+    h.stt.cb!.onFinal('你好。', 'zh-HK');
+    await until(() => h.done().length === 1);
+    expect(h.done()[0]!.srcLang).toBe('yue');
+    h.stt.cb!.onFinal('សួស្តី។', 'km');
+    await until(() => h.ttsCalls.length === 2);
+    expect(h.ttsCalls[1]!.lang).toBe('yue');
+    h.session.close();
+  });
+
+  // ---- 2.0: speed ------------------------------------------------------------------------------------
+
+  it('the voice starts on the first finished sentence while the rest is still being translated', async () => {
+    const order: string[] = [];
+    const h = harness({ streamTranslation: ['ប្រយោគទីមួយ។ ', 'ប្រយោគ', 'ទីពីរ។'], translateDelay: 40, onTts: (text) => order.push('tts:' + text), onTranslated: () => order.push('translated') });
+    h.stt.cb!.onFinal('First sentence. Second sentence.', 'en');
+    await until(() => h.ttsCalls.length === 2 && h.done().length === 1);
+    expect(h.ttsCalls.map((c) => c.text)).toEqual(['ប្រយោគទីមួយ។', 'ប្រយោគទីពីរ។']); // each sentence once, in order
+    expect(order[0]).toBe('tts:ប្រយោគទីមួយ។'); // before the translation was complete
+    expect(order.indexOf('translated')).toBeGreaterThan(0);
+    await until(() => h.audio.filter((a) => a.header.last).length === 2);
+    expect(new Set(h.audio.map((a) => a.header.id)).size).toBe(1); // both belong to the same subtitle
+    h.session.close();
+  });
+
+  it('the user\'s own terminology is added to the owner\'s for every translation', async () => {
+    const h = harness({ settings: { glossary: 'Élysée = វិមានអេលីហ្សេ' }, glossary: 'UN = អង្គការសហប្រជាជាតិ' });
+    h.stt.cb!.onFinal('At the Élysée today.', 'en');
+    await until(() => h.translateCalls.length === 1);
+    expect(h.translateCalls[0]!.glossary).toBe('UN = អង្គការសហប្រជាជាតិ\nÉlysée = វិមានអេលីហ្សេ');
+    h.session.close();
   });
 });

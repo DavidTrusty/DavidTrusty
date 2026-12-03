@@ -1,92 +1,98 @@
-# Testing report — Khmer Live 0.2.0 (2 December 2026)
+# Regression and test report — Khmer Live 2.0.0 (3 December 2026)
 
 ## Summary
 
 | Kind of test | Done? | Result |
 |---|---|---|
-| **Automated** unit and integration tests | Yes | 93 / 93 pass |
-| **Automated** browser tests of the built package (headless Chromium, fake microphone) | Yes | 60 / 60 pass |
-| Tests against **real** speech / translation services (Groq, Gemini, Azure, …) | **No** — no API keys were available | — |
-| **Physical device** tests (iPhone Safari, Android Chrome, iPad, Samsung tablet) | **No** — no devices in the build environment | — |
-| AirPods / Galaxy Buds / Bluetooth headphones | **No** | — |
-| Real television, speeches, interviews (French, English, Chinese, Vietnamese…) | **No** | — |
-| Latency, translation accuracy, voice quality, cost, battery measurements | **No** — these need real services and devices | — |
+| **Automated** unit and integration tests (PWA, engine, PHP backend) | Yes | 176 / 176 pass |
+| **Automated** browser tests of the built package (headless Chromium, fake microphone) | Yes | 89 / 89 pass |
+| **Automated** tests of the Android app's logic (JVM) and APK build | See `ANDROID_APP.md` | — |
+| **Simulated** services (fake recogniser, fake translation/minutes model, fake Azure token service) | Used by all of the above | — |
+| **Emulator** tests (Android emulator, iOS simulator) | **No** — none available | — |
+| **Real API** tests (Groq, Gemini, Azure, …) | **No** — no API key was available | — |
+| **Physical device** tests (Samsung phone/tablet, iPhone, iPad) | **No** | — |
+| AirPods / Galaxy Buds / any Bluetooth headphones | **No** | — |
+| YouTube, TikTok, Facebook, Instagram or any live media app | **No** | — |
+| Real conversations, real meetings, real television | **No** | — |
+| Latency, accuracy, voice quality, battery, data, cost measurements | **No** | — |
+| Generated Word documents in Microsoft Word, on a phone, or with Khmer OS fonts | **No** (validated with other tools, below) | — |
 
-The request asked for microphone capture, continuous translation, playback, installation and compatibility to be tested **on iPhone Safari and Android Chrome. That has not been done.** What exists is a Chromium emulation with phone-sized screens, which proves the app's logic and layout but says nothing about Safari, about real microphones or about Bluetooth. Everything below is labelled accordingly.
+The 2.0 request asked for tests of French/English/Chinese/Vietnamese ↔ Khmer conversations, long meetings, TikTok scrolling, YouTube, Reels, Bluetooth headphones and battery use. **None of those can be done without real services and devices, and none was done.** What follows proves the logic, the safety rules and the layout — not the real-world behaviour.
 
-## 1. Automated tests (run with `npm test`)
+Earlier functionality was re-run in full: every 0.2.0 test still passes (some were adapted to the new home screen; none was removed or weakened).
 
-**Engine — `server-node/test`, 40 tests.** Run in Node against scripted fake providers.
+## 1. Unit and integration tests — `npm test` (176)
 
-- Segmenter (10): every recognised word is emitted exactly once and in order, including when the recogniser revises its last words; the first sentence is cut before a 40-word phrase ends; long sentences are cut at clause boundaries; text that is still changing is never emitted; verb-final languages wait for the sentence end; Chinese without spaces.
-- Khmer numbers (3): `2026` → ពីរពាន់ម្ភៃប្រាំមួយ, ម៉ឺន/សែន/លាន groups, decimals, %, $, Khmer digits.
-- Session (15): order and no duplicates with out-of-order voice results; translation starts from stable partial results; context passed to the translator; Khmer ignored in TV mode and translated in conversation mode with the right voice; digits kept in subtitles and spelled for the voice; voice speeds up when behind and (TV only) skips audio but never text when far behind; never skips in meeting mode; subtitles-only; a failed translation or voice is reported, not silently dropped; recogniser reopened after a transient error without losing words; pause/resume; spending limit; mode change restarts recognition with the right languages.
-- Free-tier behaviour (2): one translation request per recording; a used-up allowance ends the session with its reason and reset time and is never retried on another service.
-- Relay server (10): access codes, tokens, malformed input, end-to-end stream, resume after a dropped connection, configuration safety.
+### App, 108 tests (`app/src`)
 
-**PHP backend — `server-node/test/php-backend.test.ts`, 18 tests.** Run against the **real PHP 8.3 code** using PHP's built-in web server, with fake upstream services standing in for Groq, Gemini and Azure.
+- **Client** (16): one press starts everything; silence is not uploaded; speech during a dropped connection is kept and the session resumed; loudspeaker echo guard; pause/resume; every failure has its own message; used-up free allowance with reset time; refused confidential meeting; spending-mode change rebuilds the session; voice-change notices.
+- **PHP-backed providers** (21): streamed and buffered translations, cut-off answers, refusal codes with reset time; Azure token reuse; usage reporting; recording chunker (pause cuts, pace limit, no audio lost, ordered results with parallel requests, context and language hints, **fixed language when the user says who is speaking**, longer recordings when the allowance is low, stop reasons); voice fallback chain (cloud → device → none), **per-language voice selection**, a passing error does not abandon the better voice; Khmer device-voice detection; automatic gain.
+- **Document library** (6): documents are encrypted at rest (the stored bytes contain none of the text), the key is non-extractable, data survives reopening, a copy without the key is unreadable, an unfinished meeting is found for recovery, passphrase backup and restore (wrong passphrase refused), search.
+- **Minutes client** (6): transcript lines carry time, typed speaker, unclear/untranslated marks; long meetings are cut at line boundaries without losing a line; short meeting = one request; long meeting = notes per part then one merge; refusals reach the screen; an empty document is not sent.
+- **Document export** (59, written by the export worker): every template; empty lists print "not stated"; an action item without owner or deadline never gets one; recommendations always carry their note; no header unless the user typed one; Khmer word break points (never inside a syllable cluster, idempotent, Latin untouched); ZIP container; Word parts well-formed, A4, 12 pt, Khmer font, page-number field, escaping; HTML A4 print rules; plain text.
 
-- Syntax check of every PHP file; health page never reveals keys.
-- Access code → device token; wrong codes, forged tokens and missing tokens refused; wrong method refused; too many wrong codes rate-limited.
-- `token.php` returns the short-lived token and never the Azure key.
-- `translate.php`: the prompt built in PHP is **byte-identical** to the TypeScript one in every mode; streaming; junk input refused; client-supplied `model`/`messages` ignored.
-- `transcribe.php`: forwards a recording with language hint and context, drops segments the recogniser marks as non-speech, reports remaining requests.
-- **Provider switching:** a refused provider is put on hold for the time it asked and skipped without being called again.
-- **FREE mode never calls a paid provider** — not when every free one is used up, and not when the phone asks for "premium"; the refusal carries the reset time.
-- **AUTOMATIC / PREMIUM:** free first vs paid first; the budget stops paid use and it falls back to free.
-- **Confidential sessions:** only approved providers; with none approved, translation, transcription, tokens and session start are all refused and nothing reaches any provider.
-- **Azure free plan:** the monthly voice allowance stops token issue for the voice (recognition separately), the session falls back to the device voice, the reset date is the first of next month; a paid Azure plan is never used in FREE mode.
-- **Dashboard:** provider-reported numbers vs estimates, minimum billed length counted, paid providers marked as unused in FREE mode, no keys, stored state holds counters only.
-- No `config.php` → everything simulated.
+### Engine, relay and PHP backend, 68 tests (`server-node/test`)
 
-Not covered: Apache's `.htaccess` rules (PHP's built-in server ignores them). On the real host, confirm that `https://your-site/khmerlive/config.php` shows a blank page or 403 and that `https://your-site/khmerlive/data/usage.json` is refused.
+- **Segmenter** (10), **Khmer numbers** (3) — unchanged.
+- **Session** (22): the 17 earlier tests, plus — conversation finds and remembers the other person's language and answers in it, with a voice for each side; the manual "who is speaking" override; Cantonese as its own language; **the voice starts on the first finished sentence** (each sentence once, in order, same subtitle); the user's terminology is added to the owner's.
+- **Relay server** (10) — unchanged.
+- **PHP backend against real PHP 8.3** (23): the 18 earlier tests (auth, tokens, prompt parity, streaming, provider switching, FREE never calls a paid provider, AUTOMATIC/PREMIUM budget, confidential rules, Azure free allowance, dashboard, storage) plus —
+  - a conversation gets the recogniser that understands Khmer (Azure) when permitted, and the app is told when it does not;
+  - user terminology is appended and the PHP prompt still equals the TypeScript prompt, including Cantonese;
+  - `summarize.php` returns minutes in the fixed shape: an invented "signedBy", an action item without a task and other additions by the model are removed, an empty owner stays empty, recommendations are capped;
+  - an answer that is not minutes (a refusal sentence, or empty minutes) is an error and is never passed on; junk requests are refused;
+  - a confidential meeting's minutes are not sent to unapproved providers (nothing leaves the server), and FREE mode never uses a paid provider for minutes either.
 
-**App — `app/src/engine`, 35 tests.** Client logic with a fake audio device and fake network: one press starts everything; silence is not uploaded; speech during a dropped connection is kept and sent after reconnecting, resuming the same session; on the loudspeaker the microphone closes while the voice plays, with headphones it stays open; pause/resume; each failure produces a specific message; live setting changes; PHP-backed providers (streamed and buffered responses, cut-off responses, token reuse, usage reporting, recording cut at pauses and at the pace limit without losing audio, results kept in order when a later recording finishes first, context and language hints, recordings lengthened when the allowance runs low, stop reason passed on); voice fallback from the cloud voice to the device voice to subtitles-only; Khmer device-voice detection; automatic gain; the client's handling of a used-up allowance, a refused confidential meeting and a spending-mode change.
+## 2. Browser tests — `npm run build:preview && npm run build && npm run e2e` (89)
 
-## 2. Automated browser tests (run with `npm run build && npm run e2e`)
+Headless Chromium loading the built ZIP contents served by real PHP, with a synthetic tone as the microphone. Screens emulated: Pixel 7, iPhone 14, Galaxy S9+, iPad Pro landscape — all with Chromium's engine, **not Safari, not a real device**.
 
-Headless Chromium loading the **built zip contents** served by real PHP, with a synthetic tone as the microphone. Screens emulated: Pixel 7, iPhone 14, iPad Pro landscape (Chromium's engine in all three — **not Safari**).
+1. *Fresh upload, simulated (28):* the four-section Khmer home; the media screen states that a website cannot hear other apps; sign-in; SIMULATED banner; microphone → Khmer subtitles and audio; wake lock; pause/resume/replay; network cut → reconnecting → recovery; full-screen subtitles; transcript; settings persist; installable; opens offline.
+2. *Free-tier-style engines (4)* and 3. *Azure wiring (8):* as in 0.2.0.
+4. *Free mode (17):* FREE default and locked; Usage page; used-up allowance message with reset time; the paid provider was never called; confidential meeting refused; consent reminder; device test page.
+5. *Preview build (5):* no server, no microphone, always SIMULATED.
+6. *2.0 flows (27):*
+   - **Conversation:** French and Khmer turns appear as separate bubbles with original and translation; the other language is recognised and shown; the app warns when Khmer recognition is weak; "I speak" sends a fixed language to the recogniser.
+   - **Meeting:** mode explanation; "being transcribed" indicator; saved as it goes; **the page is reloaded mid-meeting, the unfinished meeting is offered, and continuing keeps every sentence**; minutes are written automatically at the end; an action item with no owner/deadline shows "not stated"; recommendations carry their note; details and the confidential mark are present.
+   - **Documents:** a real `.docx` is downloaded, opened with python-docx and contains the Khmer minutes; A4 preview with Khmer headings; `.txt` download; transcript search; correcting a line and adding a speaker.
+   - **Library:** the meeting is listed (conversation and media were *not* saved — history is off by default); search by title and inside the transcript; favourites; **the stored records contain no readable text**; delete.
+   - **File translation:** a media file chosen from the device is translated while it plays.
 
-1. *Fresh upload, simulated mode (26 checks):* Khmer labels and font; manifest (standalone, maskable icons, relative start URL); iPhone icon and 18 launch images declared; pressing Start without a code explains what to do; sign-in; SIMULATED banner; microphone audio → Khmer subtitles; audio scheduled for playback; detected language shown; wake lock requested; no duplicate lines; pause, resume, replay; **network cut → "reconnecting" → recovers by itself**; full-screen subtitles; transcript; settings persist; service worker controls the page; app opens with no connection.
-2. *Configured server with free-tier-style engines (4 checks):* microphone → `transcribe.php` → `translate.php` → Khmer subtitle through the real PHP code against fake services; not marked simulated; no audio when the server is subtitles-only.
-3. *Azure selected (8 checks):* Speech SDK loads from the app's own folder; the browser obtains a token from PHP and opens `wss://southeastasia.stt.speech.microsoft.com/stt/speech/universal/v2` (the language-detection endpoint); the key never appears in any response or URL; the app stays usable while the service is unreachable; the owner's `check.php` page works and hides keys.
-4. *Free mode (17 checks):* FREE is the default and a mode the server does not allow cannot be selected; the Usage page lists providers, tiers, remaining time, "estimated" vs "reported by the provider", and whether the device has a Khmer voice; translating until a 2-request allowance is gone produces the Khmer "free allowance used up" message with the time it returns, stops, and **the paid provider configured next to it was never called**; a confidential meeting with no approved provider is refused in Khmer and nothing is sent; the Device test page records five seconds and reports the microphone and processing the browser actually used.
-5. *Interface preview build (5 checks):* runs with no server and no microphone, always marked SIMULATED, makes no API calls, example dashboard labelled as an example.
+Screenshots: `docs/screenshots/` (00–19).
 
-Part 3 stops at the network boundary: **Azure itself was not reachable, so recognition, language detection and the Khmer voices have never produced a result in this project.**
+## 3. Document validation
 
-Screenshots from these runs are in `docs/screenshots/`.
+By the export worker, with real tools: the three example `.docx` files pass the ISO 29500 schema validator, `unzip -t`, `xmllint`, open in python-docx (A4, margins, styles, 24 half-points, Khmer font, page field) and convert to PDF in LibreOffice 24.2 (which has no Khmer font here, so glyphs were substituted; layout was checked with a stand-in font). PDFs rendered by Chromium were inspected page by page: Khmer shaping, justification, tables and page numbers are correct. **Not checked:** Microsoft Word, Google Docs, phones, Safari, the real Khmer OS fonts.
 
-## 3. Not tested, and what could go wrong
+## 4. Android and iOS
 
-| Area | Risk | How to find out |
-|---|---|---|
-| **Groq Whisper, Gemini, other free providers** | Never called. Model names and limits in the sample configuration come from public sources and may be out of date; rate-limit header names are as documented by FreeLLMAPI's code. | `check.php` tests each key; the Usage page then shows what each provider reports. |
-| Device Khmer voice | Logic tested with stand-ins; headless Chromium has no voices. | Device test page → "Try the phone's Khmer voice". |
-| Android microphone choice with Bluetooth | The "Speakerphone" selection is inferred from Chromium's source. | Device test matrix in `BROWSER_LIMITS.md`. |
-| Azure recognition + language detection in the browser | Adapter written against the SDK's type definitions; first real run may need small fixes (event shapes, token refresh after 10 minutes). | `check.php`, then 15 minutes of real use. |
-| Khmer translation quality | Depends entirely on the model chosen; free small models may be poor at Khmer. | Native-speaker review of 20 news sentences per model. |
-| Khmer voice quality, number/date pronunciation | Sreymom/Piseth quality unknown to me; the number speller is rule-based. | Listen. Turn `spell_numbers` off to compare. |
-| End-to-end delay | Estimates: 2–4 s with Azure streaming; 2.5–10.5 s with free Whisper depending on pace (`API_SETUP.md` §3). **Unmeasured.** | Stopwatch against a recorded clip; the app records per-sentence timings (`lat` on each line). |
-| iPhone Safari: audio start, volume, permission prompts | See `BROWSER_LIMITS.md` §5–6. | Device. |
-| iPhone + AirPods | Expected: AirPods switch to call quality and their own microphone. | Device; compare with wired earphones. |
-| Android + Bluetooth earbuds | Unknown which microphone Chrome picks. | Device. |
-| Sessions of several hours | Token refresh, memory growth (subtitle list is capped at 200 lines), wake lock. | Leave it running on a news channel for 2 hours. |
-| Host buffering of streamed translations | Works either way; affects first-word delay only. | Watch whether subtitles grow word by word. |
-| `.htaccess` protection on GoDaddy | Assumed Apache/LiteSpeed with overrides on. | The two URL checks above. |
-| Fast speech, several speakers, music and noise, weak internet | Handled in design (voice gate, catch-up, reconnect) but only exercised with synthetic input. | Real broadcasts. |
-| Battery, mobile data | Uplink is uncompressed 16 kHz audio while someone speaks (≈ 115 MB/hour) — **use Wi-Fi**; "save mobile data" in Settings compresses the returned voice. Unmeasured. | Phone's battery and data statistics after one hour. |
+- Android: see `ANDROID_APP.md` for the build result, the JVM test count and the list of behaviours that need a device. The app has not been installed or run anywhere.
+- iOS: nothing was compiled. `IOS_FEASIBILITY.md` separates what Apple's documentation states from what is unknown.
 
-## 4. First real-test checklist (about 40 minutes)
+## 5. Financial and security tests (all automated, fake providers)
 
-1. Install per `INSTALL_CPANEL.txt` with the Groq and Gemini keys; `check.php` all green.
-2. On each phone: Settings → សាកល្បងឧបករណ៍ (Device test). Put the headphones on, turn the television on, run the rows of the matrix in `BROWSER_LIMITS.md` that apply, and press "Copy report" after each. Send the reports back.
-3. Android phone, Chrome, Bluetooth earbuds: Start, play a French news clip. Expect: language chip shows បារាំង, Khmer subtitles after a few seconds, a voice (Azure if configured, else the phone's own, else subtitles only), no feedback loop. Note the delay with a stopwatch.
-4. iPhone, Safari → Add to Home Screen → open from the icon. Repeat with wired earphones, then with AirPods.
-5. Settings → មើលការប្រើប្រាស់ (Usage): do the numbers move? Are any shown as "reported by the provider"?
-6. Switch Wi-Fi off for 10 seconds while it runs: "កំពុងភ្ជាប់ឡើងវិញ" then recovery.
-7. Lock the phone and unlock: translation should continue after unlocking (it cannot continue while locked).
-8. Try pace Fast and Saver (Settings → ការចំណាយ) and note the delay of each.
-9. Meeting mode: it should refuse (confidential, nothing approved). Switch "ការប្រជុំសម្ងាត់" off to try it on public material.
+Free allowance exhaustion → stop with reset time; provider switching and hold-off; budget enforcement; FREE never reaches a paid provider (translation, recognition, voice token, minutes, session start); authentication and rate limiting; keys never in any response; documents encrypted at rest; a deleted document is gone from the store; a confidential session sends nothing without an approved provider. Not tested: the real `.htaccess` on the host, a real provider's billing, an attacker with access to the same domain.
 
-Steps 2–4 decide whether the PWA is enough or the native app is needed.
+## 6. Known risks for the first real run
+
+| Area | Risk |
+|---|---|
+| Android internal audio capture | Which apps allow capture is each app's choice; behaviour of audio focus/ducking and Bluetooth differs per phone. Expect fixes |
+| Free recognition of Khmer speech | Poor; conversation needs Azure |
+| Minutes quality | Depends on the model; a small free model may miss or mislabel decisions. Always read before use |
+| Translation quality in Khmer | Unknown per provider |
+| Azure adapters in the browser | Never produced a real result |
+| iPhone audio (volume, AirPods call mode, permission prompts) | See `BROWSER_LIMITS.md` |
+| Word documents in Microsoft Word | Schema-valid but unseen in Word; fonts are named, not embedded |
+| Share sheet with files | Browser-dependent; falls back to download |
+| Sessions of several hours | Not run |
+
+## 7. First real-test checklist
+
+1. Install per `INSTALL_CPANEL.txt`; `check.php` all green.
+2. **Android app:** `ANDROID_APP.md` checklist — YouTube, Shorts, TikTok, Facebook, Instagram, Chrome; with and without Bluetooth earbuds; fill in the table.
+3. **Conversation:** with a French or English speaker, 5 minutes, without touching the phone; then the "I speak" button. Note wrong directions.
+4. **Meeting:** 20 minutes of a recorded foreign-language meeting in "minutes" mode; close the app once in the middle and continue; read the minutes against what was said; export Word and open it in Microsoft Word on a PC and on the phone; share to Telegram.
+5. **Device test page** on each phone with its headphones (matrix in `BROWSER_LIMITS.md`).
+6. **Speed:** Settings → Usage → speed figures after each run (`PERFORMANCE.md`).
+7. Settings → Usage: do allowances move; are any "reported by the provider"?

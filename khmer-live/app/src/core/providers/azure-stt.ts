@@ -17,7 +17,14 @@ export class AzureStt implements SttProvider {
   open(languages: string[], cb: SttCallbacks): SttStream {
     const sdk = this.sdk;
     const all = [KHMER, ...SOURCE_LANGS];
-    const locales = languages.map((c) => all.find((l) => l.code === c)?.azure).filter((x): x is string => !!x).slice(0, 10);
+    // Language identification takes one locale per base language (zh-CN and zh-HK cannot be candidates
+    // together) and at most ten candidates: the first of each base language wins, in priority order.
+    const seen = new Set<string>();
+    const locales = languages
+      .map((c) => all.find((l) => l.code === c)?.azure)
+      .filter((x): x is string => !!x)
+      .filter((x) => { const base = x.split('-')[0]!; if (seen.has(base)) return false; seen.add(base); return true; })
+      .slice(0, 10);
     if (!locales.length) throw new Error('no supported languages requested');
 
     let closed = false;
