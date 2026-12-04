@@ -602,7 +602,7 @@ function unlockUI() {
   if (state.session && state.session.usage) updateUsage(state.session.usage);
   notes.setVaultMode(library.active);
   updateDocUI();
-  setTimeout(() => { if (typeof takeSharedFiles === 'function') takeSharedFiles(); }, 300);
+  setTimeout(() => { if (typeof takeSharedFiles === 'function') takeSharedFiles(); if (typeof takeLaunch === 'function') takeLaunch(); }, 300);
   updateOnline();
   if (scanner) scanner.resume();
   if (!store.get('ack.v1', false)) {
@@ -1830,6 +1830,29 @@ syncui = new SyncUI({
   },
 });
 
+/** v3.1 Windows / ChromeOS companion: "Open with ChandyDocument" (manifest file_handlers) and the app-icon shortcuts
+ *  (manifest shortcuts, "?go=…"). launch_handler is focus-existing, so an open window is focused and handed the files —
+ *  never reloaded under the user. Files wait until after sign-in, like shared files. */
+const LAUNCH_GO = new Set(['home', 'docs', 'know', 'work', 'calendar', 'scan', 'chat', 'notes']);
+const pendingLaunch = { files: [], go: '' };
+function takeLaunchParams(p) {
+  return Promise.all([...((p && p.files) || [])].map((h) => (h && typeof h.getFile === 'function' ? h.getFile() : h)).map((x) => Promise.resolve(x).catch(() => null))).then((files) => {
+    pendingLaunch.files.push(...files.filter((f) => f && typeof f.size === 'number'));
+    try { const g = new URL(p.targetURL, location.href).searchParams.get('go'); if (g && LAUNCH_GO.has(g)) pendingLaunch.go = g; } catch (_) { /* ignore */ }
+    if (!state.locked) return takeLaunch();
+  });
+}
+async function takeLaunch() {
+  const m = location.search.match(/[?&]go=([a-z]+)/);
+  if (m) { if (LAUNCH_GO.has(m[1])) pendingLaunch.go = m[1]; try { history.replaceState(null, '', location.pathname); } catch (_) { /* ignore */ } }
+  if (state.locked) return;
+  const files = pendingLaunch.files.splice(0), go = pendingLaunch.go;
+  pendingLaunch.go = '';
+  if (files.length) { await openFiles(files.slice(0, 10)); return; }
+  if (go) { const b = document.querySelector(`#appnav [data-nav="${go}"]`); if (b) b.click(); }
+}
+if ('launchQueue' in window) { try { window.launchQueue.setConsumer((p) => { takeLaunchParams(p); }); } catch (_) { /* ignore */ } }
+
 /** v2.0: files shared from another app (Android "Share" → ChandyDocument) are opened after sign-in. */
 async function takeSharedFiles() {
   if (!/[?&]shared=1/.test(location.search) || !('caches' in window)) return;
@@ -2287,7 +2310,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, work, writer, redactor, recorder, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
+if (store.get("debug", false)) window.__mas = { takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, work, writer, redactor, recorder, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 
