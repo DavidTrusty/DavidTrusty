@@ -1,0 +1,63 @@
+# ChandyDocument — WebKit (iPhone / iPad / Safari engine) test suites.
+# Test-only: local PHP server, mock AI (no API key, no secrets), synthetic documents from tests/fixtures.
+# Runs on pushes to the ChandyDocument development branch that change the app, or by hand (Actions → Run workflow).
+name: ChandyDocument WebKit tests
+on:
+  push:
+    branches: ['claude/pdf-meeting-assistant-**']
+    paths: ['pdf-meeting-assistant/**', '.github/workflows/chandydocument-webkit.yml']
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Only suites whose name matches this pattern (empty = all WebKit suites)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: chandydocument-webkit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: pdf-meeting-assistant
+    env:
+      LANG: C.UTF-8
+      PLAYWRIGHT_BROWSERS_PATH_WEBKIT: /home/runner/.cache/ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, sodium, pdo_sqlite, sqlite3, gd, zip, intl, fileinfo
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: System tools and Khmer fonts
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-khmeros poppler-utils imagemagick unzip python3-pypdf python3-docx
+      - name: PHP libraries
+        run: composer install --no-dev --no-interaction --prefer-dist --working-dir=app
+      - name: Playwright WebKit (same version as development)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps webkit
+      - name: WebKit suites
+        env:
+          SUITE: ${{ github.event.inputs.suite }}
+        run: |
+          if [ -n "$SUITE" ]; then node tests/run.mjs --suite "$SUITE" --webkit --lanes 3 --out "$RUNNER_TEMP/webkit-run" --no-snapshot
+          else node tests/run.mjs --full --webkit --lanes 3 --out "$RUNNER_TEMP/webkit-run" --no-snapshot; fi
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-logs
+          path: ${{ runner.temp }}/webkit-run
+          retention-days: 14

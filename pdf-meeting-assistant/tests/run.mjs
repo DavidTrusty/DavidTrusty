@@ -9,7 +9,7 @@
 //   node tests/run.mjs --suite 'e2e-pen'    suites whose name matches the regular expression
 //   node tests/run.mjs --guard              only the always-on security / encryption / sync / data-integrity set
 //   node tests/run.mjs --full               everything (major checkpoints and release candidates only)
-// Options: --chromium (skip WebKit variants; they are listed as deferred) · --lanes N · --out DIR · --list
+// Options: --chromium (skip WebKit variants; they are listed as deferred) · --webkit (only the WebKit variants) · --lanes N · --out DIR · --list
 //          --no-snapshot (run in place) · --profile (print the slowest steps of the last run in --out)
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
@@ -53,6 +53,7 @@ else {
 }
 let run = all.filter((s) => picked.has(s.name) && exists(s));
 const deferred = [];
+if (flag('webkit')) { for (const s of run) if (s.engine !== 'webkit') deferred.push(s.name + ' (Chromium suite skipped by --webkit)'); run = run.filter((s) => s.engine === 'webkit'); }
 if (flag('chromium')) { for (const s of run) if (s.engine === 'webkit') deferred.push(s.name + ' (WebKit variant skipped by --chromium)'); run = run.filter((s) => s.engine !== 'webkit'); }
 for (const s of all) if (!picked.has(s.name) && exists(s)) deferred.push(s.name);
 if (flag('list')) {
