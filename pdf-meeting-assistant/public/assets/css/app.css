@@ -1893,3 +1893,4 @@ html.fx-lite .cal-head { background: var(--surface); }
 .cal-hol { display: block; font-size: 11px; line-height: 1.25; color: #b03a2e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-hol-line { margin: 2px 0 6px; font-size: 13px; color: #b03a2e; font-weight: 600; }
 .cal-outcome { border-left: 3px solid var(--accent, #4b45c6); padding-left: 8px; }
+.k-hist-proj { margin: 6px 0; } .k-hist-proj > summary { cursor: pointer; font-weight: 600; padding: 4px 0; } .k-hist-proj .k-hist { margin-top: 6px; }

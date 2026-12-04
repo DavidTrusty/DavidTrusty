@@ -34,7 +34,7 @@ export class Knowledge {
   async open(o = {}) {
     $('kview').hidden = false;
     document.getElementById('app').classList.add('view-know');
-    if ('only' in o) { this.only = o.only && o.only.ids ? { ids: new Set(o.only.ids), name: o.only.name || '' } : null; this.res = null; this.answer = null; }
+    if ('only' in o) { this.only = o.only && o.only.ids ? { ids: new Set(o.only.ids), name: o.only.name || '', pid: o.only.pid || '' } : null; this.res = null; this.answer = null; this._renderHistory(); }
     if (this.c.ready) await this.c.ready();
     this._renderShell();
     this._scopeLine();
@@ -189,8 +189,9 @@ export class Knowledge {
 
   async _remember() {
     const a = this.answer; if (!a || !a.answered) return;
-    const item = { q: a.question, mode: a.mode, at: a.at, text: a.text, points: a.points, sources: a.sources.map((s) => ({ n: s.n, id: s.id, page: s.page })) };
-    this.history = [item, ...this.history.filter((h) => !(h.q === item.q && h.mode === item.mode))].slice(0, 30);
+    const pj = this.only && this.only.pid ? { pid: this.only.pid, pname: this.only.name } : {};
+    const item = { ...pj, q: a.question, mode: a.mode, at: a.at, text: a.text, points: a.points, sources: a.sources.map((s) => ({ n: s.n, id: s.id, page: s.page })) };
+    this.history = [item, ...this.history.filter((h) => !(h.q === item.q && h.mode === item.mode && (h.pid || '') === (item.pid || '')))].slice(0, 60);
     try { await this.c.library.vault.kvSet('kc:history', { items: this.history }); } catch (_) { /* not fatal */ }
     this._renderHistory();
   }
@@ -337,9 +338,24 @@ export class Knowledge {
       `<p class="muted k-note">${esc(t('kAiNote'))}</p>`;
     el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+  /** Questions are grouped by project: inside a project only its own questions are listed; otherwise general
+   *  questions first, then one group per project (newest first). Saved on this device only. */
   _renderHistory() {
     const el = $('k-history'); if (!el) return;
-    el.innerHTML = this.history.length ? `<h3>${esc(t('kHistory'))}</h3><ul class="k-hist">${this.history.slice(0, 12).map((h, i) => `<li><button type="button" class="link-btn k-again" data-i="${i}">${esc(h.q)}</button> <small class="muted">${esc(t('kMode_' + h.mode))} · ${esc(new Date(h.at).toLocaleDateString())}</small></li>`).join('')}</ul><button type="button" class="link-btn" id="k-clear">${esc(t('kClearHistory'))}</button>` : '';
+    const li = (h) => `<li><button type="button" class="link-btn k-again" data-i="${this.history.indexOf(h)}">${esc(h.q)}</button> <small class="muted">${esc(t('kMode_' + h.mode))} · ${esc(new Date(h.at).toLocaleDateString())}</small></li>`;
+    const pid = this.only && this.only.pid;
+    let body = '';
+    if (pid) {
+      const mine = this.history.filter((h) => h.pid === pid).slice(0, 12);
+      body = mine.length ? `<h3>${esc(t('kHistoryProject', { name: this.only.name }))}</h3><ul class="k-hist" data-pid="${esc(pid)}">${mine.map(li).join('')}</ul>` : '';
+    } else {
+      const gen = this.history.filter((h) => !h.pid).slice(0, 12);
+      const groups = new Map();
+      for (const h of this.history) if (h.pid) { if (!groups.has(h.pid)) groups.set(h.pid, { name: this.c.projectName ? this.c.projectName(h.pid) || h.pname : h.pname, items: [] }); groups.get(h.pid).items.push(h); }
+      body = (gen.length ? `<h3>${esc(t('kHistory'))}</h3><ul class="k-hist" data-pid="">${gen.map(li).join('')}</ul>` : '') +
+        [...groups.entries()].map(([id, g]) => `<details class="k-hist-proj" data-pid="${esc(id)}"><summary>${esc(t('kHistoryProject', { name: g.name || '?' }))} <span class="lib-badge">${num(g.items.length)}</span></summary><ul class="k-hist">${g.items.slice(0, 12).map(li).join('')}</ul></details>`).join('');
+    }
+    el.innerHTML = body ? body + `<button type="button" class="link-btn" id="k-clear">${esc(t('kClearHistory'))}</button>` : '';
   }
 
   _bind() {
@@ -353,13 +369,13 @@ export class Knowledge {
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'k-ask') return this.ask();
       if (b.id === 'k-prefs') return this.editPrefs();
-      if (b.id === 'k-scope-clear') { this.only = null; this._scopeLine(); this.res = null; this.answer = null; this._renderAnswer(); this._renderResults(); this._status(); return; }
+      if (b.id === 'k-scope-clear') { this.only = null; this._scopeLine(); this.res = null; this.answer = null; this._renderAnswer(); this._renderResults(); this._renderHistory(); this._status(); return; }
       if (b.id === 'k-speak') return this.speak();
       if (b.parentElement && b.parentElement.id === 'k-mode') { this.mode = b.dataset.v; b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); return; }
       if (b.classList.contains('k-open')) return this._open(b.dataset.id, +b.dataset.page || 0);
       if (b.classList.contains('k-rel')) return this.showMap(b.dataset.id);
       if (b.classList.contains('k-cite')) { const li = $('k-src-' + b.dataset.n); if (li) { li.closest('details').open = true; li.scrollIntoView({ block: 'center', behavior: 'smooth' }); li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1500); } return; }
-      if (b.classList.contains('k-again')) { const h = this.history[+b.dataset.i]; if (h) { $('k-q').value = h.q; this.mode = h.mode; $('k-mode').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === h.mode)); this.search(); } return; }
+      if (b.classList.contains('k-again')) { const h = this.history[+b.dataset.i]; if (h) { if (h.pid && (!this.only || this.only.pid !== h.pid) && this.c.projectScope) { const sc = this.c.projectScope(h.pid); if (sc) { this.only = { ids: new Set(sc.ids), name: sc.name, pid: sc.pid }; this._scopeLine(); this._renderHistory(); } } $('k-q').value = h.q; this.mode = h.mode; $('k-mode').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === h.mode)); this.search(); } return; }
       if (b.id === 'k-clear') { const r = await this.c.dialog({ title: t('kClearHistory'), html: `<p>${esc(t('kClearAsk'))}</p>`, ok: t('kClearHistory'), danger: true }); if (r.ok) { this.history = []; try { await this.c.library.vault.kvDel('kc:history'); } catch (_) { /* ignore */ } this._renderHistory(); } }
     });
     root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'k-q') { e.preventDefault(); $('k-form').requestSubmit(); } });

@@ -2,6 +2,7 @@
 const STR = {
   km: {
     appName: 'ChandyDocument',
+    kHistoryProject: "សំណួរក្នុងគម្រោង «{name}»",
     dHeader: "ក្បាលទំព័រ (រាល់ទំព័រ)", dFooter: "ជើងទំព័រ (រាល់ទំព័រ)", dPageNum: "លេខទំព័រ", dPageNum_none: "គ្មាន", dPageNum_center: "ខាងក្រោម កណ្តាល", dPageNum_right: "ខាងក្រោម ស្តាំ", dLogo: "រូបសញ្ញា (ខាងលើរាល់ទំព័រ, PNG/JPEG ≤ 200 KB)", dLogoNone: "គ្មានរូបសញ្ញា", dLogoSet: "មានរូបសញ្ញា ({w}×{h})", dLogoRemove: "ដករូបសញ្ញាចេញ", dLogoBig: "រូបធំពេក (លើស 200 KB)", dLogoBad: "មិនអាចអានរូបនេះបាន (ត្រូវការ PNG ឬ JPEG)",
     dMinCal: "បញ្ចូលថ្ងៃផុតកំណត់ដែលបានបញ្ជាក់ ទៅក្នុងប្រតិទិន", dMinCalDone: "បានបញ្ចូលថ្ងៃផុតកំណត់ {n} ទៅប្រតិទិន (សូមពិនិត្យកាលបរិច្ឆេទ)",
     wRemind: "រំលឹក", wRemindNote: "បង្ហាញក្នុងកម្មវិធី និងជាការជូនដំណឹង ពេលកម្មវិធីបើក ឬកំពុងដំណើរការនៅផ្ទៃខាងក្រោយ (ទៅតាមឧបករណ៍)។", wRem_none: "គ្មាន", wRem_0: "នៅម៉ោងកំណត់", wRem_30: "មុន ៣០ នាទី", wRem_60: "មុន ១ ម៉ោង", wRem_1440: "មុន ១ ថ្ងៃ", wRem_2880: "មុន ២ ថ្ងៃ", wRem_10080: "មុន ១ សប្តាហ៍",
@@ -542,6 +543,7 @@ const STR = {
   },
   en: {
     appName: 'ChandyDocument',
+    kHistoryProject: "Questions in project “{name}”",
     dHeader: "Header (every page)", dFooter: "Footer (every page)", dPageNum: "Page numbers", dPageNum_none: "None", dPageNum_center: "Bottom, centre", dPageNum_right: "Bottom, right", dLogo: "Logo (top of every page, PNG/JPEG ≤ 200 KB)", dLogoNone: "No logo", dLogoSet: "Logo set ({w}×{h})", dLogoRemove: "Remove the logo", dLogoBig: "Image too large (over 200 KB)", dLogoBad: "This image could not be read (PNG or JPEG needed)",
     dMinCal: "Add the stated deadlines to the calendar", dMinCalDone: "{n} deadlines added to the calendar (please check the dates)",
     wRemind: "Reminder", wRemindNote: "Shown in the app, and as a notification while the app is open or allowed to run in the background (depends on the device).", wRem_none: "None", wRem_0: "At the due time", wRem_30: "30 minutes before", wRem_60: "1 hour before", wRem_1440: "1 day before", wRem_2880: "2 days before", wRem_10080: "1 week before",

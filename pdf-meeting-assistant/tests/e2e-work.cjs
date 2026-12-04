@@ -194,6 +194,20 @@ const NAME = 'គម្រោងច្បាប់ធនធានទឹក';
     const titles = await M((ids) => window.__mas.library.all.filter((d) => !ids.includes(d.id)).map((d) => d.title || d.name), ids);
     assert(!titles.some((x) => sent.body.includes(x)), 'no document outside the project is in the request');
     assert(mockAll().length > m0, 'reached the (mock) AI');
+    // the conversation is kept under this project: listed inside the project, grouped under its name elsewhere
+    await page.waitForFunction((q) => [...document.querySelectorAll('#k-history ul.k-hist:not([data-pid=""]) .k-again')].some((b) => b.textContent === q), topicQ(T0), { timeout: 10000 });
+    const pid = await M(() => window.__mas.knowledge.only.pid);
+    assert(pid && (await M(() => window.__mas.knowledge.history[0].pid)) === pid, 'question saved with its project');
+    await page.click('#k-scope-clear');
+    const grp = await M((pid) => { const g = document.querySelector(`#k-history .k-hist-proj[data-pid="${pid}"]`); return g ? g.querySelector('summary').textContent + '|' + [...g.querySelectorAll('.k-again')].map((b) => b.textContent).join('|') : null; }, pid);
+    assert(grp && grp.includes(NAME) && grp.includes(topicQ(T0)), 'grouped under the project: ' + grp);
+    assert(!(await M((q) => [...document.querySelectorAll('#k-history ul.k-hist[data-pid=""] .k-again')].some((b) => b.textContent === q), topicQ(T0))), 'project question also listed as general');
+    // tapping it again from the general view returns to the project's scope
+    await page.click(`#k-history .k-hist-proj[data-pid="${pid}"] summary`);
+    await page.click(`#k-history .k-hist-proj[data-pid="${pid}"] .k-again`);
+    await page.waitForSelector('#k-scope:not([hidden])');
+    assert((await page.textContent('#k-scope')).includes(NAME), 'scope restored');
+    await idle();
     await page.click('#k-scope-clear');
     await page.fill('#k-q', topicQ(other)); await page.click('#k-search'); await page.waitForSelector('#k-results .k-doc');
     return `${found.length} project documents searched; scope can be cleared`;

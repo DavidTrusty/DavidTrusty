@@ -1714,6 +1714,8 @@ knowledge = new Knowledge({
   library, postJson, dialog, toast, setNav,
   openDoc: (id, page) => openLinkedDoc(id, page),
   withAiDocs, aiPerm, ready: () => (work.loaded ? null : work.load()),
+  projectName: (id) => { const p = work.loaded && work.project(id); return p ? p.name : ''; },
+  projectScope: (id) => { const p = work.loaded && work.project(id); return p ? { ids: p.docs, name: p.name, pid: p.id } : null; },
   online: () => navigator.onLine && !state.offline,
   errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
 });
@@ -1772,7 +1774,7 @@ work = new Work({
   events: () => (calendar ? calendar.events : []),
   openEvent: (id, date) => { work.close(); calendar.open({ date, eventId: id }); setNav('calendar'); },
   // questions about one project: the Knowledge Centre limited to the project's documents
-  askProject: (p, mode) => { work.close(); setNav('know'); knowledge.open({ only: { ids: p.docs, name: p.name }, mode }); },
+  askProject: (p, mode) => { work.close(); setNav('know'); knowledge.open({ only: { ids: p.docs, name: p.name, pid: p.id }, mode }); },
   openWriter: () => { work.close(); writer.open(); },
 });
 
