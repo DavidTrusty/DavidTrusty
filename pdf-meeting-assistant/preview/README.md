@@ -1,5 +1,7 @@
 # Standalone UX preview (testing only)
 
+**v3.4.1:** `dist/chandydocument-preview-v3.4.1.html` adds the Drive-style library (folders, subfolders, starter folders, folder menu, grid/list) and photographs in the briefing. Pictures in the preview are **drawn samples labelled "SAMPLE PICTURE · NOT A NEWS PHOTO"**, never real photographs; stories without a picture show the labelled illustration. Sync and the server picture pipeline are not in the preview.
+
 **v3.4:** `dist/chandydocument-preview-v3.4.html` adds the daily world briefing (ព័ត៌មានប្រចាំថ្ងៃ) with **fictional sample stories** from `preview/mock-news.js` (invented countries, example.org links; not news). Everything else as v3.0 below.
 
 **v3.0:** `dist/chandydocument-preview-v3.0.html` (≈ 5 MB, one file). Real: library, encrypted saving in the browser,

@@ -1645,6 +1645,7 @@ html.fx-lite .cal-head { background: var(--surface); }
 .dm-form p { margin: 0; font-size: 13px; }
 .dm-row { display: flex; gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .dm-row input { width: 20px; height: 20px; flex: none; }
+.dm-row > input[type="checkbox"], .dm-row > input[type="radio"] { align-self: center; }   /* v3.4.1: tall Khmer lines put a baseline-aligned box above its label */
 :root[data-theme="dark"] .lib-badge.cl-internal { color: #8fbaf0; }
 :root[data-theme="dark"] .lib-badge.cl-confidential { color: #f0b860; }
 :root[data-theme="dark"] .lib-badge.st-approved, :root[data-theme="dark"] .lib-badge.st-final { color: #7fd39a; }

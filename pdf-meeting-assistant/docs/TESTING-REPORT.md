@@ -1,5 +1,23 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.4.1: library folders and news photographs (targeted runs, Chromium, synthetic documents and pictures, mock AI)
+
+| Run | Result |
+|---|---|
+| New unit `foldercore.test.mjs` (folder tree from records and document paths, names, starter folders, suggestions by document type, misplaced detection) | 10/10 |
+| New `e2e-folders` (computer): starter folders offered and created empty, nothing moved; folders and subfolders, breadcrumb, rename, colour and icon, move, favourite and pin, quick access, folder search, counts; multi-select move and copy; drag-and-drop onto a card and a breadcrumb; upload into the open folder; folder import keeping its structure; delete a folder with documents → recycle bin and restore into the folder; device-only folder makes documents confidential after confirmation; suggestions and misplaced check move nothing without confirmation; Knowledge Centre limited to a folder; calendar meeting folder (confirmed) with linked documents and *Open folder*; sort and list view kept after a reload | 17/17 |
+| `e2e-folders-phone` (same steps, Galaxy S9+ size, dark scheme, long press instead of drag-and-drop) | 17/17 |
+| New `e2e-folder-sync` (two emulated devices, Galaxy Tab + iPhone 13): server holds ciphertext only; synced folder arrives with colour and icon; device-only folder and its confidential document do not; field-by-field merge; subfolder from the other device; folder deleted on one device → documents in the bin on both, restore syncs back | 7/7 |
+| New `news-images` (server, 76 checks): https only, IP literals, localhost and IPv6 refused; every resolved address must be public (private, loopback, link-local, metadata ranges refused); redirects re-checked, 4th refused; type/magic-byte mismatch, HTML posing as a picture, SVG, tiny and strip-shaped pictures, pixel-bomb header and truncated files refused; feed media, enclosure, thumbnail and `og:image` discovery; re-encoding drops metadata; cache, prune; `news_images = off`; image endpoint refuses unsigned requests and sends `nosniff` and a sandbox CSP | 76/76 |
+| `news-pipeline` with new picture checks (credited, linked, stored locally; none from the paywalled source; no remote address stored; no picture sent to the AI) | 70/70 |
+| `e2e-news` with new steps (featured photo from the app's own endpoint, credit and source link, lazy loading, no browser request to publishers; labelled illustrations; full article page; failed picture → labelled illustration), tablet landscape | 17/17 |
+| `e2e-news-phone` (iPhone 15 size, dark scheme) | 17/17 |
+
+Fixed during testing: IPv6 literal hosts (`[::1]`) passed the feed address check (brackets kept in the host); the article photo had zero height (its class clashed with the viewer's `.page` containment); on phones a long press could swallow the next separate tap (the suppression now applies once, only to the same card, within 0.4 s); checkboxes in dialogs sat above tall Khmer labels (preview).
+Not changed: no existing test was weakened. One check (`news_images = off`) was moved into a subprocess because configuration is cached per process; the in-process version could not have failed.
+
+Not tested: real feed pictures and real publisher pages (development network blocks them; synthetic labelled pictures are used), PHP without GD on the host (not run; the development PHP has GD), the real AI model (no paid calls), WebKit/Safari engine runs (iPhone and iPad sizes were emulated in Chromium).
+
 ## v3.4.0: Global Intelligence Centre (targeted runs, Chromium, synthetic feeds, mock AI)
 
 | Run | Result |

@@ -12,9 +12,24 @@ const S = '(គំរូ) ';                                         // "sample"
 const now = () => Math.floor(Date.now() / 1000);
 const src = (n, name, slug, title, ts, tier = 1) => ({ n, src: name.toLowerCase().replace(/\W+/g, ''), name, title, link: `https://example.org/sample/${slug}`, ts, snippet: '', tier, region: 'world' });
 
+// v3.4.1: SAMPLE pictures for the preview — abstract shapes labelled "SAMPLE PICTURE · PREVIEW", never a photograph of
+// any event. preview-entry.js swaps the app's api/news-img.php addresses for these (there is no server here).
+const PICS = { a1: ['#1f5f8b', '#f2c14e'], a3: ['#5b2a3c', '#e8d5b7'], b1: ['#1d6b5a', '#f4efe6'] };
+const picId = (k) => (k + '0'.repeat(40)).replace(/[^a-f0-9]/g, 'c').slice(0, 40);
+export function samplePicture(id, size) {
+  const k = Object.keys(PICS).find((x) => picId(x) === id);
+  const [bg, fg] = PICS[k] || ['#444', '#ccc'];
+  const w = size === 't' ? 480 : 1200, h = Math.round(w * 9 / 16);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1200 675"><rect width="1200" height="675" fill="${bg}"/>`
+    + [0, 1, 2, 3, 4].map((i) => `<rect x="${120 + i * 190}" y="${470 - i * 55}" width="120" height="${100 + i * 55}" rx="10" fill="${fg}" opacity=".9"/>`).join('')
+    + `<circle cx="1010" cy="170" r="80" fill="${fg}"/><text x="40" y="70" font-family="sans-serif" font-size="34" fill="#fff">SAMPLE PICTURE · PREVIEW · NOT A NEWS PHOTO</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+const pic = (k) => (PICS[k] ? { image: { id: picId(k), w: 1200, h: 675, fmt: 'jpg', credit: 'Sample Outlet (preview)', link: 'https://example.org/sample/' + k, from: 'feed' } } : {});
+
 function stories(date) {
   const t = (h, m) => at(date, h, m) - DAY;                  // published the evening before
-  const mk = (id, cat, imp, rank, top, title, km, srcs) => ({ id: id + date.replace(/-/g, '').slice(4), cat, importance: imp, rank, top, title,
+  const mk = (id, cat, imp, rank, top, title, km, srcs) => ({ ...pic(id), id: id + date.replace(/-/g, '').slice(4), cat, importance: imp, rank, top, title,
     sources: srcs, outlets: srcs.length, first_ts: srcs[0].ts, last_ts: srcs[srcs.length - 1].ts, km: { orgs: [], people: [], uncertainty: '', event_date: '', ...km }, model: 'SIMULATED' });
   return [
     mk('a1', 'top', 9, 1, true, 'SAMPLE: Regional leaders agree on a joint power-grid plan',
@@ -89,7 +104,7 @@ export async function simNews(b) {
   switch (b.action) {
     case 'today': return { edition: edition(today), is_today: true, breaking: breakingNow(), status: status(), now: n };
     case 'edition': return { edition: edition(b.date) };
-    case 'dates': return { dates: [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = ymd(n - i * DAY); return { date: d, status: 'ok', count: 7, generated_at: at(d, 5, 6), lead: stories(d)[0].km.headline }; }) };
+    case 'dates': return { dates: [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = ymd(n - i * DAY); return { date: d, status: 'ok', count: 7, generated_at: at(d, 5, 6), lead: stories(d)[0].km.headline, img: stories(d)[0].image ? stories(d)[0].image.id : '', cat: stories(d)[0].cat }; }) };
     case 'search': {
       const q = String(b.q || '').toLowerCase();
       const out = [];
@@ -97,7 +112,7 @@ export async function simNews(b) {
         const d = ymd(n - i * DAY);
         for (const s of stories(d)) {
           const hay = [s.title, s.km && s.km.headline, s.km && s.km.quick, ...((s.km && s.km.tags) || [])].join(' ').toLowerCase();
-          if ((!q || hay.includes(q)) && (!b.cat || s.cat === b.cat)) out.push({ date: d, id: s.id, cat: s.cat, title: s.title, headline: (s.km && s.km.headline) || '', quick: (s.km && s.km.quick) || '', outlets: s.outlets, last_ts: s.last_ts, tags: (s.km && s.km.tags) || [] });
+          if ((!q || hay.includes(q)) && (!b.cat || s.cat === b.cat)) out.push({ date: d, id: s.id, cat: s.cat, title: s.title, headline: (s.km && s.km.headline) || '', quick: (s.km && s.km.quick) || '', outlets: s.outlets, last_ts: s.last_ts, tags: (s.km && s.km.tags) || [], img: s.image ? s.image.id : '' });
         }
       }
       return { results: out };
