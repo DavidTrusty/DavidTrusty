@@ -1818,6 +1818,9 @@ $('btn-hosting')?.addEventListener('click', async () => {
     ['upload_max_filesize / post_max_size', `${mb(h.limits.upload_max_filesize)} / ${mb(h.limits.post_max_size)}`], ['memory_limit', mb(h.limits.memory_limit)],
     ['max_execution_time', h.limits.max_execution_time + ' s'], [t('hostingDisk'), `${mb(h.disk.free_bytes)} / ${mb(h.disk.total_bytes)}`],
     [t('hostingStorage'), `${yes(h.storage.writable)} · ${h.storage.outside_public_folder ? t('hostingOutside') : t('hostingInside')}`],
+    ...(h.sqlite ? [['SQLite (pdo_sqlite · version · WAL · write/read)', `${yes(h.sqlite.pdo_sqlite)} · ${h.sqlite.version || '?'} · ${yes(h.sqlite.wal)} · ${yes(h.sqlite.write_read)}`]] : []),
+    ...(h.app_files ? [[t('hostingFiles'), `${h.app_files.count == null ? '?' : h.app_files.count + (h.app_files.capped ? '+' : '')} · ${mb(h.app_files.bytes)}`]] : []),
+    ...(h.ready ? [[t('hostingReady'), Object.values(h.ready).every(Boolean) ? '✓ ' + t('hostingReadyYes') : '✗ ' + Object.entries(h.ready).filter(([, v]) => !v).map(([k]) => k).join(', ')]] : []),
   ];
   await dialog({ title: t('hostingCheck'), html: `<table class="host-t">${rows.map(([k, v]) => `<tr><th>${escHtml(k)}</th><td>${escHtml(String(v))}</td></tr>`).join('')}</table><p class="muted">${escHtml(t('hostingNote'))} ${escHtml(h.not_visible_from_php.join(', '))}.</p>`, cancel: null });
 });

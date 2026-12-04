@@ -24,6 +24,38 @@ $free = @disk_free_space($storeReal);
 $total = @disk_total_space($storeReal);
 $disabled = array_filter(array_map('trim', explode(',', $ini('disable_functions'))));
 
+// v3.1: SQLite (the sync index) — driver present, version, and a real round trip in a throw-away database inside
+// this app's own storage folder (created and deleted here; nothing else on the account is touched).
+$sqlite = ['pdo_sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'version' => null, 'wal' => null, 'write_read' => null, 'error' => null];
+if ($sqlite['pdo_sqlite'] && is_writable($storeReal)) {
+    $tmp = $storeReal . DIRECTORY_SEPARATOR . 'hostcheck-' . bin2hex(random_bytes(6)) . '.sqlite';
+    try {
+        $db = new PDO('sqlite:' . $tmp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $sqlite['version'] = (string) $db->query('select sqlite_version()')->fetchColumn();
+        $sqlite['wal'] = strtolower((string) $db->query('PRAGMA journal_mode=WAL')->fetchColumn()) === 'wal';
+        $db->exec('create table t (k text primary key, v blob)');
+        $blob = random_bytes(65536);
+        $st = $db->prepare('insert into t values (?, ?)'); $st->bindValue(1, 'a'); $st->bindValue(2, $blob, PDO::PARAM_LOB); $st->execute();
+        $sqlite['write_read'] = hash_equals($blob, (string) $db->query("select v from t where k = 'a'")->fetchColumn());
+        $db = null;
+    } catch (Throwable $e) { $sqlite['error'] = substr(get_class($e), 0, 40); }
+    foreach (['', '-wal', '-shm', '-journal'] as $sfx) { if (is_file($tmp . $sfx)) @unlink($tmp . $sfx); }
+}
+// this app's own files only (the inode limit itself is shown only in cPanel); bounded so the check stays quick
+$own = 0; $ownBytes = 0; $capped = false;
+try {
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($storeReal, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) { if (++$own > 200000) { $capped = true; break; } $ownBytes += (int) $f->getSize(); }
+} catch (Throwable $e) { $own = null; }
+$limitsB = ['upload' => $bytes($ini('upload_max_filesize')), 'post' => $bytes($ini('post_max_size'))];
+$ready = [
+    'sync_index' => $sqlite['pdo_sqlite'] && $sqlite['write_read'] === true,
+    'pieces_fit' => ($limitsB['post'] ?: PHP_INT_MAX) >= (1 << 20),   // sync shrinks its pieces to fit post_max_size (smallest 512 KB + base64)
+    'storage_private' => $pub !== '' && !str_starts_with($storeReal, $pub . DIRECTORY_SEPARATOR) && is_writable($storeReal),
+    'php_ok' => version_compare(PHP_VERSION, '8.1', '>='),
+    'crypto_ok' => extension_loaded('sodium') || extension_loaded('openssl'),
+];
+
 json_out([
     'php' => PHP_VERSION,
     'server' => preg_replace('/\/[\d.]+.*/', '', (string) ($_SERVER['SERVER_SOFTWARE'] ?? '')),
@@ -47,6 +79,9 @@ json_out([
         'writable' => is_writable($storeReal),
         'outside_public_folder' => $pub !== '' && !str_starts_with($storeReal, $pub . DIRECTORY_SEPARATOR),
     ],
+    'sqlite' => $sqlite,
+    'app_files' => ['count' => $own, 'bytes' => $ownBytes, 'capped' => $capped],
+    'ready' => $ready,
     'open_basedir' => $ini('open_basedir') !== '',
     'functions_disabled' => array_values(array_intersect($disabled, ['exec', 'shell_exec', 'proc_open', 'popen', 'curl_exec', 'set_time_limit'])),
     'not_visible_from_php' => ['cPanel disk quota', 'inode (file-count) limit', 'number of MySQL databases allowed', 'cron jobs', 'backup schedule', 'cPanel two-factor login'],
