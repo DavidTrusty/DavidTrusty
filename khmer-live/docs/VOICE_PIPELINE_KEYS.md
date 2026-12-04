@@ -2,18 +2,24 @@
 
 **Short answer: Groq + Gemini alone do not make a complete voice translator for Khmer.** They cover *foreign speech → Khmer text*. For **Khmer speech recognition** (needed for two-way conversation and Khmer → foreign) and for a **natural Khmer voice on every phone**, you also need an **Azure AI Speech key on the free F0 plan**.
 
-How this was checked: Microsoft's and Google's documentation pages could not be opened from the build sandbox (its network blocks them), so the facts below come from **search-result extracts of those official pages** on 4 December 2026 and from the research of 2 December (`API_SETUP.md`). They are marked [S]. Check them against the live pages before you rely on them. Nothing here was run with a real key.
+How this was checked: on 4 December 2026 the providers' official pages were read directly (the earlier search-extract facts are now confirmed): console.groq.com/docs/rate-limits and /docs/speech-to-text; ai.google.dev/gemini-api/docs/rate-limits, /pricing, /terms and /available-regions; azure.microsoft.com/pricing/details/cognitive-services/speech-services; learn.microsoft.com/azure/ai-services/speech-service/language-support and speech-services-quotas-and-limits. Facts marked [S] are from those pages. Nothing here was run with a real key. The owner's step-by-step key guide is `GO_LIVE.md` Part 3.
+
+Verified details that matter for real use:
+- **Groq** (free plan, no card): per Whisper model 20 requests/min, 2,000/day, 28,800 audio-seconds/day; every request counts at least 10 s.
+- **Gemini** (free tier, no billing linked): Google no longer publishes fixed free numbers. The project's own limits are at aistudio.google.com/rate-limit; copy them into `config.php`. Free-tier input may be used to improve Google's products and read by humans, so it is never used for confidential sessions. The terms describe the API as for professional or business use, not consumer use, and require users to be 18+: the owner's decision. Cambodia is an available region.
+- **Azure Speech F0**: 5 recognition hours and 0.5 M voice characters a month; **1 concurrent recognition**; **20 voice (TTS) requests per 60 s**. `km-KH` is supported for recognition and for the Sreymom/Piseth voices. The Azure free account needs a card; it is **disabled after 30 days unless upgraded to pay-as-you-go**. After the upgrade F0 stays free and only paid resources bill. Set a budget alert.
+- `config.php` → `azure.recognition` must be `true` for Khmer recognition (the 3.1 sample now ships it on). FREE mode uses Azure recognition only for two-way conversation; TV and meetings use Groq Whisper first.
 
 ## 1. What each stage needs
 
 | Stage | What the app uses | Key needed | Khmer support | Free amount |
 |---|---|---|---|---|
-| Foreign speech → text (TV, media, meetings in English/French/…) | Groq Whisper (`transcribe.php`) | **Groq** (no card) | Not needed here | Free tier, daily limits [S] |
-| **Khmer speech → text** (two-way conversation, Khmer → foreign, Khmer meetings) | **Azure Speech** streaming recognition | **Azure Speech, F0** | `km-KH` listed for speech to text [S] | 5 recognition hours a month on F0 [S] |
+| Foreign speech → text (TV, media, meetings in English/French/…) | Groq Whisper (`transcribe.php`) | **Groq** (no card) | Not needed here | 20 req/min, 2,000/day, 8 audio-h/day per model [S] |
+| **Khmer speech → text** (two-way conversation, Khmer → foreign, Khmer meetings) | **Azure Speech** streaming recognition | **Azure Speech, F0** | `km-KH` listed for speech to text [S] | 5 recognition hours a month on F0; 1 at a time [S] |
 | ↳ why not Whisper | Whisper recognises Khmer speech poorly [S]; the app already warns (`weak_khmer_recognition`) | — | poor | — |
 | ↳ alternative, not integrated | Google Cloud Speech-to-Text, Chirp 3 | Google Cloud project **with a billing account** | `km-KH` listed as **Preview** [S] | unverified |
-| Text → translation (both directions) | Gemini / Groq / other free LLMs (`translate.php`) | **Gemini** and/or **Groq** (no card) | good for Gemini [S] | daily request limits [S] |
-| **Khmer voice** (natural) | Azure neural voices `km-KH-SreymomNeural` (female), `km-KH-PisethNeural` (male) | **Azure Speech, F0** | yes [S] | 500,000 characters a month ≈ 9 hours of speech [S] |
+| Text → translation (both directions) | Gemini / Groq / other free LLMs (`translate.php`) | **Gemini** and/or **Groq** (no card) | good for Gemini [S] | free limits shown per project in AI Studio [S] |
+| **Khmer voice** (natural) | Azure neural voices `km-KH-SreymomNeural` (female), `km-KH-PisethNeural` (male) | **Azure Speech, F0** | yes [S] | 500,000 characters a month ≈ 9 hours of speech; 20 requests/60 s [S] |
 | Khmer voice (fallback) | The phone's own voice (Web Speech / Android TTS) | none | Android with Google's speech engine only; **iPhone/iPad have no Khmer voice** [S] | free |
 | ↳ alternative, not integrated | Gemini text-to-speech (newest Flash TTS model lists Khmer [S]) | Gemini | listed [S] | free-tier status and speed **unverified**; not a streaming voice |
 | Foreign-language voice (in conversation, the reply to the guest) | Azure voices, or the phone's voices | Azure F0 (optional) | — | shares the 500,000 characters |
@@ -46,7 +52,4 @@ Legend: **Code** = written and compiles / type-checks. **Auto** = automated test
 
 ## 4. Recommended next step
 
-1. Create the free keys: Groq, Gemini (AI Studio), **Azure Speech F0** (region e.g. Southeast Asia).
-2. Put them in `config.php` on the server (never in the app).
-3. On a Samsung phone: Device test page → Khmer voice, then a 10-minute TV test, a two-way conversation, and a YouTube test in the Android app.
-4. Note the timing panel's numbers; those become the first real measurements in `TESTING_REPORT.md`.
+Follow `GO_LIVE.md` (subdomain, HTTPS, the three keys, upload after approval, `config.php`, `check.php`), then on the phone **Profile → Diagnostics**, then `REAL_WORLD_TEST_PLAN.md`. The timing panel's numbers and the Diagnostics report become the first real measurements in `TESTING_REPORT.md`.

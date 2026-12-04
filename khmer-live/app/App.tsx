@@ -25,6 +25,7 @@ import { Assistant } from './src/screens/Assistant';
 import { Briefing as BriefingScreen } from './src/screens/Briefing';
 import { Calendar } from './src/screens/Calendar';
 import { LanguageAssistant } from './src/screens/LanguageAssistant';
+import { Diagnostics } from './src/screens/Diagnostics';
 import { FEATURES } from './src/features';
 import { startReminders } from './src/calendar/reminders';
 import { briefingConfidential, briefingText } from './src/intel/briefing';
@@ -58,7 +59,7 @@ import { FloatingNav, type Tab } from './src/ui/Nav';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
-type Screen = 'tabs' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest';
+type Screen = 'tabs' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest' | 'diagnostics';
 
 export default function App() {
   const [ui, setUi] = useState<'km' | 'en'>('km');
@@ -291,7 +292,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       <LibraryScreen library={app.library} version={app.libVersion} onBack={() => setTab("home")} onOpen={openDoc} onChanged={app.bumpLibrary} />
     ) : (
       <Profile settings={st} update={app.update} library={app.library} onLibraryChanged={app.bumpLibrary} page={profilePage} setPage={setProfilePage}
-        openGeneral={() => go('settings')} openSync={app.library && !PREVIEW ? () => go('sync') : undefined} openUsage={() => go('usage')} openDeviceTest={() => go('devicetest')} />
+        openGeneral={() => go('settings')} openSync={app.library && !PREVIEW ? () => go('sync') : undefined} openUsage={() => go('usage')} openDeviceTest={() => go('devicetest')} openDiagnostics={() => go('diagnostics')} />
     );
   } else body = (
     <>
@@ -343,6 +344,10 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
       {screen === 'devicetest' && <DeviceTest onClose={home} />}
+      {screen === 'diagnostics' && (
+        <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW}
+          route={app.snap.route ? `${app.snap.route.output}${app.snap.route.outputName ? ` (${app.snap.route.outputName})` : ''}` : ''} onBack={home} />
+      )}
       {screen === 'fullscreen' && <Fullscreen snap={app.snap} settings={app.settings} onClose={() => setScreen(back === 'fullscreen' ? 'media' : back)} onToggle={app.toggle} />}
       {screen === 'transcript' && <Transcript lines={app.snap.lines} showSource={app.settings.showSource} client={app.client} onSaveMoments={saveMoments} onClose={() => setScreen(back === 'transcript' ? 'media' : back)} />}
     </>

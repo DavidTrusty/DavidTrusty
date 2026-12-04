@@ -25,6 +25,7 @@ type Props = {
   openGeneral: () => void;
   openUsage: () => void;
   openDeviceTest: () => void;
+  openDiagnostics?: () => void;
   /** account & devices (sync) screen, when the sync module is present */
   openSync?: () => void;
 };
@@ -51,7 +52,7 @@ function Page({ title, onBack, children, testID }: { title: string; onBack: () =
   );
 }
 
-function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openSync, settings }: Props) {
+function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiagnostics, openSync, settings }: Props) {
   const th = useTheme();
   const { t } = useT();
   const inset = useNavInset();
@@ -80,6 +81,7 @@ function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openSync
       <Section title={t.p_about}>
         <Row testID="profile-updates" icon="cloud-download-outline" title={t.p_updates} onPress={() => setPage('updates')} />
         <Row testID="profile-usage" icon="speedometer-outline" title={t.u_title} onPress={openUsage} />
+        {openDiagnostics && <Row testID="profile-diagnostics" icon="pulse-outline" title={t.dg_open} onPress={openDiagnostics} />}
         <Row testID="profile-devicetest" icon="hardware-chip-outline" title={t.d_open} onPress={openDeviceTest} />
         <Row testID="profile-about" icon="information-circle-outline" title={t.p_about} onPress={() => setPage('about')} />
       </Section>

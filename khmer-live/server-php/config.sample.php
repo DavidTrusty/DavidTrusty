@@ -36,6 +36,18 @@ return [
     'budget' => ['daily_usd' => 1.00, 'monthly_usd' => 10.00],   // paid usage only; 0 = no cap
     'daily_minutes' => 0,        // optional cap on listening time per day (0 = none)
 
+    // Verified on 4 Dec 2026 against official pages (re-check them, providers change limits):
+    //  - Groq free plan, per model (console.groq.com/docs/rate-limits): whisper-large-v3 and -turbo
+    //    20 req/min, 2,000 req/day, 7,200 audio s/hour, 28,800 audio s/day; every request counts at
+    //    least 10 s (console.groq.com/docs/speech-to-text). openai/gpt-oss-120b: 30/min, 1,000/day,
+    //    200K tokens/day. No card on the free plan.
+    //  - Gemini free tier (ai.google.dev/gemini-api/docs/rate-limits): limits are NOT published per
+    //    model any more; your project's numbers are on aistudio.google.com/rate-limit. Copy them into
+    //    'limits' below. The free tier's input may be used to improve Google products, with human review.
+    //  - Azure Speech F0 (azure.microsoft.com pricing + learn.microsoft.com quotas): 5 audio hours of
+    //    real-time recognition and 0.5 million voice characters a month; 1 recognition at a time;
+    //    20 voice requests per 60 seconds. km-KH recognition and voices Sreymom / Piseth are listed.
+
     // ---- Speech recognition: free recording-based services (OpenAI-compatible /audio/transcriptions)
     // Tried in order; when one's allowance is spent the next is used.
     // 'confidential_ok' => true ONLY for services you have approved for confidential meetings.
@@ -69,6 +81,7 @@ return [
         //     'name' => 'gemini-flash-lite', 'tier' => 'free',
         //     'base_url' => 'https://generativelanguage.googleapis.com/v1beta/openai', 'api_key' => '...',
         //     'model' => 'gemini-3.5-flash-lite',
+        //     // EXAMPLE limits: replace with the numbers AI Studio shows for your project (rate-limit page)
         //     'limits' => ['rpm' => 15, 'rpd' => 500], 'reset_tz' => 'America/Los_Angeles', 'confidential_ok' => false,
         // ],
         // [   // Groq
@@ -112,8 +125,10 @@ return [
         'region' => 'southeastasia',
         'plan'   => 'F0',
         'voice'       => true,    // use Azure for the Khmer voice (Sreymom / Piseth)
-        'recognition' => false,   // use Azure for live recognition (lowest delay). With F0 that is
-                                  // only 5 hours a month; the free services above are used first.
+        'recognition' => true,    // 3.1: needed to recognise SPOKEN KHMER (two-way conversation,
+                                  // Khmer -> foreign). In FREE mode Azure recognition is used only
+                                  // for conversations (or when no Whisper service is left); TV and
+                                  // meetings use the free Whisper services first. F0 = 5 h a month.
         'confidential_ok' => false,
         'voice_female' => 'km-KH-SreymomNeural',
         'voice_male'   => 'km-KH-PisethNeural',

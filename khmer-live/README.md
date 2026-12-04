@@ -6,7 +6,7 @@ Built for an older user: open the app → press the one big Start button → lis
 
 It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker or VPS; a MySQL database is **optional**, only for accounts and encrypted sync). The planned address is **https://translate.chandyhack.com/** (not deployed). A native **Android app** hosts the same interface and adds system-wide media dubbing, a floating controller, share intake, fingerprint lock and verified in-app updates. An **iOS project** (with a Windows-friendly build path) exists but has never been compiled by Xcode.
 
-> **Status — read this first.** 3.1 passes 236 app unit tests, 108 server/PHP tests and 110 browser checks (targeted regression; the Android tests, 128 in 3.0, and the 39 iOS-core tests were not re-run because their code did not change). **All of them use simulated or fake speech, translation and AI services.** No API key, no phone, no Android emulator (no virtualisation) and no Mac were available: **no real speech has been recognised, translated or spoken, and nothing has run on a physical iPhone, Android phone, tablet, emulator or headphones.** `docs/RELEASE_REPORT_3.0.md` has the reports and the device checklist; `docs/TESTING_REPORT.md` has the detail.
+> **Status — read this first.** 3.1 passes 242 app unit tests, 113 server/PHP tests and 112 browser checks (targeted regression; the Android tests, 128 in 3.0, and the 39 iOS-core tests were not re-run because their code did not change). **All of them use simulated or fake speech, translation and AI services.** No API key, no phone, no Android emulator (no virtualisation) and no Mac were available: **no real speech has been recognised, translated or spoken, and nothing has run on a physical iPhone, Android phone, tablet, emulator or headphones.** `docs/RELEASE_REPORT_3.0.md` has the reports and the device checklist; `docs/TESTING_REPORT.md` has the detail.
 
 ![Home](docs/screenshots/00-home.png)
 
@@ -55,7 +55,7 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 - Optional history (off by default; text only, on the device only). **Audio is never stored anywhere.**
 - Reconnects by itself after a network interruption; keeps the screen awake; clear internet and headphone indicators.
 - Hybrid Glass design with four appearances, solid-surface fallback, reduced motion, large text; Khmer (default) and English interface; phone and tablet layouts.
-- **3.1:** streamlined to translation only: calendar, tasks, reminders, briefings, meeting Q&A and the general assistant archived (code kept, off); AI language assistant; Send to PDF Meeting Assistant (manual share); which keys a real voice pipeline needs (`docs/VOICE_PIPELINE_KEYS.md`).
+- **3.1:** streamlined to translation only: calendar, tasks, reminders, briefings, meeting Q&A and the general assistant archived (code kept, off); AI language assistant; Send to PDF Meeting Assistant (manual share); which keys a real voice pipeline needs (`docs/VOICE_PIPELINE_KEYS.md`). Deployment prep: Profile → Diagnostics, `/download/` APK page, `docs/GO_LIVE.md`.
 - **3.0:** camera / screenshot / voice-message / text / travel translators; AI assistant with meeting memory and citations; daily/weekly briefings; calendar and tasks (user-confirmed, .ics); instant replay and bookmarks; read-aloud; face-to-face and push-to-talk; voice commands; folders, tags, recycle bin, versions; real Khmer PDF and Word templates; terminology dictionary; app lock; optional end-to-end encrypted sync; verified Android updates.
 - **Spending modes** FREE (default) / AUTOMATIC / PREMIUM, with the server's setting as the ceiling.
 - **Provider switching in PHP** across free tiers, with hold-off, daily counters and provider-reported limits.
@@ -104,6 +104,8 @@ For interface work, edit files under `app/src`, then `npm run build && npm run p
 ## Documents
 
 - [`docs/FEATURES.md`](docs/FEATURES.md) — **what works, what is limited, what needs a real device**
+- [`docs/GO_LIVE.md`](docs/GO_LIVE.md) — **owner's step-by-step go-live guide: subdomain, HTTPS, Groq/Gemini/Azure keys, upload, config, APK download page**
+- [`docs/REAL_WORLD_TEST_PLAN.md`](docs/REAL_WORLD_TEST_PLAN.md) — the 11 real-device tests with a results table
 - [`docs/VOICE_PIPELINE_KEYS.md`](docs/VOICE_PIPELINE_KEYS.md) — **3.1: which API keys real Khmer recognition and voice need; compiled vs tested for the priority requirements**
 - [`docs/RELEASE_REPORT_3.0.md`](docs/RELEASE_REPORT_3.0.md) — **3.0 reports: media compatibility, performance, providers and cost, emulator, device checklist, regression, limitations**
 - [`docs/ANDROID_APP.md`](docs/ANDROID_APP.md) — the Android app: install, permissions, what is verified · [`docs/ANDROID_RELEASE.md`](docs/ANDROID_RELEASE.md) — release signing and updates · [`docs/NATIVE_BRIDGE.md`](docs/NATIVE_BRIDGE.md) — web ⇄ native contract

@@ -78,6 +78,9 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
         Azure F0 adds Khmer speech recognition (two-way conversation,
         Khmer -> foreign) and the natural Khmer voice on every phone
         (iPhone has no Khmer voice of its own). Details: VOICE_PIPELINE_KEYS.md
+        Keep  'voice' => true  and  'recognition' => true  (the sample has both
+        on). Azure F0 allows one recognition at a time and 20 voice requests
+        per minute. Step-by-step key guide: GO_LIVE.md, Part 3.
 
     Leave  'spending_mode' => 'free'  as it is: paid services are then
     never used.
@@ -92,6 +95,8 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
  Open  https://translate.chandyhack.com/api/check.php , type your access code and
  press "Run the check". Every line should be green. It makes one tiny real
  call to each service and shows the Khmer translation of a test sentence.
+ Then, on the phone: Profile > Diagnostics > Run the check (server, sign-in,
+ Khmer recognition, Khmer voice, real EN/ZH/FR -> Khmer and Khmer -> EN).
 
 
 4b. OPTIONAL: DATABASE FOR ACCOUNTS AND SYNC
@@ -116,6 +121,10 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
     versionCode, versionName, apkUrl (the file name), sha256, size,
     certSha256 and the notes. The phones then offer the update; Android
     itself asks before installing.
+ c. Public download page for the APK:  https://YOUR-SITE/download/
+    It shows the version, checks the file against the SHA-256 on the server
+    and only then offers the Download button, with Khmer install steps.
+    No API key is in the APK: the phone only needs the access code.
 
 
 5. PUT IT ON THE PHONE

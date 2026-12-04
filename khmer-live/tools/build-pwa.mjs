@@ -89,6 +89,7 @@ cpSync(join(php, 'config.sample.php'), join(out, 'config.sample.php'));
 // 3.0 optional database: installer, and the update folder (only its .htaccess and the sample manifest:
 // updates/android.json and the APKs are the owner's, never shipped or overwritten by the zip)
 cpSync(join(php, 'install.php'), join(out, 'install.php'));
+cpSync(join(php, 'download'), join(out, 'download'), { recursive: true }); // 3.1 public APK download page
 cpSync(join(php, 'updates'), join(out, 'updates'), { recursive: true, filter: (s) => statSync(s).isDirectory() || /(\.htaccess|\.sample)$/.test(s) });
 cpSync(join(root, 'docs', 'INSTALL_CPANEL.txt'), join(out, 'INSTALL.txt'));
 for (const d of ['API_SETUP.md', 'BROWSER_LIMITS.md', 'SECURITY.md', 'DATABASE.md', 'ACCOUNTS_SYNC.md']) cpSync(join(root, 'docs', d), join(out, d)); // not served: .htaccess blocks *.md

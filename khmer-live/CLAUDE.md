@@ -66,7 +66,7 @@ The layout is fixed by the owner (3.0 design, 3.1 sections):
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (236) + engine, relay and PHP backend (108; PHP tests need php on PATH, sync tests need MariaDB)
+npm test            # app (242) + engine, relay and PHP backend (113; PHP tests need php on PATH, sync tests need MariaDB)
 npm run typecheck
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
 npm run build       # → release/khmer-live-cpanel.zip

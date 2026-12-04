@@ -51,7 +51,7 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 
 ## Current state (3.1)
 
-3.1 changes only the scope (above); everything in the table below is unchanged except that the calendar, briefings and meeting-memory assistant rows are now **archived** (off, code kept), and the AI language assistant is new (fake-provider tests; SIMULATED in the preview). Targeted regression: app 236, server 108, e2e 110; APK rebuilt as 3.1.0 / 30100.
+3.1 changes only the scope (above); everything in the table below is unchanged except that the calendar, briefings and meeting-memory assistant rows are now **archived** (off, code kept), and the AI language assistant is new (fake-provider tests; SIMULATED in the preview). Targeted regression: app 236, server 108, e2e 110; APK rebuilt as 3.1.0 / 30100. Deployment preparation (same day): Profile → Diagnostics, the `/download/` APK page, `azure.recognition` on in the sample, `docs/GO_LIVE.md` and `docs/REAL_WORLD_TEST_PLAN.md`; app 242, server 113, e2e 112. **Not deployed; nothing run on the real server or a phone.**
 
 
 | Part | State |
@@ -197,7 +197,7 @@ Raw audio recording (deliberately off) · voice-biometric speaker identification
 
 ## Next steps, in order
 
-1. Owner: create the subdomain `translate.chandyhack.com` (+ AutoSSL); create free keys **Groq, Gemini and Azure Speech F0** (Azure is required for Khmer speech recognition and the natural Khmer voice, see `docs/VOICE_PIPELINE_KEYS.md`); upload `release/khmer-live-cpanel.zip` per `docs/INSTALL_CPANEL.txt`; open `api/check.php`. Deploying needs the owner's go-ahead.
+1. Owner: create the subdomain `translate.chandyhack.com` (+ AutoSSL); create free keys **Groq, Gemini and Azure Speech F0** (Azure is required for Khmer speech recognition and the natural Khmer voice, see `docs/VOICE_PIPELINE_KEYS.md`); follow `docs/GO_LIVE.md` (upload `release/khmer-live-cpanel.zip`, `config.php`, `api/check.php`, then Profile → Diagnostics and `docs/REAL_WORLD_TEST_PLAN.md`). Deploying needs the owner's go-ahead.
 2. First real tests, in this order: Khmer voice (Device test page) → TV/room interpretation → two-way conversation → Android app with YouTube and TikTok (capture, original + Khmer, ducking, Bluetooth) → a 2-hour meeting and a 2-hour media session. Record the timing panel's numbers in `TESTING_REPORT.md`. Expect fixes.
 3. Fix what those runs show, before any new feature.
 4. iPhone: GitHub Actions iOS workflow + sideloading from Windows (`docs/IOS_BUILD_WINDOWS.md`).

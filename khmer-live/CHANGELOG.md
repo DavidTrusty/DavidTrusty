@@ -1,5 +1,15 @@
 # Changelog — Khmer Live
 
+## 3.1.0 deployment preparation — 2026-12-04 (same version; not yet deployed)
+
+**Nothing here has been run on the real server, with real keys or on a phone.** Web and PHP only; the Android app is unchanged (it already loads https://translate.chandyhack.com/ and already starts media translation in Khmer priority mode), so no new APK is needed.
+
+- **Profile → Diagnostics** (new): one button runs real checks against the server: reachability, sign-in, Khmer recognition available (Azure), natural Khmer voice available, real English/Chinese/French → Khmer and Khmer → English translations with timings. Plus a Khmer voice test ("did you hear it?"), a one-sentence microphone test, and **Copy report** (plain text, no keys or codes). In the preview it is marked and makes no calls.
+- **APK download page** `/download/` (new): shows the published version, verifies the APK's SHA-256 on the server before offering the button, refuses mismatching or oddly named files, Khmer and English install steps, `noindex`. Included in the cPanel package.
+- `config.sample.php`: `azure.recognition` now defaults to **true**. With `false`, a configured Azure key would not have been used for Khmer recognition in conversations. Provider facts in the comments checked against the official pages (4 Dec 2026); Gemini limits marked as examples to replace with the project's own.
+- New `docs/GO_LIVE.md` (subdomain, AutoSSL, the three keys step by step, upload after approval, `config.php`, checks, APK and signing) and `docs/REAL_WORLD_TEST_PLAN.md` (11 real tests with a results table). `VOICE_PIPELINE_KEYS.md` now cites the official pages directly.
+- Tests: app 242 (+6 diagnostics), server 113 (+5 download page), e2e 112 (+2).
+
 ## 3.1.0 — 2026-12-04 (streamlining: a specialised translator)
 
 **Not tested with real services, on a phone, on an Android emulator or on an iPhone.** Targeted regression only (see `docs/TESTING_REPORT.md`).

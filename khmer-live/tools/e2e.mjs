@@ -295,6 +295,9 @@ console.log('\n3. Azure engines selected: token exchange and SDK wiring (the Azu
   check('check.php reports each service and hides keys', /Azure Speech key \(southeastasia, plan F0\)/.test(html) && /Translation \(free\): a/.test(html) && /Spending mode: FREE/.test(html) && !html.includes('SECRET-AZURE-KEY'));
   const bad = await (await ctx.request.post(php.url + '/api/check.php', { form: { code: 'nope-nope' } })).text();
   check('check.php refuses a wrong code', /Wrong access code/.test(bad) && !/Azure Speech key \(/.test(bad));
+  const dl = await ctx.request.get(php.url + '/download/');
+  const dlHtml = await dl.text();
+  check('3.1 APK download page ships in the package: unpublished, it offers no download and leaks no key', dl.ok() && /has not published the APK/.test(dlHtml) && !/href="\.\.\/updates\//.test(dlHtml) && !dlHtml.includes('SECRET-AZURE-KEY') && /noindex/.test(dl.headers()['x-robots-tag'] ?? ''));
   await ctx.close();
   php.proc.kill(); upstream.close();
 }
@@ -484,6 +487,12 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     await page.click(id('nav-home'));
     await page.click(id('hub-library'));
     check('3.1 saved documents tile opens the library', !!(await page.$(id('library-bin'))) || !!(await page.$(id('library'))));
+    await page.click(id('nav-home'));
+    await page.click(id('nav-profile'));
+    await page.click(id('profile-diagnostics'));
+    await page.waitForSelector(id('diagnostics'));
+    check('3.1 Profile → Diagnostics opens; in the preview it says so and makes no real test calls', !!(await page.$(id('dg-preview'))) && !!(await page.$(id('dg-report'))) && !requests.some((u) => u.includes('/api/')));
+    await page.click(id('back'));
     await page.click(id('nav-home'));
     check('no JavaScript errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();

@@ -1,5 +1,16 @@
 # Regression and test report — Khmer Live 3.1.0 (4 December 2026)
 
+## 3.1 deployment preparation — targeted tests (4 Dec 2026)
+
+| Test | Result |
+|---|---|
+| App unit tests, incl. new diagnostics runner and report (6: order, server-down skips the rest, simulated / Azure recognition, missing natural voice, error codes, report without secrets) | 242 / 242 pass |
+| Server tests, incl. new download page (5: syntax, unpublished, verified with no secret leaked, hash mismatch hides the button, path traversal refused) | 113 / 113 pass |
+| Browser checks, incl. new: Diagnostics opens from Profile and makes no calls in the preview; `/download/` ships in the package, offers nothing while unpublished, `noindex` | 112 / 112 pass |
+| Type check (app) | clean |
+| Android | unchanged; not rebuilt or re-run |
+| **Real server, real keys, phone, headphones** | **No.** Run `GO_LIVE.md` Part 7 and `REAL_WORLD_TEST_PLAN.md` |
+
 ## 3.1 (streamlining) — targeted regression
 
 As the owner asked, 3.1 did not repeat the full simulated test campaign. It ran the suites touched by the change plus a release smoke test.

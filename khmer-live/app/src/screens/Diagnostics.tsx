@@ -1,0 +1,129 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRef, useState } from 'react';
+import { Platform, ScrollView, View } from 'react-native';
+import type { SpendMode } from '../core/protocol';
+import { diagReport, runDiagnostics, TEST_SENTENCES, type StepId, type StepResult } from '../diagnostics/run';
+import type { Api } from '../engine/phpProviders';
+import { copyText } from '../exporter';
+import { useT, type Strings } from '../i18n';
+import { native } from '../native/bridge';
+import { transcribeWav } from '../tools/client';
+import { useTheme } from '../theme';
+import { Banner, Button, Glass, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
+import { APP_VERSION } from '../version';
+import { listenOnce } from '../voice/listenOnce';
+import type { Speaker } from '../voice/speaker';
+
+/**
+ * Diagnostics (3.1): the owner presses one button on the phone and sees, in Khmer, which part of
+ * the chain works — server, sign-in, Khmer recognition, natural Khmer voice, real translations —
+ * plus an optional voice test and microphone test, and a report to copy. It shows what happened;
+ * it never declares the phone or headphones "compatible".
+ */
+export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack }: {
+  api: Api; spend: SpendMode; glossary: string; speaker: Speaker; simulated: boolean; route: string; onBack: () => void;
+}) {
+  const th = useTheme();
+  const { t } = useT();
+  const [steps, setSteps] = useState<StepResult[]>([]);
+  const [busy, setBusy] = useState<'' | 'run' | 'voice' | 'mic'>('');
+  const [voice, setVoice] = useState<{ ms?: number; error?: string } | null>(null);
+  const [heard, setHeard] = useState<'yes' | 'no' | null>(null);
+  const [mic, setMic] = useState<{ text: string; language: string; ms: number } | { error: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const khmerSample = useRef(TEST_SENTENCES.km);
+  const label = (id: StepId) => t[`dg_s_${id}` as keyof Strings] as string;
+  const hint = (code?: string) => {
+    if (!code) return '';
+    const k = `dg_h_${code}` as keyof Strings;
+    return (t[k] as string | undefined) ?? t.dg_h_other;
+  };
+
+  const run = async () => {
+    setBusy('run'); setSteps([]);
+    try {
+      const r = await runDiagnostics({ api, spend, glossary, onStep: (s) => setSteps((v) => [...v, s]) });
+      const km = r.steps.find((s) => s.id === 'tr_en' && s.state === 'ok')?.detail.replace(/ \([^)]*\)$/, '');
+      if (km) khmerSample.current = km;
+    } finally { setBusy(''); }
+  };
+  const testVoice = async () => {
+    setBusy('voice'); setVoice(null); setHeard(null);
+    const t0 = performance.now();
+    try { await speaker.speak(khmerSample.current, 'km'); setVoice({ ms: Math.round(performance.now() - t0) }); }
+    catch (e) { setVoice({ error: (e as { code?: string })?.code ?? 'failed' }); }
+    finally { setBusy(''); }
+  };
+  const testMic = async () => {
+    setBusy('mic'); setMic(null);
+    try {
+      const wav = await listenOnce({ maxMs: 8000, silenceMs: 1200 });
+      if (!wav) { setMic({ error: 'no_speech' }); return; }
+      const t0 = performance.now();
+      const r = await transcribeWav(api, { spend, confidential: false }, wav, '', 'auto');
+      setMic({ ...r, ms: Math.round(performance.now() - t0) });
+    } catch (e) { setMic({ error: (e as { code?: string })?.code ?? 'failed' }); }
+    finally { setBusy(''); }
+  };
+
+  const info = native.available ? native.info() : null;
+  const media = native.available ? native.mediaStatus() : null;
+  const report = diagReport({
+    app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
+    native: info, media, route, voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
+  });
+  const icon = (s: StepResult['state']) => (s === 'ok' ? 'checkmark-circle' : s === 'problem' ? 'alert-circle' : 'remove-circle-outline');
+  const color = (s: StepResult['state']) => (s === 'ok' ? th.success : s === 'problem' ? th.danger : th.textFaint);
+
+  return (
+    <View testID="diagnostics" style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+      <ScreenHeader title={t.dg_title} onBack={() => { speaker.stop(); onBack(); }} />
+      <ScrollView contentContainerStyle={{ padding: 18, gap: 18, paddingBottom: 48 }}>
+        <Txt color={th.textDim}>{t.dg_intro}</Txt>
+        {simulated && <Banner testID="dg-preview" tone="warn" text={t.dg_preview} />}
+        <Button testID="dg-run" icon="pulse-outline" label={busy === 'run' ? t.dg_running : t.dg_run} disabled={!!busy || simulated} onPress={() => void run()} />
+        {steps.length > 0 && (
+          <Glass style={{ padding: 14, gap: 12 }} testID="dg-steps">
+            {steps.map((s) => (
+              <View key={s.id} testID={`dg-step-${s.id}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                <Ionicons name={icon(s.state)} size={22} color={color(s.state)} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt size={16} weight="semibold">{label(s.id)}{s.ms !== undefined ? <Txt size={13} color={th.textDim}>{`  ${s.ms} ms`}</Txt> : null}</Txt>
+                  {!!s.detail && <Txt size={14} color={th.textDim} selectable>{s.detail}</Txt>}
+                  {s.state === 'problem' && <Txt size={14} color={th.danger}>{hint(s.code)}</Txt>}
+                </View>
+              </View>
+            ))}
+          </Glass>
+        )}
+
+        <Section title={t.dg_voiceTitle}>
+          <Txt size={14} color={th.textDim}>{t.dg_voiceHint}</Txt>
+          <Button testID="dg-voice" kind="ghost" icon="volume-high-outline" label={busy === 'voice' ? t.dg_playing : t.dg_voice} disabled={!!busy} onPress={() => void testVoice()} />
+          {voice && (voice.error
+            ? <Txt testID="dg-voice-result" color={th.danger}>{hint(voice.error === 'no_voice' ? 'no_natural_voice' : 'other')}</Txt>
+            : <Txt testID="dg-voice-result" color={th.textDim}>{`${t.dg_voiceDone} ${voice.ms} ms`}</Txt>)}
+          {voice && !voice.error && (
+            <>
+              <Txt size={15} weight="semibold">{t.dg_heard}</Txt>
+              <Segmented testID="dg-heard" value={heard ?? ('' as 'yes')} onChange={setHeard} options={[{ value: 'yes', label: t.d_yes }, { value: 'no', label: t.d_no }]} />
+            </>
+          )}
+        </Section>
+
+        <Section title={t.dg_micTitle}>
+          <Txt size={14} color={th.textDim}>{t.dg_micHint}</Txt>
+          <Button testID="dg-mic" kind="ghost" icon="mic-outline" label={busy === 'mic' ? t.listening : t.dg_mic} disabled={!!busy || simulated} onPress={() => void testMic()} />
+          {mic && ('error' in mic
+            ? <Txt testID="dg-mic-result" color={th.danger}>{mic.error === 'no_speech' ? t.dg_noSpeech : hint(mic.error)}</Txt>
+            : <Txt testID="dg-mic-result" selectable>{`«${mic.text}» · ${mic.language || '?'} · ${mic.ms} ms`}</Txt>)}
+        </Section>
+
+        <Section title={t.dg_report}>
+          <Txt testID="dg-report" size={12} color={th.textDim} selectable style={{ fontFamily: Platform.OS === 'web' ? 'monospace' : undefined, lineHeight: 18 }}>{report}</Txt>
+          <Button testID="dg-copy" kind="ghost" icon="copy-outline" label={copied ? t.copied : t.d_copy} onPress={() => void copyText(report).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined)} />
+        </Section>
+      </ScrollView>
+    </View>
+  );
+}
