@@ -6,6 +6,7 @@
 //    original text and marked when it is not found.
 import { t, num } from './i18n.js';
 import * as K from './klib.js';
+import * as SP from './speak.js';
 import * as DI from './docintel.js';
 import * as M from './docmeta.js';
 
@@ -51,7 +52,7 @@ export class Knowledge {
     document.getElementById('app')?.classList.remove('view-know');
   }
   /** Forget the decrypted texts (app locked). */
-  drop() { this.docs = []; this.res = null; this.answer = null; this._seen.clear(); this._answers.clear(); this.prefs = null; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (_) { /* none */ } if (this.isOpen) this.close(); }
+  drop() { this.docs = []; this.res = null; this.answer = null; this._seen.clear(); this._answers.clear(); this.prefs = null; SP.stop(); if (this.isOpen) this.close(); }
 
   // ------------------------------------------------------------------ the library's text
   async load() {
@@ -178,13 +179,13 @@ export class Knowledge {
 
   // ------------------------------------------------------------------ reading the answer aloud (device voices only)
   // Only a voice that runs ON the device is used (localService): nothing is sent to a speech service.
-  _voice() { try { return (window.speechSynthesis ? speechSynthesis.getVoices() : []).find((v) => /^km/i.test(v.lang) && v.localService) || null; } catch (_) { return null; } }
+  _voice() { return SP.supported(); }   // v3.2: the button is offered wherever speech exists; a missing Khmer voice is explained
   speak() {
-    const v = this._voice(), a = this.answer;
-    if (!v || !a || !a.text) return;
-    if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
-    const u = new SpeechSynthesisUtterance(a.text.replace(/\[\d+\]/g, ' ')); u.voice = v; u.lang = v.lang; u.rate = 0.95;
-    speechSynthesis.speak(u);
+    const a = this.answer;
+    if (!a || !a.text) return;
+    const b = $('k-speak');
+    const r = SP.speak(a.text, { id: 'k', onState: (st) => { if (b) b.textContent = t(st === 'playing' || st === 'paused' ? 'speakStop' : 'kSpeak'); } });
+    if (r === 'no-voice') this.c.toast(t('speakNoVoice'), 7000);
   }
 
   async _remember() {

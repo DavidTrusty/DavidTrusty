@@ -7,6 +7,7 @@
 //  - A draft's status (draft / under review / approved / final) is a label inside this app, not an official approval.
 import { t, num } from './i18n.js';
 import * as C from './writecore.js';
+import * as SP from './speak.js';
 import { verifyQuote } from './klib.js';
 import { saveFile } from './scanner.js';
 
@@ -103,7 +104,8 @@ export class Writer {
         <button type="button" class="btn-secondary" id="d-tr">${esc(t('dTranslate'))}</button>
         <button type="button" class="btn-secondary" id="d-changes">${esc(t('dChanges'))}</button>
         <button type="button" class="btn-secondary" id="d-cons">${esc(t('dConsistency'))}</button>
-        <button type="button" class="btn-secondary" id="d-names">${esc(t('dNames'))}</button>
+        <button type="button" class="btn-secondary" id="d-names">${esc(t('dNames'))}</button>${SP.supported() ? `
+        <button type="button" class="btn-secondary" id="d-speak">${esc(t('kSpeak'))}</button>` : ''}
         <button type="button" class="btn-secondary" id="d-more">${esc(t('dMore'))}</button>
         <span class="w-grow"></span><button type="button" class="btn-primary" id="d-export">${esc(t('dExport'))}</button></div>
       <div class="d-cols${this.panel ? ' has-panel' : ''}"><div class="d-col"><textarea id="d-text" spellcheck="false" lang="km" placeholder="${esc(t('dTextPh'))}">${esc(d.text)}</textarea>
@@ -458,6 +460,7 @@ export class Writer {
       if (b.dataset.draft) { this.id = b.dataset.draft; this.panel = null; return this.render(); }
       if (!d) return;
       if (b.id === 'd-check') return this.check();
+      if (b.id === 'd-speak') { this._flush(); const d = this.draft(); const r = SP.speak(d ? d.text : '', { id: 'd', onState: (st) => { b.textContent = t(st === 'playing' || st === 'paused' ? 'speakStop' : 'kSpeak'); } }); if (r === 'no-voice') this.c.toast(t('speakNoVoice'), 7000); return; }
       if (b.id === 'd-tr') { if (d.tr && !(p && p.kind === 'tr')) { const k = await this.c.actionSheet(t('dTranslate'), [['show', t('dTrShow', { lang: t('dLang_' + d.tr.lang) })], ['new', t('dTrNew')]]); if (k === 'show') { this.panel = { kind: 'tr' }; return this.render(); } if (!k) return; } return this.translate(); }
       if (b.id === 'd-changes') { this._flush(); this.panel = { kind: 'changes' }; return this.render(); }
       if (b.id === 'd-cons') return this.consistency();

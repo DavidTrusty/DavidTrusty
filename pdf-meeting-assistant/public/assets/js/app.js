@@ -37,6 +37,7 @@ import { Bio } from './biometric.js';
 import { detect, prepareDocument, prepareImage, thumbnail, decodeText, decodeImage, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
+import * as SP from './speak.js';
 
 const $ = (id) => document.getElementById(id);
 // The previous version's page (kept by a browser without a service worker) running this version's script:
@@ -2217,6 +2218,7 @@ $('btn-bio-off').addEventListener('click', () => { Bio.disable(); toast(t('bioOf
 $('btn-settings').addEventListener('click', async () => {
   $('settings').hidden = false;
   bioRefresh();
+  voiceRefresh();
   try {
     const s = await getJson('api/session.php');
     if (s.usage) updateUsage(s.usage);
@@ -2236,6 +2238,19 @@ for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-siz
     if (key === 'ocr') { if (settings.ocr === 'on') scheduleTextQueue(600); else stopTextQueue(); }   // the queue stops after the page in progress and then unloads the engine
   });
 }
+// v3.2 read aloud: which device voices exist (local voices only; nothing is sent to a speech service)
+async function voiceRefresh() {
+  const row = $('set-voice-row'); if (!row) return;
+  row.hidden = !SP.supported();
+  if (row.hidden) return;
+  const vs = await SP.voicesReady();
+  const name = (l) => { const v = SP.pickVoice(vs, l); return v ? v.name : t('speakNone'); };
+  $('speak-voices').textContent = t('speakVoices', { km: name('km'), en: name('en') });
+}
+$('btn-speak-test')?.addEventListener('click', () => {
+  const r = SP.speak('សូមស្វាគមន៍មកកាន់ ChandyDocument។', { id: 'test' });   // always Khmer: the Khmer voice is what matters
+  if (r === 'no-voice') toast(t('speakNoVoice'), 7000);
+});
 function updateUsage(u) {
   const f = (v) => v.toFixed(2);
   $('usage-note').textContent = t('usage', { d: f(u.day_cost), db: f(u.daily_budget), m: f(u.month_cost), mb: f(u.monthly_budget) });

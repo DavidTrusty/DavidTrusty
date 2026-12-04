@@ -8,6 +8,7 @@
 // Document conversations are saved with the document; general ones next to the notes — both encrypted.
 
 import { t, num } from './i18n.js';
+import * as SP from './speak.js';
 import { renderMarkdown } from './panel.js';
 import { HandwritingPad, localRecognizer, recognizeLocally } from './hwpad.js';
 
@@ -271,7 +272,7 @@ export class Chat {
     }
     const pending = this.busy && this.busy.id === m.id;
     el.innerHTML = `<div class="chat-bubble"><div class="chat-body">${this._html(m)}</div>${pending && !m.text ? `<div class="chat-wait"><span class="spinner"></span>${esc(t(m.stage || 'thinking'))}</div>` : ''}</div>
-      ${pending ? '' : `<div class="chat-foot"><button type="button" class="more-btn" data-a="copy">${esc(t('cmpCopy'))}</button><button type="button" class="more-btn note-btn" data-a="note">${svg('i-notes')} ${esc(t('toNotes'))}</button></div>`}`;
+      ${pending ? '' : `<div class="chat-foot"><button type="button" class="more-btn" data-a="copy">${esc(t('cmpCopy'))}</button>${SP.supported() ? `<button type="button" class="more-btn" data-a="speak">${esc(t('kSpeak'))}</button>` : ''}<button type="button" class="more-btn note-btn" data-a="note">${svg('i-notes')} ${esc(t('toNotes'))}</button></div>`}`;
     return el;
   }
   /** Answer as HTML: escaped Markdown, with [n] turned into reference chips — only for passages that were really sent. */
@@ -504,6 +505,10 @@ export class Chat {
     if (!b) return;
     if (b.dataset.a === 'retry') this._retry(m.id);
     else if (b.dataset.a === 'copy') this._copy(this._plain(m));
+    else if (b.dataset.a === 'speak') {   // v3.2 read aloud (device voice only)
+      const r = SP.speak(this._plain(m), { id: 'c' + m.id, onState: (st) => { b.textContent = t(st === 'playing' || st === 'paused' ? 'speakStop' : 'kSpeak'); } });
+      if (r === 'no-voice') { b.textContent = t('speakNoVoiceShort'); b.title = t('speakNoVoice'); }
+    }
     else if (b.dataset.a === 'note') this._toNotes(m);
   }
   _plain(m) {

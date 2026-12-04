@@ -53,6 +53,7 @@ export const SUITES = [
   S('e2e-totp', 'e2e-totp.cjs', ['auth']),
   S('e2e-sechistory', 'e2e-sechistory.cjs', ['auth']),
   S('e2e-backupcheck', 'e2e-backupcheck.cjs', ['vault', 'library', 'sync']),
+  S('e2e-speak', 'e2e-speak.cjs', ['write', 'knowledge', 'chat']),
   S('e2e-autobackup', 'e2e-autobackup.cjs', ['vault', 'library', 'backend']),
   S('e2e-launch', 'e2e-launch.cjs', ['core', 'offline']),
   S('e2e-calplus', 'e2e-calplus.cjs', ['calendar']),
@@ -112,6 +113,7 @@ export const FIXED = [
 export const FILE_AREAS = [
   [/^public\/assets\/js\/(sync|synccrypto|syncmerge|syncui)\.js$|^app\/lib\/Sync\.php$|^public\/api\/sync\.php$/, ['sync']],
   [/^public\/assets\/js\/vault\.js$/, ['vault', 'sync', 'library', 'update']],
+  [/^public\/assets\/js\/speak\.js$/, ['write', 'knowledge', 'chat']],
   [/^public\/assets\/js\/autobackup\.js$/, ['library', 'vault']],
   [/^public\/assets\/js\/library\.js$/, ['library', 'docmgmt', 'bulk', 'vault']],
   [/^public\/assets\/js\/(docmeta|docintel)\.js$/, ['docmgmt', 'knowledge']],

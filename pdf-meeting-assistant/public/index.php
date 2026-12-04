@@ -474,6 +474,8 @@ $v = rawurlencode(APP_VERSION);
     </div>
     <div class="set-row"><span data-i18n="language">ភាសា</span>
       <div class="seg" id="set-lang"><button type="button" data-v="km">ខ្មែរ</button><button type="button" data-v="en">English</button></div></div>
+    <div class="set-row" id="set-voice-row" hidden><span><span data-i18n="speakVoice">សំឡេងអានឮៗ</span><small id="speak-voices"></small></span>
+      <button class="btn-secondary" id="btn-speak-test" type="button" data-i18n="speakTest">សាកល្បង</button></div>
     <div class="set-row"><span data-i18n="theme">ពណ៌ផ្ទៃ</span>
       <div class="seg" id="set-theme"><button type="button" data-v="light" data-i18n="light">ភ្លឺ</button><button type="button" data-v="dark" data-i18n="dark">ងងឹត</button><button type="button" data-v="auto" data-i18n="auto">ស្វ័យប្រវត្តិ</button></div></div>
     <div class="set-row"><span><span data-i18n="fxSetting">បែបផែនរូបភាព</span><small data-i18n="fxHelp">«សាមញ្ញ» លឿនជាងលើឧបករណ៍ចាស់</small></span>
