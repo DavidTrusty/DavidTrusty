@@ -8,11 +8,11 @@ Three levels are used throughout, and they are not interchangeable:
 
 No feature in this project has yet been used with real speech, a real API key or a physical device.
 
-## 00. 3.3: intelligence, speed, reliability, Simple mode
+## 00. 3.3: intelligence, speed, reliability (3.3.1: one unified home)
 
 | Change | Level |
 |---|---|
-| Simple / Full mode, instant switching that keeps a running translation, remembered; Profile → Interface mode | Built and tested here (`tools/e2e-33.mjs`) |
+| One unified home (3.3.1 removed the Simple/Full modes); the old setting is migrated automatically, nothing else changes | Built and tested here (`tools/e2e-33.mjs`, `store.test.ts`) |
 | Guided setup: language, mode, voice preview, microphone permission + level test, headphone check, start | Built and tested here with Chromium's fake microphone; the voice preview uses the simulated/device voice in tests |
 | Bounded context (1 600 chars) and refined prompt, identical in app and PHP | Built and tested here (fake translator; prompt parity test). **Translation quality with real models: not measured** |
 | Recogniser-repeat filter (streaming recognition only) | Built and tested here |

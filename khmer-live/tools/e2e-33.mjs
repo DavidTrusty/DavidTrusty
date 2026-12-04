@@ -74,7 +74,7 @@ const fresh = async (device = devices['Pixel 7']) => {
 };
 // the simulated server still wants the access code once (as on a real install): 000000 with no config.php
 async function signIn(page) {
-  await page.click(`${id('simple-settings')},${id('nav-profile')}`);
+  await page.click(id('nav-profile'));
   await page.click(id('profile-general'));
   await page.fill(id('access-code'), '000000');
   await page.click(id('connect'));
@@ -84,75 +84,78 @@ async function signIn(page) {
 }
 const visible = (page, t) => page.locator(id(t)).first().isVisible().catch(() => false);
 try {
-  // ---- 1. guided setup: recommended path → Simple mode
+  // ---- 1. guided setup (3.3.1: no mode step) → the one unified home
   {
     const { ctx, page, errors } = await fresh();
     check('first start shows the guided setup with Khmer selected', !!(await page.waitForSelector(id('onboarding'), { timeout: 8000 }).catch(() => null)) && (await page.getAttribute(id('ob-ui-km'), 'aria-checked')) === 'true');
+    check('setup has five steps', (await page.$$(`${id('ob-dots')} > div`)).length === 5);
     await page.click(id('ob-ui-en'));
     check('choosing English in setup switches the setup at once', (await page.textContent(id('ob-title'))) === 'Choose a language');
     await page.click(id('ob-ui-km'));
     await page.click(id('ob-next'));
-    check('step 2: Simple mode is preselected and marked recommended', (await page.getAttribute(id('ob-mode-simple'), 'aria-checked')) === 'true' && KHMER.test(await page.textContent(id('ob-mode-simple'))));
-    await page.click(id('ob-next'));
-    check('step 3: voice choice with a preview button', !!(await page.$(id('ob-voice-female'))) && !!(await page.$(id('ob-voice-listen'))));
+    check('step 2 is the voice choice with a preview button (no mode step)', !!(await page.$(id('ob-voice-female'))) && !!(await page.$(id('ob-voice-listen'))) && !(await page.$('[data-testid^="ob-mode"]')));
     await page.click(id('ob-voice-male'));
     await page.click(id('ob-next'));
     await page.click(id('ob-mic-test'));
     const micResult = await page.waitForSelector(`${id('ob-mic-ok')},${id('ob-mic-no')}`, { timeout: 8000 }).catch(() => null);
-    check('step 4: microphone permission and level test gives a clear answer (fake microphone)', !!micResult);
+    check('step 3: microphone permission and level test gives a clear answer (fake microphone)', !!micResult);
     await page.click(id('ob-next'));
-    check('step 5: headphone check', !!(await page.$(id('ob-hp-listen'))));
+    check('step 4: headphone check', !!(await page.$(id('ob-hp-listen'))));
     await page.click(id('ob-next'));
     for (const [w, h] of [[360, 780], [390, 844]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); const p = await layoutProblems(page); check(`setup (last step) at ${w} px: nothing clipped`, p.length === 0, p.join('; ')); }
     await page.click(id('ob-finish'));
-    await page.waitForSelector(id('simple-home'), { timeout: 8000 });
+    await page.waitForSelector(id('hub-meeting'), { timeout: 8000 });
     const st = await settings(page);
-    check('setup ends in Simple mode with the chosen voice saved', st.uiMode === 'simple' && st.voice === 'male' && st.onboarded === true);
-    check('Simple mode shows the three large actions, the orb and the Start button', await visible(page, 'hub-interpreter') && await visible(page, 'hub-media') && await visible(page, 'hub-conversation') && await visible(page, 'orb') && await visible(page, 'main-button'));
-    check('Simple mode hides the advanced sections', !(await page.$(id('hub-meeting'))) && !(await page.$(id('hub-camera'))) && !(await page.$(id('nav-library'))));
-    check('Simple mode shows microphone and connection status', await visible(page, 'mic-status') && await visible(page, 'conn'));
+    check('setup ends on the unified home with the chosen voice saved and no mode setting', st.voice === 'male' && st.onboarded === true && !('uiMode' in st));
+    check('home shows the orb, the Start button and all six translation sections', await visible(page, 'orb') && await visible(page, 'main-button')
+      && (await Promise.all(['interpreter', 'conversation', 'media', 'meeting', 'camera', 'audio'].map((s) => visible(page, `hub-${s}`)))).every(Boolean));
+    check('floating navigation has all four tabs', (await Promise.all(['home', 'activity', 'library', 'profile'].map((s) => visible(page, `nav-${s}`)))).every(Boolean));
+    check('no Simple/Full switch on home', !(await page.$(id('simple-to-full'))) && !(await page.$(id('hub-to-simple'))) && !(await page.$(id('simple-home'))));
     check('no page errors in setup', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
 
-  // ---- 2. Simple ⇄ Full without losing a running translation; persistence; language
+  // ---- 2. a 3.3 Simple-mode user is migrated to the unified home; no mode switch anywhere; layout; Start on home
   {
     const { ctx, page, errors } = await fresh();
     await page.click(id('onboarding-start'));
-    await page.waitForSelector(id('simple-home'));
-    check('Skip in setup keeps the recommended Simple mode', (await settings(page)).uiMode === 'simple');
+    await page.waitForSelector(id('hub-meeting'));
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('khmerlive.settings.v1') || '{}');
+      localStorage.setItem('khmerlive.settings.v1', JSON.stringify({ ...s, uiMode: 'simple', voice: 'male', partnerLang: 'zh', pauseOnUnplug: false, rate: 1.15 }));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    check('an old Simple-mode user opens the unified home after the update', !!(await page.waitForSelector(id('hub-meeting'), { timeout: 8000 }).catch(() => null)) && !(await page.$(id('simple-home'))) && await visible(page, 'nav-library'));
+    await page.click(id('ui-en')); await page.click(id('ui-km')); // any change saves the migrated settings
+    const mig = await settings(page);
+    check('…with every other setting kept (voice, partner language, unplug switch, speed) and the old mode choice dropped', mig.voice === 'male' && mig.partnerLang === 'zh' && mig.pauseOnUnplug === false && mig.rate === 1.15 && mig.onboarded === true && !('uiMode' in mig));
     for (const ui of ['km', 'en']) {
       if (ui === 'en') await page.click(id('ui-en'));
       for (const [w, h] of [[360, 780], [390, 844]]) {
         await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
         const p = await layoutProblems(page);
-        check(`Simple home ${ui} at ${w} px: nothing clipped or overlapping`, p.length === 0, p.join('; '));
+        check(`home ${ui} at ${w} px: nothing clipped or overlapping`, p.length === 0, p.join('; '));
       }
-      await page.screenshot({ path: join(shots, `simple-home-${ui}.png`) });
+      await page.screenshot({ path: join(shots, `home-${ui}.png`) });
     }
-    const before = await settings(page);
-    check('language switch in Simple mode leaves translation settings alone', before.ui === 'en' && before.voice === 'female' && before.mode === 'tv');
+    check('the language switch is at the top right of home', await page.evaluate(() => { const r = document.querySelector('[data-testid="ui-switch"]').getBoundingClientRect(); return r.top < 120 && r.left > innerWidth / 3; }));
     await page.click(id('ui-km'));
+    await page.click(id('nav-profile'));
+    check('Profile has no Simple/Full switch', !(await page.$(id('profile-mode'))) && !(await page.$(id('mode-simple'))));
+    await page.click(id('profile-general'));
+    check('Settings has no Simple/Full switch', !(await page.$(id('mode-simple'))) && !(await page.$(id('mode-full'))));
+    await page.click(id('settings-close'));
+    await page.click(id('nav-home'));
     await signIn(page);
-    await page.waitForSelector(id('simple-home'));
     await page.evaluate(() => { window.__noReload = true; });
     await page.click(id('main-button'));
     await page.waitForFunction(() => document.querySelector('[data-testid="main-button-label"]')?.textContent === 'បញ្ឈប់ការបកប្រែ', null, { timeout: 15000 });
     await page.waitForSelector(id('simulated-banner'), { timeout: 15000 }).catch(() => null);
-    check('one tap in Simple mode starts translating right there (simulated)', await visible(page, 'simulated-banner'));
-    await page.click(id('simple-to-full'));
-    check('switching to Full mode is instant and keeps the running translation', await visible(page, 'hub-meeting') && (await page.textContent(id('main-button-label'))) === 'បញ្ឈប់ការបកប្រែ' && (await page.evaluate(() => window.__noReload)) === true);
-    await page.screenshot({ path: join(shots, 'full-home-km.png') });
-    await page.click(id('hub-to-simple'));
-    check('…and back to Simple, still translating', await visible(page, 'simple-home') && (await page.textContent(id('main-button-label'))) === 'បញ្ឈប់ការបកប្រែ');
+    check('one tap on the home Start button translates right there (simulated)', await visible(page, 'simulated-banner'));
+    await page.click(id('hub-media'));
+    check('opening a section keeps the running translation', (await page.textContent(id('main-button-label'))) === 'បញ្ឈប់ការបកប្រែ' && (await page.evaluate(() => window.__noReload)) === true);
     await page.click(id('main-button'));
-    await page.click(id('simple-settings'));
-    check('Settings from Simple mode open Profile with the mode switch', !!(await page.waitForSelector(id('profile-mode'), { timeout: 5000 }).catch(() => null)));
-    await page.click(id('mode-full'));
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector(`${id('home')},${id('profile')}`);
-    check('the chosen mode is remembered after reopening', (await settings(page)).uiMode === 'full');
-    check('no page errors while switching', errors.length === 0, errors.join(' | '));
+    check('no page errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
 
@@ -160,7 +163,7 @@ try {
   {
     const { ctx, page, errors } = await fresh();
     await page.click(id('onboarding-start'));
-    await page.click(id('simple-to-full'));
+    await page.waitForSelector(id('hub-meeting'));
     await signIn(page);
     await page.click(id('hub-media'));
     check('media screen has voice speed and volume controls', await visible(page, 'speed-normal') && await visible(page, 'voice-controls') && await visible(page, 'voice-volume-value'));
@@ -196,5 +199,5 @@ try {
   await browser.close();
   php.proc.kill();
 }
-console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.3 checks passed');
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.3 / 3.3.1 checks passed');
 process.exit(failed ? 1 : 0);

@@ -1,4 +1,20 @@
-# Regression and test report — Khmer Live 3.3.0 (4 December 2026)
+# Regression and test report — Khmer Live 3.3.1 (4 December 2026)
+
+## 3.3.1 — unified interface, targeted tests (4 Dec 2026)
+
+The owner removed the separate Simple and Full modes. Only the affected parts were tested, as asked; the full browser suite (`tools/e2e.mjs`, 114 checks) and the Android tests were **not** re-run (Android is unchanged). All results are automated/simulated; nothing ran on a phone.
+
+| Suite | What it covers | Result |
+|---|---|---|
+| App unit tests (vitest) | includes the new `store.test.ts`: a saved 3.3 Simple-mode setting is dropped on load while voice, partner language, unplug switch, speed and appearance are kept; new installs have no mode setting | **259 / 259 passed** |
+| Typecheck (km/en string parity) | the removed mode strings are gone from both languages | **passed** |
+| `tools/e2e-33.mjs` (rewritten blocks 1–2) | 5-step setup with no mode step; ends on the unified home with orb, Start, all six sections and four-tab navigation; no mode switch on home, Profile or Settings; an old Simple-mode user lands on the unified home with all settings kept; language switch top right; home at 360/390 px in km and en with nothing clipped; Start translates on home and keeps running when a section is opened; live media controls, unplug setting, Diagnostics (unchanged block 3) | **36 / 36 passed** |
+| `tools/e2e-lang.mjs` | interface-language switch and layout | **20 / 20 passed** |
+
+Screenshots: `docs/screenshots/3.3/331-unified-home.jpg`, `331-guided-setup-km.jpg`.
+
+
+# Previous: 3.3.0
 
 ## 3.3 — targeted tests (4 Dec 2026)
 
@@ -10,12 +26,12 @@ As the owner asked, the 3.3 testing is targeted: new tests for what changed and 
 | Engine / relay / PHP backend (`server-node`, vitest; PHP 8.3 on PATH) | new `session33.test.ts`: skip_all keeps subtitles and drops voice, an in-flight translation is not spoken after skip, delay reporting, repeat filter (and no filtering for recording-based recognition), bounded context, prompt rules, TS ⇄ PHP parity of `kl_bounded_context` and the system prompt | **122 / 122 passed** |
 | Typecheck (`tsc --noEmit`, app) | includes km/en string parity | **passed** |
 | Existing browser suite `tools/e2e.mjs` (Chromium + `php -S`, fake services) | the 3.0–3.2 regression checks; adjusted only so a fresh start goes Simple → Full before the Full-mode checks | **114 / 114 passed** |
-| `tools/e2e-33.mjs` (new) | guided setup (steps, skip, no key field, mic test with fake device); Simple ⇄ Full while a simulated translation runs (keeps running, nothing lost, choice persists, independent of interface language); media controls (speed, voice volume, delay chip, Skip notice), Settings pause-on-unplug and voice preview, Diagnostics live timings and copyable report; clipping/overlap checks at 360 and 390 px in km and en | **36 / 36 passed** |
+| `tools/e2e-33.mjs` (new) | guided setup (steps, skip, no key field, mic test with fake device); Simple ⇄ Full mode (removed in 3.3.1) while a simulated translation runs (keeps running, nothing lost, choice persists, independent of interface language); media controls (speed, voice volume, delay chip, Skip notice), Settings pause-on-unplug and voice preview, Diagnostics live timings and copyable report; clipping/overlap checks at 360 and 390 px in km and en | **36 / 36 passed** |
 | `tools/e2e-lang.mjs` | interface-language switch and layout (3.2), re-run | **20 / 20 passed** |
 | Android JVM/Robolectric (`./gradlew test`) | new LagStatus, DropReport, SpeechDedupe, OutputPolicy, FocusPolicy, retry/error messages, IdlePolicy, VoicePreview, pipeline catch-up/hold, queue hold and real audio length, bridge `pauseOnUnplug` | **168 / 168 passed**, `lintDebug` passed |
 | Android APK | `release/khmer-live-android-debug.apk`, versionCode 30300 / 3.3.0, debug-signed (not for the father; release signing per `docs/ANDROID_RELEASE.md`) | built, **not installed on any device** |
 
-Screenshots (headless Chromium, simulated engines): `docs/screenshots/3.3/` — Simple mode (km/en, light/dark, idle and live), Full mode, live media, conversation, profile with the mode switch, diagnostics, and the five-step guided setup in Khmer.
+Screenshots of 3.3.0 showed the Simple/Full modes and were replaced in 3.3.1 by the unified-home and setup sheets; `km-light-4-media.jpg` and `media-live-km.png` still show the live media screen.
 
 ### Not tested — needs the real-device checklist (`docs/REAL_WORLD_TEST_PLAN.md`, rows 12–20)
 - Real latency. The 1–2 s target is **not proven**; Diagnostics now measures recognition, translation, voice and total time per sentence on the real phone, so the first real session gives the numbers (`docs/PERFORMANCE.md` §3.3).

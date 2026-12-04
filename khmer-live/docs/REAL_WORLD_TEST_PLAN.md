@@ -21,7 +21,7 @@ Fill this in on real phones with real keys, after `GO_LIVE.md` Parts 1–7. Noth
 | 9 | Bluetooth headphones / AirPods | Device test → route; then test 2 and 8 with each headset | The route shows the headset; Khmer voice comes through it; no echo into the microphone | |
 | 10 | Latency | Timing panel during tests 2, 5 and 6 | Note the median total time per sentence. Target 1–2 s; realistic with free services 3–7 s, 2–4 s with Azure streaming | |
 | 11 | Stability | Media → TV for 2 hours, screen on, charger connected | No crash, no growing delay, phone not overheating; saved meeting reopens | |
-| 12 | Simple mode with your father | Fresh install → guided setup (Khmer, Simple, voice, microphone test, headphones) → Start | He finishes setup without help; the three large buttons are understood; no clipped Khmer | |
+| 12 | Home screen with your father | Fresh install → guided setup (Khmer, voice, microphone test, headphones) → Start | He finishes setup without help; the Start button and the six sections are understood; no clipped Khmer | |
 | 13 | New TikTok video | Android app, phone audio, TikTok; swipe to the next video while a long translation is playing | Within a few seconds: "New video…" and the old translation stops; if not, **Skip** in the floating controller stops it at once | |
 | 14 | Falling behind | Fast news for 10 min, Khmer priority | The delay badge appears; **Catch up** jumps to live; subtitles of skipped sentences stay | |
 | 15 | Headphones unplugged | During translation with AirPods / Samsung Buds / wired: take them off or disconnect | Translation pauses with the message; nothing comes out of the loudspeaker; reconnect within 2 min → resumes (Android) | |

@@ -56,7 +56,6 @@ import type { Command } from './src/voice/commands';
 import { VoiceCommand } from './src/voice/VoiceCommand';
 import { Backdrop, EmptyState, ScreenHeader } from './src/ui/kit';
 import { FloatingNav, type Tab } from './src/ui/Nav';
-import { SimpleHub } from './src/screens/SimpleHub';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
@@ -285,12 +284,9 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   if (st.appLock && locked) body = <LockScreen credential={st.lockCredential} onUnlocked={() => setLocked(false)} />;
   else if (!st.onboarded) body = <Onboarding settings={st} update={app.update} speaker={speaker} onDone={(start) => { app.update({ onboarded: true }); if (start) quickStart(); }} />;
   else if (screen === 'tabs') {
-    body = tab === 'home' && st.uiMode === 'simple' ? (
-      <SimpleHub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel}
-        onUi={(ui) => app.update({ ui })} onFull={() => app.update({ uiMode: 'full' })} />
-    ) : tab === 'home' ? (
+    body = tab === 'home' ? (
       <Hub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel} unfinished={unfinished?.title ?? null}
-        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })} onSimple={() => { setTab('home'); app.update({ uiMode: 'simple' }); }} />
+        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })} />
     ) : tab === 'activity' ? (
       <Activity library={app.library} version={app.libVersion} snap={app.snap} onOpen={openDoc} onOpenLive={() => setScreen(app.settings.mode === 'meeting' ? 'meeting' : app.settings.mode === 'conversation' ? 'conversation' : 'media')} onUsage={() => go('usage')} />
     ) : tab === 'library' ? (
@@ -372,7 +368,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
             <SafeAreaView style={{ flex: 1 }}>
               {body}
             </SafeAreaView>
-            {showNav && <FloatingNav tab={tab} onTab={onTab} labels={navLabels} simple={st.uiMode === 'simple'} />}
+            {showNav && <FloatingNav tab={tab} onTab={onTab} labels={navLabels} />}
             <VoiceCommand visible={voiceOpen} onClose={() => setVoiceOpen(false)} onCommand={runCommand} api={app.api} spend={st.spend} confidential={st.mode === 'meeting' && st.confidential} simulated={PREVIEW} />
           </Backdrop>
         </I18nContext.Provider>

@@ -68,10 +68,6 @@ function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiag
           <Txt size={13} color={th.hero.textDim}>{t.up_current}: {APP_VERSION}</Txt>
         </View>
       </Glass>
-      <Section title={t.m_title} testID="profile-mode">
-        <Segmented testID="mode" value={settings.uiMode} onChange={(uiMode) => update({ uiMode })} options={[{ value: 'simple', label: t.m_simple, icon: 'albums-outline' }, { value: 'full', label: t.m_full, icon: 'apps-outline' }]} />
-        <Txt size={14} color={th.textDim}>{settings.uiMode === 'simple' ? t.m_simpleHint : t.m_fullHint}</Txt>
-      </Section>
       <Section title={t.s_language} testID="profile-language">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingVertical: 4 }}>
           <Ionicons name="language-outline" size={22} color={th.text} />

@@ -1,5 +1,15 @@
 # Changelog — Khmer Live
 
+## 3.3.1 — 2026-12-04 (one unified interface; awaiting approval, not deployed)
+
+Owner decision: no separate Simple and Full modes. Web app only; the Android APK (3.3.0 / 30300) is unchanged, no new build needed.
+
+- The full Monochrome Glass home is again the only home screen: orb, large Start button, «ខ្មែរ | English» at the top right, six translation sections, six tiles, floating navigation with all four tabs.
+- Removed the Simple/Full switch from Profile and the mode step from the guided setup (now language → voice → microphone → headphones → ready).
+- Existing users who chose Simple mode in 3.3.0 open the unified home automatically; every other setting and all saved data are kept.
+- Every other 3.3 improvement is kept unchanged (translation intelligence, bounded context, queue control and Catch up, headphone protection, voice controls, recovery, diagnostics).
+- Tests (targeted): app 259, `tools/e2e-33.mjs` 36, `tools/e2e-lang.mjs` 20. Full browser suite not re-run.
+
 ## 3.3.0 — 2026-12-04 (intelligence, performance and everyday use; awaiting approval, not deployed)
 
 **Nothing here has been run on the real server, with real keys, on a phone or on an Android emulator.** New APK (3.3.0 / 30300). No redesign: Monochrome Glass and the Khmer/English switch are kept; no feature removed; no productivity feature added.

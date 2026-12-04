@@ -14,7 +14,7 @@ type WebStyle = ViewStyle & { backdropFilter?: string; WebkitBackdropFilter?: st
  * Phones: a floating pill at the bottom. Tablets in landscape: a slim rail on the left.
  */
 /** In Simple mode only Home and Profile are shown (Activity and Library live in Full mode). */
-export function FloatingNav({ tab, onTab, labels, simple }: { tab: Tab; onTab: (t: Tab) => void; labels: Record<Tab, string>; simple?: boolean }) {
+export function FloatingNav({ tab, onTab, labels }: { tab: Tab; onTab: (t: Tab) => void; labels: Record<Tab, string> }) {
   const th = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -24,7 +24,7 @@ export function FloatingNav({ tab, onTab, labels, simple }: { tab: Tab; onTab: (
     { id: 'activity', icon: 'pulse-outline', iconOn: 'pulse' },
     { id: 'library', icon: 'folder-open-outline', iconOn: 'folder-open' },
     { id: 'profile', icon: 'person-circle-outline', iconOn: 'person-circle' },
-  ].filter((it) => !simple || it.id === 'home' || it.id === 'profile') as { id: Tab; icon: IconName; iconOn: IconName }[];
+  ] as { id: Tab; icon: IconName; iconOn: IconName }[];
   const glass: WebStyle = {
     backgroundColor: th.nav.bg, borderColor: th.nav.border, borderWidth: 1,
     ...(Platform.OS === 'web'

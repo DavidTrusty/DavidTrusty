@@ -59,13 +59,15 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 **Added with 3.3 (4 December 2026) — permanent priorities:**
 
 36. **Priorities, in this order of spirit:** premium black-and-white Monochrome Glass · Khmer and English interface · extremely simple everyday operation · fast, natural Khmer voice translation · intelligent live media translation · reliability and low battery use · translator-only functionality · production domain live.chandyhack.com. Quality, speed and reliability before new features.
-37. **Simple mode is the father's app**: three large actions (Interpreter, Video & TV, Conversation), orb with one-tap translation, Khmer/English switch, settings, «More features» → Full mode. Full mode keeps everything. Switching is instant, keeps running translations and data, and is remembered. New users choose in the guided setup (Simple recommended); no account, no keys on his phone.
+37. **One unified interface (owner, 3.3.1).** There are no separate Simple and Full modes: the full Monochrome Glass home (orb, large Start button, «ខ្មែរ | English» top right, six translation sections, six tiles, floating navigation) is the only home screen. Do not reintroduce a mode switch. The 3.3 `uiMode` setting is dropped on load, keeping every other setting. The guided setup is language → voice → microphone → headphones → ready; no account, no keys on his phone.
 38. **Live queue rules**: strict order; one Khmer voice at a time; Skip / Catch up drop voice, never subtitles, and are announced; headphones unplugged → pause; automatic pauses may auto-resume, user pauses never; retries bounded; context per request capped at 1 600 characters; TS and PHP prompts identical.
 39. **Honesty about speed and devices**: the 1–2 s target is unproven until Diagnostics on a real phone shows it; Bluetooth, TikTok/YouTube capture, ducking and voice quality count as untested until `docs/REAL_WORLD_TEST_PLAN.md` rows are filled.
 
 ## Current state (3.3)
 
-3.3 adds Simple/Full mode, the guided setup, queue control (Skip/Catch up, delay indicator), unplug/interruption/outage handling, live Diagnostics timings, bounded context and prompt refinements, and the Android media reliability work (168 JVM tests). Targeted tests: app 257, server 122, `tools/e2e-33.mjs` 36/36, `tools/e2e-lang.mjs` 20/20, existing e2e suite 114/114, Android 168 with APK 3.3.0 / 30300 (debug-signed). Screenshots: `docs/screenshots/3.3/`. Performance: `docs/PERFORMANCE.md` §3.3. **Not deployed; nothing run on the real server, with real keys, on a phone or emulator.**
+3.3 adds the guided setup, queue control (Skip/Catch up, delay indicator), unplug/interruption/outage handling, live Diagnostics timings, bounded context and prompt refinements, and the Android media reliability work (168 JVM tests). Targeted tests: app 257, server 122, `tools/e2e-33.mjs` 36/36, `tools/e2e-lang.mjs` 20/20, existing e2e suite 114/114, Android 168 with APK 3.3.0 / 30300 (debug-signed). Screenshots: `docs/screenshots/3.3/`. Performance: `docs/PERFORMANCE.md` §3.3. **Not deployed; nothing run on the real server, with real keys, on a phone or emulator.**
+
+3.3.1 (web only, Android unchanged) removes the Simple/Full modes again: one unified home, a 5-step setup, automatic migration of the old setting. Targeted tests: app 259 (2 new migration tests), `tools/e2e-33.mjs` 36/36 (rewritten for the unified home and migration), `tools/e2e-lang.mjs` 20/20; the full browser suite was not re-run, at the owner's request.
 
 ## Previous state (3.2)
 

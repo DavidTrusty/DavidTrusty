@@ -49,7 +49,7 @@ export function Onboarding({ settings, update, speaker, onDone }: {
   const [voiceState, setVoiceState] = useState<'idle' | 'playing' | 'failed'>('idle');
   const [mic, setMic] = useState<'idle' | 'testing' | 'ok' | 'no'>('idle');
   const [level, setLevel] = useState(0);
-  const steps = ['lang', 'mode', 'voice', 'mic', 'headphones', 'ready'] as const;
+  const steps = ['lang', 'voice', 'mic', 'headphones', 'ready'] as const;
   const id = steps[step]!;
   const last = step === steps.length - 1;
 
@@ -87,8 +87,8 @@ export function Onboarding({ settings, update, speaker, onDone }: {
     } catch { setMic('no'); }
   };
 
-  const title: Record<typeof id, string> = { lang: t.ob2_lang, mode: t.ob2_mode, voice: t.ob2_voice, mic: t.ob2_mic, headphones: t.ob2_headphones, ready: t.ob2_ready };
-  const icon: Record<typeof id, IconName> = { lang: 'language', mode: 'apps-outline', voice: 'volume-high-outline', mic: 'mic-outline', headphones: 'headset-outline', ready: 'checkmark' };
+  const title: Record<typeof id, string> = { lang: t.ob2_lang, voice: t.ob2_voice, mic: t.ob2_mic, headphones: t.ob2_headphones, ready: t.ob2_ready };
+  const icon: Record<typeof id, IconName> = { lang: 'language', voice: 'volume-high-outline', mic: 'mic-outline', headphones: 'headset-outline', ready: 'checkmark' };
   const choice = (testID: string, on: boolean, label: string, hint: string | null, onPress: () => void, badge?: string) => (
     <Pressable key={testID} testID={testID} accessibilityRole="radio" accessibilityState={{ checked: on, selected: on }} {...({ 'aria-checked': on } as object)} onPress={onPress}
       style={({ pressed }) => [glassStyle(th), { borderRadius: RADIUS.lg, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: on ? 2 : 1, borderColor: on ? th.accent : th.border, opacity: pressed ? 0.85 : 1 }]}>
@@ -129,12 +129,6 @@ export function Onboarding({ settings, update, speaker, onDone }: {
           {choice('ob-ui-km', ui === 'km', 'ខ្មែរ', null, () => update({ ui: 'km' }))}
           {choice('ob-ui-en', ui === 'en', 'English', null, () => update({ ui: 'en' }))}
           <Txt size={14} color={th.textDim} center>{t.ob2_noKeys}</Txt>
-        </View>
-      )}
-      {id === 'mode' && (
-        <View style={{ gap: 10 }}>
-          {choice('ob-mode-simple', settings.uiMode === 'simple', t.m_simple, t.m_simpleHint, () => update({ uiMode: 'simple' }), t.m_recommended)}
-          {choice('ob-mode-full', settings.uiMode === 'full', t.m_full, t.m_fullHint, () => update({ uiMode: 'full' }))}
         </View>
       )}
       {id === 'voice' && (

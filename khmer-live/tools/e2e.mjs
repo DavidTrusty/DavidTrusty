@@ -77,7 +77,6 @@ async function newPage(url, device, extra = {}) {
   // 3.0: a one-time welcome screen
   if (await page.waitForSelector(id('onboarding-start'), { timeout: 8000 }).catch(() => null)) await page.click(id('onboarding-start'));
   // 3.3: new users start in Simple mode; these checks exercise the full app
-  if (await page.waitForSelector(id('simple-to-full'), { timeout: 3000 }).catch(() => null)) await page.click(id('simple-to-full'));
   await page.waitForSelector(id('hub-meeting'));
   return { ctx, page, errors };
 }
@@ -414,7 +413,6 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     await page.waitForSelector(id('onboarding-start'));
     check('first start shows a short Khmer welcome with one button', (await page.textContent(id('onboarding')))?.includes('សូមស្វាគមន៍'));
     await page.click(id('onboarding-start'));
-    await page.click(id('simple-to-full')); // 3.3: a fresh start opens Simple mode; these checks cover Full mode
     await page.waitForSelector(id('hub-meeting'));
     await page.click(id('hub-interpreter'));
     await page.click(id('main-button'));
