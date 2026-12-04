@@ -1,5 +1,7 @@
+import { micTestResult, type MicTest } from '../native/permissions';
+import { native } from '../native/bridge';
 import { Ionicons } from '@expo/vector-icons';
-import { Component, useState, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useT, strings } from '../i18n';
 import { unlock } from '../security/lock';
@@ -47,7 +49,7 @@ export function Onboarding({ settings, update, speaker, onDone }: {
   const { t, ui } = useT();
   const [step, setStep] = useState(0);
   const [voiceState, setVoiceState] = useState<'idle' | 'playing' | 'failed'>('idle');
-  const [mic, setMic] = useState<'idle' | 'testing' | 'ok' | 'no'>('idle');
+  const [mic, setMic] = useState<'idle' | 'testing' | MicTest>('idle');
   const [level, setLevel] = useState(0);
   const steps = ['lang', 'voice', 'mic', 'headphones', 'ready'] as const;
   const id = steps[step]!;
@@ -58,8 +60,11 @@ export function Onboarding({ settings, update, speaker, onDone }: {
     try { await speaker.speak(t.ob2_voiceSample, 'km', { gender: settings.voice }); setVoiceState('idle'); }
     catch { setVoiceState('failed'); }
   };
+  useEffect(() => native.on((e) => {
+    if (e.event === 'permissions' && e.data.microphone === 'granted') setMic((m) => (m === 'blocked' || m === 'denied' ? 'idle' : m));
+  }), []);
   const testMic = async () => {
-    if (Platform.OS !== 'web' || !navigator.mediaDevices?.getUserMedia) { setMic('no'); return; }
+    if (Platform.OS !== 'web' || !navigator.mediaDevices?.getUserMedia) { setMic('missing'); return; }
     setMic('testing'); setLevel(0);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -83,8 +88,8 @@ export function Onboarding({ settings, update, speaker, onDone }: {
       stream.getTracks().forEach((tr) => tr.stop()); // the microphone is released right away
       void ctx.close();
       setLevel(0);
-      setMic(peak > 0.01 ? 'ok' : 'no');
-    } catch { setMic('no'); }
+      setMic(micTestResult({ peak }, null));
+    } catch (e) { setMic(micTestResult({ error: e }, native.permissions()?.microphone ?? null)); }
   };
 
   const title: Record<typeof id, string> = { lang: t.ob2_lang, voice: t.ob2_voice, mic: t.ob2_mic, headphones: t.ob2_headphones, ready: t.ob2_ready };
@@ -147,7 +152,12 @@ export function Onboarding({ settings, update, speaker, onDone }: {
           </View>
           <Button testID="ob-mic-test" icon="mic" label={t.ob2_mic} onPress={() => void testMic()} disabled={mic === 'testing'} />
           {mic === 'ok' && <Txt testID="ob-mic-ok" size={16} weight="semibold" center>✓ {t.ob2_micOk}</Txt>}
-          {mic === 'no' && <Txt testID="ob-mic-no" size={15} color={th.warn} center>{t.ob2_micNo}</Txt>}
+          {mic !== 'idle' && mic !== 'testing' && mic !== 'ok' && (
+            <Txt testID="ob-mic-no" size={15} color={th.warn} center>
+              {mic === 'silent' ? t.ob2_micSilent : mic === 'denied' ? t.ob2_micDenied : mic === 'blocked' ? t.ob2_micBlocked : mic === 'busy' ? t.ob2_micBusy : t.p_mic_missing}
+            </Txt>
+          )}
+          {mic === 'blocked' && native.canOpenSettings() && <Button testID="ob-mic-settings" kind="ghost" icon="settings-outline" label={t.pm_openAndroid} onPress={() => native.openAppSettings('app')} />}
           <Txt size={13} color={th.textDim} center>{t.ob_mic}</Txt>
         </View>
       )}

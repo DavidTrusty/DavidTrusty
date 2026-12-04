@@ -1,3 +1,4 @@
+import { classifyMediaError, type MediaFailure } from '../native/permissions';
 import { AutoGain, Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
 import type { AudioCallbacks, AudioDevice, AudioIO, AudioSource, OutputKind, RouteInfo } from './types';
 
@@ -37,6 +38,7 @@ class WebAudioIO implements AudioIO {
   private media: HTMLAudioElement | null = null;
   private mediaUrl = '';
   private onEnded: (() => void) | null = null;
+  lastMicFailure: MediaFailure | null = null;
 
   constructor(private synthetic = false) {}
 
@@ -76,12 +78,24 @@ class WebAudioIO implements AudioIO {
         return true;
       } catch { return false; }
     }
-    if (!navigator.mediaDevices?.getUserMedia) return false;
+    this.lastMicFailure = null;
+    if (!navigator.mediaDevices?.getUserMedia) { this.lastMicFailure = 'missing'; return false; }
     try {
       // keep this stream: on iPhone every new getUserMedia call can ask the user again
       this.stream ??= await this.getStream();
       return true;
-    } catch { return false; }
+    } catch (e) {
+      this.lastMicFailure = classifyMediaError(e);
+      if (this.lastMicFailure === 'denied') return false;
+      // not a refusal (a saved input that no longer exists, a constraint this WebView rejects, a busy
+      // device): try once more with the plainest request before giving up
+      try {
+        this.inputId = '';
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        this.lastMicFailure = null;
+        return true;
+      } catch (e2) { this.lastMicFailure = classifyMediaError(e2); return false; }
+    }
   }
 
   private getStream(): Promise<MediaStream> {

@@ -132,6 +132,15 @@ Khmer Live only listens to the sound. It does not look at the screen, does not r
     <string name="understood">Understood</string>
     <string name="choose_file">Choose a file</string>
     <string name="no_app_for_link">No app can open this link</string>
+    <string name="perm_name_microphone">Microphone</string>
+    <string name="perm_name_camera">Camera</string>
+    <string name="perm_name_notifications">Notifications</string>
+    <string name="perm_blocked_title">“%1$s” permission needed</string>
+    <string name="perm_blocked_text">Android no longer asks for the “%1$s” permission for Khmer Live.\n\nPress “Open settings” → Permissions → %1$s → Allow, then come back. The app continues by itself; no restart is needed.</string>
+    <string name="perm_open_settings">Open settings</string>
+    <string name="perm_denied_named">“%1$s” was not allowed. Press the button again and Android will ask again.</string>
+    <string name="perm_granted_now">“%1$s” is now allowed.</string>
+    <string name="perm_mic_needed_media">The “Microphone” (record audio) permission is needed: Android requires it even for listening to a video\'s sound. Press Start again.</string>
     <string name="perm_web_denied">Not allowed. You can allow it in Settings → Apps → Khmer Live → Permissions.</string>
     <string name="auth_title">Confirm it is you</string>
     <string name="file_saved">Saved in "Downloads/Khmer Live"</string>

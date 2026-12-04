@@ -1,3 +1,4 @@
+import { native } from '../native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import { newDoc } from '../docs/library';
@@ -35,6 +36,9 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
 
   const [phase, setPhase] = useState<Phase>(mode === 'camera' ? 'intro' : 'empty');
   const [camProblem, setCamProblem] = useState<string | null>(null);
+  const [camBlocked, setCamBlocked] = useState(false);
+  // back from Settings with the camera allowed: the stale message goes away at once
+  useEffect(() => native.on((e) => { if (e.event === 'permissions' && e.data.camera === 'granted') { setCamBlocked(false); setCamProblem(null); } }), []);
   const [caps, setCaps] = useState<TrackCaps>({});
   const [torch, setTorch] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -96,7 +100,9 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
       setPhase('live');
     } catch (e) {
       const name = (e as Error).name;
-      setCamProblem(name === 'NotAllowedError' || name === 'SecurityError' ? s.permDenied : s.noCamera);
+      const blocked = native.permissions()?.camera === 'blocked';
+      setCamBlocked(blocked);
+      setCamProblem(name === 'NotAllowedError' || name === 'SecurityError' ? (native.available ? (blocked ? s.permBlockedApp : s.permDeniedApp) : s.permDenied) : s.noCamera);
     }
   };
 
@@ -261,6 +267,7 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
             <Txt size={19} weight="bold">{s.permTitle}</Txt>
             <Txt size={16} color={th.textDim}>{s.permBody}</Txt>
             {camProblem && <Txt testID="cam-problem" size={15} color={th.danger}>{camProblem}</Txt>}
+            {camProblem && camBlocked && native.canOpenSettings() && <Button testID="cam-android-settings" kind="ghost" icon="settings-outline" label={s.openAndroidSettings} onPress={() => native.openAppSettings('app')} />}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <Button testID="cam-allow" icon="camera-outline" label={s.permAllow} onPress={() => void startCamera()} />
               <Button testID="cam-import" kind="ghost" icon="image-outline" label={s.importPhoto} onPress={() => void importPhoto()} />

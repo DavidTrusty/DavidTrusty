@@ -132,11 +132,11 @@ Two terms to be aware of (your decision, not a technical blocker):
 
 **Signing: decide this once, before your father uses the app every day.** The APK in the repository is signed with a temporary *debug* key from my build machine. That machine is deleted after the session, so a later update signed with a different key **cannot install over it**. Android would ask to uninstall first, which deletes the documents saved on the phone.
 
-- **For your own testing now:** the debug APK (`release/khmer-live-android-debug.apk`, 3.3.0) is fine. Do not install it on your father's phone: see `ANDROID_RELEASE.md` §0.
+- **For your own testing now:** the debug APK (`release/khmer-live-android-debug.apk`, 3.3.2) is fine. Do not install it on your father's phone: see `ANDROID_RELEASE.md` §0.
 - **For your father's everyday phone:** create your own release key once (`ANDROID_RELEASE.md` §1: one `keytool` command on your Windows PC; Java needed). Then build the APK on GitHub (`ANDROID_RELEASE.md` §3, **Actions → Run workflow**; the key goes into GitHub *Secrets*, never into the repository). All future updates use the same key.
 
 **Publish the APK and the download page:**
-1. cPanel File Manager → `live.chandyhack.com/updates/` → **Upload** the APK, renamed to e.g. `khmer-live-3.3.0.apk`.
+1. cPanel File Manager → `live.chandyhack.com/updates/` → **Upload** the APK, renamed to e.g. `khmer-live-3.3.2.apk`.
 2. In `updates/`, copy `android.json.sample` to **`android.json`** and edit it. Use the values from GitHub's `SHA256SUMS.txt`, or from the table in my reply for the debug build:
    - `versionCode`, `versionName`
    - `apkUrl` (just the file name)

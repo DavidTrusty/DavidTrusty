@@ -1,3 +1,4 @@
+import { micProblem, shouldRetryAfterPermission, type PermState } from '../native/permissions';
 import { VoiceGate } from '../audio/pcm';
 import type { AudioIO, RouteInfo } from '../audio/types';
 import {
@@ -27,7 +28,7 @@ export interface Line {
 }
 
 /** Things the app shows to the user; each maps to one Khmer sentence in i18n. */
-export type Problem = 'mic_denied' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | 'offline_paused' | null;
+export type Problem = 'mic_denied' | 'mic_blocked' | 'mic_system' | 'mic_busy' | 'mic_missing' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | 'offline_paused' | null;
 
 export interface Snapshot {
   phase: Phase;
@@ -60,6 +61,8 @@ export interface ClientDeps {
   clearToken: () => Promise<void>;
   now?: () => number;
   texts?: { title: string; text: string };
+  /** inside the Android app: the REAL Android microphone permission, read at the moment of the call */
+  nativeMic?: () => PermState | null;
 }
 
 const MAX_LINES = 200;
@@ -113,6 +116,19 @@ export class TranslatorClient {
   onLevel(fn: (level: number) => void): () => void { this.levelListeners.add(fn); return () => this.levelListeners.delete(fn); }
   onLineDone(fn: ((l: Line) => void) | null): void { this.lineDone = fn; }
 
+  /**
+   * The Android permission changed (dialog answered, back from Settings). When the start was stopped
+   * by a missing microphone permission and it is granted now, start again by itself: no restart, no second tap.
+   */
+  retryAfterPermission(nativeMic: PermState | null): void {
+    if (this.active || !this.settings) return;
+    if (shouldRetryAfterPermission(this.snap.problem, nativeMic)) void this.start(this.settings);
+    else if (nativeMic === 'granted' && this.snap.problem === 'mic_system') this.set({ problem: null });
+  }
+
+  /** why the page could not open the microphone at the last start (null = it could) */
+  get lastMicFailure() { return this.deps.audio.lastMicFailure ?? null; }
+
   /** The one button. */
   async start(settings: SessionSettings): Promise<void> {
     if (this.active) return;
@@ -120,7 +136,11 @@ export class TranslatorClient {
     this.settings = { ...settings };
     this.set({ problem: null, resetAt: null, notice: null, phase: 'connecting', lines: [], liveSrc: '', lang: '', canReplay: false });
     if (!(await this.deps.getToken())) { this.set({ phase: 'off', problem: 'need_code' }); return; }
-    if (!(await this.deps.audio.requestPermission())) { this.set({ phase: 'off', problem: 'mic_denied' }); return; }
+    if (!(await this.deps.audio.requestPermission())) {
+      // say what is really wrong: a refusal, a permission only Settings can change, a busy or missing microphone
+      this.set({ phase: 'off', problem: micProblem(this.deps.audio.lastMicFailure ?? 'denied', this.deps.nativeMic?.() ?? null) });
+      return;
+    }
     this.active = true; this.paused = false; this.autoPaused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset(); this.skipThroughId = 0;
     try {
       await this.deps.audio.start({

@@ -195,9 +195,97 @@ try {
     check('no page errors on the live screens', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
+
+  // ---- 4. (3.3.2) permission chain with a SIMULATED Android bridge: blocked → exact message → allowed in
+  //         Settings → the page learns it on return and continues by itself. Not a phone: the bridge and the
+  //         microphone refusal are faked in the page; the real Android side is covered by the Robolectric tests.
+  {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
+    await ctx.addInitScript(() => {
+      const st = (window.__android = { microphone: 'blocked', opened: [], asked: [], lastWeb: '' });
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = (c) => {
+        if (st.microphone === 'granted') { st.lastWeb = 'granted'; return real(c); }
+        st.lastWeb = 'refused_android';
+        return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      };
+      window.KhmerLiveNative = {
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.3.2', versionCode: 30302, sdk: 35, bridge: 2 }),
+        permissions: () => JSON.stringify({ bridge: 2, microphone: st.microphone, camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
+          captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'samsung SM-F956B', sdk: 35, multiWindow: false, lastWebRequest: st.lastWeb }),
+        openAppSettings: (page) => { st.opened.push(page); },
+        requestPermission: (name) => { st.asked.push(name); },
+        mediaStatus: () => JSON.stringify({ running: false, paused: false, source: 'playback', lang: '', lastKhmer: '', error: '' }),
+        pendingShares: () => '[]', canAuthenticate: () => 'unavailable', updateStatus: () => '', setSession: () => {}, keepScreenOn: () => {},
+      };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(php.url + '/', { waitUntil: 'networkidle' });
+    // guided setup: a blocked microphone names the permission, offers Android's settings and does not stop the setup
+    await page.click(id('ob-next')); await page.click(id('ob-next'));
+    await page.click(id('ob-mic-test'));
+    const obText = await page.waitForSelector(id('ob-mic-no'), { timeout: 8000 }).then((e) => e.textContent()).catch(() => '');
+    check('setup: a blocked microphone names the exact permission (មីក្រូហ្វូន) and offers Android settings', /មីក្រូហ្វូន/.test(obText) && await visible(page, 'ob-mic-settings'));
+    await page.click(id('ob-mic-settings'));
+    check('setup: the button opens this app’s Android settings page', (await page.evaluate(() => window.__android.opened.join())) === 'app');
+    await page.click(id('ob-next')); await page.click(id('ob-next'));
+    await page.click(id('ob-finish'));
+    check('setup: a refused microphone does not block the app (home is reached)', !!(await page.waitForSelector(id('hub-meeting'), { timeout: 8000 }).catch(() => null)));
+    await page.click(id('hub-text'));
+    check('other features stay usable without the microphone (text translation opens)', !!(await page.waitForSelector(id('tool-back'), { timeout: 8000 }).catch(() => null)));
+    await page.click(id('tool-back'));
+    await signIn(page);
+    await page.evaluate(() => { window.__noReload = true; });
+    await page.click(id('main-button'));
+    const problem = await page.waitForSelector(id('problem'), { timeout: 10000 }).then((e) => e.textContent()).catch(() => '');
+    check('Start with the microphone blocked: the message names the permission and where to allow it', /មីក្រូហ្វូន/.test(problem) && /Android/.test(problem) && await visible(page, 'problem-android-settings'), problem);
+    // the user allows it in Settings and comes back: Android reports the new state
+    await page.evaluate(() => {
+      window.__android.microphone = 'granted';
+      window.__klNative.emit('permissions', window.KhmerLiveNative.permissions());
+    });
+    await page.waitForFunction(() => document.querySelector('[data-testid="main-button-label"]')?.textContent === 'បញ្ឈប់ការបកប្រែ', null, { timeout: 15000 }).catch(() => null);
+    check('back from Settings: translation starts by itself, without a restart and without another tap',
+      (await page.textContent(id('main-button-label'))) === 'បញ្ឈប់ការបកប្រែ' && !(await page.$(id('problem'))) && (await page.evaluate(() => window.__noReload)) === true);
+    await page.click(id('main-button'));
+    // Android says granted but the page is refused → not called a permission problem, no Settings button
+    await page.evaluate(() => {
+      const real = window.KhmerLiveNative.permissions;
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      window.KhmerLiveNative.permissions = real;
+    });
+    await page.click(id('main-button'));
+    const sys = await page.waitForSelector(id('problem'), { timeout: 10000 }).then((e) => e.textContent()).catch(() => '');
+    check('Android granted but the microphone cannot be opened: no "go to Settings" loop', /មិនមែនជាបញ្ហាការអនុញ្ញាត/.test(sys) && !(await page.$(id('problem-android-settings'))), sys);
+    // diagnostics
+    await page.click(id('nav-profile'));
+    await page.click(id('profile-diagnostics'));
+    await page.waitForSelector(id('dg-perm'));
+    check('Diagnostics shows bridge, Android microphone state, capture, service, server and the reason',
+      (await page.textContent(id('dg-perm-bridge'))) === 'បានភ្ជាប់' && (await page.textContent(id('dg-perm-mic'))) === 'បានអនុញ្ញាត'
+      && await visible(page, 'dg-perm-capture') && await visible(page, 'dg-perm-service') && await visible(page, 'dg-perm-webmic')
+      && (await page.textContent(id('dg-perm-backend'))) === 'ភ្ជាប់បាន' && /មិនមែនជាបញ្ហាការអនុញ្ញាត/.test(await page.textContent(id('dg-perm-reason'))));
+    await page.evaluate(() => { window.__android.microphone = 'blocked'; });
+    await page.click(id('dg-perm-refresh'));
+    await page.waitForFunction(() => /បិទ/.test(document.querySelector('[data-testid="dg-perm-mic"]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => null);
+    check('Refresh permissions re-reads the real Android state', /បិទ/.test(await page.textContent(id('dg-perm-mic'))) && await visible(page, 'dg-perm-settings'));
+    const rep = await page.textContent(id('dg-report'));
+    check('the copyable report has the permission section and no access code, token or key',
+      /Android permission, microphone: blocked/.test(rep) && /Native bridge: connected \(version 2\)/.test(rep) && /samsung SM-F956B/.test(rep) && /Reason translation cannot start: mic_system/.test(rep) && await visible(page, 'dg-perm-copy')
+      && !/000000|api[_-]?key|Bearer/i.test(rep));
+    for (const [w, h] of [[344, 882], [884, 1104]]) { // folded cover screen and unfolded inner screen of a Fold
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+      const pr = await layoutProblems(page);
+      check(`Diagnostics permission panel at ${w}×${h} (fold sizes): nothing clipped`, pr.length === 0, pr.join('; '));
+    }
+    check('no page errors in the permission chain', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   php.proc.kill();
 }
-console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.3 / 3.3.1 checks passed');
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.3 / 3.3.1 / 3.3.2 checks passed');
 process.exit(failed ? 1 : 0);

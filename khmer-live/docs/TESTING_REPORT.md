@@ -1,4 +1,21 @@
-# Regression and test report — Khmer Live 3.3.1 (4 December 2026)
+# Regression and test report — Khmer Live 3.3.2 (4 December 2026)
+
+## 3.3.2 — Android permission hotfix (4 Dec 2026)
+
+A blocking permission bug was found by the owner on a physical Samsung Galaxy Z Fold. The earlier automated tests could not find it: none of them exercised the Android permission life cycle (dialog, refusal, Settings, return), and the browser tests ran with the microphone pre-granted. 3.3.2 adds tests for exactly that. **They still run on simulated Android (Robolectric) and in headless Chromium with a simulated bridge; no emulator or phone was available here. The fix is not confirmed on Samsung.**
+
+| Suite | What it covers | Result |
+|---|---|---|
+| Android JVM/Robolectric (`./gradlew testDebugUnitTest`) | new: the real `WebActivity` on simulated Android 14 — granted in the dialog, refused, permanently refused → allowed in Settings → return without restart, two requests at once, fold/unfold/rotate keeps the activity and WebView, activity recreated, camera only on demand, foreign origin refused, settings page, report keys; pure rules and queue tests | **186 / 186 passed**; `lintDebug` no errors |
+| App unit tests (vitest) | new: error classification, exact problem per Android state, auto-start after Settings, no retry loop, setup microphone test results, report content | **270 / 270 passed** |
+| `tools/e2e-33.mjs` | new block 4 with a simulated Android bridge: blocked microphone in setup and on Start, Open settings button, setup and other features not blocked, auto-start on the `permissions` event, "granted but cannot open" not called a permission problem, Diagnostics panel, Refresh, report without secrets, layout at Fold sizes 344×882 and 884×1104 | **49 / 49 passed** |
+| `tools/e2e.mjs`, `tools/e2e-lang.mjs`, server tests | regression after the change to the start path | **114 / 114, 20 / 20, 122 / 122 passed** |
+| APK | `release/khmer-live-android-debug.apk`, 3.3.2 / 30302, debug-signed | built, **not installed on any device** |
+
+Owner's physical test: steps and expected results in `docs/ANDROID_PERMISSIONS_HOTFIX.md`. Result: **pending**.
+
+
+# Previous: 3.3.1
 
 ## 3.3.1 — unified interface, targeted tests (4 Dec 2026)
 

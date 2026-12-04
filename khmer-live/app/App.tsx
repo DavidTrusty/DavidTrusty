@@ -349,7 +349,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
       {screen === 'devicetest' && <DeviceTest onClose={home} />}
       {screen === 'diagnostics' && (
-        <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW}
+        <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW} problem={app.snap.problem} lastMicFailure={app.client.lastMicFailure}
           route={app.snap.route ? `${app.snap.route.output}${app.snap.route.outputName ? ` (${app.snap.route.outputName})` : ''}` : ''} onBack={home}
           live={{ stats: app.client.stats(), lagMs: app.snap.lagMs, input: app.snap.route ? (app.snap.route.inputs.find((d) => d.id === app.snap.route!.inputId)?.name || (app.snap.route.inputs.length ? app.snap.route.inputs[0]!.name : '—')) : '—',
             capture: native.available && native.mediaStatus()?.running ? i18n.t.dg_captureMedia : i18n.t.dg_captureMic }} />

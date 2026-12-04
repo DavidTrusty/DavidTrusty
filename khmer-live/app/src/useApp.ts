@@ -1,3 +1,4 @@
+import { native } from './native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Library, memoryVault, newDoc } from './docs/library';
 import type { SavedDoc } from './docs/model';
@@ -31,12 +32,15 @@ export function useApp() {
         getToken,
         clearToken,
         texts: { title: 'Khmer Live', text: strings.km.notifText },
+        nativeMic: () => native.permissions()?.microphone ?? null,
       }),
     [],
   );
   const [snap, setSnap] = useState<Snapshot>(client.snapshot);
 
   useEffect(() => client.subscribe(setSnap), [client]);
+  // 3.3.2: Android tells the page when a permission changed (dialog answered, back from Settings, window focus)
+  useEffect(() => native.on((e) => { if (e.event === 'permissions') client.retryAfterPermission(e.data.microphone); }), [client]);
   useEffect(() => {
     void loadSettings().then(async (s) => {
       setSettings(s);

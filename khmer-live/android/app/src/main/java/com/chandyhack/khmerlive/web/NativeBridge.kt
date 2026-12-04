@@ -43,6 +43,12 @@ class NativeBridge(private val host: Host) {
         fun shareFile(name: String, mime: String, b64: String, text: String): Boolean
         fun printHtml(html: String, job: String)
         fun emitMedia()
+        /** BridgeJson.permissions of the real Android state right now */
+        fun permissionsJson(): String
+        /** show Android's own dialog for "microphone" | "camera" | "notifications"; the answer arrives as event "permissions" */
+        fun requestPermission(name: String)
+        /** open Android's settings page: "app" (this app's permissions) | "overlay" | "notifications" */
+        fun openSettings(page: String)
     }
 
     /** True only for a page of the configured origin. */
@@ -122,6 +128,11 @@ class NativeBridge(private val host: Host) {
 
     @JavascriptInterface fun printHtml(html: String?, jobName: String?) = guarded(Unit) { if (!html.isNullOrEmpty()) host.printHtml(html, jobName.orEmpty()) }
 
+    // ---- permissions (bridge 2, 3.3.2): the page asks Android, it never guesses from a failed getUserMedia
+    @JavascriptInterface fun permissions(): String = guarded("") { host.permissionsJson() }
+    @JavascriptInterface fun requestPermission(name: String?) = guarded(Unit) { if (name in PERMISSION_NAMES) host.requestPermission(name!!) }
+    @JavascriptInterface fun openAppSettings(page: String?) = guarded(Unit) { host.openSettings(if (page in SETTINGS_PAGES) page!! else "app") }
+
     private fun apply(s: BridgeJson.Settings) {
         val p = host.prefs
         s.spend?.let { p.spend = it }
@@ -142,6 +153,8 @@ class NativeBridge(private val host: Host) {
 
     companion object {
         const val NAME = "KhmerLiveNative"
+        val PERMISSION_NAMES = setOf("microphone", "camera", "notifications")
+        val SETTINGS_PAGES = setOf("app", "overlay", "notifications")
         private val EVENT = Regex("^[a-z]{1,20}$")
 
         /** A JavaScript string literal for [s] (safe inside a script: quotes, backslashes, control characters, U+2028/9 and '<' escaped). */

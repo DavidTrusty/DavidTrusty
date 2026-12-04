@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import type { SpendMode } from '../core/protocol';
 import type { Stats } from '../engine/TranslatorClient';
@@ -8,6 +8,7 @@ import type { Api } from '../engine/phpProviders';
 import { copyText } from '../exporter';
 import { useT, type Strings } from '../i18n';
 import { native } from '../native/bridge';
+import { permissionReportLines, webPermission, type MediaFailure, type NativePermissions } from '../native/permissions';
 import { transcribeWav } from '../tools/client';
 import { useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
@@ -21,10 +22,12 @@ import type { Speaker } from '../voice/speaker';
  * plus an optional voice test and microphone test, and a report to copy. It shows what happened;
  * it never declares the phone or headphones "compatible".
  */
-export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack, live }: {
+export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack, live, problem = null, lastMicFailure = null }: {
   api: Api; spend: SpendMode; glossary: string; speaker: Speaker; simulated: boolean; route: string; onBack: () => void;
   /** 3.3: real timings and state of the current or last live session */
   live?: { stats: Stats; lagMs: number; input: string; capture: string };
+  /** 3.3.2: why the last start failed (Problem code), and why the page could not open the microphone */
+  problem?: string | null; lastMicFailure?: MediaFailure | null;
 }) {
   const th = useTheme();
   const { t } = useT();
@@ -35,6 +38,21 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const [mic, setMic] = useState<{ text: string; language: string; ms: number } | { error: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [providers, setProviders] = useState<{ stt: string; translate: string; tts: string[]; khmerRecognition?: string } | null>(null);
+  // ---- 3.3.2 permissions: always the real state, re-read on demand and whenever Android reports a change
+  const [perm, setPerm] = useState<NativePermissions | null>(() => native.permissions());
+  const [webPerm, setWebPerm] = useState({ mic: '…', cam: '…' });
+  const [backend, setBackend] = useState<'reachable' | 'unreachable' | 'unknown'>('unknown');
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshPermissions = useCallback(async () => {
+    setRefreshing(true);
+    setPerm(native.permissions());
+    const [mic2, cam2] = await Promise.all([webPermission('microphone'), webPermission('camera')]);
+    setWebPerm({ mic: mic2, cam: cam2 });
+    if (!simulated) { try { await api.json('ping.php', 'GET'); setBackend('reachable'); } catch { setBackend('unreachable'); } }
+    setRefreshing(false);
+  }, [api, simulated]);
+  useEffect(() => { void refreshPermissions(); return native.on((e) => { if (e.event === 'permissions') setPerm(e.data); }); }, [refreshPermissions]);
+  const permLines = permissionReportLines({ native: perm, bridge: native.available, webMic: webPerm.mic, webCam: webPerm.cam, lastMicFailure, problem, backend });
   const khmerSample = useRef(TEST_SENTENCES.km);
   const label = (id: StepId) => t[`dg_s_${id}` as keyof Strings] as string;
   const hint = (code?: string) => {
@@ -75,7 +93,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const media = native.available ? native.mediaStatus() : null;
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
-    native: info, media, route, providers,
+    native: info, media, route, providers, permissions: permLines,
     live: live ? { recognition: live.stats.recognition.median, translation: live.stats.translation.median, voice: live.stats.voice.median, total: live.stats.total.median, n: live.stats.total.n, lagMs: live.lagMs, input: live.input, capture: live.capture } : null,
     voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
   });
@@ -88,6 +106,40 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
       <ScrollView contentContainerStyle={{ padding: 18, gap: 18, paddingBottom: 48 }}>
         <Txt color={th.textDim}>{t.dg_intro}</Txt>
         {simulated && <Banner testID="dg-preview" tone="warn" text={t.dg_preview} />}
+        <Section title={t.dg_perm} testID="dg-perm">
+          {(() => {
+            const st = (v: string) => (v === 'granted' ? t.pm_granted : v === 'not_asked' || v === 'prompt' ? t.pm_notAsked : v === 'denied' ? t.pm_denied : v === 'blocked' ? t.pm_blocked : v === 'not_needed' ? t.pm_granted : v === 'unsupported' ? t.pm_unsupported : v);
+            const bad = (v: string) => v === 'denied' || v === 'blocked';
+            const rows: [string, string, boolean, string][] = [
+              ['bridge', t.dg_pBridge, native.available && !perm, native.available ? (perm ? t.dg_pBridgeOn : t.dg_pOldApp) : t.dg_pBridgeOff],
+              ...(perm ? ([
+                ['mic', t.dg_pMic, bad(perm.microphone), st(perm.microphone)],
+                ['cam', t.dg_pCam, false, st(perm.camera)],
+                ['notif', t.dg_pNotif, false, st(perm.notifications)],
+                ['overlay', t.dg_pOverlay, false, perm.overlay ? t.pm_granted : t.pm_denied],
+                ['switch', t.dg_pMicSwitch, perm.micMuted, perm.micMuted ? t.dg_pMicMuted : perm.micSwitchExists ? t.dg_pMicSwitchNote : '–'],
+                ['capture', t.dg_pCapture, false, perm.captureActive ? t.pm_active : t.pm_inactive],
+                ['service', t.dg_pService, false, perm.mediaService || perm.meetingService ? t.pm_active : t.pm_inactive],
+                ['lastweb', t.dg_pLastWeb, perm.lastWebRequest.startsWith('refused'), perm.lastWebRequest || '–'],
+              ] as [string, string, boolean, string][]) : []),
+              ['webmic', t.dg_pWebMic, false, st(webPerm.mic)],
+              ['webcam', t.dg_pWebCam, false, st(webPerm.cam)],
+              ['backend', t.dg_pBackend, backend === 'unreachable', backend === 'reachable' ? t.pm_reachable : backend === 'unreachable' ? t.pm_unreachable : t.pm_unknown],
+              ['reason', t.dg_pReason, !!problem, problem ? (t[`p_${problem}` as keyof Strings] as string) : t.dg_pNone],
+            ];
+            return rows.map(([id, k, warn, v]) => (
+              <View key={id} style={{ gap: 2 }}>
+                <Txt size={14} color={th.textDim}>{k}</Txt>
+                <Txt testID={`dg-perm-${id}`} size={15} weight="semibold" color={warn ? th.danger : th.text}>{v}</Txt>
+              </View>
+            ));
+          })()}
+          <Button testID="dg-perm-refresh" kind="ghost" icon="refresh" label={t.dg_permRefresh} disabled={refreshing} onPress={() => void refreshPermissions()} />
+          {perm && perm.microphone !== 'granted' && (perm.microphone === 'blocked'
+            ? <Button testID="dg-perm-settings" kind="ghost" icon="settings-outline" label={t.pm_openAndroid} onPress={() => native.openAppSettings('app')} />
+            : <Button testID="dg-perm-ask" kind="ghost" icon="mic-outline" label={t.dg_pAskMic} onPress={() => native.requestPermission('microphone')} />)}
+          <Button testID="dg-perm-copy" kind="ghost" icon="copy-outline" label={copied ? t.copied : t.d_copy} onPress={() => void copyText(report).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined)} />
+        </Section>
         <Button testID="dg-run" icon="pulse-outline" label={busy === 'run' ? t.dg_running : t.dg_run} disabled={!!busy || simulated} onPress={() => void run()} />
         {steps.length > 0 && (
           <Glass style={{ padding: 14, gap: 12 }} testID="dg-steps">

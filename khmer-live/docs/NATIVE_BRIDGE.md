@@ -1,6 +1,6 @@
 # Native bridge — web app ⇄ Khmer Live Android app
 
-3 December 2026 · bridge version **1** · contract: `app/src/native/bridge.ts` · Android side:
+3 December 2026 · bridge version **2** (3.3.2 added `permissions()`, `requestPermission(name)`, `openAppSettings(page)` and the event `permissions`; see `docs/ANDROID_PERMISSIONS_HOTFIX.md`) · contract: `app/src/native/bridge.ts` · Android side:
 `android/app/src/main/java/com/chandyhack/khmerlive/web/` (`NativeBridge.kt`, `BridgeJson.kt`, `WebActivity.kt`)
 
 The Android app (3.0) is a shell: its main screen is a WebView showing the hosted web app

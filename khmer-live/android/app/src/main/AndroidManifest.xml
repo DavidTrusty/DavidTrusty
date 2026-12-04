@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Needed for the microphone source, for capturing other apps' playback, and for the web app's microphone (meetings, conversation). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 3.3.2: Chromium's audio code inside WebView switches audio modes/routes for the page's microphone
+         (getUserMedia); without this install-time permission it runs "with reduced functionality". No dialog. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Only for the web app's camera translation and for taking a photo in a file picker; asked when first used. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

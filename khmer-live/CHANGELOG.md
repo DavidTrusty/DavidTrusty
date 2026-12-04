@@ -1,5 +1,16 @@
 # Changelog — Khmer Live
 
+## 3.3.2 — 2026-12-04 (Android compatibility hotfix: permissions; NOT yet confirmed on a phone)
+
+Reported on a Samsung Galaxy Z Fold: the app said "enable the permission in Settings" although it was already enabled, and could not be used. **New APK 3.3.2 / 30302 and new website ZIP; install both.** Verified on simulated Android only; details, test steps and log collection in `docs/ANDROID_PERMISSIONS_HOTFIX.md`.
+
+- Root causes fixed: every microphone failure was reported as a missing permission; the real Android state was never read; nothing was refreshed on return from Settings (and never in split screen); two permission dialogs at once made Android refuse the microphone without showing a dialog; "Android no longer asks" was not detected.
+- Android: real permission state read every time; one dialog at a time; a blocked permission gets one dialog that names it with an Open settings button; the page is told the state after every dialog, on resume and on window focus; `MODIFY_AUDIO_SETTINGS` added (no dialog); bridge version 2 (`permissions`, `requestPermission`, `openAppSettings`, event `permissions`).
+- Web: exact Khmer/English messages for five different microphone situations; translation starts by itself after the permission is allowed in Settings; a failed microphone test never blocks the guided setup; camera message names the camera.
+- Diagnostics → Permissions: bridge, Android microphone/camera/notifications, overlay, phone-wide microphone switch, capture consent, foreground service, WebView permission, server, reason; Refresh and Copy buttons; no keys, codes or transcripts.
+- No new feature, no redesign, no data migration. Permissions are requested only when a feature needs them.
+- Tests: Android 186 (18 new, including the WebActivity permission life cycle under Robolectric), app 270 (11 new), `tools/e2e-33.mjs` 49 (13 new, simulated bridge), `tools/e2e.mjs` 114, `tools/e2e-lang.mjs` 20, server 122. None on a phone.
+
 ## 3.3.1 — 2026-12-04 (one unified interface; awaiting approval, not deployed)
 
 Owner decision: no separate Simple and Full modes. Web app only; the Android APK (3.3.0 / 30300) is unchanged, no new build needed.

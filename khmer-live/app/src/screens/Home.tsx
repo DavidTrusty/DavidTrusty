@@ -1,3 +1,4 @@
+import { native } from '../native/bridge';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { LAG_BEHIND_MS, type Snapshot } from '../engine/TranslatorClient';
@@ -278,6 +279,7 @@ export function Home(p: HomeProps) {
       </View>
       <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {(snap.problem === 'need_code' || snap.problem === 'no_server') && <Button testID="problem-settings" kind="ghost" icon="settings-outline" label={t.openSettings} onPress={() => { p.dismissProblem(); p.open('settings'); }} />}
+        {snap.problem === 'mic_blocked' && native.canOpenSettings() && <Button testID="problem-android-settings" kind="ghost" icon="settings-outline" label={t.pm_openAndroid} onPress={() => native.openAppSettings('app')} />}
         {(snap.problem === 'free_exhausted' || snap.problem === 'limit') && <Button testID="problem-usage" kind="ghost" icon="speedometer-outline" label={t.viewUsage} onPress={() => { p.dismissProblem(); p.open('usage'); }} />}
         <Button testID="problem-ok" label={t.ok} onPress={p.dismissProblem} />
       </View>

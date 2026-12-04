@@ -173,7 +173,7 @@ class TranslateService : Service() {
             Log.w(TAG, "startForeground failed", e)
             AppState.sessionEnded(getString(R.string.m_start_failed)); stopSelf(); return
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_audio_needed)); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_mic_needed_media)); return }
         running = true; paused = false; offline = false; inCall = false; speaking = false; skipRequested = false
         synchronized(pending) { pending.clear() }
         drops.reset()

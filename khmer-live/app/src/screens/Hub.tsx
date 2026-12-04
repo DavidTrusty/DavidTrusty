@@ -1,3 +1,4 @@
+import { native } from '../native/bridge';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewStyle } from 'react-native';
@@ -211,6 +212,9 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
 
       {snap.problem && (
         <Banner testID="problem" tone="error" text={t[`p_${snap.problem}` as const]} />
+      )}
+      {snap.problem === 'mic_blocked' && native.canOpenSettings() && (
+        <Button testID="problem-android-settings" kind="ghost" icon="settings-outline" label={t.pm_openAndroid} onPress={() => native.openAppSettings('app')} />
       )}
 
       {heading(t.h_main)}

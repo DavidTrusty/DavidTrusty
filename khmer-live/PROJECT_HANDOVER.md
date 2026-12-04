@@ -67,6 +67,8 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 
 3.3 adds the guided setup, queue control (Skip/Catch up, delay indicator), unplug/interruption/outage handling, live Diagnostics timings, bounded context and prompt refinements, and the Android media reliability work (168 JVM tests). Targeted tests: app 257, server 122, `tools/e2e-33.mjs` 36/36, `tools/e2e-lang.mjs` 20/20, existing e2e suite 114/114, Android 168 with APK 3.3.0 / 30300 (debug-signed). Screenshots: `docs/screenshots/3.3/`. Performance: `docs/PERFORMANCE.md` §3.3. **Not deployed; nothing run on the real server, with real keys, on a phone or emulator.**
 
+**3.3.2 (Android compatibility hotfix, 4 Dec 2026): the owner's first test on a Samsung Galaxy Z Fold was blocked by a permission loop ("enable it in Settings" although enabled).** Five causes were fixed in the Android shell and the web app, with a permission panel in Diagnostics; see `docs/ANDROID_PERMISSIONS_HOTFIX.md` for causes, test steps and log collection. APK 3.3.2 / 30302 + new ZIP. Tests: Android 186, app 270, e2e-33 49, e2e 114, e2e-lang 20, server 122 — all simulated. **Open item: the owner must confirm the fix on the phone; do not call it fixed before that, and do not start other work first.**
+
 3.3.1 (web only, Android unchanged) removes the Simple/Full modes again: one unified home, a 5-step setup, automatic migration of the old setting. Targeted tests: app 259 (2 new migration tests), `tools/e2e-33.mjs` 36/36 (rewritten for the unified home and migration), `tools/e2e-lang.mjs` 20/20; the full browser suite was not re-run, at the owner's request.
 
 ## Previous state (3.2)

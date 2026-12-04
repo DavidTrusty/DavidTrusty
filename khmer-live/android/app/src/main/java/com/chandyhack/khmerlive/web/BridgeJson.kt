@@ -8,7 +8,7 @@ import org.json.JSONObject
  * what the web app hands over. Pure (org.json only), unit-tested.
  */
 object BridgeJson {
-    const val BRIDGE_VERSION = 1
+    const val BRIDGE_VERSION = 2 // 2 (3.3.2): permissions(), requestPermission(), openAppSettings(), event "permissions"
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -29,6 +29,33 @@ object BridgeJson {
     fun auth(id: String, ok: Boolean, error: String): String = JSONObject().put("id", id).put("ok", ok).put("error", error).toString()
 
     fun empty(): String = "{}"
+
+    /**
+     * The REAL Android state, read at the moment of the call (3.3.2). Never contains a token, a key or text
+     * the user said. [microphone]/[camera]/[notifications] are PermissionGate.State wire names
+     * ("granted" | "not_asked" | "denied" | "blocked"); notifications is "not_needed" below Android 13.
+     */
+    data class Permissions(
+        val microphone: String, val camera: String, val notifications: String, val overlay: Boolean,
+        /** Android 12+ has a system-wide "microphone access" switch; apps cannot read its position */
+        val micSwitchExists: Boolean,
+        /** the phone's microphone is muted for every app (AudioManager.isMicrophoneMute) */
+        val micMuted: Boolean,
+        /** other apps' sound is being captured right now (the user accepted Android's capture dialog) */
+        val captureActive: Boolean,
+        val mediaService: Boolean, val meetingService: Boolean,
+        val webView: String, val device: String, val sdk: Int, val multiWindow: Boolean,
+        /** the last answer given to the page's own microphone/camera request: "" | "granted" | "refused_android" | "refused_origin" | "asking" */
+        val lastWebRequest: String,
+    )
+
+    fun permissions(p: Permissions): String = JSONObject()
+        .put("bridge", BRIDGE_VERSION)
+        .put("microphone", p.microphone).put("camera", p.camera).put("notifications", p.notifications).put("overlay", p.overlay)
+        .put("micSwitchExists", p.micSwitchExists).put("micMuted", p.micMuted)
+        .put("captureActive", p.captureActive).put("mediaService", p.mediaService).put("meetingService", p.meetingService)
+        .put("webView", p.webView).put("device", p.device).put("sdk", p.sdk).put("multiWindow", p.multiWindow)
+        .put("lastWebRequest", p.lastWebRequest).toString()
 
     /**
      * Settings the web app may hand over with setSession / startMedia. Unknown keys and invalid values

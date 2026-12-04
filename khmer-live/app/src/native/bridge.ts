@@ -8,6 +8,8 @@
  * Every method is optional: the web app must keep working in a plain browser.
  */
 
+import type { NativePermissions } from './permissions';
+
 export interface NativeInfo { platform: 'android' | 'ios'; versionName: string; versionCode: number; sdk: number; bridge: number }
 export interface MediaStatus { running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number }
 export interface SharedItem { id: string; type: 'image' | 'audio' | 'text'; name: string; mime: string; size: number }
@@ -19,6 +21,8 @@ export type NativeEvent =
   | { event: 'update'; data: UpdateInfo }
   | { event: 'auth'; data: { id: string; ok: boolean; error: string } }
   | { event: 'resume'; data: Record<string, never> }
+  /** bridge 2 (3.3.2): the real Android permission state, after every dialog and on every return to the app */
+  | { event: 'permissions'; data: NativePermissions }
   | { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } };
 
 /** What `window.KhmerLiveNative` offers (bridge version 1). All arguments and results are strings. */
@@ -56,6 +60,10 @@ interface RawBridge {
   saveFile(name: string, mime: string, base64: string): string; // 'saved' | 'error'
   shareFile(name: string, mime: string, base64: string, textKm: string): string; // 'shared' | 'error'
   printHtml(html: string, jobName: string): void;
+  /** bridge 2 (3.3.2) */
+  permissions(): string; // NativePermissions JSON, read from Android at the moment of the call
+  requestPermission(name: string): void; // 'microphone' | 'camera' | 'notifications'; answer arrives as event 'permissions'
+  openAppSettings(page: string): void; // 'app' | 'overlay' | 'notifications'
 }
 
 type W = { KhmerLiveNative?: Partial<RawBridge>; __klNative?: { emit: (event: string, json: string) => void } };
@@ -122,6 +130,11 @@ export const native = {
   canSaveFiles: (): boolean => !!raw()?.saveFile,
   saveFile: (name: string, mime: string, bytes: Uint8Array | string): string => raw()?.saveFile?.(name, mime, toB64(bytes)) ?? 'error',
   shareFile: (name: string, mime: string, bytes: Uint8Array | string, text = ''): string => raw()?.shareFile?.(name, mime, toB64(bytes), text) ?? 'error',
+  /** null in a browser and in an Android app older than 3.3.2 */
+  permissions: (): NativePermissions | null => parse<NativePermissions>(raw()?.permissions?.()),
+  requestPermission: (name: 'microphone' | 'camera' | 'notifications') => raw()?.requestPermission?.(name),
+  canOpenSettings: (): boolean => !!raw()?.openAppSettings,
+  openAppSettings: (page: 'app' | 'overlay' | 'notifications' = 'app') => raw()?.openAppSettings?.(page),
   canPrint: (): boolean => !!raw()?.printHtml,
   printHtml: (html: string, jobName: string) => raw()?.printHtml?.(html, jobName),
 };

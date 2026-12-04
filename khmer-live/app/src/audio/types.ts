@@ -40,8 +40,10 @@ export interface AudioIO {
   prime?(): void;
   /** Web only: the user says where the sound comes out, because the browser cannot know. */
   setOutputHint?(kind: OutputKind): void;
-  /** false = the user refused the microphone. */
+  /** false = the microphone could not be opened; `lastMicFailure` says why (it is NOT always a refusal). */
   requestPermission(): Promise<boolean>;
+  /** Web only: why the last requestPermission() failed. */
+  lastMicFailure?: 'denied' | 'busy' | 'missing' | 'other' | null;
   start(cb: AudioCallbacks, opts: { title: string; text: string }): Promise<void>;
   stop(): Promise<void>;
   /** Queue translated speech for gapless playback. */

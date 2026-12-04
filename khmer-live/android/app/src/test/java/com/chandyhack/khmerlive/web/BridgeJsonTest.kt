@@ -8,7 +8,7 @@ import org.junit.Test
 class BridgeJsonTest {
     @Test fun infoHasTheBridgeVersion() {
         val j = JSONObject(BridgeJson.info("3.0.0", 300, 35))
-        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(1, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
+        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(2, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
     }
 
     @Test fun mediaStatusUsesTheBridgeNames() {

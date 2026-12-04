@@ -44,6 +44,7 @@ import com.chandyhack.khmerlive.AppState
 import com.chandyhack.khmerlive.BuildConfig
 import com.chandyhack.khmerlive.EdgeToEdge
 import com.chandyhack.khmerlive.MediaActivity
+import com.chandyhack.khmerlive.PermissionStatus
 import com.chandyhack.khmerlive.Prefs
 import com.chandyhack.khmerlive.R
 import com.chandyhack.khmerlive.TokenStore
@@ -87,6 +88,12 @@ class WebActivity : Activity(), NativeBridge.Host {
 
     // pending web permission / file chooser
     private var pendingPermission: PermissionRequest? = null
+    /** one Android permission dialog at a time (3.3.2); a second request made meanwhile used to be refused without any dialog */
+    private val permQueue = PermissionGate.Queue { perms -> permAskedAt = android.os.SystemClock.elapsedRealtime(); requestPermissions(perms.toTypedArray(), REQ_PERMISSIONS) }
+    private var permAskedAt = 0L
+    /** the answer last given to the page's own microphone/camera request, for the diagnostics */
+    @Volatile private var lastWebRequest = ""
+    private var lastPermissionsJson = ""
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var fileParams: WebChromeClient.FileChooserParams? = null
     private var cameraFile: File? = null
@@ -130,9 +137,10 @@ class WebActivity : Activity(), NativeBridge.Host {
     override fun updateJson(): String { updater.webHasUi = true; return updater.machine.json() }
 
     override fun startMeeting(title: String) = main.post {
+        // optional: the meeting works without the notification permission. Asked once, after any dialog already open.
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs.notificationsAsked) {
             prefs.notificationsAsked = true
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            askAndroid(listOf(Manifest.permission.POST_NOTIFICATIONS)) { }
         }
         try { MeetingService.start(this, title) } catch (e: Exception) { emit("meeting", JSONObject().put("running", false).put("reason", "start_failed").toString()) }
     }.let { }
@@ -158,6 +166,40 @@ class WebActivity : Activity(), NativeBridge.Host {
     /** the offscreen print view, kept until the next print or the end of the activity */
     private var printView: WebView? = null
     override fun printHtml(html: String, job: String) = main.post { printView?.destroy(); printView = FileOps.print(this, html, job, prefs.webUrl) }.let { }
+
+    // ---- permissions for the page and the diagnostics (bridge 2) ---------------------------------------
+
+    override fun permissionsJson(): String =
+        BridgeJson.permissions(PermissionStatus.snapshot(this, prefs, lastWebRequest, Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode))
+
+    override fun requestPermission(name: String) = main.post {
+        val p = when (name) {
+            "microphone" -> Manifest.permission.RECORD_AUDIO
+            "camera" -> Manifest.permission.CAMERA
+            else -> if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
+        }
+        if (p == null || PermissionStatus.granted(this, p)) { emitPermissions(force = true); return@post }
+        askAndroid(listOf(p)) { blocked -> if (p in blocked) PermissionStatus.blockedDialog(this, p) }
+    }.let { }
+
+    override fun openSettings(page: String) = main.post { PermissionStatus.openSettings(this, page) }.let { }
+
+    /** Shows Android's dialog (queued), records the outcome, tells the page, then calls [then] with the permissions only Settings can still allow. */
+    private fun askAndroid(permissions: List<String>, then: (blocked: List<String>) -> Unit) {
+        permQueue.ask(permissions) {
+            val blocked = PermissionStatus.noteResult(this, prefs, permissions, android.os.SystemClock.elapsedRealtime() - permAskedAt)
+            emitPermissions(force = true)
+            then(blocked)
+        }
+    }
+
+    /** Tells the page the real Android state: after every dialog, on every return to the app, and when the window gets the focus back. */
+    private fun emitPermissions(force: Boolean = false) {
+        val json = try { permissionsJson() } catch (_: Exception) { return }
+        if (!force && json == lastPermissionsJson) return
+        lastPermissionsJson = json
+        emit("permissions", json)
+    }
 
     override fun emitMedia() {
         val json = bridge.mediaJson()
@@ -300,7 +342,15 @@ class WebActivity : Activity(), NativeBridge.Host {
         if (web != null && loadedBase != null && loadedBase != OriginGuard.origin(prefs.webUrl)) load()
         updater.onAppResumed()
         emit("resume", "{}")
+        emitPermissions(force = true) // back from Settings: the page learns at once what is allowed now
         renderCard()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Foldables and split screen: Settings can sit NEXT to the app, so onResume never runs when a
+        // permission is changed there. Getting the focus back is the signal that still arrives.
+        if (hasFocus) emitPermissions()
     }
 
     override fun onStop() {
@@ -427,8 +477,9 @@ class WebActivity : Activity(), NativeBridge.Host {
             fileCallback?.onReceiveValue(null)
             fileCallback = callback; fileParams = params
             val wantsImage = params.acceptTypes.any { it.isBlank() || it.startsWith("image") || it == "*/*" }
-            if (wantsImage && hasCameraApp() && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA_FOR_CHOOSER)
+            // optional: without the camera permission the chooser simply offers files and photos only
+            if (wantsImage && hasCameraApp() && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED && !prefs.permBlocked(Manifest.permission.CAMERA)) {
+                askAndroid(listOf(Manifest.permission.CAMERA)) { openChooser() }
             } else openChooser()
             return true
         }
@@ -437,34 +488,39 @@ class WebActivity : Activity(), NativeBridge.Host {
     // ---- microphone / camera for the page -----------------------------------------------------------
 
     private fun handlePermission(request: PermissionRequest) {
-        // only the app's own origin may use the microphone or camera
-        if (!OriginGuard.sameOrigin(request.origin.toString(), prefs.webUrl)) { request.deny(); return }
-        val wanted = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }
-        if (wanted.isEmpty()) { request.deny(); return }
-        val missing = wanted.mapNotNull { androidPermission(it) }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) { request.grant(wanted.toTypedArray()); return }
-        pendingPermission?.deny()
-        pendingPermission = request
-        requestPermissions(missing.toTypedArray(), REQ_WEB_PERMISSION)
-    }
-
-    private fun androidPermission(resource: String): String? = when (resource) {
-        PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Manifest.permission.RECORD_AUDIO
-        PermissionRequest.RESOURCE_VIDEO_CAPTURE -> Manifest.permission.CAMERA
-        else -> null
+        // only the app's own origin may use the microphone or camera; the REAL Android state is read every time
+        val originOk = OriginGuard.sameOrigin(request.origin.toString(), prefs.webUrl)
+        when (val d = PermissionGate.decide(originOk, request.resources.toList()) { PermissionStatus.granted(this, it) }) {
+            is PermissionGate.Decision.Deny -> {
+                lastWebRequest = if (d.reason == "origin") "refused_origin" else "refused_unsupported"
+                android.util.Log.w("KhmerLivePerm", "page request refused: ${d.reason}")
+                request.deny()
+            }
+            is PermissionGate.Decision.Grant -> { lastWebRequest = "granted"; request.grant(d.resources.toTypedArray()) }
+            is PermissionGate.Decision.Ask -> {
+                pendingPermission?.deny()
+                pendingPermission = request
+                lastWebRequest = "asking"
+                askAndroid(d.permissions) { blocked ->
+                    if (pendingPermission !== request) return@askAndroid // cancelled by the page meanwhile
+                    pendingPermission = null
+                    val granted = PermissionGate.afterResult(d.resources) { PermissionStatus.granted(this, it) }
+                    if (granted.isNotEmpty()) { lastWebRequest = "granted"; request.grant(granted.toTypedArray()); return@askAndroid }
+                    lastWebRequest = "refused_android"
+                    request.deny()
+                    val first = d.permissions.first()
+                    // Android no longer asks → name the permission and offer its settings page; otherwise just say what happened
+                    if (first in blocked) PermissionStatus.blockedDialog(this, first)
+                    else Toast.makeText(this, getString(R.string.perm_denied_named, PermissionStatus.label(this, first)), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        when (requestCode) {
-            REQ_WEB_PERMISSION -> {
-                val req = pendingPermission ?: return
-                pendingPermission = null
-                val granted = req.resources.filter { r -> androidPermission(r)?.let { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } == true }
-                if (granted.isEmpty()) { req.deny(); Toast.makeText(this, R.string.perm_web_denied, Toast.LENGTH_LONG).show() } else req.grant(granted.toTypedArray())
-            }
-            REQ_CAMERA_FOR_CHOOSER -> openChooser()
-        }
+        // results may be empty (interrupted request): the queue's job reads the real state itself
+        if (requestCode == REQ_PERMISSIONS) permQueue.finished()
     }
 
     // ---- file chooser -------------------------------------------------------------------------------
@@ -601,10 +657,8 @@ class WebActivity : Activity(), NativeBridge.Host {
     companion object {
         const val ACTION_STOP_MEETING = "com.chandyhack.khmerlive.STOP_MEETING"
         const val ACTION_SHOW_UPDATE = "com.chandyhack.khmerlive.SHOW_UPDATE"
-        private const val REQ_WEB_PERMISSION = 20
-        private const val REQ_CAMERA_FOR_CHOOSER = 21
+        private const val REQ_PERMISSIONS = 20
         private const val REQ_FILE = 22
-        private const val REQ_NOTIFICATIONS = 23
         private const val SPLASH_MAX_MS = 8000L
     }
 }

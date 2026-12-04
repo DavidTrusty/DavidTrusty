@@ -44,6 +44,11 @@ class Prefs(ctx: Context) {
     var overlaySubtitle: Boolean get() = sp.getBoolean("overlaySubtitle", true); set(v) = sp.edit().putBoolean("overlaySubtitle", v).apply()
     var detectTransitions: Boolean get() = sp.getBoolean("detectTransitions", true); set(v) = sp.edit().putBoolean("detectTransitions", v).apply()
     var captureExplained: Boolean get() = sp.getBoolean("captureExplained", false); set(v) = sp.edit().putBoolean("captureExplained", v).apply()
+    /** runtime permissions (3.3.2): "asked once" and "Android no longer shows its dialog", per permission name */
+    fun permAsked(name: String): Boolean = sp.getBoolean("permAsked.$name", false)
+    fun setPermAsked(name: String) = sp.edit().putBoolean("permAsked.$name", true).apply()
+    fun permBlocked(name: String): Boolean = sp.getBoolean("permBlocked.$name", false)
+    fun setPermBlocked(name: String, blocked: Boolean) = sp.edit().putBoolean("permBlocked.$name", blocked).apply()
     var notificationsAsked: Boolean get() = sp.getBoolean("notificationsAsked", false); set(v) = sp.edit().putBoolean("notificationsAsked", v).apply()
     /** recordings that are plainly music or silence are not sent (MusicGate); on by default, conservative */
     var skipMusic: Boolean get() = sp.getBoolean("skipMusic", true); set(v) = sp.edit().putBoolean("skipMusic", v).apply()

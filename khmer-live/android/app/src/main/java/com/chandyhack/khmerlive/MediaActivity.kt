@@ -50,6 +50,10 @@ class MediaActivity : Activity() {
     private lateinit var api: ApiClient
     private var binding = false
     private var localMessage = ""
+    /** the start was stopped because the microphone permission was missing; cleared the moment it is granted */
+    private var waitingForMic = false
+    private var permAskedAt = 0L
+    private var askedPermissions: List<String> = emptyList()
     @Volatile private var previewing = false
     private val observer: (AppState.Snapshot) -> Unit = { render(it) }
 
@@ -93,6 +97,19 @@ class MediaActivity : Activity() {
         val sw = findViewById<Switch>(R.id.overlaySwitch)
         if (prefs.overlay && !Settings.canDrawOverlays(this)) { prefs.overlay = false; binding = true; sw.isChecked = false; binding = false }
         TranslateService.send(this, TranslateService.ACTION_REFRESH)
+        refreshPermissionMessage()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshPermissionMessage() // split screen / foldable: Settings may have been open next to the app
+    }
+
+    /** Back from Settings with the microphone allowed: the stale "permission needed" message goes away at once. */
+    private fun refreshPermissionMessage() {
+        if (!waitingForMic || !PermissionStatus.granted(this, Manifest.permission.RECORD_AUDIO)) return
+        waitingForMic = false
+        showLocal(getString(R.string.perm_granted_now, getString(R.string.perm_name_microphone)))
     }
 
     // ---- start flow -------------------------------------------------------------------------------
@@ -103,7 +120,11 @@ class MediaActivity : Activity() {
         val need = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33 && !prefs.notificationsAsked && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (need.isNotEmpty()) { prefs.notificationsAsked = true; requestPermissions(need.toTypedArray(), REQ_PERMISSIONS); return }
+        if (need.isNotEmpty()) {
+            // the microphone permission is required by Android for any audio capture; notifications are optional and never block
+            if (Manifest.permission.RECORD_AUDIO !in need) { prefs.notificationsAsked = true; requestPermissions(need.toTypedArray(), REQ_NOTIFICATIONS_ONLY); return } // whatever the answer, the start continues
+            else { prefs.notificationsAsked = true; permAskedAt = android.os.SystemClock.elapsedRealtime(); askedPermissions = need; requestPermissions(need.toTypedArray(), REQ_PERMISSIONS); return }
+        }
         if (prefs.source == "mic") { TranslateService.start(this, "mic"); return }
         if (!prefs.captureExplained) {
             AlertDialog.Builder(this).setTitle(R.string.explain_title).setMessage(R.string.explain_capture)
@@ -129,9 +150,13 @@ class MediaActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFICATIONS_ONLY) { startFlow(); return }
         if (requestCode != REQ_PERMISSIONS) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startFlow()
-        else showLocal(getString(R.string.perm_audio_needed))
+        val blocked = PermissionStatus.noteResult(this, prefs, askedPermissions, android.os.SystemClock.elapsedRealtime() - permAskedAt)
+        if (PermissionStatus.granted(this, Manifest.permission.RECORD_AUDIO)) { waitingForMic = false; startFlow(); return }
+        waitingForMic = true
+        showLocal(getString(R.string.perm_mic_needed_media))
+        if (Manifest.permission.RECORD_AUDIO in blocked) PermissionStatus.blockedDialog(this, Manifest.permission.RECORD_AUDIO)
     }
 
     private fun askCode(then: () -> Unit) {
@@ -327,5 +352,6 @@ class MediaActivity : Activity() {
         const val EXTRA_AUTOSTART = "autostart"
         private const val REQ_PERMISSIONS = 10
         private const val REQ_CAPTURE = 11
+        private const val REQ_NOTIFICATIONS_ONLY = 12
     }
 }

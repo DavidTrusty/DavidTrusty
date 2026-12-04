@@ -135,6 +135,15 @@ Khmer Live ស្តាប់តែសំឡេងប៉ុណ្ណោះ។ �
     <string name="understood">យល់ហើយ</string>
     <string name="choose_file">ជ្រើសឯកសារ</string>
     <string name="no_app_for_link">គ្មានកម្មវិធីសម្រាប់បើកតំណនេះទេ</string>
+    <string name="perm_name_microphone">មីក្រូហ្វូន</string>
+    <string name="perm_name_camera">កាមេរ៉ា</string>
+    <string name="perm_name_notifications">ការជូនដំណឹង</string>
+    <string name="perm_blocked_title">ត្រូវការការអនុញ្ញាត «%1$s»</string>
+    <string name="perm_blocked_text">Android លែងសួររកការអនុញ្ញាត «%1$s» សម្រាប់ Khmer Live ហើយ។\n\nចុច «បើកការកំណត់» → ការអនុញ្ញាត → %1$s → អនុញ្ញាត រួចត្រឡប់មកវិញ។ កម្មវិធីនឹងបន្តដោយខ្លួនឯង មិនបាច់បិទបើកឡើងវិញទេ។</string>
+    <string name="perm_open_settings">បើកការកំណត់</string>
+    <string name="perm_denied_named">មិនបានអនុញ្ញាត «%1$s» ទេ។ ចុចប៊ូតុងម្តងទៀត ដើម្បីឱ្យ Android សួរម្តងទៀត។</string>
+    <string name="perm_granted_now">បានអនុញ្ញាត «%1$s» ហើយ។</string>
+    <string name="perm_mic_needed_media">ត្រូវការការអនុញ្ញាត «មីក្រូហ្វូន» (ថតសំឡេង)៖ Android តម្រូវវា សូម្បីសម្រាប់ស្តាប់សំឡេងវីដេអូ។ ចុច «ចាប់ផ្តើមបកប្រែ» ម្តងទៀត។</string>
     <string name="perm_web_denied">មិនបានអនុញ្ញាត។ អាចបើកវិញក្នុង ការកំណត់ → កម្មវិធី → Khmer Live → ការអនុញ្ញាត។</string>
     <string name="auth_title">បញ្ជាក់ថាជាអ្នក</string>
     <string name="file_saved">បានរក្សាទុកក្នុង «Downloads/Khmer Live»</string>
