@@ -2,6 +2,7 @@
 const STR = {
   km: {
     appName: 'ChandyDocument',
+    libFolderSuggest: "ថតដែលបានណែនាំ (តាមឯកសារស្រដៀងគ្នា លើឧបករណ៍នេះ)៖", libFolderLike: "ដូច «{name}»",
     hostingFiles: "ឯកសាររបស់កម្មវិធីនេះ (ចំនួន · ទំហំ)", hostingReady: "រួចរាល់សម្រាប់ធ្វើសមកាលកម្ម", hostingReadyYes: "បាទ/ចាស — ចំនួនឯកសារ និងទំហំដែលអនុញ្ញាតពិតប្រាកដ សូមពិនិត្យក្នុង cPanel",
     dReg: "បញ្ជីឈ្មោះ និងងារ", dRegNote: "មួយបន្ទាត់សម្រាប់មួយឈ្មោះ៖ ងារ | ឈ្មោះ | អក្ខរាវិរុទ្ធខុសដែលធ្លាប់ឃើញ (បំបែកដោយ ;)។ ងារ និងអក្ខរាវិរុទ្ធខុស អាចទុកទទេ។ បញ្ជីនេះរក្សាទុកដោយអ៊ិនគ្រីបលើឧបករណ៍ ហើយការពិនិត្យធ្វើលើឧបករណ៍ប៉ុណ្ណោះ — គ្មានការផ្ញើទៅ AI ទេ។", dRegPh: "ឯកឧត្តម | ឈ្មោះ ពេញ | អក្ខរាវិរុទ្ធខុស", dRegBad: "បន្ទាត់ទាំងនេះមិនអាចអានបាន ហើយនឹងមិនត្រូវបានរក្សាទុក៖ {lines}", dRegSaveAnyway: "រក្សាទុកបន្ទាត់ផ្សេងទៀត", dRegFix: "កែ", dRegSaved: "បានរក្សាទុកឈ្មោះ {n}", dRegEmpty: "បញ្ជីឈ្មោះនៅទទេ។ បន្ថែមឈ្មោះ និងងារ ពីទំព័រ «សរសេរ» → «បញ្ជីឈ្មោះ និងងារ»។", dNames: "ពិនិត្យឈ្មោះ និងងារ", dNamesFound: "រកឃើញ {n} ចំណុចដែលខុសពីបញ្ជី។", dNamesNone: "គ្មានភាពខុសគ្នាពីបញ្ជីឈ្មោះ {n} ទេ។", dNamesNote: "ពិនិត្យតែឈ្មោះដែលមានក្នុងបញ្ជីប៉ុណ្ណោះ ហើយគ្មានអ្វីត្រូវបានកែដោយស្វ័យប្រវត្តិទេ។", dNamesUse: "ប្រើតាមបញ្ជី", dNk_variant: "អក្ខរាវិរុទ្ធខុសដែលបានស្គាល់", dNk_near: "ស្រដៀងនឹងឈ្មោះក្នុងបញ្ជី", dNk_title: "ងារខុស",
     kHistoryProject: "សំណួរក្នុងគម្រោង «{name}»",
@@ -545,6 +546,7 @@ const STR = {
   },
   en: {
     appName: 'ChandyDocument',
+    libFolderSuggest: "Suggested (where similar documents on this device are filed):", libFolderLike: "like “{name}”",
     hostingFiles: "This app's own files (count · size)", hostingReady: "Ready for sync", hostingReadyYes: "yes — check the file-count and disk quota in cPanel",
     dReg: "Names and titles register", dRegNote: "One line per name: title | name | wrong spellings seen before (separated by ;). The title and wrong spellings may be left out. The list is kept encrypted on the device and the check runs on the device only — nothing is sent to the AI.", dRegPh: "H.E. | Full Name | Wrong spelling", dRegBad: "These lines could not be read and will not be kept: {lines}", dRegSaveAnyway: "Save the other lines", dRegFix: "Correct them", dRegSaved: "{n} names saved", dRegEmpty: "The register is empty. Add names and titles from Writing → “Names and titles register”.", dNames: "Check names and titles", dNamesFound: "{n} differences from the register found.", dNamesNone: "No differences from the {n} names in the register.", dNamesNote: "Only names in the register are checked, and nothing is changed until you tap “Use”.", dNamesUse: "Use", dNk_variant: "known wrong spelling", dNk_near: "close to a listed name", dNk_title: "different title",
     kHistoryProject: "Questions in project “{name}”",

@@ -564,8 +564,9 @@ export class Library {
       if (v) { await this._patch(id, { title: v }); const cur = this.c.currentDoc(); if (cur && cur.libId === id) cur.title = v; }
     }
     if (a === 'folder') {
-      const fs = this.folders();
-      const r = await this.c.dialog({ title: t('libMove'), html: `<p>${esc(t('libFolderHelp'))}</p>${fs.length ? `<p class="chips">${fs.map((f) => `<button type="button" class="chip" data-fill="${esc(f)}">${esc(f)}</button>`).join('')}</p>` : ''}`, ok: t('save'), input: { type: 'text', value: d.folder || '', placeholder: t('libFolderName') } });
+      const fs = this.folders(), sug = await this.suggestFolders(id).catch(() => []);
+      const sugHtml = sug.length ? `<p class="muted lib-fsug-h">${esc(t('libFolderSuggest'))}</p><p class="chips lib-fsug">${sug.map((x) => `<button type="button" class="chip on" data-fill="${esc(x.folder)}" title="${esc(t('libFolderLike', { name: x.from }))}">${esc(x.folder)}</button> <small class="muted">${esc(t('libFolderLike', { name: x.from }))}</small>`).join(' ')}</p>` : '';
+      const r = await this.c.dialog({ title: t('libMove'), html: `<p>${esc(t('libFolderHelp'))}</p>${sugHtml}${fs.length ? `<p class="chips">${fs.map((f) => `<button type="button" class="chip" data-fill="${esc(f)}">${esc(f)}</button>`).join('')}</p>` : ''}`, ok: t('save'), input: { type: 'text', value: d.folder || '', placeholder: t('libFolderName') } });
       if (r.ok) await this._patch(id, { folder: M.normFolder(r.value) });
     }
     if (a === 'export') return this.exportDoc(id);
@@ -817,6 +818,25 @@ export class Library {
       await this._patch(id, patch);
       const cur = this.c.currentDoc(); if (patch.title && cur && cur.libId === id) cur.title = patch.title;
     }
+  }
+
+  /** v3.1 folder suggestions: the folders where the most similar documents on this device are filed (worked out here,
+   *  nothing sent). Returns [{folder, from, score}] best first, at most 3, never the document's current folder. */
+  async suggestFolders(id) {
+    const d = this.all.find((x) => x.id === id); if (!d) return [];
+    const text = await this._text(id); if (!text) return [];
+    const items = [];
+    for (const x of this.docs) { if (x.id === id || !x.folder || x.folder === d.folder) continue; items.push({ id: x.id, text: await this._text(x.id), tags: x.tags, folder: x.folder, title: x.title || x.name }); }
+    if (!items.length) return [];
+    const gm = new Map();
+    for (const it of items) gm.set(it.id, await this._gramsOf(it.id));
+    const list = DI.related({ id, text, tags: d.tags }, items, { limit: 12, gramsOf: (x) => (x.id === id ? DI.grams(text) : gm.get(x.id) || new Set()) });
+    const by = new Map();
+    for (const r of list) {
+      const it = items.find((x) => x.id === r.id), o = by.get(it.folder);
+      if (!o) by.set(it.folder, { folder: it.folder, from: it.title, score: r.score }); else o.score += r.score / 2;
+    }
+    return [...by.values()].sort((x, y) => y.score - x.score).slice(0, 3);
   }
 
   /** Related documents (on this device) with the reasons; a likely revision can be linked as a newer version. */

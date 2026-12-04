@@ -96,6 +96,25 @@ const NAME = 'គម្រោងច្បាប់ធនធានទឹក';
     return `${offered.length} offered; first: ${offered[0].why.trim().slice(0, 60)}`;
   });
 
+  await step('Folder suggestion (on the device, 0 requests): moving a document offers the folder where its most similar document is filed; nothing changes until OK', async () => {
+    const r0 = reqs.length;
+    const [a, b] = await M((t) => window.__mas.library.all.filter((d) => (d.name || '').startsWith(t + '-')).map((d) => d.id), T0);
+    await M((a) => window.__mas.library._patch(a, { folder: 'SYNTHETIC/Topic folder' }), a);
+    await M((b) => { window.__mas.library._menu(b); }, b);
+    await page.waitForSelector('#actions:not([hidden]) #actions-list [data-k="folder"]'); await page.click('#actions-list [data-k="folder"]');
+    await page.waitForSelector('#dialog:not([hidden]) .lib-fsug [data-fill]', { timeout: 30000 });
+    const sug = await page.$$eval('.lib-fsug [data-fill]', (l) => l.map((x) => x.dataset.fill));
+    assert(sug[0] === 'SYNTHETIC/Topic folder', 'suggested: ' + sug.join(' | '));
+    assert((await M((b) => window.__mas.library.all.find((d) => d.id === b).folder || '', b)) === '', 'moved before OK');
+    await page.click('.lib-fsug [data-fill]');
+    assert((await page.inputValue('#dialog-input')) === 'SYNTHETIC/Topic folder', 'field not filled');
+    await page.click('#dialog-ok'); await page.waitForSelector('#dialog', { state: 'hidden' });
+    await page.waitForFunction((b) => window.__mas.library.all.find((d) => d.id === b).folder === 'SYNTHETIC/Topic folder', b);
+    assert(reqs.length === r0, 'requests made');
+    await M(([a, b]) => Promise.all([window.__mas.library._patch(a, { folder: '' }), window.__mas.library._patch(b, { folder: '' })]), [a, b]);   // as before for the later steps
+    return 'suggested ' + sug[0];
+  });
+
   await step('Library menu → «Add to a project» links one more document', async () => {
     const id = await M((ids) => window.__mas.library.all.find((d) => !ids.includes(d.id)).id, ids);
     const p = M((id) => window.__mas.work.fileDoc(id), id);
