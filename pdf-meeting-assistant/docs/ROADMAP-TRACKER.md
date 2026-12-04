@@ -22,7 +22,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 
 | Feature | Status | Notes |
 |---|---|---|
-| Hosting capability check (PHP, SQLite, limits, disk) | Implemented in v2.0 (⚙ → hosting check) | real figures from the host: **Blocked** (owner) |
+| Hosting capability check (PHP, SQLite, limits, disk) | Tested (v3.1: SQLite write/read + WAL, app file count, ready-for-sync; `e2e-hostcheck` 5/5, local server) | real figures from the host: **Blocked** (no cPanel access; owner, STAGING-PLAN §3.5) |
 | Server sync API (devices, records, pieces, versions, bin, quota) | Tested | `tests/sync-api.mjs`: 47/47 (local PHP 8.2 lane, synthetic data, two simulated devices); off by default → 403 `sync_off` |
 | Client encryption (Library Key, item keys, recovery code) | Tested | WebCrypto only; `tests/unit/sync.test.mjs` 8/8; server files checked to hold no plaintext |
 | Device pairing (ECDH + comparison code) | Tested | e2e-sync step 7 (two browser contexts); guessing limited to 10 wrong codes / 10 min |
@@ -31,7 +31,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Migration of existing local libraries (preview, backup first, no deletion) | Tested | synthetic data only; read-back check after the first upload; real libraries: **Needs approval** |
 | Selective offline (cloud-only documents downloaded on open) | Tested | e2e-sync step 5 (101-page PDF) |
 | Device list and revocation | Tested | Removing a device cuts its server access at once (sync-api, e2e-sync step 8); the app then offers a key change |
-| Sync status indicator | Implemented | header chip + Settings line |
+| Sync status indicator | Tested (v3.1) | header chip + Settings line; offline / error (names its code) / syncing; `e2e-syncchip` 7/7 |
 | Unlock with fingerprint / face (WebAuthn PRF) | Tested — **Requires physical-device testing** | Off by default, per device. `tests/e2e-bio.cjs` 7/7 with Chromium's *virtual* authenticator (turn on, unlock, not-verified refused, switched off after a password change, stale password dropped). Real Touch ID / Face ID / Android fingerprint / Windows Hello: not tested. Devices without the PRF extension say so and stay on the password |
 | Changing the sync key (key rotation) | Tested | Settings → Change the sync key (also offered after removing a device). `tests/sync-engine.mjs` section 8b (14 checks incl. both kinds of interruption), `tests/sync-api.mjs` 8b (3 refusals), e2e-sync step 8b through the real screens. Synthetic data only |
 | Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 8/8 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords — also when alternated with the right password in Settings — turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
@@ -46,7 +46,7 @@ extracted text is a new encrypted `text:<id>` entry, kept on the device only). S
 
 | Spec item | Status | Notes |
 |---|---|---|
-| 1 Smart folders (nested, favourites) | Tested (rules) / Implemented (screen) | `A/B/C` paths ≤ 4 levels, chips with › parent and ↳ sub-folders; `docmeta.test.mjs`. Project associations and folder *suggestions*: Planned (v2.4 workspaces / bulk import) |
+| 1 Smart folders (nested, favourites) | Tested | `A/B/C` paths ≤ 4 levels, chips with › parent and ↳ sub-folders; `docmeta.test.mjs`. v3.1: folder **suggestions** from where similar documents are filed (device-only), `e2e-work`; project associations via Work |
 | 2 Automatic naming, original name kept, confirm before renaming | Tested | Suggestions dialog: rename is **unticked** by default; `origName` stored on save and never overwritten. e2e-docmgmt step 5 |
 | 3 Categorisation (13 official forms + other) | Tested | on-device Khmer/English keyword table (`docintel.js`), shown with the matched words; e2e step 5 (synthetic invitation) |
 | 4 Suggested and custom tags | Tested | suggestions add, never remove manual tags; ≤ 30 tags, de-duplicated (e2e step 4) |
@@ -83,7 +83,7 @@ memory on the device. AI answers below are from the **mock** AI.
 | OCR text feeds the Knowledge Centre | Tested | same text record; sources read by OCR are marked, pages the OCR was unsure about are flagged |
 | Summaries, key points | Tested (simulated AI) | mode summary; key points come as the cited points of every answer |
 | Saved preferences (not retraining) | Tested | step 15 of `e2e-knowledge`; plain text, deletable |
-| Read aloud | Implemented | only with an on-device Khmer voice; none exists in the test browsers, so **not exercised** |
+| Read aloud | Implemented (partly) | only with an on-device Khmer voice; none exists in the test browsers, so **not exercised** — **Needs device test** |
 | Questions by voice | Needs approval | browser speech recognition sends audio to the browser vendor |
 
 ## v2.4 — project workspaces and advanced workflows
@@ -94,10 +94,10 @@ memory on the device. AI answers below are from the **mock** AI.
 | Dashboard, status, milestones, tasks, deadlines, timeline | Tested | `workcore.test.mjs` 8/8; timeline labels each date (document date / date saved / meeting / milestone / task / decision) |
 | Project-specific AI questions and summaries | Tested (simulated AI) | Knowledge Centre limited to the project's documents; request checked to carry no other document |
 | Project-specific confidentiality | Tested | project rule normal / ask / never; stricter of project and document applies in the one AI check |
-| Project document relationships | Implemented | *Possibly related documents* (device-only); no browser test yet (deferred list) |
-| AI conversations per project | Planned | questions are kept in the Knowledge Centre history, not yet per project |
+| Project document relationships | Tested (v3.1) | *Possibly related documents* (device-only), `e2e-work` |
+| AI conversations per project | Tested (v3.1, **simulated AI**) | questions saved with their project; listed inside the project and grouped by project elsewhere; `e2e-work` |
 | Advanced search (13 fields combined) | Tested | on the device; institution / person are text matches, not a register; annotations = typed notes, answers, conversations saved with the document (pen strokes are not searchable) |
-| Sync of projects and tasks | Implemented | merge unit-tested; two-browser test **not written** (deferred list) |
+| Sync of projects and tasks | Tested (v3.1) | two-device test `e2e-syncwork` 4/4 (projects, tasks, drafts, names register, holidays; concurrent edits merged) |
 | Multi-document reading (tabs, side by side) | Tested (emulated) | `e2e-multidoc` 10/10 on Chromium tablet, WebKit iPad and iPhone 15. Tabs for documents opened in this session; a second saved document opens **read-only** beside the first (own page / zoom, resizable divider, remembered width; stacked on a narrow screen); pen and AI tools act on the first document only; *Ask AI about both* limits the Knowledge Centre to the two. Not done: more than two side by side, split view of one document, synchronised scrolling |
 | PDF tools (merge, split, rotate, …, marks, visual signature) | **Requires approval** | writing PDF files needs a PDF-writing library (pdf-lib, MIT, ~0.5 MB, would be self-hosted like PDF.js). An external dependency → the owner decides. Not started |
 
@@ -113,13 +113,13 @@ memory on the device. AI answers below are from the **mock** AI.
 | 6 Outstanding work tracker | Tested | overdue / open lists in *Today* and *Tasks* |
 | 7 Priority inbox | Tested | every row states its reason (follow-up due, task due, awaiting reply, under review, new and unopened, invitation of a meeting) |
 | 8 Follow-up tracker | Tested | library menu → *Follow up / awaiting reply* makes a follow-up task linked to the document |
-| 9 Reminders for tasks | Planned | calendar meetings already have day-before / 1 h / 30 min / custom reminders with the platform limits stated (v2.0); a task gets one today only through a linked calendar event |
+| 9 Reminders for tasks | Tested (v3.1) | reminder on the task itself (0 min – 1 week before the due time) through the calendar's alert; `e2e-transcript`, `workcore.test` |
 | 10 Weekly summary | Tested | completed tasks, meetings held, cancelled, outstanding, next 7 days — device-only |
-| 11 Smart suggestions | Implemented (partly) | documents for today, related documents in a project; no notifications are sent for suggestions |
+| 11 Smart suggestions | Tested | documents for today, related documents in a project, folder suggestions; no notifications are sent for suggestions (by design) |
 | Calendar: Google / Outlook integration, Telegram reminders | **Requires approval** | third-party services and accounts; confidential meeting details would leave the device. Not started. Apple/any calendar: `.ics` export exists (v2.0) |
-| Calendar: Cambodian public holidays | Planned | needs an official list per year supplied or approved by the owner (dates of lunar holidays are announced yearly; they are not guessed) |
+| Calendar: Cambodian public holidays | Tested (v3.1) | owner's official list pasted or .ics imported; never computed; warning for meetings on a holiday; `e2e-calplus` 9/9. The list itself: **Needs approval** (owner supplies) |
 | Calendar: conflicts, cancellation / reschedule detection, history, recurring events, cross-device sync | Tested earlier (v2.0 / v2.1) | unchanged |
-| Calendar: location navigation, travel reminders, meeting outcomes | Planned | a maps link sends the address to a maps service → to be an explicit tap |
+| Calendar: location navigation, travel reminders, meeting outcomes | Tested (v3.1) | travel time → leave-by + reminder; outcome; maps only on a tap after a notice, address only; `e2e-calplus` |
 
 ## v2.6 — official document writing and editing
 
@@ -133,9 +133,9 @@ memory on the device. AI answers below are from the **mock** AI.
 | 6 Formal language refinement | Tested (**simulated AI**) | accept / reject each suggestion; nothing changes until *Apply* |
 | 7 Track changes | Tested | changes against the starting text (added / removed marked), up to 12 earlier versions, restore. Side-by-side: translation panel only. Word-native tracked changes in the exported file: Planned |
 | 8 Cross-document consistency | Tested (**simulated AI**) | draft vs one library document; both quotes verified; the app does not say which is right |
-| 9 Reference checking | Implemented (partly) | covered by item 8 and the "check yourself" notes; no register of names/titles exists to check against |
+| 9 Reference checking | Tested (v3.1) | names-and-titles register (encrypted, synced), on-device check: known wrong spellings, near misses, wrong titles; fixed only on «Use»; `writecore.test`, `e2e-write` |
 | 10 Approval status | Tested | draft / under review / approved / final, with the notice that it is this app's label, not an official approval |
-| 11 Word and PDF export | Tested (Word, text) · Implemented (print) | .docx validated (ZIP + XML) and read back by the app's Word reader with identical text. **Not verified in Microsoft Word itself** (not available here). PDF = the browser's print dialog ("Save as PDF"): not automatically tested; Khmer rendering depends on fonts on the device |
+| 11 Word and PDF export | Tested (Word, text, print → PDF in Chromium) | .docx validated and read back; v3.1 header/footer/page numbers/logo checked with python-docx and a LibreOffice render; print → A4 PDF with margin header/footer checked (`e2e-write`). **Not verified in Microsoft Word itself**; Safari prints without margin headers |
 | 12 AI PowerPoint | **Requires approval** / Planned | needs a presentation-file writer (library) and approved templates |
 | 13 Translation | Tested (**simulated AI**) | Khmer / English / French / Chinese; original kept beside it; uncertain terms listed; translation can be kept as a new draft |
 | 14 Secure redaction | Tested (emulated) | library menu → *Redacted copy for sharing* (PDF, scan, photo): a new picture-only PDF; tests confirm no text, fonts, annotations or properties in the file, black pixels where marked, original byte-identical, and that the app's own check rejects a file that still has text. Result is not searchable; pen marks are not included; Word/text files are refused with an explanation |
@@ -150,8 +150,8 @@ memory on the device. AI answers below are from the **mock** AI.
 | 4 AI meeting minutes | Tested (**simulated AI**) | Writing → *Minutes from a meeting record* (typed notes or a pasted transcript): topics, decisions, proposals, responsibilities, open questions; becomes an editable draft headed "prepared by AI — not approved" |
 | 5 Decision extraction | Tested (**simulated AI**) | decisions and proposals are separate lists; every item shows its source words; an unverifiable item is unticked |
 | 6 Responsibility extraction | Tested (**simulated AI**) | reviewed before use; optional: add the ticked ones to Tasks |
-| 7 Deadline extraction | Implemented (partly) | a stated date becomes the task's due date; calendar entries from minutes: Planned |
-| 8 Transcript search · 9 Audio timestamps | Planned | minutes drafts are not yet part of library search; timestamps depend on item 2 |
+| 7 Deadline extraction | Tested (v3.1, **simulated AI**) | due dates on tasks; ticked responsibilities with a date → calendar deadlines with source words, "date uncertain"; `e2e-write` |
+| 8 Transcript search · 9 Audio timestamps | Tested (v3.1) | library search covers drafts, minutes + meeting records, recording-mark notes; marks while recording, play from a mark; `e2e-transcript` 7/7 |
 | 10 Live translation | **Requires approval** | must not touch live.chandyhack.com; separate design |
 | 11 Meeting report generation | Tested (as item 4) | uses the draft editor and templates |
 
@@ -163,13 +163,13 @@ account and store review.
 
 | Item | Status | What approval is needed for |
 |---|---|---|
-| Google Drive import | Exists since v1.3 (optional, off unless keys are configured) | — |
+| Google Drive import | Tested with stand-ins (v3.1; optional, off unless keys are configured) | `e2e-gdrive` 6/6: drive.file scope, Google Doc → Word, token revoked, cancel, failure. Real Google sign-in: **Needs approval** (Google Cloud project) |
 | OneDrive, Dropbox | **Requires approval** | app registration with Microsoft / Dropbox; documents pass through their picker |
 | Telegram (reminders, sending) | **Requires approval** | a bot token; reminder text would be readable by Telegram |
 | Gmail / Outlook integration | **Requires approval** | OAuth app verification; mail content leaves the device |
 | Google / Outlook calendar | **Requires approval** | as above; `.ics` export already works with any calendar |
-| Windows desktop companion | Planned (PWA installs on Windows today) | a native program would need code signing |
-| Android share target | Planned | can be done inside the PWA manifest; needs testing on a real Android device |
+| Windows desktop companion | Tested (v3.1, emulated) | installed web app: file handlers ("Open with"), shortcuts, focus-existing launch; `e2e-launch` 7/7. **Needs device test** on a real PC; a native program would need code signing |
+| Android share target | Tested (emulated) | manifest share target + service worker (`e2e-schedule` step 15); **Needs device test** on Android |
 | iPhone / iPad integration, native notifications | **Requires approval** | background notifications on iOS need a native app or web push with a push service |
 
 ## Deferred tests
@@ -186,7 +186,7 @@ Suites changed after 6d54452 were re-run individually or by `--changed=6d54452` 
 | Test | For |
 |---|---|
 | ~~Two browsers: a project and a task made on one device appear on the other; both edit → merged~~ — **written**: `e2e-workday` (project, tasks, drafts across tablet + phone; task done on one, draft edited on the other, merged both ways) | v2.4 / v2.6 sync of `work` and `write` |
-| Browser test of *Possibly related documents* and linking a calendar meeting to a project | v2.4 |
+| ~~Browser test of *Possibly related documents*~~ — **written** (v3.1, `e2e-work`); linking a calendar meeting to a project: still to write | v2.4 |
 | In-browser search time with 2 000 documents in the Knowledge Centre (`kperf.cjs` exists, not run) | v2.3 |
 | Upgrade matrix entry: a v2.1 library opened by this build shows projects empty and loses nothing | v2.4 (the matrix passed 31/31 with v2.3; `work` is a new entry only) |
 | Real API: answer quality, citation accuracy, cost per question | v2.3 — Blocked (no key) |

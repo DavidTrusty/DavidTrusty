@@ -25,7 +25,7 @@ const SESSION = {
   wipeLockedAfterMinutes: 60,
   sessionIdleMinutes: 30,
   maxPdfMb: 150,
-  version: '3.0.0-preview',
+  version: '3.1.0-preview',
   sync: false,
   recording: false,
   usage: { day_cost: 0, month_cost: 0, day_requests: 0, daily_budget: 0, monthly_budget: 0 },

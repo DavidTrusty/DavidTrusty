@@ -3,7 +3,7 @@
 // with a SIMULATED, labelled answer whose sources are the library's own text. Nothing leaves the file.
 const { chromium, webkit, devices } = require('playwright');
 const path = require('path');
-const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'chandydocument-preview-v3.0.html');
+const FILE = 'file://' + path.join(__dirname, 'dist', process.env.PREVIEW_NAME || 'chandydocument-preview-v3.1.html');
 let passed = 0, failed = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
 async function step(name, fn) { try { const r = await fn(); console.log(`PASS  ${name}${r ? '  — ' + r : ''}`); passed++; } catch (e) { console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); failed++; } }
@@ -18,9 +18,9 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     p.on('pageerror', (e) => errs.push(e.message));
     p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) net.push(r.url()); });
     await p.goto(FILE);
-    await step(`[${tag}] The notice names ChandyDocument v3.0.0 and says AI features are simulated and sync / recording / OCR are not included`, async () => {
+    await step(`[${tag}] The notice names ChandyDocument v3.1.0 and says AI features are simulated and sync / recording / OCR are not included`, async () => {
       const t = await p.textContent('.preview-card');
-      assert(/ChandyDocument v3\.0\.0/.test(t) && /simulated/i.test(t) && /No sync, no recording and no OCR/.test(t), t.slice(0, 160));
+      assert(/ChandyDocument v3\.1\.0/.test(t) && /simulated/i.test(t) && /No sync, no recording and no OCR/.test(t), t.slice(0, 160));
       await p.click('.preview-card button'); await p.waitForSelector('#app:not([hidden])');
       await p.click('#lib-enable'); await p.waitForSelector('#dialog:not([hidden])');
       await p.fill('#dialog-input', 'preview-pass-1'); await p.click('#dialog-ok');

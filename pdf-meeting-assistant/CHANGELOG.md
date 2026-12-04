@@ -1,5 +1,38 @@
 # Changelog
 
+## v3.1.0 (release candidate — not deployed) — completion round
+
+Nothing that was off is switched on: sync, recording, Google Drive keys and signed updates stay off until the owner
+enables them. Live site: still v1.8.2.
+
+- **Security:** sign-in and access history with a warning after wrong attempts, signed-in sessions with sign-out and
+  "sign out all other devices"; every new backup is decrypted and checked before it is saved; any backup file can be
+  checked with its password; a sync recovery code can be checked against the current key.
+- **Signed updates (off until the owner creates a key):** `tools/sign-release.mjs` signs a list of file hashes
+  (ECDSA P-256); the running app checks a waiting update before it takes over and refuses a tampered one. Detection,
+  not prevention — limits written in `docs/SECURITY-ARCHITECTURE.md` §7a.
+- **Calendar:** public holidays from the owner's official list (pasted or .ics; never computed), warning for a
+  meeting on a holiday, travel time with "leave by" and a time-to-leave reminder, meeting outcome, maps only on a tap
+  after a notice (address only).
+- **Tasks:** reminders on tasks themselves.
+- **Meetings:** time marks while recording, play from a mark; library search also finds words in drafts, minutes and
+  their meeting records, and recording-mark notes; ticked responsibilities with a date can become calendar deadlines
+  (marked AI, "date uncertain", with the source words).
+- **Writing:** Word header, footer, page numbers and logo; the same in print / Save as PDF; a names-and-titles register
+  checked on the device (known wrong spellings, near misses, wrong titles) with changes only on "Use".
+- **Knowledge Centre:** questions kept and listed per project.
+- **Library:** folder suggestions from where similar documents are filed (on the device).
+- **Windows / ChromeOS:** "Open with ChandyDocument" for PDF, Word, images and text; app-icon shortcuts; files open in
+  the existing window and wait for sign-in.
+- **Hosting check:** SQLite write/read and WAL test, the app's own file count, "ready for sync" summary;
+  `check-env.php` reports pdo_sqlite.
+- **Fix:** the Settings sync line now names the actual error code when a sync fails.
+- **New tests:** e2e-backupcheck, e2e-signedupdate, e2e-launch, e2e-calplus, e2e-transcript, e2e-syncchip,
+  e2e-syncwork, e2e-gdrive, e2e-hostcheck; new steps in e2e-write and e2e-work; unit tests in calcore, writecore,
+  workcore.
+- **Documents:** `docs/STAGING-PLAN.md`, `docs/DECISIONS.md`; completion report, tracker, hosting check, security
+  architecture and testing report updated.
+
 ## v3.0.0 (release candidate — not deployed) — integrated release
 
 - Version 3.0.0 combines v2.2 – v2.9 (document management and OCR, Knowledge Centre, projects and two-document
