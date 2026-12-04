@@ -36,6 +36,81 @@
     'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js',
     'assets/vendor/doclibs/doclibs.min.js', 'assets/vendor/heic/heic-worker.js', 'assets/vendor/heic/libheif-bundle.js',
     'assets/vendor/pdfjs/pdf.min.js', 'assets/vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest'];
+  // ---- signed updates (v3.1). When RELEASE_KEY holds the owner's public key, a downloaded new version is only
+  // allowed to take over after the RUNNING (already trusted) version has checked it: release-manifest.json must carry a
+  // valid ECDSA P-256 signature from that key, name a NEWER version, and list the SHA-256 of every program file the new
+  // version stored in its cache (and of its sw.js). Otherwise the update is refused and a message is shown.
+  // Limits (docs/SECURITY-ARCHITECTURE.md §Signed updates): this DETECTS a tampered update, it cannot fully PREVENT it —
+  // browsers still activate a waiting service worker once every tab of the app is closed, and a device that loads the
+  // app for the first time (or after its storage was cleared) trusts whatever the server sends. The page HTML is made
+  // by PHP per request and is not covered. null = not set up yet: updates behave exactly as before.
+  var RELEASE_KEY = null;
+  try {
+    if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && window.__masReleaseKeyTest) RELEASE_KEY = window.__masReleaseKeyTest;   // tests only
+  } catch (e) { /* ignore */ }
+  var verdict = { worker: null, p: null, result: null };
+  function hexOf(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function sha(buf) { return crypto.subtle.digest('SHA-256', buf).then(hexOf); }
+  function newer(a, b) {
+    var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+    return false;
+  }
+  function b64bytes(s) { var bin = atob(String(s).trim()), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  // -> {ok, reason, version, checked}. reason: bad_signature | bad_manifest | not_newer | no_cache | file_mismatch | sw_mismatch
+  function verifyRelease(manText, sigB64, jwk, current, swUrl) {
+    if (!window.crypto || !crypto.subtle) return Promise.resolve({ ok: false, reason: 'no_crypto' });
+    var man, version, checked = 0;
+    return crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+      .then(function (key) { return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b64bytes(sigB64), new TextEncoder().encode(manText)); })
+      .then(function (good) {
+        if (!good) throw 'bad_signature';
+        try { man = JSON.parse(manText); } catch (e) { throw 'bad_manifest'; }
+        if (!man || man.format !== 1 || !man.files || !/^\d+\.\d+\.\d+$/.test(man.version || '')) throw 'bad_manifest';
+        version = man.version;
+        if (!newer(version, current)) throw 'not_newer';
+        return caches.has('mas-v' + version);
+      })
+      .then(function (has) {
+        if (!has) throw 'no_cache';
+        return caches.open('mas-v' + version);
+      })
+      .then(function (cache) {
+        var names = Object.keys(man.files).filter(function (f) { return f !== 'sw.js'; });
+        return Promise.all(names.map(function (f) {
+          return cache.match(new URL(f, location.origin + ORIGIN_PATH).href).then(function (r) {
+            if (!r) throw 'file_mismatch';
+            return r.arrayBuffer();
+          }).then(sha).then(function (h) { if (h !== man.files[f]) throw 'file_mismatch'; checked++; });
+        }));
+      })
+      .then(function () {
+        if (!swUrl || !man.files['sw.js']) return;
+        return fetch(swUrl, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.arrayBuffer(); }).then(sha)
+          .then(function (h) { if (h !== man.files['sw.js']) throw 'sw_mismatch'; checked++; });
+      })
+      .then(function () { return { ok: true, version: version, checked: checked }; },
+            function (e) { return { ok: false, reason: typeof e === 'string' ? e : 'bad_signature', version: version }; });
+  }
+  // Check the waiting version once; resolves true when it may take over.
+  function gate(w) {
+    if (!RELEASE_KEY) return Promise.resolve(true);
+    if (verdict.worker === w && verdict.p) return verdict.p;
+    verdict.worker = w; verdict.result = null;
+    var opts = { cache: 'no-store', credentials: 'same-origin' };
+    verdict.p = Promise.all([fetch('release-manifest.json', opts), fetch('release-manifest.sig', opts)]).then(function (rs) {
+      if (!rs[0].ok || !rs[1].ok) return { ok: false, reason: 'no_manifest' };
+      return Promise.all([rs[0].text(), rs[1].text()]).then(function (t) { return verifyRelease(t[0], t[1], RELEASE_KEY, VERSION, w.scriptURL); });
+    }, function () { return { ok: false, reason: 'offline' }; }).then(function (r) {
+      verdict.result = r;
+      if (r.reason === 'offline') { verdict.worker = null; verdict.p = null; return false; }   // try again later, no alarm
+      if (!r.ok) showRefused(r.reason);
+      return r.ok;
+    });
+    return verdict.p;
+  }
+  window.__masUpdate = { verify: verifyRelease, keyConfigured: function () { return !!RELEASE_KEY; }, last: function () { return verdict.result; } };
+
   var GUARD = 'mas.update.reloads';
   var sw = ('serviceWorker' in navigator) ? navigator.serviceWorker : null;
   var registration = null;
@@ -89,13 +164,24 @@
   }
 
   // ---- service worker (when the browser has one)
-  function activateWaiting() {
-    if (registration && registration.waiting) { registration.waiting.postMessage('SKIP_WAITING'); return true; }
-    return false;
+  function activateWaiting(userAsked) {
+    var w = registration && registration.waiting;
+    if (!w) return false;
+    if (RELEASE_KEY && !(verdict.worker === w && verdict.result && verdict.result.ok)) {
+      // not checked yet: check first, then take over only if it is still a good moment
+      gate(w).then(function (ok) { if (ok && registration.waiting === w && (userAsked || safeToReload())) activateWaiting(userAsked); });
+      return true;
+    }
+    w.postMessage('SKIP_WAITING');
+    return true;
   }
   function decide() {
-    if (!registration || !registration.waiting) return;
-    if (safeToReload()) activateWaiting(); else showBar();
+    var w = registration && registration.waiting;
+    if (!w) return;
+    gate(w).then(function (ok) {
+      if (!ok || registration.waiting !== w) return;
+      if (safeToReload()) activateWaiting(); else showBar();
+    });
   }
   if (sw) {
     var hadController = !!sw.controller;
@@ -202,8 +288,16 @@
     var en = lang() === 'en';
     note('update-bar', en ? 'A new version is ready. Your documents stay saved.' : 'កំណែថ្មីរួចរាល់។ ឯកសាររបស់អ្នកនៅរក្សាទុកដដែល។',
       [{ label: en ? 'Update now' : 'ធ្វើបច្ចុប្បន្នភាពឥឡូវ', primary: true, onClick: function () {
-        if (!activateWaiting()) { reloading = false; location.reload(); }
+        if (!activateWaiting(true)) { reloading = false; location.reload(); }
       } }]);
+  }
+  function showRefused(reason) {
+    var en = lang() === 'en';
+    var b = document.getElementById('update-bar'); if (b) b.remove();
+    note('update-refused', (en
+      ? 'A downloaded update could not be verified as an official ChandyDocument release, so it was NOT installed. Keep using this version, do not clear the browser data, and tell the person who manages the app.'
+      : 'កំណែថ្មីដែលបានទាញយក មិនអាចផ្ទៀងផ្ទាត់ថាជាកំណែផ្លូវការរបស់ ChandyDocument ទេ ដូច្នេះមិនបានដំឡើងទេ។ សូមបន្តប្រើកំណែនេះ កុំលុបទិន្នន័យកម្មវិធីរុករក ហើយប្រាប់អ្នកគ្រប់គ្រងកម្មវិធី។') + ' (' + reason + ')',
+      [{ label: en ? 'OK' : 'យល់ព្រម', primary: true, onClick: function () { var x = document.getElementById('update-refused'); if (x) x.remove(); } }], true);
   }
   function showStuck() {
     var en = lang() === 'en';

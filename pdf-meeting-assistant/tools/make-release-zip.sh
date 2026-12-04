@@ -17,6 +17,9 @@ find "$STAGE/app/vendor" -name .git -prune -exec rm -rf {} +
 mkdir -p "$STAGE/storage" "$STAGE/tools" "$STAGE/docs"
 cp -p storage/.htaccess "$STAGE/storage/"
 cp -p tools/verify-live.sh "$STAGE/tools/"
+cp -p tools/sign-release.mjs "$STAGE/tools/"
+# signed updates: the owner signs on their own computer first (node tools/sign-release.mjs --key <offline key>)
+for f in release-manifest.json release-manifest.sig; do if [ -f "public/$f" ]; then cp -p "public/$f" "$STAGE/public/"; fi; done
 cp -p README.md CHANGELOG.md "$STAGE/"
 cp -p docs/*.md docs/QUICK-START-KM.pdf "$STAGE/docs/"
 [ -d docs/screenshots/v20 ] && { mkdir -p "$STAGE/docs/screenshots"; cp -rp docs/screenshots/v20 "$STAGE/docs/screenshots/"; }

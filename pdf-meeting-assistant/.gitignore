@@ -8,3 +8,6 @@ node_modules/
 tests/fixtures/khmer-textlayer-long.pdf
 tests/fixtures/scan/camera-tilted.y4m
 tests/e2e-*-results.json
+public/release-manifest.json
+public/release-manifest.sig
+*.jwk

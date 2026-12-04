@@ -53,7 +53,7 @@ ServerSignature Off
   <FilesMatch "\.(js|mjs|css)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "(sw\.js|manifest\.webmanifest)$">
+  <FilesMatch "(sw\.js|manifest\.webmanifest|release-manifest\.(json|sig))$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   <FilesMatch "\.php$">

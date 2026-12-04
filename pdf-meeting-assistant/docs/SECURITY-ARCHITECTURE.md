@@ -31,6 +31,17 @@ the end.
   absolute 12 h; the screen locks after 10 min without activity and a locked open document is wiped from memory
   after 60 min.
 - Every state-changing request needs a CSRF token bound to the session.
+- **Sign-in and access history (v3.1).** `storage/security-log.json` keeps the last 400 security events: sign-in,
+  wrong password, wrong two-step code, lock-out, sign-out, password change, two-step on/off/renewed, sessions signed
+  out, sync device added/removed, sync key changed. Each event stores only the time, the type, a *shortened* address
+  (IPv4 last part removed; IPv6 only the first 3 groups) and a browser + system name ("Chrome · Android"); never a
+  password, code, document name or content. After a successful sign-in the app warns when wrong passwords/codes or a
+  lock-out happened since the previous sign-in, and Settings → *Sign-in history* shows the events.
+- **Signed-in sessions (v3.1).** Each sign-in is listed (sign-in time, last use, shortened address, browser). One
+  session can be signed out from another device; *Sign out all other devices* needs the password and keeps only this
+  session. A password change also signs out every other session. A signed-out session is refused at its next request.
+  The ID shown is a hash, never the session ID itself. Sync devices are managed separately (Settings → Sync → devices,
+  with revocation and key change).
 
 ## 3. Encryption on the device (the vault)
 
@@ -49,6 +60,13 @@ Standard WebCrypto only — no home-made algorithms.
 - *Make a backup* produces one encrypted file (the vault's wrapped key + encrypted records). Restoring asks for the
   password the backup was made with. Backups from v1.6 onwards restore in this version, and a v1.8 backup restores
   in the released v1.7.0 (tested in `e2e-compat-v16/v17` and the upgrade matrix).
+- **Verification (v3.1).** A new backup is decrypted and every record authenticated (AES-GCM tag + record name)
+  *before* it is offered for saving; the message states how many documents and items were checked. *Check a backup
+  file* re-checks any backup with the password it was made with, without writing anything, and reports a damaged or
+  altered file (it does not claim success if even one record fails). With sync on, *Check my recovery code* confirms
+  that a typed code still opens the current library key (or says it is an old code / does not match). These are
+  tested in `tests/e2e-backupcheck.cjs` with synthetic documents. A real restore drill on a spare device is still
+  recommended before relying on a backup (see docs/STAGING-PLAN.md).
 - Original local data is never deleted by an update, a sync migration or a restore. "Free up space" removes this
   device's copy of a document only after the server has confirmed every encrypted piece.
 - Lost password without a backup or sync recovery code = data cannot be recovered. This is deliberate (the server
@@ -99,14 +117,55 @@ optional feature is configured); `X-Frame-Options: DENY`; `Permissions-Policy` l
 and microphone/location off; no third-party scripts or CDNs (PDF.js, Tesseract OCR and fonts are self-hosted).
 The service worker caches only the application shell and OCR files — never document content.
 
+## 7a. Signed updates and tampered code (v3.1) — what a web app can and cannot do
+
+**What is built.** `tools/sign-release.mjs` (standard ECDSA P-256 / SHA-256 via WebCrypto, no home-made crypto) makes
+`release-manifest.json` — the SHA-256 of every program file in the offline shell plus `sw.js` — and signs it with a
+private key that the owner keeps **offline** (never on the server, never in the repository). The running version of
+the app (`assets/js/update.js`) holds only the public key (`RELEASE_KEY`). When a new version has been downloaded into
+its own cache, the running, already-trusted version checks before letting it take over:
+
+1. the signature is valid for the embedded public key;
+2. the manifest names a version **newer** than the running one (an old signed release cannot be replayed);
+3. every file stored in the new version's cache, and its `sw.js`, has exactly the hash in the signed list.
+
+If any check fails, the new version is **not activated**: a message says the update could not be verified and asks
+the user not to clear browser data and to tell the app manager. Offline/network errors simply retry later without a
+warning. `tests/e2e-signedupdate.cjs` covers a valid update, a file changed after signing, a missing manifest, an
+altered manifest, a wrong key and a replayed older version, with a throw-away test key.
+
+**Status: built and tested, OFF until the owner sets it up.** The shipped `update.js` has `RELEASE_KEY = null`, so
+updates behave exactly as before. Turning it on is an owner step (see docs/DECISIONS.md): generate the key pair on the
+owner's own computer (`node tools/sign-release.mjs --gen-key <offline folder>`), paste the printed public key into
+`update.js`, and sign every release before zipping (`--key <private.jwk>`). From then on **every** release must be
+signed with the same key, or installed copies will refuse it. Losing the private key means installed copies can only
+move to a new key by the user reinstalling (clearing the app's site data after making a backup) — keep two offline
+copies.
+
+**Limits — this is detection, not prevention:**
+
+- Browsers still activate a waiting service worker once **every tab/window of the app is closed**. A refused update
+  is held back while the app is open and the warning is shown, but the browser may install it on the next cold start.
+  There is no web API that lets a page permanently reject a service worker update.
+- A device that opens the app **for the first time**, or after its site data was cleared, trusts whatever the server
+  sends — there is no earlier trusted version to do the check.
+- The page HTML (`index.php`) is produced by PHP on each request (security headers, CSRF token) and cannot be in the
+  signed list. A compromised server could change it; the strict CSP limits it to this site's own scripts, but those
+  scripts come from the same server.
+- An attacker who controls the server can also change `update.js` for new installs and simply not ship a manifest;
+  only devices that already run a key-holding version will notice.
+- Only a natively packaged app (e.g. an app-store or MSIX package signed by the owner) gives code-signing that the
+  operating system enforces. The browser version can only raise an alarm.
+
 ## 8. Remaining risks (honest list)
 
 1. A compromised or malicious device/browser (malware, extensions) can read what the owner sees. Out of scope for a
    web app; keep devices updated and use a dedicated browser profile.
 2. The hosting account (shared cPanel) holds the password hash and encrypted sync data. A full server compromise
    cannot decrypt documents but could serve modified JavaScript to steal the password at the next sign-in. Mitigation:
-   strong cPanel credentials and 2FA, file-change monitoring, backups; a native app with signed code would remove this
-   class of risk.
+   strong cPanel credentials and 2FA, file-change monitoring, backups, and (once the owner sets the key) signed-update
+   checks on devices that already run the app — which detect but cannot fully prevent this (§7a); a native app with
+   OS-enforced code signing would remove this class of risk.
 3. Text sent to the AI provider is processed by Anthropic under its API terms. Classification rules limit what is
    sent; the owner decides which documents may be sent at all.
 4. No external penetration test or code audit has been done.
