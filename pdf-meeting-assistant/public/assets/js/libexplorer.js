@@ -26,7 +26,7 @@ export class Explorer {
     this.sel = new Set();           // selected document ids (select mode)
     this.selecting = false;
     this.sugs = [];                 // [{id, path, reason, key, name}] organisation suggestions waiting for an answer
-    this._long = null; this._suppressClick = 0;
+    this._long = null; this._swallow = null; this._longFired = false; this._longAt = 0;
     this._bind();
   }
 
@@ -406,11 +406,20 @@ export class Explorer {
   }
 
   // ------------------------------------------------------------------ events: clicks, drag-and-drop, long press
+  /** The one click a browser may send when a long press is released: ignored (on that card, within 400 ms). */
+  _swallowClick(e) {
+    const w = this._swallow;
+    if (!w) return false;
+    this._swallow = null;
+    if (Date.now() > w.until || !w.el || !w.el.contains(e.target)) return false;
+    e.preventDefault(); e.stopPropagation();
+    return true;
+  }
   _bind() {
     const root = $('lib-x');
     if (!root) return;
     root.addEventListener('click', (e) => {
-      if (Date.now() < this._suppressClick) { e.preventDefault(); e.stopPropagation(); return; }
+      if (this._swallowClick(e)) return;
       const g = e.target.closest('[data-go]'); if (g) { this.go(g.dataset.go); return; }
       const fm = e.target.closest('[data-fmenu]'); if (fm) { this.folderMenu(fm.dataset.fmenu); return; }
       const s = e.target.closest('[data-sug]'); if (s) { this.answerSug(s.closest('[data-sid]').dataset.sid, s.dataset.sug === 'yes'); return; }
@@ -433,7 +442,7 @@ export class Explorer {
     // select mode: tapping a document picks it instead of opening it (capture phase, before the library's handler)
     const list = $('lib-list');
     list.addEventListener('click', (e) => {
-      if (Date.now() < this._suppressClick) { e.preventDefault(); e.stopPropagation(); return; }
+      if (this._swallowClick(e)) return;
       if (!this.selecting || this.lib.filter.chip === 'bin') return;
       const li = e.target.closest('.lib-item[data-id]'); if (!li) return;
       e.preventDefault(); e.stopPropagation();
@@ -448,14 +457,28 @@ export class Explorer {
       return false;
     };
     for (const host of [root, list]) {
-      host.addEventListener('contextmenu', (e) => { if (e.target.closest('.lib-item[data-id], .lx-folder[data-path]') && this.lib.filter.chip !== 'bin') { e.preventDefault(); menuFor(e.target); } });
+      // (Android also sends its own contextmenu after a long press: the menu is already open, so it is not opened twice)
+      host.addEventListener('contextmenu', (e) => { if (e.target.closest('.lib-item[data-id], .lx-folder[data-path]') && this.lib.filter.chip !== 'bin') { e.preventDefault(); if (Date.now() - this._longAt > 1000) menuFor(e.target); } });
       host.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' || !e.target.closest('.lib-item[data-id], .lx-folder[data-path]')) return;
         const x = e.clientX, y = e.clientY, target = e.target;
         clearTimeout(this._long);
-        this._long = setTimeout(() => { this._suppressClick = Date.now() + 700; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { /* ignore */ } menuFor(target); }, LONG_MS);
-        const cancel = (ev) => { if (ev.type !== 'pointermove' || Math.hypot(ev.clientX - x, ev.clientY - y) > 10) { clearTimeout(this._long); host.removeEventListener('pointermove', cancel); host.removeEventListener('pointerup', cancel); host.removeEventListener('pointercancel', cancel); } };
-        host.addEventListener('pointermove', cancel); host.addEventListener('pointerup', cancel); host.addEventListener('pointercancel', cancel);
+        this._longFired = false;
+        if (this._lpCancel) this._lpCancel({ type: 'reset' });          // a press whose release never arrived
+        const card = target.closest('.lib-item[data-id], .lx-folder[data-path]');
+        this._long = setTimeout(() => { this._longFired = true; this._longAt = Date.now(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { /* ignore */ } menuFor(target); }, LONG_MS);
+        // listened on the document: the card may be re-rendered during the press. Only the click the browser sends
+        // right after a long press is released is ignored — never a later tap.
+        const cancel = (ev) => {
+          if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x, ev.clientY - y) <= 10) return;
+          if (ev.type === 'pointerup' && ev.pointerType !== 'mouse' && this._longFired) this._swallow = { until: Date.now() + 400, el: card };
+          this._longFired = false;
+          clearTimeout(this._long);
+          for (const k of ['pointermove', 'pointerup', 'pointercancel']) document.removeEventListener(k, cancel, true);
+          this._lpCancel = null;
+        };
+        this._lpCancel = cancel;
+        for (const k of ['pointermove', 'pointerup', 'pointercancel']) document.addEventListener(k, cancel, true);
       });
     }
     // drag-and-drop (computers): documents or folders onto a folder card, a quick-access chip or a breadcrumb level

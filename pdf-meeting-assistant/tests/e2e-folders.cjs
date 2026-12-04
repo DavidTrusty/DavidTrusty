@@ -40,7 +40,7 @@ const LETTERS = {
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   const ai = []; page.on('request', (r) => { if (/\/api\/(knowledge|ask|chat|overview|schedule|search-expand|search-rank)\.php/.test(r.url())) ai.push(r.url()); });
   const M = (fn, a) => page.evaluate(fn, a);
-  const step = async (name, fn) => { n++; try { const i = await fn(); console.log(`PASS  ${name}${i ? '  — ' + i : ''}`); } catch (e) { fails++; console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); } };
+  const step = async (name, fn) => { n++; try { const i = await fn(); console.log(`PASS  ${name}${i ? '  — ' + i : ''}`); } catch (e) { fails++; console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); if (SHOTS) await shot('fail-' + n).catch(() => {}); } };
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
   // after a reload the app may unlock by itself from the cached key (within the lock time) — then there is nothing to type
   const login = async () => {
@@ -61,7 +61,11 @@ const LETTERS = {
   const pick = async (pathTo) => { await dlg(); await page.locator(`#dialog-body input[name="lx-to"][value="${pathTo.replace(/"/g, '\\"')}"]`).first().check(); await ok(); };
   const newFolder = async (name, local = false) => { await page.click('#lx-newf'); await dlg(); await page.fill('#dialog-input', name); if (local) await page.check('#lx-new-local'); await ok(); };
   const home = async () => { await M(() => document.getElementById('btn-new').click()); await page.waitForSelector('#lib:not([hidden]) #lib-x:not([hidden])'); };
-  const folderMenu = async (p) => { await page.click(`#lx-folders .lx-folder[data-path="${p}"] .lx-fmore`); };
+  const folderMenu = async (p) => {
+    if (process.env.DBG) await M(() => { window.__ev = []; if (!window.__evOn) { window.__evOn = 1; for (const t of ['pointerdown', 'pointerup', 'click']) document.addEventListener(t, (e) => window.__ev.push(t + ':' + (e.pointerType || '') + ':' + String(e.target.className).slice(0, 30) + ':' + e.defaultPrevented), true); } });
+    await page.click(`#lx-folders .lx-folder[data-path="${p}"] .lx-fmore`);
+    if (process.env.DBG) { await page.waitForTimeout(400); console.log('DBG', p, await M(() => JSON.stringify({ ev: window.__ev, actions: document.getElementById('actions').hidden, sw: JSON.stringify(window.__mas.library.x._swallow), lf: window.__mas.library.x._longFired, lp: !!window.__mas.library.x._lpCancel, sheet: document.getElementById('actions-title') ? document.getElementById('actions-title').textContent : '', sel: window.__mas.library.x.selecting }))); }
+  };
 
   await page.goto(BASE);
   await login();
@@ -287,6 +291,40 @@ const LETTERS = {
     await page.waitForSelector('#kview', { state: 'hidden' });
     await M(() => document.getElementById('lib').scrollIntoView());
     return scope.length + ' documents in scope';
+  });
+
+  await step('Calendar: link documents to a meeting, make its meeting folder (confirmed), open the folder from the event', async () => {
+    await M(() => document.getElementById('btn-new').click());
+    const inv = await docBy('inv-board'), rep = await docBy('report-q4');
+    const day = new Date(Date.now() + 3 * 86400e3).toISOString().slice(0, 10);
+    const evId = await M(([inv, day]) => { const c = window.__mas.calendar; c.open({ date: day }); const e = c.upsert({ title: 'Board meeting', date: day, start: '09:00', doc: { id: inv.id, name: inv.title } }); c.showEvent(e, day); return e.id; }, [inv, day]);
+    await page.waitForSelector('#cal-sheet:not([hidden]) .cal-rel');
+    // link a document (it stays where it is)
+    await page.click('#cal-sheet [data-a="madd"]'); await dlg();
+    await page.check(`#dialog-body [data-ln="${rep.id}"]`); await ok();
+    await page.waitForSelector(`#cal-sheet [data-a="unlink:${rep.id}"]`);
+    assert((await folderOf('report-q4')) === rep.folder, 'linking moved the document');
+    // meeting folder: confirmation first; the invitation and the linked document move into it
+    await page.click('#cal-sheet [data-a="mfolder-make"]'); await dlg();
+    const body = await page.textContent('#dialog-body');
+    await ok();
+    await page.waitForSelector('#cal-sheet [data-a="mfolder"]');
+    const ev = await M((id) => window.__mas.calendar.get(id), evId);
+    assert(ev.folder && ev.folder.startsWith('ឯកសារកិច្ចប្រជុំ/') && ev.folder.endsWith(day + ' Board meeting') && body.includes(ev.folder), 'folder ' + ev.folder);
+    assert((await folderOf('inv-board')) === ev.folder && (await folderOf('report-q4')) === ev.folder, 'documents not moved into the meeting folder');
+    assert(ev.docs.length === 1 && ev.docs[0].id === rep.id, 'linked list');
+    const rel = await M(() => [...document.querySelectorAll('#cal-sheet .cal-rel-list li')].length);
+    assert(rel === 2, 'related documents shown: ' + rel);
+    // open the folder from the event → the library at that folder
+    await page.click('#cal-sheet [data-a="mfolder"]');
+    await page.waitForFunction((f) => window.__mas.library.cwd === f && !document.getElementById('lib').hidden, ev.folder);
+    assert(await M(() => document.getElementById('calview').hidden), 'calendar still open');
+    const names = await listed();
+    assert(names.length === 2, 'folder lists ' + names.join(','));
+    // the event is kept in the synced calendar with only ids and names (no document content)
+    assert(Object.keys(ev.docs[0]).sort().join() === 'id,name', 'linked entry holds more than id and name: ' + Object.keys(ev.docs[0]));
+    await shot('05-meeting-folder');
+    return ev.folder;
   });
 
   await step('Sort and list view; everything kept after a reload (records, locations, device-only folder)', async () => {

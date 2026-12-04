@@ -1,5 +1,31 @@
 # Changelog
 
+## v3.4.1 — Drive-style library folders, meeting folders, and news photographs (not deployed; update prompt in docs/PRODUCTION-V3.4.1-UPDATE-HANDOVER.md)
+
+- **Library explorer:** folders and subfolders (8 levels), breadcrumb, folder cards with counts, colours and icons,
+  grid/list view, sorting, quick access (pinned, favourites, recent), folder search. Folder menu from ⋯, right-click
+  or long press: open, new subfolder, upload here, ask AI about this folder, check for misplaced documents, rename,
+  colour/icon, move, favourite, pin, delete. Multi-select move/copy/delete. Drag-and-drop on computers. Upload into
+  the open folder; folder import keeps its structure.
+- **Safe by design:** deleting a folder shows how many documents it holds and sends them to the recycle bin; restoring
+  puts each back in its folder. Optional starter folders are created empty, and **no document is moved without
+  confirmation**. On-device suggestions (no AI cost); misplaced-document check moves only ticked items.
+- **Device-only folders** are never synced. Documents moved into one become confidential (confirmed), so sync does not
+  upload them. Synced folder records are end-to-end encrypted, and changes from two devices merge field by field.
+  Existing documents and folder values are untouched by the update.
+- **Calendar:** related documents per meeting, link documents, *Make meeting folder* (confirmed) under
+  ឯកសារកិច្ចប្រជុំ, *Add notes* straight into it, *Open folder*.
+- **Knowledge Centre:** can be limited to a folder and its subfolders. Two-line law titles (ច្បាប់ ស្តីពី split
+  across lines) are now recognised by the document classifier.
+- **News photographs:** the publisher's own feed picture, credited with a link to the source. The article's
+  `og:image` is an owner opt-in. Otherwise a labelled illustration ("not a photograph of the event"). Downloaded on the
+  server with SSRF protection, type/size checks and GD re-encoding; served only to signed-in users. Readers' browsers
+  never contact news sites. See docs/V3.4.1-NEWS-IMAGES.md.
+- **News layout:** featured story, large photo cards, category sections, full article page with related stories,
+  thumbnails in the archive and search, photo on the home card, lazy loading, fallback when a photo fails.
+- **Fixes:** a long press no longer swallows a quick tap made right after its menu closes; an IPv6-literal address
+  (`https://[::1]/`) is now refused by the news address check before any lookup.
+
 ## v3.4.0 — Global Intelligence Centre: daily Khmer world briefing (not deployed; update prompt in docs/PRODUCTION-V3.4-UPDATE-HANDOVER.md)
 
 - **New menu item ព័ត៌មានប្រចាំថ្ងៃ** and a home-screen card: a world briefing prepared on the server every morning

@@ -89,6 +89,7 @@ export const SUITES = [
   // v3.4.1 Drive-style library: folders, nesting, moving, drag-and-drop (computer) / long press (touch), bin, scope
   S('e2e-folders', 'e2e-folders.cjs', ['library', 'folders']),
   S('e2e-folders-phone', 'e2e-folders.cjs', ['library', 'folders'], { DEVICE: 'Galaxy S9+', COLOR: 'dark' }),
+  S('e2e-folder-sync', 'e2e-folder-sync.cjs', ['folders', 'sync']),
   S('e2e-multidoc', 'e2e-multidoc.cjs', ['multidoc', 'reader']),
   S('e2e-multidoc-ipad', 'e2e-multidoc.cjs', ['multidoc'], wk('iPad Pro 11 landscape')),
   S('e2e-multidoc-iphone', 'e2e-multidoc.cjs', ['multidoc'], wk('iPhone 15')),
