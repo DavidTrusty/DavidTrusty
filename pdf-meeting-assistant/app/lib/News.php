@@ -43,7 +43,7 @@ final class News
             'ready_by' => $time($c['news_ready_by'] ?? null, '06:00'),
             'cutoff_hours' => (int) $num($c['news_retry_hours'] ?? 5, 5, 1, 12),
             'top' => (int) $num($s['story_count'] ?? ($c['news_story_count'] ?? 15), 15, 5, 20),
-            'extra' => (int) $num($s['extra_count'] ?? ($c['news_extra_count'] ?? 20), 20, 0, 30),
+            'extra' => (int) $num($s['extra_count'] ?? ($c['news_extra_count'] ?? 12), 12, 0, 30),
             'window' => (int) $num($c['news_window_hours'] ?? 30, 30, 12, 72),
             'cats_off' => array_values(array_intersect((array) ($s['categories_off'] ?? []), NewsRank::CATEGORIES)),
             'focus' => NewsAi::list($s['focus_countries'] ?? [], 12, 60),

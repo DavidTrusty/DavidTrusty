@@ -1,5 +1,21 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.4.0: Global Intelligence Centre (targeted runs, Chromium, synthetic feeds, mock AI)
+
+| Run | Result |
+|---|---|
+| New `news-pipeline` (server, 62 checks): RSS 2.0 / Atom / RDF parsing, XXE file blocked, broken feed reported, paywalled source headline only; filtering (age, future dates, sport/celebrity); clustering across outlets; ranking; AI selection with invented ids rejected; summaries with invalid fact refs and bad dates dropped; summary cache; overview; AI failure → retry schedule and partial edition filled later; budget reached → headlines only, no call; AI off → headlines, no call; no feeds → error and last edition kept; lock against overlapping runs; breaking news (threshold, new → updated → earlier, morning edition unchanged, at most 2 AI calls per check); API sign-in, CSRF, `today`/`edition`/`dates`/`search`/`settings` (budget can only be lowered)/`refresh` rate limit/`ask` (sources only, references validated); cron script not reachable from the web | 62/62 |
+| New `e2e-news` (browser, tablet landscape): home card; page from the navigation with freshness line, overview, all stories; Khmer text not truncated, no horizontal scroll; categories and search; detail with facts, analysis note, sources with safe links; bookmark/note/followed topic stored in the encrypted library (kind `news`); Ask AI request contains only the story's sources, answer shows a real reference; breaking news labelled new, morning edition file unchanged; read-aloud queue (stubbed speech engine); Word export with sources and links; archive dates, cross-day search, bookmarks list, older-edition notice; failed run → last edition with its date and a warning; locking closes the page | 13/13 |
+| `e2e-news-phone` (same steps, iPhone 15 size, dark scheme) | 13/13 |
+| New unit `newscore.test.mjs` (dates in Phnom Penh time and Khmer digits, freshness, synced-preference normalisation, filters, related stories, read-aloud queue, export text) | 6/6 |
+| Guard suites chosen by the runner for the changed files (security 81, sync-api 50, sync-engine 47, e2e-sync, e2e-autosync, e2e-knowledge, e2e-docmgmt, e2e-vault, e2e-calendar-backup, api-smoke) and all unit tests | all pass |
+
+Changed during review: one pipeline check ended in `|| true` and could never fail. It was replaced by a real check (summaries already in place are kept by the retry, not regenerated).
+Fixed during testing: section headings in the news detail and overview were white on white (wrong colour token); leaving the archive before its date list had loaded raised a script error (late reply written into a removed element). Found in the preview, reproduced by a new e2e step with a slowed request (fails before the fix, passes after).
+
+Not tested: the real feed addresses (blocked from the development network; `--check-feeds` on the server checks
+them for free), the real AI model's Khmer quality (a paid trial needs approval), WebKit, background push notifications (not implemented).
+
 ## v3.3.1: presiding official (targeted runs, Chromium, synthetic letters, mock AI)
 
 | Run | Result |

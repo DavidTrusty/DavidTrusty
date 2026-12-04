@@ -129,7 +129,7 @@ return [
     'news_ready_by'           => '06:00',   // shown to the reader as the briefing time
     'news_retry_hours'        => 5,         // failed runs are retried (10, 20, 40, 60 min…) for this many hours
     'news_story_count'        => 15,        // main stories
-    'news_extra_count'        => 20,        // further stories browsable by category
+    'news_extra_count'        => 12,        // further stories browsable by category (15 + 12 ≈ USD 30/month, see docs/V3.4-NEWS-COSTS.md)
     'news_window_hours'       => 30,        // only items published in the last N hours
     'news_daily_budget_usd'   => 1.50,      // news AI spending caps (also counted in the global budget above)
     'news_monthly_budget_usd' => 30.00,

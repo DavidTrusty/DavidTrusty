@@ -1,5 +1,7 @@
 # Standalone UX preview (testing only)
 
+**v3.4:** `dist/chandydocument-preview-v3.4.html` adds the daily world briefing (ព័ត៌មានប្រចាំថ្ងៃ) with **fictional sample stories** from `preview/mock-news.js` (invented countries, example.org links; not news). Everything else as v3.0 below.
+
 **v3.0:** `dist/chandydocument-preview-v3.0.html` (≈ 5 MB, one file). Real: library, encrypted saving in the browser,
 reading and pen tools, notes, calendar and reminders, Work → Today / projects / tasks / writing (drafts, templates,
 versions, tracked changes, Word export), redaction, advanced search. **Simulated and labelled** (`preview/mock-ai.js`,

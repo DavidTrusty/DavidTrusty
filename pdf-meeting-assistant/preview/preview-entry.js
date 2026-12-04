@@ -1,7 +1,7 @@
 // PREVIEW ONLY — entry point of the standalone, single-file preview.
 // Runs PDF.js on the main thread (no separate worker file is needed, so it
 // works from a single HTML file), disables the service worker, then starts
-// the unmodified application code (v3.1.0, ChandyDocument).
+// the unmodified application code (v3.4.0, ChandyDocument).
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
 import { overrideStrings } from '../public/assets/js/i18n.js';
@@ -59,9 +59,9 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃ <b>ChandyDocument v3.1.0</b>៖ បណ្ណាល័យឯកសារ ប្រតិទិន «ការងារ» (ថ្ងៃនេះ គម្រោង កិច្ចការ ការសរសេរ) និង «ចំណេះដឹង»។ ការអាន ការគូស កំណត់ត្រា ប្រតិទិន ការរំលឹក ការរក្សាទុកដោយអ៊ិនគ្រីប សេចក្តីសង្ខេបប្រចាំថ្ងៃ គម្រោង កិច្ចការ ការលុបព័ត៌មានសម្ងាត់ ការនាំចេញ Word និងការកំណត់ប៊ិច ដំណើរការពិតប្រាកដ។ ចម្លើយ «សួរ AI» ជាការសាកល្បង ហើយកំណែនេះមិនអានអក្សរដៃពិតទេ។</p>
+    <p>នេះជាកំណែសាកល្បងនៃ <b>ChandyDocument v3.4.0</b>៖ <b>ថ្មី៖ «ព័ត៌មានប្រចាំថ្ងៃ»</b> (រឿងទាំងអស់ជា<b>គំរូប្រឌិត</b> មិនមែនព័ត៌មានពិតទេ)។ បណ្ណាល័យឯកសារ ប្រតិទិន «ការងារ» (ថ្ងៃនេះ គម្រោង កិច្ចការ ការសរសេរ) និង «ចំណេះដឹង»។ ការអាន ការគូស កំណត់ត្រា ប្រតិទិន ការរំលឹក ការរក្សាទុកដោយអ៊ិនគ្រីប សេចក្តីសង្ខេបប្រចាំថ្ងៃ គម្រោង កិច្ចការ ការលុបព័ត៌មានសម្ងាត់ ការនាំចេញ Word និងការកំណត់ប៊ិច ដំណើរការពិតប្រាកដ។ ចម្លើយ «សួរ AI» ជាការសាកល្បង ហើយកំណែនេះមិនអានអក្សរដៃពិតទេ។</p>
     <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការប្រៀបធៀប មជ្ឈមណ្ឌលចំណេះដឹង ការស្នើកិច្ចការ ការព្រាងលិខិត ការពិនិត្យពាក្យ ការបកប្រែ កំណត់ហេតុប្រជុំ ការអានកាលវិភាគ) គឺជាការសាកល្បង (SIMULATED)</b> — មិនមែនពី Claude ទេ ហើយមានស្លាក។ គ្មាន Sync គ្មានការថតសំឡេង និងគ្មាន OCR ក្នុងកំណែនេះ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។ សូមប្រើតែឯកសារសាកល្បង។</p>
-    <p class="en">Test version of <b>ChandyDocument v3.1.0</b>: library, calendar, Work (Today, projects, tasks, writing) and the Knowledge Centre. Reading, pen, notes, calendar, reminders, encrypted saving, briefings, projects, tasks, redaction, Word export and pen settings are real. <b>All AI features are simulated</b> locally and labelled (answers, comparisons, Knowledge Centre, task suggestions, drafting, wording check, translation, minutes, schedule reading, Ask AI). The preview does not actually read handwriting: the handwriting reading is a labelled sample. No sync, no recording and no OCR in this single-file preview. Nothing leaves this device — please use test documents only.</p>
+    <p class="en">Test version of <b>ChandyDocument v3.4.0</b>. <b>New: the daily world briefing «ព័ត៌មានប្រចាំថ្ងៃ»</b>. Its stories are <b>fictional samples</b> (invented countries, example.org links), not news: in the real app a server job collects free RSS feeds every morning. library, calendar, Work (Today, projects, tasks, writing) and the Knowledge Centre. Reading, pen, notes, calendar, reminders, encrypted saving, briefings, projects, tasks, redaction, Word export and pen settings are real. <b>All AI features are simulated</b> locally and labelled (answers, comparisons, Knowledge Centre, task suggestions, drafting, wording check, translation, minutes, schedule reading, Ask AI). The preview does not actually read handwriting: the handwriting reading is a labelled sample. No sync, no recording and no OCR in this single-file preview. Nothing leaves this device — please use test documents only.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);

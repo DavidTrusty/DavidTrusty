@@ -1,5 +1,29 @@
 # Changelog
 
+## v3.4.0 — Global Intelligence Centre: daily Khmer world briefing (not deployed; update prompt in docs/PRODUCTION-V3.4-UPDATE-HANDOVER.md)
+
+- **New menu item ព័ត៌មានប្រចាំថ្ងៃ** and a home-screen card: a world briefing prepared on the server every morning
+  (collection from 05:00, ready by 06:00 Phnom Penh time), stored there, so it is ready when the app is opened.
+  Edition date, update time, next briefing and an older-edition warning are always shown.
+- **Free legal sources only:** 12 outlets and official sources (BBC, Al Jazeera, France 24, Guardian, CNBC, CNA,
+  UN News, ASEAN, AKP, Khmer Times; Nikkei Asia and FT headline only, never fetched past the paywall). No paid news API.
+- **Server pipeline:** parallel feed fetch → filter (age, future dates, sport/celebrity/opinion) → group the same event
+  across outlets → rank by importance → optional AI: cheap model selects and categorises, writing model produces formal
+  Khmer summaries (cached), then the executive overview. Retries until 10:00. Partial editions are filled in later.
+  On failure, the last real edition is shown with its date. Nothing is invented.
+- **Each story:** Khmer and original headlines, publication and event dates, quick/detailed modes, facts with source
+  references, countries/organisations/people, background, why it matters, implications, Cambodia/ASEAN relevance only
+  where genuine, uncertainty, every source with link. Analysis is marked separately from facts.
+- **Breaking news** in a separate block (new/updated/earlier). Cheap feed checks, AI only for major stories. The morning
+  edition is never changed. Manual *Check now*. Optional notifications while the app is open.
+- **Ask AI per story**, grounded in that story's sources with [n] references. It never receives library documents.
+- **Read aloud** (whole briefing or one story, pause/skip/speed), **archive** by date with search and filters,
+  **bookmarks, notes and followed topics** (encrypted library, synced), **Word / print / share / save to library**.
+- **Cost control:** AI off by default (headlines-only edition at no cost). Separate news budget (USD 1.50/day, 30/month)
+  checked before every AI call. Cost estimate in the app and `docs/V3.4-NEWS-COSTS.md` (standard ≈ USD 30/month).
+- **Security:** feed text treated as untrusted data; XXE-safe parsing; HTTPS only; Ask AI article fetch limited to the
+  feed's own site with private-IP and DNS-rebinding protection; the cron script runs from the command line only, with a lock.
+
 ## v3.3.1 — presiding official (អធិបតីភាព) in meeting reading and the calendar
 
 - **Schedule reading** now extracts the presiding official separately: the full text exactly as printed

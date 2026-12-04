@@ -184,6 +184,12 @@ const cron = (t, ...a) => execFileSync('php', ['app/bin/news-cron.php', ...a], {
   });
 
   await step('archive: earlier editions by date, search across days, bookmarks list', async () => {
+    // leaving the archive before its list has loaded must not break anything (late reply, element gone)
+    const slow = async (route) => { if (/"dates"/.test(route.request().postData() || '')) await new Promise((r) => setTimeout(r, 600)); return route.continue(); };
+    await page.route('**/api/news.php', slow);
+    await page.click('#nw-archive'); await page.click('#nw-back'); await page.waitForTimeout(1000);
+    await page.unroute('**/api/news.php', slow);
+    assert(!errors.length, 'error after leaving the archive early: ' + errors.join(' | '));
     await page.click('#nw-archive');
     await page.waitForSelector('#nw-dates li button');
     const dates = await page.$$eval('#nw-dates li', (els) => els.length);

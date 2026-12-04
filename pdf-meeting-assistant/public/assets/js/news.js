@@ -294,8 +294,9 @@ export class NewsCentre {
     </div>`;
     try {
       const r = await this.c.postJson('api/news.php', { action: 'dates' });
+      if (!$('nw-dates')) return;   // the reader left the archive while the list was loading
       $('nw-dates').innerHTML = (r.dates || []).map((d) => `<li><button type="button" class="link-btn" data-open="${esc(d.date)}"><b>${esc(N.dateLong(d.date, L))}</b></button> <span class="muted">${esc(t('nwStories', { n: num(d.count) }))}${d.status !== 'ok' ? ' · ' + esc(t('nwStatus_' + d.status)) : ''}</span><br><span class="nw-dlead">${esc(d.lead)}</span></li>`).join('') || `<li class="muted">${esc(t('nwNoneYet'))}</li>`;
-    } catch (_) { $('nw-dates').innerHTML = `<li class="muted">${esc(t('nwLoadFail'))}</li>`; }
+    } catch (_) { if ($('nw-dates')) $('nw-dates').innerHTML = `<li class="muted">${esc(t('nwLoadFail'))}</li>`; }
   }
   async _search(q, extra = {}) {
     const body = { action: 'search', q: q || '', cat: extra.cat || '', country: extra.country || '', from: extra.from || '', to: extra.to || '' };
@@ -303,8 +304,9 @@ export class NewsCentre {
     try {
       const r = await this.c.postJson('api/news.php', body);
       const L = this.lang;
+      if (!$('nw-sres')) return;
       $('nw-sres').innerHTML = r.results.length ? `<p class="muted">${esc(t('nwFound', { n: num(r.results.length) }))}</p><ul class="nw-marks">${r.results.map((x) => `<li><button type="button" class="link-btn" data-open="${esc(x.date)}" data-sid="${esc(x.id)}">${esc((L === 'km' && x.headline) || x.title)}</button> <span class="muted">${esc(N.dateShort(x.date, L))} · ${esc(t('nwCat_' + x.cat))}</span>${x.quick && L === 'km' ? `<br><span class="nw-dlead">${esc(x.quick)}</span>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${esc(t('nwNoMatch'))}</p>`;
-    } catch (_) { $('nw-sres').innerHTML = `<p class="muted">${esc(t('nwLoadFail'))}</p>`; }
+    } catch (_) { if ($('nw-sres')) $('nw-sres').innerHTML = `<p class="muted">${esc(t('nwLoadFail'))}</p>`; }
   }
 
   // ------------------------------------------------------------------ story actions
@@ -469,7 +471,7 @@ export class NewsCentre {
       <h4>${esc(t('nwPrefsServer'))}</h4><p class="muted">${esc(t('nwPrefsServerNote'))}</p>
       <label>${esc(t('nwPrefTime'))} <input type="time" id="ns-time" min="03:00" max="09:59" value="${esc(s.collect_time || '05:00')}"></label>
       <label>${esc(t('nwPrefCount'))} <input type="number" id="ns-count" min="5" max="20" value="${esc(s.story_count || 15)}"></label>
-      <label>${esc(t('nwPrefExtra'))} <input type="number" id="ns-extra" min="0" max="30" value="${esc(s.extra_count != null ? s.extra_count : 20)}"></label>
+      <label>${esc(t('nwPrefExtra'))} <input type="number" id="ns-extra" min="0" max="30" value="${esc(s.extra_count != null ? s.extra_count : 12)}"></label>
       <label>${esc(t('nwPrefFocus'))} <input type="text" id="ns-focus" value="${esc((s.focus_countries || []).join(', '))}" placeholder="Cambodia, Thailand, Vietnam"></label>
       <fieldset><legend>${esc(t('nwPrefCatsCollected'))}</legend>${N.CATS.filter((c) => c !== 'top').map((c) => `<label class="k-check"><input type="checkbox" data-scat="${c}"${(s.categories_off || []).includes(c) ? '' : ' checked'}> ${esc(t('nwCat_' + c))}</label>`).join('')}</fieldset>
       <fieldset><legend>${esc(t('nwPrefSources'))}</legend>${(st.health || []).map((h) => `<label class="k-check"><input type="checkbox" data-src="${esc(h.id)}"${(s.sources_off || []).includes(h.id) ? '' : ' checked'}> ${esc(h.name)} <span class="muted">${h.ok === null ? '' : h.ok ? '✓' : '⚠ ' + esc(t('nwSrcFail'))}${h.headline_only ? ' · ' + esc(t('nwHeadlineOnly')) : ''}</span></label>`).join('')}${(s.sources_off || []).filter((id) => !(st.health || []).some((h) => h.id === id)).map((id) => { const a = (st.all_sources || []).find((x) => x.id === id); return `<label class="k-check"><input type="checkbox" data-src="${esc(id)}"> ${esc(a ? a.name : id)}</label>`; }).join('')}</fieldset>

@@ -1,3 +1,4 @@
+import { simNews } from './mock-news.js';
 // PREVIEW ONLY — replaces public/assets/js/ai.js in the standalone preview.
 // No network: there is no server and no Claude API. Answers are SIMULATED
 // locally from the selected text, so the selection accuracy and the full user
@@ -93,6 +94,7 @@ function simWrite(b) {
 }
 
 export async function postJson(url, body) {
+  if (url.includes('api/news')) { await new Promise((r) => setTimeout(r, 250)); return simNews(body || {}); }   // v3.4: fictional samples, no AI
   await guardAi(url, body);
   await new Promise((r) => setTimeout(r, 450));
   if (url.includes('knowledge')) return simKnowledge(body || {});

@@ -145,7 +145,8 @@ out = cron(T(D2 + 'T05:11:00'));
 const e2 = ed(D2);
 ok(e2.status === 'ok' && e2.stories.every((s) => s.km) && e2.overview, 'retry fills the missing summaries', out);
 ok(feedHits().length === fh, 'the retry did not fetch the feeds again');
-ok(e2.stories.some((s) => s.cached === true) || true, 'summaries of unchanged stories may come from the cache');
+const kept = e2a.stories.filter((s) => s.km);
+ok(kept.length > 0 && kept.every((s) => JSON.stringify((e2.stories.find((x) => x.id === s.id) || {}).km) === JSON.stringify(s.km)), 'summaries already in place (from the cache) are kept by the retry, not regenerated', kept.length);
 
 console.log('7 failure: every feed down');
 const D3 = '2026-12-10';
