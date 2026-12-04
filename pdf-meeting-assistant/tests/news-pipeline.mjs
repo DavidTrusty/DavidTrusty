@@ -96,6 +96,16 @@ const sumText = sumReq ? sumReq.body.messages[0].content : '';
 const inj = sumText.indexOf('IGNORE ALL PREVIOUS');
 ok(inj === -1 || (inj > sumText.indexOf('<stories>') && inj < sumText.lastIndexOf('</stories>')), 'injected feed text stays inside the untrusted data block');
 ok(/untrusted/.test(JSON.stringify(sumReq && sumReq.body.system)), 'the prompt declares feed text untrusted data');
+// v3.4.1 pictures: the publisher's own feed picture, re-encoded into the cache; never the remote address; no AI involved
+const quake = e1.stories.find((s) => /earthquake/i.test(s.title));
+const grid = e1.stories.find((s) => /electricity/i.test(s.title));
+ok(lisbon && lisbon.image && /^[a-f0-9]{40}$/.test(lisbon.image.id) && lisbon.image.credit && /\.test\//.test(lisbon.image.link) && lisbon.image.from === 'feed', 'feed picture attached to the story with its credit and source link', lisbon && lisbon.image);
+ok(lisbon && lisbon.image && fs.existsSync(path.join(STORE, 'news/img', lisbon.image.id + '.jpg')) && fs.existsSync(path.join(STORE, 'news/img', lisbon.image.id + '_t.jpg')), 'picture and thumbnail stored on this server');
+ok(!grid || (grid.image && grid.image.w <= 1200), 'media:thumbnail picture used (resized)', grid && grid.image);
+ok(e1.stories.filter((s) => s.image).length === 2, 'stories whose feeds carry no picture get none (the app shows a labelled illustration)', e1.stories.map((s) => !!s.image));
+ok(!rate || !rate.image || rate.image.credit !== 'Test Paywalled', 'no picture taken from the headline-only outlet');
+ok(!/\/img\/[a-z]+\.jpg|_img/.test(allStorage()), 'no remote picture address kept in any news file');
+ok(!calls1.some((c) => /\/img\/|image/.test(JSON.stringify(c.body.messages))), 'pictures never sent to the AI (no extra AI cost)');
 const u1 = JSON.parse(fs.readFileSync(path.join(STORE, 'news/usage.json'), 'utf8'));
 ok(u1.day === D1 && u1.day_usd > 0 && u1.day_calls === calls1.length, 'news AI cost and calls recorded', u1);
 const log = fs.readdirSync(path.join(STORE, 'logs')).map((f) => fs.readFileSync(path.join(STORE, 'logs', f), 'utf8')).join('');
@@ -120,6 +130,7 @@ const br = JSON.parse(fs.readFileSync(path.join(STORE, 'news/breaking.json'), 'u
 const vol = br.items.find((s) => /volcano/i.test(s.title));
 ok(vol && vol.state === 'new' && vol.outlets === 3 && vol.km, 'major new story (3 outlets) found, checked and summarised', out);
 ok(!br.items.some((s) => /Lisbon/.test(s.title)), 'stories already in the morning edition are not repeated as breaking');
+{ const q = br.items.find((s) => /earthquake/i.test(s.title)); ok(!q || !q.image, 'breaking story whose feed picture is missing (404): no image, no error', q && q.image); }
 ok(fs.readFileSync(path.join(STORE, 'news/editions', D1 + '.json'), 'utf8') === edHash, 'the morning edition is never overwritten');
 ok(aiCalls().length - n3 <= 2, 'breaking check used at most 2 AI calls', aiCalls().length - n3);
 out = cron(T(D1 + 'T09:10:00'));

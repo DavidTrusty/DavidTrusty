@@ -12,6 +12,15 @@ http.createServer((req, res) => {
   req.on('data', c => body += c);
   req.on('end', () => {
     // v3.4 TEST-ONLY synthetic news feeds: /feeds/<name>.xml?now=<unix>&set=2 (see tests/fixtures/news/README.md)
+    // v3.4.1 TEST-ONLY synthetic feed pictures (plain shapes labelled "SYNTHETIC TEST PICTURE"): /img/<name>.jpg
+    if (req.method === 'GET' && req.url.startsWith('/img/')) {
+      const name = req.url.slice(5).split('?')[0].replace(/[^a-z0-9.\-]/gi, '');
+      const f = new URL('./fixtures/news/img/' + name, import.meta.url);
+      fs.appendFileSync(logFile + '.img', req.url + '\n');
+      if (!/\.jpg$/.test(name) || !fs.existsSync(f)) { res.writeHead(404); return res.end('no'); }
+      res.writeHead(200, { 'content-type': 'image/jpeg' });
+      return res.end(fs.readFileSync(f));
+    }
     if (req.method === 'GET' && req.url.startsWith('/feeds/')) {
       const u = new URL(req.url, 'http://x');
       const name = u.pathname.slice(7).replace(/[^a-z0-9.\-]/gi, '').replace(/\.xml$/, '');
@@ -21,7 +30,7 @@ http.createServer((req, res) => {
       if (u.searchParams.get('set') && fs.existsSync(new URL(name + '.' + u.searchParams.get('set') + '.xml', dir))) f = new URL(name + '.' + u.searchParams.get('set') + '.xml', dir);
       if (!fs.existsSync(f)) { res.writeHead(404); return res.end('no'); }
       const at = (sign, n, unit) => new Date((now + (sign === '-' ? -1 : 1) * Number(n) * (unit === 'h' ? 3600 : 60)) * 1000);
-      const xml = fs.readFileSync(f, 'utf8').replace(/\{\{(RFC|ISO):([+-])(\d+)([hm])\}\}/g, (m, k, sg, n, un) => { const d = at(sg, n, un); return k === 'RFC' ? d.toUTCString() : d.toISOString(); });
+      const xml = fs.readFileSync(f, 'utf8').replace(/\{\{IMG\}\}/g, 'http://' + req.headers.host + '/img').replace(/\{\{(RFC|ISO):([+-])(\d+)([hm])\}\}/g, (m, k, sg, n, un) => { const d = at(sg, n, un); return k === 'RFC' ? d.toUTCString() : d.toISOString(); });
       fs.appendFileSync(logFile + '.feeds', req.url + ' ' + JSON.stringify(req.headers) + '\n');
       res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' });
       return res.end(xml);
