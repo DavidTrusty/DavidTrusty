@@ -1635,6 +1635,7 @@ html.fx-lite .cal-head { background: var(--surface); }
 .lib-badge { display: inline-block; font-size: 12px; line-height: 18px; padding: 0 7px; border-radius: 9px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; vertical-align: 1px; }
 .lib-badge.cl-internal { color: #1d5fa8; border-color: rgba(29,95,168,.45); }
 .lib-badge.cl-confidential { color: #9a5b00; border-color: rgba(154,91,0,.5); background: rgba(154,91,0,.07); }
+.lib-badge.lib-intext { color: #2d6a3e; border-color: rgba(45,106,62,.45); }
 .lib-badge.cl-restricted { color: var(--danger); border-color: rgba(179,38,30,.5); background: rgba(179,38,30,.07); font-weight: 600; }
 .lib-badge.st-approved, .lib-badge.st-final { color: #1e7a3c; border-color: rgba(30,122,60,.45); }
 .lib-tags { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -129,6 +129,9 @@ export class Viewer extends EventTarget {
       cMapPacked: true,
       standardFontDataUrl: PDFJS_BASE + 'standard_fonts/',
       isEvalSupported: false,
+      // WebKit has ImageDecoder, but it drew some scanned (JPEG) pages blank in testing (tests/fixtures/ocr/scan-2pages.pdf
+      // page 1); PDF.js's own JPEG decoder draws them correctly on every engine.
+      isImageDecoderSupported: false,
       enableXfa: false,
       useSystemFonts: true,
       disableAutoFetch: true,

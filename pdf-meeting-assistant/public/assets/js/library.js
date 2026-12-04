@@ -389,8 +389,11 @@ export class Library {
     $('lib-chips').innerHTML = chips.length > 2 || binned.length || this.docs.some((d) => d.fav) ? chips.map(([k, label]) => `<button type="button" class="chip${this.filter.chip === k ? ' on' : ''}" data-chip="${esc(k)}">${esc(label)}</button>`).join('') : '';
     const q = this.filter.q.trim();
     const inBinView = this.filter.chip === 'bin';
+    const fq = { fav: this.filter.chip === 'fav', folder: this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '' };
+    const hits = this._textHits && this._textHits.q === q ? this._textHits.hits : null;   // v2.2: found in the document's text
     const list = inBinView ? binned.filter((d) => M.matches(d, { q })).sort((a, b) => b.binnedAt - a.binnedAt)
-      : this.docs.filter((d) => M.matches(d, { q, fav: this.filter.chip === 'fav', folder: this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '' }));
+      : this.docs.filter((d) => M.matches(d, { q, ...fq }) || (hits && hits.has(d.id) && M.matches(d, fq)));
+    if (q && !inBinView && (!this._textHits || this._textHits.q !== q)) this._searchText(q);
     $('lib-search').hidden = this.docs.length < 4 && !q;
     $('lib-empty').hidden = this.docs.length > 0;
     const curId = (this.c.currentDoc() || {}).libId;
@@ -404,6 +407,7 @@ export class Library {
     $('lib-list').innerHTML = list.map((d) => {
       const pages = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
       const meta = [d.remote ? '☁ ' + t('syncCloud') : '', inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
+        + (hits && hits.has(d.id) && !M.matches(d, { q }) ? ` <span class="lib-badge lib-intext">${esc(t('libInText'))}</span>` : '')
         + (d.versions > 1 ? ` <span class="lib-badge">${esc(t('libVersionsN', { n: num(d.versions) }))}</span>` : '')
         + (d.status ? ` <span class="lib-badge st-${esc(d.status)}">${esc(t('st_' + d.status))}</span>` : '')
         + (d.classification && d.classification !== 'normal' ? ` <span class="lib-badge cl-${esc(d.classification)}">${esc(t('cl_' + d.classification))}</span>` : '')
@@ -553,11 +557,53 @@ export class Library {
   // ------------------------------------------------------------------ v2.2: text, details, suggestions, related, versions
   /** Keep the document's readable text (encrypted, this device only) for suggestions and related documents. */
   /** source: 'pdf' | 'doc' | 'none' (nothing readable: a scan or photo — needs OCR; nothing is guessed). */
+  /** 'ocr' when some of the text was read from page images on this device (info: ocrAt, ocrPages, uncertain, ocrConf). */
   async storeText(id, text, source = 'pdf', info = {}) {
     if (!this.active || !id || (!text && source !== 'none')) return;
     const v = String(text || '').slice(0, 40000);
-    try { await this.vault.kvSet('text:' + id, { t: v, source, at: Date.now(), ...info }); this._grams.delete(id); } catch (_) { /* not fatal */ }
+    const rec = { t: v, source, at: Date.now(), ...info };
+    try {
+      await this.vault.kvSet('text:' + id, rec); this._grams.delete(id); this._textHits = null;
+      if (this._ocrNeed) { if (Library.needsOcr(rec)) this._ocrNeed.add(id); else this._ocrNeed.delete(id); }
+    } catch (_) { /* not fatal */ }
   }
+  /** A text record with pages that have no text, not yet read with on-device OCR. */
+  static needsOcr(r) { return !!r && !r.ocrAt && (r.source === 'none' || (Array.isArray(r.empty) && r.empty.length > 0)); }
+  /** Documents whose text was read but which have pages needing OCR (scans, photos), oldest first. */
+  async ocrPending() {
+    if (!this._ocrNeed) {
+      const need = new Set();
+      for (const k of await this.vault.kvKeys('text:')) { const r = await this.vault.kvGet(k).catch(() => null); if (Library.needsOcr(r)) need.add(k.slice(5)); }
+      this._ocrNeed = need;
+    }
+    return this.all.filter((d) => this._ocrNeed.has(d.id) && !d.remote && !M.inBin(d) && !d.damaged && (d.kind === 'pdf' || d.kind === 'image'))
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).map((d) => d.id);
+  }
+  /**
+   * v2.2: search inside the documents' text kept on this device (text layer, Word text, or OCR). Khmer is written
+   * without spaces between words and OCR may add some, so spaces are ignored on both sides. Runs after typing pauses;
+   * a newer query abandons an older one. Nothing leaves the device.
+   */
+  _searchText(q) {
+    clearTimeout(this._searchTimer);
+    const seq = this._searchSeq = (this._searchSeq || 0) + 1;
+    const norm = (s) => String(s || '').toLowerCase().replace(/[\s\u200b\u200c\u200d]+/g, '');
+    const key = norm(q);
+    if (key.length < 2) { this._textHits = { q, hits: new Set() }; return; }
+    this._searchTimer = setTimeout(async () => {
+      const hits = new Set();
+      for (const d of this.docs) {
+        if (seq !== this._searchSeq) return;
+        const tx = await this._text(d.id);
+        if (tx && norm(tx).includes(key)) hits.add(d.id);
+      }
+      if (seq !== this._searchSeq || !this.active) return;
+      this._textHits = { q, hits };
+      if (hits.size) this.render();
+    }, 250);
+  }
+  /** The stored text record of a document (decrypted), or null. */
+  async textRecord(id) { try { return (await this.vault.kvGet('text:' + id)) || null; } catch (_) { return null; } }
   /** Documents on this device whose text has not been read yet (oldest first); removes text of deleted documents. */
   async textPending() {
     const keys = new Set(await this.vault.kvKeys('text:'));
@@ -581,6 +627,19 @@ export class Library {
     const d = this.all.find((x) => x.id === id);
     if (!d) return;
     const opt = (list, cur, pre) => list.map((v) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t(pre + v))}</option>`).join('');
+    // what is known about the document's text (read on this device): source, OCR confidence, uncertain pages
+    const tr = await this.textRecord(id);
+    const pagesList = (a) => (a || []).slice(0, 30).map((n) => num(n)).join(', ') + ((a || []).length > 30 ? '…' : '');
+    let textInfo = '';
+    if (tr) {
+      if (tr.source === 'ocr') textInfo = t('ocrInfo', { conf: num(tr.ocrConf || 0), pages: pagesList(tr.ocrPages) });
+      else if (tr.source === 'none') textInfo = t(tr.ocrAt ? 'ocrInfoNothing' : 'ocrInfoNone');
+      else textInfo = t('ocrInfoText');
+      if (tr.uncertain && tr.uncertain.length) textInfo += ' ' + t('ocrInfoUncertain', { pages: pagesList(tr.uncertain) });
+      if (tr.empty && tr.empty.length && tr.source !== 'none' && !(tr.unreadable && tr.unreadable.length >= tr.empty.length)) textInfo += ' ' + t('ocrInfoEmpty', { pages: pagesList(tr.empty) });
+      if (tr.unreadable && tr.unreadable.length) textInfo += ' ' + t('ocrInfoUnreadable', { pages: pagesList(tr.unreadable) });
+      if (tr.ocrSkipped) textInfo += ' ' + t('ocrInfoSkipped', { n: num(tr.ocrSkipped) });
+    }
     const html = `<div class="dm-form">
       <label>${esc(t('libCategory'))}<select id="dm-cat">${opt(DI.CATEGORIES, d.category || 'other', 'cat_')}</select></label>
       <label>${esc(t('libStatus2'))}<select id="dm-status"><option value="">—</option>${opt(M.STATUSES, d.status || '', 'st_')}</select></label>
@@ -588,9 +647,15 @@ export class Library {
       <label>${esc(t('libDocDate'))}<input id="dm-date" type="date" value="${esc(d.docDate || '')}"></label>
       <label>${esc(t('libTags'))}<input id="dm-tags" type="text" value="${esc((d.tags || []).join(', '))}" placeholder="${esc(t('libTagsHelp'))}"></label>
       <p class="muted">${esc(t('libClassNote'))}</p>
-      <p class="muted">${esc(t('libOrigName'))}: <span dir="auto">${esc(d.origName || d.name || '')}</span> · ${esc(t('libCreated'))} ${esc(fmtDate(d.createdAt || 0))}</p></div>`;
+      <p class="muted">${esc(t('libOrigName'))}: <span dir="auto">${esc(d.origName || d.name || '')}</span> · ${esc(t('libCreated'))} ${esc(fmtDate(d.createdAt || 0))}</p>
+      ${textInfo ? `<p class="muted" id="dm-textinfo">${esc(textInfo)}</p><label class="dm-row"><input type="checkbox" id="dm-reread"> ${esc(t('ocrReread'))}</label>` : ''}</div>`;
     const r = await this.c.dialog({ title: t('libDetails'), html, ok: t('save') });
     if (!r.ok) return;
+    const reread = document.getElementById('dm-reread');
+    if (reread && reread.checked) {   // forget the stored text: it is read again (with OCR if switched on) on the library screen
+      await this.vault.kvDel('text:' + id).catch(() => {});
+      this._grams.delete(id); if (this._ocrNeed) this._ocrNeed.delete(id);
+    }
     const v = (k) => ($(k) ? $(k).value : '');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(v('dm-date')) ? v('dm-date') : '';
     await this._patch(id, {

@@ -24,7 +24,7 @@ import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
 import { TotpUI } from './totpui.js';
 import { Bio } from './biometric.js';
-import { detect, prepareDocument, prepareImage, thumbnail, decodeText, ACCEPT } from './docsource.js';
+import { detect, prepareDocument, prepareImage, thumbnail, decodeText, decodeImage, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
 
@@ -61,7 +61,7 @@ const fmtMB = (b) => (b / 1048576 >= 10 ? Math.round(b / 1048576) : Math.round(b
 let importQ = null, textQ = null, textTimer = 0;
 const textFailed = new Set();   // documents whose text could not be read: not retried in this session
 async function pdfPageCount(file) {
-  try { const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
+  try { const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, isImageDecoderSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
 }
 async function startImport(fileList, fromFolder) {
   const files = [...(fileList || [])].filter((f) => !/^\./.test(f.name));   // hidden system files (.DS_Store …)
@@ -133,9 +133,64 @@ $('bulk-errors').addEventListener('click', () => {
 });
 
 // Reading the text of saved documents (on this device), while the library screen is showing
+// v2.2 on-device OCR (Settings → «អានស្កេន…», off by default): pages without a text layer and photos are read by
+// ocr.js in this browser. Nothing is sent anywhere; the original file is never changed.
+const OCR_MAX_PAGES = 150;         // per document; pages beyond this are not read and are counted (ocrSkipped), never guessed
+let ocrMod = null;
+const ocrOn = () => settings.ocr === 'on';
+const loadOcr = () => (ocrMod = ocrMod || import('./ocr.js').catch((e) => { ocrMod = null; throw e; }));
+function textLine(msg) { const line = $('lib-text-line'); if (line) { line.hidden = !msg; line.textContent = msg || ''; } }
+async function ocrImageFile(blob, info, stop, name) {
+  const ocr = await loadOcr();
+  const f = new File([blob], name || 'image', { type: blob.type || '' });   // detect() reads the name as well as the bytes
+  const bmp = await decodeImage(f, await detect(f));
+  const rot = ((Number(info && info.rotate) || 0) % 360 + 360) % 360;
+  const c = document.createElement('canvas');
+  const swap = rot === 90 || rot === 270;
+  c.width = swap ? bmp.height : bmp.width; c.height = swap ? bmp.width : bmp.height;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.translate(c.width / 2, c.height / 2); x.rotate((rot * Math.PI) / 180); x.drawImage(bmp, -bmp.width / 2, -bmp.height / 2);
+  if (bmp.close) bmp.close();
+  try { return await ocr.recognize(c, { shouldStop: stop }); } finally { c.width = c.height = 0; }
+}
 async function extractText(doc, file, stop) {
   const blob = file.blob || file.data;            // vault.loadFiles gives {blob}
-  if (doc.kind === 'pdf') return { ...(await pdfText(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
+  if (doc.kind === 'pdf') {
+    const r = { ...(await pdfText(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
+    if (!ocrOn() || !r.empty.length || stop()) return r;
+    const ocr = await loadOcr();
+    const todo = r.empty.slice(0, OCR_MAX_PAGES);
+    const name = doc.title || doc.name || '';
+    textLine(t('ocrPreparing'));
+    await ocr.ready((f) => textLine(t('ocrPreparing') + ` ${Math.round(f * 100)}%`));
+    let k = 0;
+    const o = await ocr.ocrPdfPages(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), todo, {   // a fresh copy: PDF.js takes the first
+      shouldStop: stop,
+      onPage: () => { k++; textLine(t('ocrReading', { name, n: num(k), total: num(todo.length) })); },
+    });
+    if (stop()) return r;
+    const texts = r.pageTexts.slice();
+    for (const [n, s] of o.texts) if (s.replace(/\s/g, '').length >= 3) texts[n - 1] = s;
+    const ocrPages = [...o.texts.keys()].filter((n) => o.texts.get(n).replace(/\s/g, '').length >= 3);
+    const confs = ocrPages.map((n) => o.conf.get(n));
+    return {
+      text: texts.join('\n\n'), pages: r.pages, source: ocrPages.length ? 'ocr' : 'pdf',
+      empty: r.empty.filter((n) => !ocrPages.includes(n)),
+      ocr: { ocrAt: Date.now(), ocrPages, uncertain: o.uncertain.filter((n) => ocrPages.includes(n)), unreadable: o.unreadable, ocrConf: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : 0,
+        ocrSkipped: Math.max(0, r.empty.length - todo.length) },
+    };
+  }
+  if (doc.kind === 'image' && ocrOn()) {
+    textLine(t('ocrPreparing'));
+    await (await loadOcr()).ready((f) => textLine(t('ocrPreparing') + ` ${Math.round(f * 100)}%`));
+    textLine(t('ocrReading', { name: doc.title || doc.name || '', n: num(1), total: num(1) }));
+    const o = await ocrImageFile(blob, file.info, stop, file.name || doc.name);
+    if (stop()) return { text: '', source: 'none', pages: 1 };
+    const has = o.text.replace(/\s/g, '').length >= 3;
+    return { text: o.text, source: has ? 'ocr' : 'none', pages: 1, empty: has ? [] : [1],
+      ocr: { ocrAt: Date.now(), ocrPages: has ? [1] : [], uncertain: has && o.uncertain ? [1] : [], unreadable: o.unreadable ? [1] : [], ocrConf: o.conf, ocrAngle: o.angle } };
+  }
   if (doc.kind === 'txt') { const text = decodeText(await blob.arrayBuffer()); return { text, source: 'doc', pages: 0 }; }
   if (['docx', 'odt', 'rtf', 'doc'].includes(doc.kind)) {
     const src = await prepareDocument(new File([blob], doc.name || 'x'), doc.kind);
@@ -154,7 +209,11 @@ function scheduleTextQueue(ms = 4000) {
     if (!textCanRun()) return;
     if (textQ && textQ.state.running) { if (textQ.state.cancelled) scheduleTextQueue(1000); return; }   // a stopped queue is finishing its current document
     textQ = new TextQueue({
-      pending: async () => (await library.textPending()).filter((id) => !textFailed.has(id)),
+      pending: async () => {
+        const ids = await library.textPending();
+        if (ocrOn()) for (const id of await library.ocrPending()) if (!ids.includes(id)) ids.push(id);
+        return ids.filter((id) => !textFailed.has(id));
+      },
       load: (id) => library.vault.loadFiles(id).catch((e) => { textFailed.add(id); throw e; }),
       extract: (doc, file, stop) => extractText(doc, file, stop).catch((e) => { textFailed.add(doc.id); throw e; }),
       store: (id, text, source, info) => library.storeText(id, text, source, info), canRun: textCanRun,
@@ -164,7 +223,9 @@ function scheduleTextQueue(ms = 4000) {
     textQ.addEventListener('done', async (e) => {
       line.hidden = true;
       const s = e.detail;
-      if (s.total && s.done === s.total && (s.needsOcr || s.partial)) toast(t('textDoneOcr', { n: num(s.needsOcr + s.partial) }), 6000);
+      if (ocrMod && !(s.total && !s.cancelled)) ocrMod.then((m) => m.unload()).catch(() => {});   // free the engine's memory
+      if (s.ocrDocs && s.done === s.total) toast(t(s.uncertain ? 'ocrDoneUncertain' : 'ocrDone', { n: num(s.ocrDocs), u: num(s.uncertain) }), 7000);
+      else if (s.total && s.done === s.total && (s.needsOcr || s.partial)) toast(t(ocrOn() ? 'ocrNothing' : 'textDoneOcr', { n: num(s.needsOcr + s.partial) }), 6000);
       if (s.total && !s.cancelled) scheduleTextQueue(2000);   // documents added meanwhile (finishes when none are left)
     });
     await textQ.run();
@@ -187,6 +248,7 @@ const settings = {
   fx: store.get('fx', 'auto'),            // v1.9: visual effects (auto | full | lite)
   chatW: store.get('chatW', 46),          // v1.9: panel width while «សួរ AI» is open (split screen)
   chatH: store.get('chatH', 62),          // v1.9: its height on portrait tablets
+  ocr: store.get('ocr', 'off'),           // v2.2: read scans and photos on this device (downloads the OCR engine once)
 };
 
 const state = {
@@ -324,7 +386,7 @@ function applySettingsUI() {
   $('workspace').classList.toggle('panel-collapsed', !!settings.collapsed);
   input.fingerSetting = settings.finger;
   document.documentElement.classList.toggle('is-phone', input.isPhone);
-  for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx']]) {
+  for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx'], ['set-ocr', 'ocr']]) {
     if (!$(id)) continue;
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
   }
@@ -1948,13 +2010,14 @@ $('btn-settings').addEventListener('click', async () => {
 });
 $('settings-close').addEventListener('click', () => { $('settings').hidden = true; });
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').hidden = true; });
-for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx']]) {
+for (const [id, key] of [['set-lang', 'lang'], ['set-theme', 'theme'], ['set-size', 'size'], ['set-finger', 'finger'], ['set-fx', 'fx'], ['set-ocr', 'ocr']]) {
   $(id)?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');
     if (!b) return;
     settings[key] = b.dataset.v;
     store.set(key === 'finger' ? 'finger3' : key, settings[key]);
     applySettingsUI();
+    if (key === 'ocr') { if (settings.ocr === 'on') scheduleTextQueue(600); else stopTextQueue(); }   // the queue stops after the page in progress and then unloads the engine
   });
 }
 function updateUsage(u) {
@@ -2053,7 +2116,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(),
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

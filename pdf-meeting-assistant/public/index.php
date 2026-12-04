@@ -479,6 +479,8 @@ $v = rawurlencode(APP_VERSION);
     <div class="set-group" id="set-library">
       <h3 data-i18n="libSettings">ឯកសារដែលបានរក្សាទុក</h3>
       <p class="muted" id="lib-status"></p>
+      <div class="set-row"><span><span data-i18n="ocrSetting">អានស្កេន និងរូបថតនៅលើឧបករណ៍នេះ (OCR)</span><small data-i18n="ocrHelp">ខ្មែរ និងអង់គ្លេស</small></span>
+        <div class="seg" id="set-ocr"><button type="button" data-v="off" data-i18n="ocrOff">បិទ</button><button type="button" data-v="on" data-i18n="ocrOn">បើក</button></div></div>
       <div class="set-btns">
         <button class="btn-secondary" id="btn-backup" type="button" data-i18n="backupMake">បម្រុងទុក (Backup)</button>
         <button class="btn-secondary" id="btn-restore" type="button" data-i18n="backupRestore">ស្តារពីឯកសារបម្រុង</button>

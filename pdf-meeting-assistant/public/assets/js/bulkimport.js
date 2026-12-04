@@ -7,8 +7,9 @@
 //   Errors are collected per file and never stop the rest.
 // TextQueue: reads the text of saved documents that have none yet (PDF text layer, Word/ODT/RTF/DOC/TXT) and keeps
 //   it encrypted on this device for suggestions, related documents and search. Pages with no text (scans, photos)
-//   are counted as "needs OCR" — nothing is guessed. Runs only while the library screen is showing, pauses
-//   otherwise. Nothing here sends anything over the network.
+//   are counted as "needs OCR" — nothing is guessed. When on-device OCR is switched on (ocr.js), the caller's
+//   extract() also reads those pages and returns r.ocr = {ocrAt, ocrPages, uncertain, ocrConf}, stored with the text.
+//   Runs only while the library screen is showing, pauses otherwise. Nothing here sends anything over the network.
 import { normFolder } from './docmeta.js';
 
 export const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -99,7 +100,7 @@ export class ImportQueue extends EventTarget {
 
 /** Plain text of a PDF (text layer only), page by page; pages with (almost) no text are reported. */
 export async function pdfText(pdfjsLib, data, { maxPages = MAX_TEXT_PAGES, shouldStop = () => false } = {}) {
-  const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+  const task = pdfjsLib.getDocument({ data, isEvalSupported: false, isImageDecoderSupported: false });
   const pdf = await task.promise;
   const out = [], empty = [];
   try {
@@ -116,7 +117,7 @@ export async function pdfText(pdfjsLib, data, { maxPages = MAX_TEXT_PAGES, shoul
       page.cleanup();
       await tick();
     }
-    return { text: out.join('\n\n'), pages: pdf.numPages, read: out.length, empty };
+    return { text: out.join('\n\n'), pageTexts: out, pages: pdf.numPages, read: out.length, empty };
   } finally {
     try { await pdf.destroy(); } catch (_) { /* ignore */ }
   }
@@ -124,13 +125,13 @@ export async function pdfText(pdfjsLib, data, { maxPages = MAX_TEXT_PAGES, shoul
 
 export class TextQueue extends EventTarget {
   /**
-   * deps: { pending() → [id], load(id) → {doc, files}, extract(doc, file) → {text, source, pages?, empty?},
+   * deps: { pending() → [id], load(id) → {doc, files}, extract(doc, file, stop) → {text, source, pages?, empty?, ocr?},
    *         store(id, text, source, info), canRun() → bool }
    */
   constructor(deps) {
     super();
     this.d = deps;
-    this.s = { total: 0, done: 0, withText: 0, partial: 0, needsOcr: 0, failed: 0, running: false, cancelled: false };
+    this.s = { total: 0, done: 0, withText: 0, partial: 0, needsOcr: 0, ocrDocs: 0, uncertain: 0, failed: 0, running: false, cancelled: false };
   }
   get state() { return this.s; }
   _emit(type) { this.dispatchEvent(new CustomEvent(type, { detail: this.s })); }
@@ -139,7 +140,7 @@ export class TextQueue extends EventTarget {
   async run() {
     if (this.s.running) return this.s;
     const ids = await this.d.pending();
-    this.s = { total: ids.length, done: 0, withText: 0, partial: 0, needsOcr: 0, failed: 0, running: true, cancelled: false };
+    this.s = { total: ids.length, done: 0, withText: 0, partial: 0, needsOcr: 0, ocrDocs: 0, uncertain: 0, failed: 0, running: true, cancelled: false };
     this._emit('progress');
     for (const id of ids) {
       if (this.s.cancelled || !this.d.canRun()) break;
@@ -149,9 +150,10 @@ export class TextQueue extends EventTarget {
         const r = file ? await this.d.extract(doc, file, () => this.s.cancelled || !this.d.canRun()) : { text: '', source: 'none' };
         if (this.s.cancelled || !this.d.canRun()) break;
         const has = r.text && r.text.replace(/\s/g, '').length >= 20;
-        await this.d.store(id, has ? r.text : '', has ? r.source : 'none', { pages: r.pages || 0, empty: (r.empty || []).slice(0, 200) });
+        await this.d.store(id, has ? r.text : '', has ? r.source : 'none', { pages: r.pages || 0, empty: (r.empty || []).slice(0, 200), ...(r.ocr || {}) });
         if (has) this.s.withText++; else this.s.needsOcr++;
         if (has && r.empty && r.empty.length) this.s.partial++;     // some pages without text (e.g. a scanned annex)
+        if (r.ocr && r.ocr.ocrPages && r.ocr.ocrPages.length) { this.s.ocrDocs++; this.s.uncertain += (r.ocr.uncertain || []).length; }
       } catch (_) {
         this.s.failed++;
       }

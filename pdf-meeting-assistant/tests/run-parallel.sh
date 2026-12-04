@@ -68,6 +68,9 @@ lane4() { # AI robustness: PHP's built-in server needs several workers here (see
   suite 4 e2e-malformed-ipad    env ENGINE=webkit DEVICE="iPad Pro 11" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-malformed.cjs
   PHP_CLI_SERVER_WORKERS=4 suite 4 e2e-ai-robust-ipad    env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-ai-robustness.cjs
   # v2.0: calendar and schedule reading
+  # v2.2: on-device OCR (Tesseract.js from this site)
+  suite 4 e2e-ocr               node tests/e2e-ocr.cjs
+  suite 4 e2e-ocr-ipad          env ENGINE=webkit DEVICE="iPad Pro 11 landscape" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-ocr.cjs
   suite 4 e2e-calendar-tablet   node tests/e2e-calendar.cjs
   suite 4 e2e-calendar-iphone   env ENGINE=webkit DEVICE="iPhone 15" PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-calendar.cjs
   suite 4 e2e-calendar-backup   node tests/e2e-calendar-backup.cjs
