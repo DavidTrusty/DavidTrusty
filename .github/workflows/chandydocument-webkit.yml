@@ -65,9 +65,14 @@ jobs:
         if: failure()
         run: |
           for f in "$RUNNER_TEMP"/webkit-run/*.log; do
-            case "$f" in *.server.log) continue;; esac
-            if grep -q "^FAIL" "$f"; then echo "=================== $(basename "$f")"; grep -v "^\s*$" "$f" | head -150; fi
+            case "$f" in *.server.log|*.php.log|*.mock.log) continue;; esac
+            if grep -q "^FAIL" "$f"; then
+              echo "=================== $(basename "$f")"; grep -v "^\s*$" "$f" | head -150
+              b="${f%.log}"
+              for x in php mock; do [ -f "$b.$x.log" ] && { echo "----- $x server (last 60 lines)"; tail -n 60 "$b.$x.log"; }; done
+            fi
           done
+          echo "----- kernel messages (crashed processes)"; sudo dmesg 2>/dev/null | grep -iE "segfault|killed process|oom" | tail -20 || true
       - name: Logs
         if: always()
         uses: actions/upload-artifact@v4

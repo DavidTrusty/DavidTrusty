@@ -91,6 +91,8 @@ async function laneSuite(lane, s) {
   const up = await exec(['bash', 'tests/run-local-port.sh', String(lane)], s.serverEnv || {}, path.join(OUT, s.name + '.server.log'));
   if (up.code) return record(s, { code: 'server', secs: up.secs, steps: [] }, lane);
   record(s, await exec(s.cmd, { BASE: base, STORE: store, ...s.env }, path.join(OUT, s.name + '.log')), lane);
+  // keep the lane's PHP and mock-AI server output with the suite (the next suite on this lane starts a fresh store)
+  for (const f of ['php.log', 'mock.log']) { try { fs.copyFileSync(path.join(store, f), path.join(OUT, `${s.name}.${f}`)); } catch (_) { /* none */ } }
 }
 function record(s, r, lane) {
   const failed = r.steps.filter((x) => !x.ok);
