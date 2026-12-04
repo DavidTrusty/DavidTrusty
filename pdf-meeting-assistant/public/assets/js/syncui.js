@@ -432,7 +432,7 @@ export class SyncUI {
 
   async showConflicts() {
     const list = await this.engine.conflicts();
-    const name = (k) => (k === 'kv:notes' ? t('syncKNotes') : k === 'kv:calendar' ? t('syncKCal') : k === 'kv:chats' ? t('syncKChats') : k === 'kv:work' ? t('syncKWork') : k === 'kv:write' ? t('syncKWrite') : k.startsWith('state:') ? t('syncKState') : t('syncKDoc'));
+    const name = (k) => (k === 'kv:notes' ? t('syncKNotes') : k === 'kv:calendar' ? t('syncKCal') : k === 'kv:chats' ? t('syncKChats') : k === 'kv:work' ? t('syncKWork') : k === 'kv:write' ? t('syncKWrite') : k === 'kv:news' ? t('syncKNews') : k.startsWith('state:') ? t('syncKState') : t('syncKDoc'));
     const docTitle = (k) => { const d = this.c.library.docs.find((x) => x.id === k.slice(k.indexOf(':') + 1)); return d ? ' — ' + (d.title || d.name) : ''; };
     const text = (v) => { if (v == null) return ''; const s = typeof v === 'string' ? v : JSON.stringify(v); const div = document.createElement('div'); div.innerHTML = s.replace(/<(br|\/p|\/div|\/li)>/gi, '\n$&'); return (div.textContent || '').slice(0, 2000); };
     const html = `<p>${esc(t('syncConflictsBody'))}</p>` + list.map((c) => `<div class="sync-conf"><b>${esc(name(c.key) + (c.key.startsWith('kv:') ? '' : docTitle(c.key)))}</b> <small class="muted">${esc(ago(c.at))}${c.path ? ' · ' + esc(c.path) : ''}</small>` +

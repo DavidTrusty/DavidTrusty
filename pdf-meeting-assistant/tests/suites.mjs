@@ -82,6 +82,8 @@ export const SUITES = [
   S('e2e-schedule-fast', 'e2e-schedule-fast.cjs', ['schedule', 'backend'], {}, { serverEnv: { MAS_EXTRA_CONFIG: '"schedule_model_fast":"claude-haiku-5-5"' } }),
   S('e2e-knowledge', 'e2e-knowledge.cjs', ['knowledge', 'aiguard', 'guard']),
   S('e2e-knowledge-ipad', 'e2e-knowledge.cjs', ['knowledge', 'aiguard'], wk('iPad Pro 11 landscape')),
+  S('e2e-news', 'e2e-news.cjs', ['news']),
+  S('e2e-news-phone', 'e2e-news.cjs', ['news'], { DEVICE: 'iPhone 15', COLOR: 'dark' }),
   S('e2e-multidoc', 'e2e-multidoc.cjs', ['multidoc', 'reader']),
   S('e2e-multidoc-ipad', 'e2e-multidoc.cjs', ['multidoc'], wk('iPad Pro 11 landscape')),
   S('e2e-multidoc-iphone', 'e2e-multidoc.cjs', ['multidoc'], wk('iPhone 15')),

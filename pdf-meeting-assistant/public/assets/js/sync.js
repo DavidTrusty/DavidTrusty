@@ -17,7 +17,7 @@
 import { LibraryKeys, b64, unb64, b64u, unb64u, fingerprint } from './synccrypto.js';
 import { merge3 } from './syncmerge.js';
 
-const KV_SYNCED = ['notes', 'chats', 'calendar', 'work', 'write', 'kc:history', 'kc:prefs'];   // 'work' (v2.4): projects and tasks; 'kc:*' (v3.3): Knowledge Centre
+const KV_SYNCED = ['notes', 'chats', 'calendar', 'work', 'write', 'kc:history', 'kc:prefs', 'news'];   // 'work' (v2.4): projects and tasks; 'kc:*' (v3.3): Knowledge Centre; 'news' (v3.4): news bookmarks, notes, topics, preferences
 // v3.3: removing this many documents in one go (here, or arriving from another device) is confirmed first
 /** v3.3: sync uploads only documents classified normal / internal (or unclassified). */
 export const uploadAllowed = (d) => !['confidential', 'restricted'].includes((d && d.classification) || 'normal');

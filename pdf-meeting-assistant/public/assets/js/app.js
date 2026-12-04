@@ -21,6 +21,7 @@ import { Library } from './library.js';
 import { Compare } from './compare.js';
 import { Calendar } from './calendar.js';
 import { Knowledge } from './knowledge.js';
+import { NewsCentre } from './news.js';
 import { Work } from './work.js';
 import { Writer } from './write.js';
 import { searchDrafts } from './writecore.js';
@@ -43,7 +44,7 @@ const $ = (id) => document.getElementById(id);
 // The previous version's page (kept by a browser without a service worker) running this version's script:
 // the elements of this version are missing. Stop here quietly and let the update keeper load the fresh page,
 // instead of failing on the first missing element.
-if (!$('appnav') || !$('calview') || !$('kview') || !$('wview')) {
+if (!$('appnav') || !$('calview') || !$('kview') || !$('wview') || !$('nview')) {
   window.dispatchEvent(new Event('mas-stale-page'));
   await new Promise(() => {});
 }
@@ -339,7 +340,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 
 // v1.2: background indexing + search / navigation drawer (created further below).
 let compare = null, penui = null, chat = null, syncui = null;
-let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null, knowledge = null, work = null, writer = null, redactor = null, recorder = null;
+let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null, knowledge = null, news = null, work = null, writer = null, redactor = null, recorder = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -581,6 +582,7 @@ let lockShownBefore = false;
 function showLock(message, disabled = false) {
   state.locked = true;
   if (knowledge) knowledge.drop();
+  if (news) news.drop();
   if (work) work.drop();
   if (writer) writer.drop();
   if (redactor) redactor.stop();
@@ -875,7 +877,7 @@ function updateDocUI() {
   $('app').classList.toggle('lib-on', library.active);
   $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab === 'answers');
   if (!state.doc) { library.render(); if (calendar) renderHomeSched(); scheduleTextQueue(); }
-  else { stopTextQueue(); if (calendar && calendar.isOpen) calendar.close(); if (knowledge && knowledge.isOpen) knowledge.close(); if (work && work.isOpen) work.close(); }
+  else { stopTextQueue(); if (calendar && calendar.isOpen) calendar.close(); if (knowledge && knowledge.isOpen) knowledge.close(); if (news && news.isOpen) news.close(); if (work && work.isOpen) work.close(); }
   library.updateIndicator();
   if (penui) penui.sync();
   renderTabs();
@@ -1742,6 +1744,23 @@ knowledge = new Knowledge({
   errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
 });
 
+// ------------------------------------------------------------------ v3.4 Global Intelligence Centre (ព័ត៌មានប្រចាំថ្ងៃ)
+news = new NewsCentre({
+  library, postJson, dialog, toast, actionSheet, setNav,
+  importFiles: (files) => startImport(files, false),
+  saved: () => { if (syncui) syncui.soon(); },
+  online: () => navigator.onLine && !state.offline,
+  onHome: () => { if (!state.doc && !state.locked) news.renderHome($('home-news')); },
+  errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
+});
+$('home-news').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-news-open], [data-news-story]'); if (!b || state.locked) return;
+  const id = b.dataset.newsStory;
+  calendar.close(); knowledge.close(); work.close(); if (writer) writer.close();
+  setNav('news');
+  news.open().then(() => { if (id) { news.open1.add(id); news.render(); news._scrollTo(id); } });
+});
+
 // ------------------------------------------------------------------ v2.4 multi-document reading
 // Tabs: the saved documents opened since the app was unlocked (at most 6). Tapping one switches to it (the current
 // document is saved first, as with any switch). «Side by side» shows another saved document read-only next to it.
@@ -1862,6 +1881,7 @@ syncui = new SyncUI({
     if (k === 'kv:calendar') return !!library.calDirty || !!document.querySelector('#cal-form, #cal-defrem');
     if (k === 'kv:work') return !!(work && work.busy);
     if (k === 'kv:write') return !!(writer && writer.busy);
+    if (k === 'kv:news') return !!document.getElementById('nw-note-t');
     return false;
   },
   applied: (k, v) => {
@@ -1871,13 +1891,14 @@ syncui = new SyncUI({
     else if (k === 'kv:calendar' && calendar) calendar.load(v);
     else if (k === 'kv:work' && work) work.setData(v);
     else if (k === 'kv:write' && writer) writer.setData(v);
+    else if (k === 'kv:news' && news) news.setData(v);
   },
 });
 
 /** v3.1 Windows / ChromeOS companion: "Open with ChandyDocument" (manifest file_handlers) and the app-icon shortcuts
  *  (manifest shortcuts, "?go=…"). launch_handler is focus-existing, so an open window is focused and handed the files —
  *  never reloaded under the user. Files wait until after sign-in, like shared files. */
-const LAUNCH_GO = new Set(['home', 'docs', 'know', 'work', 'calendar', 'scan', 'chat', 'notes']);
+const LAUNCH_GO = new Set(['home', 'news', 'docs', 'know', 'work', 'calendar', 'scan', 'chat', 'notes']);
 const pendingLaunch = { files: [], go: '' };
 function takeLaunchParams(p) {
   return Promise.all([...((p && p.files) || [])].map((h) => (h && typeof h.getFile === 'function' ? h.getFile() : h)).map((x) => Promise.resolve(x).catch(() => null))).then((files) => {
@@ -1952,6 +1973,7 @@ function renderHomeSched() {
   if (!box) return;
   box.hidden = !library.active;
   if (library.active) calendar.renderHome($('home-today'), $('home-later'));
+  if (news && !state.locked) news.renderHome($('home-news'));
 }
 document.querySelectorAll('.hs-more').forEach((b) => b.addEventListener('click', () => { calendar.open({ view: b.dataset.cal, date: undefined }); setNav('calendar'); }));
 setInterval(() => { if (!state.doc && !state.locked) renderHomeSched(); }, 60000);   // "now" marker and today's list stay current
@@ -1986,6 +2008,8 @@ $('appnav').addEventListener('click', (e) => {
   if (k === 'settings') { $('btn-settings').click(); return; }
   if (k === 'scan') { openScanner(); return; }
   if (writer) writer.close();
+  if (k !== 'news' && news) news.close();
+  if (k === 'news') { knowledge.close(); work.close(); calendar.close(); setNav('news'); news.open(); return; }
   if (k === 'calendar') { knowledge.close(); work.close(); calendar.open(); setNav('calendar'); return; }
   calendar.close();
   if (k === 'work') { if (!library.active) { toast(t('wNeedLib'), 6000); return; } knowledge.close(); setNav('work'); work.open(); return; }
@@ -2369,7 +2393,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, work, writer, redactor, recorder, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
+if (store.get("debug", false)) window.__mas = { takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, news, work, writer, redactor, recorder, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

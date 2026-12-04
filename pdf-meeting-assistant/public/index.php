@@ -67,6 +67,8 @@ $v = rawurlencode(APP_VERSION);
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
   <symbol id="i-library" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="16" rx="1.5"/><rect x="12" y="4" width="8" height="7" rx="1.5"/><rect x="12" y="13" width="8" height="7" rx="1.5"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5s1.2-6.1 3.8-8.5z"/></symbol>
+  <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M8 17h2"/></symbol>
   <symbol id="i-cal-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8" y="8.5" width="8" height="7.5" rx="1.2"/><path d="M8 11h8M10.5 7v2.5M13.5 7v2.5"/></symbol>
   <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -271,6 +273,7 @@ $v = rawurlencode(APP_VERSION);
             <section class="hs-pane"><h3><span data-i18n="homeToday">កាលវិភាគថ្ងៃនេះ</span><button type="button" class="link-btn hs-more" data-cal="day" data-i18n="calOpen">ប្រតិទិន ›</button></h3><div class="hs-list" id="home-today"></div></section>
             <section class="hs-pane"><h3><span data-i18n="homeUpcoming">ការប្រជុំខាងមុខ</span><button type="button" class="link-btn hs-more" data-cal="upcoming" data-i18n="calAll">ទាំងអស់ ›</button></h3><div class="hs-list" id="home-later"></div></section>
           </div>
+          <section class="home-news" id="home-news" hidden aria-label="ព័ត៌មានប្រចាំថ្ងៃ"></section>
           <div class="home-continue" id="home-continue" hidden></div>
           <div class="home-warn" id="lib-warn" hidden></div>
           <div class="home-warn bk-due" id="bk-due" hidden><span id="bk-due-text"></span> <button class="btn-primary" id="bk-due-now" type="button" data-i18n="bkNow">បម្រុងទុកឥឡូវ</button> <button class="btn-secondary" id="bk-due-later" type="button" data-i18n="bkLater">ពេលក្រោយ</button></div>
@@ -419,12 +422,15 @@ $v = rawurlencode(APP_VERSION);
 
   <!-- v2.3 Knowledge Centre (search and ask across the saved library) -->
   <section class="calview kview" id="kview" hidden aria-labelledby="k-title"></section>
+  <!-- v3.4 Global Intelligence Centre (ព័ត៌មានប្រចាំថ្ងៃ) -->
+  <section class="calview kview nview" id="nview" hidden aria-labelledby="n-title"></section>
   <section class="calview kview wview" id="wview" hidden aria-labelledby="w-title"></section>
   <section class="calview kview wview dview" id="dview" hidden aria-labelledby="d-title-h"></section>
 
   <!-- v2.0 main navigation (home screen and calendar; the document reader keeps its own toolbar) -->
   <nav class="appnav" id="appnav" aria-label="ChandyDocument">
     <button type="button" data-nav="home" aria-current="page"><svg><use href="#i-home"/></svg><span data-i18n="navHome">ទំព័រដើម</span></button>
+    <button type="button" data-nav="news"><svg><use href="#i-news"/></svg><span data-i18n="navNews">ព័ត៌មានប្រចាំថ្ងៃ</span></button>
     <button type="button" data-nav="docs"><svg><use href="#i-library"/></svg><span data-i18n="navDocs">ឯកសារ</span></button>
     <button type="button" data-nav="know"><svg><use href="#i-search"/></svg><span data-i18n="navKnow">ចំណេះដឹង</span></button>
     <button type="button" data-nav="work"><svg><use href="#i-library"/></svg><span data-i18n="navWork">ការងារ</span></button>
