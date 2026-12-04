@@ -56,6 +56,7 @@ import type { Command } from './src/voice/commands';
 import { VoiceCommand } from './src/voice/VoiceCommand';
 import { Backdrop, EmptyState, ScreenHeader } from './src/ui/kit';
 import { FloatingNav, type Tab } from './src/ui/Nav';
+import { SimpleHub } from './src/screens/SimpleHub';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
@@ -106,7 +107,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   // keep a running meeting alive with the screen off; Stop in the notification ends the meeting
   useEffect(() => {
     if (!native.available || !app.loaded) return;
-    void getToken().then((tk) => { if (tk) native.setSession(tk, st.serverUrl || location.origin + new URL('.', location.href).pathname, { ...sessionSettings(st), uiLang: st.ui }); });
+    void getToken().then((tk) => { if (tk) native.setSession(tk, st.serverUrl || location.origin + new URL('.', location.href).pathname, { ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.loaded, st]);
   useEffect(() => {
@@ -282,11 +283,14 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
 
   let body: React.ReactNode;
   if (st.appLock && locked) body = <LockScreen credential={st.lockCredential} onUnlocked={() => setLocked(false)} />;
-  else if (!st.onboarded) body = <Onboarding onDone={() => app.update({ onboarded: true })} />;
+  else if (!st.onboarded) body = <Onboarding settings={st} update={app.update} speaker={speaker} onDone={(start) => { app.update({ onboarded: true }); if (start) quickStart(); }} />;
   else if (screen === 'tabs') {
-    body = tab === 'home' ? (
+    body = tab === 'home' && st.uiMode === 'simple' ? (
+      <SimpleHub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel}
+        onUi={(ui) => app.update({ ui })} onFull={() => app.update({ uiMode: 'full' })} />
+    ) : tab === 'home' ? (
       <Hub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel} unfinished={unfinished?.title ?? null}
-        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })} />
+        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })} onSimple={() => { setTab('home'); app.update({ uiMode: 'simple' }); }} />
     ) : tab === 'activity' ? (
       <Activity library={app.library} version={app.libVersion} snap={app.snap} onOpen={openDoc} onOpenLive={() => setScreen(app.settings.mode === 'meeting' ? 'meeting' : app.settings.mode === 'conversation' ? 'conversation' : 'media')} onUsage={() => go('usage')} />
     ) : tab === 'library' ? (
@@ -322,7 +326,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {screen === 'conversation' && (
         <Conversation snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
-          onLevel={app.onLevel} onBack={leave} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')} />
+          onLevel={app.onLevel} onBack={leave} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')}
+          replayLine={(id) => { app.client.replayLine(id); }} canReplayLine={(id) => app.client.recentAudio().some((a) => a.id === id)} />
       )}
       {screen === 'meeting' && (
         <Meeting snap={app.snap} settings={app.settings} update={app.update} doc={app.recording?.kind === 'meeting' ? app.recording : null}
@@ -331,24 +336,27 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {screen === 'media' && (
         <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
-          onReplay={() => app.client.replay()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
+          onReplay={() => app.client.replay()} onSkip={() => app.client.skipAhead()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
           setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
           source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName}
           variant={mediaVariant}
-          onNativeMedia={native.available ? () => { if (app.client.snapshot.phase !== 'off') app.toggle(); native.startMedia({ ...sessionSettings(st), uiLang: st.ui }); } : undefined} />
+          onNativeMedia={native.available ? () => { if (app.client.snapshot.phase !== 'off') app.toggle(); native.startMedia({ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }); } : undefined} />
       )}
       {screen === 'doc' && docId && app.library && (
         <DocView library={app.library} id={docId} api={app.api} spend={app.settings.spend} glossary={app.settings.glossary} header={app.settings.docHeader} fontUrl={fontUrl}
           autoMinutes={autoMinutes} onBack={() => setScreen(back === 'doc' ? 'tabs' : back)} onChanged={app.bumpLibrary} speaker={speaker} />
       )}
       {screen === 'settings' && (
-        <Settings settings={app.settings} update={app.update} snap={app.snap} onClose={home} onOpenHistory={() => { setTab('library'); home(); }} onOpenUsage={() => go('usage')} onOpenDeviceTest={() => go('devicetest')} setInput={(id) => void app.client.setInput(id)} ceiling={ceiling} />
+        <Settings settings={app.settings} update={app.update} snap={app.snap} onClose={home} onOpenHistory={() => { setTab('library'); home(); }} onOpenUsage={() => go('usage')} onOpenDeviceTest={() => go('devicetest')} setInput={(id) => void app.client.setInput(id)} ceiling={ceiling}
+          onPreviewVoice={() => { speaker.stop(); void speaker.speak(i18n.t.ob2_voiceSample, 'km', { gender: st.voice, rate: st.rate }).catch(() => undefined); }} />
       )}
       {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
       {screen === 'devicetest' && <DeviceTest onClose={home} />}
       {screen === 'diagnostics' && (
         <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW}
-          route={app.snap.route ? `${app.snap.route.output}${app.snap.route.outputName ? ` (${app.snap.route.outputName})` : ''}` : ''} onBack={home} />
+          route={app.snap.route ? `${app.snap.route.output}${app.snap.route.outputName ? ` (${app.snap.route.outputName})` : ''}` : ''} onBack={home}
+          live={{ stats: app.client.stats(), lagMs: app.snap.lagMs, input: app.snap.route ? (app.snap.route.inputs.find((d) => d.id === app.snap.route!.inputId)?.name || (app.snap.route.inputs.length ? app.snap.route.inputs[0]!.name : '—')) : '—',
+            capture: native.available && native.mediaStatus()?.running ? i18n.t.dg_captureMedia : i18n.t.dg_captureMic }} />
       )}
       {screen === 'fullscreen' && <Fullscreen snap={app.snap} settings={app.settings} onClose={() => setScreen(back === 'fullscreen' ? 'media' : back)} onToggle={app.toggle} />}
       {screen === 'transcript' && <Transcript lines={app.snap.lines} showSource={app.settings.showSource} client={app.client} onSaveMoments={saveMoments} onClose={() => setScreen(back === 'transcript' ? 'media' : back)} />}
@@ -364,7 +372,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
             <SafeAreaView style={{ flex: 1 }}>
               {body}
             </SafeAreaView>
-            {showNav && <FloatingNav tab={tab} onTab={onTab} labels={navLabels} />}
+            {showNav && <FloatingNav tab={tab} onTab={onTab} labels={navLabels} simple={st.uiMode === 'simple'} />}
             <VoiceCommand visible={voiceOpen} onClose={() => setVoiceOpen(false)} onCommand={runCommand} api={app.api} spend={st.spend} confidential={st.mode === 'meeting' && st.confidential} simulated={PREVIEW} />
           </Backdrop>
         </I18nContext.Provider>

@@ -14,7 +14,11 @@ import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 /** A refusal from the backend. [code] is what the app explains to the user. */
-class ApiException(val status: Int, val code: String, val resetAt: Long = 0, message: String = "") : Exception("$code (HTTP $status) $message".trim()) {
+class ApiException(
+    val status: Int, val code: String, val resetAt: Long = 0, message: String = "",
+    /** what the server's Retry-After header asked for (0 = nothing said) */
+    val retryAfterMs: Long = 0,
+) : Exception("$code (HTTP $status) $message".trim()) {
     /** The session must stop and say why; retrying or switching service would be wrong. */
     val fatal: Boolean get() = code in STOP_CODES || status == 401 || status == 402
     val unauthorized: Boolean get() = status == 401 || code == "unauthorized"
@@ -22,7 +26,7 @@ class ApiException(val status: Int, val code: String, val resetAt: Long = 0, mes
     companion object {
         val STOP_CODES = setOf("free_exhausted", "limit_reached", "not_approved", "unauthorized", "provider_unavailable", "https_required")
 
-        fun from(status: Int, body: String): ApiException {
+        fun from(status: Int, body: String, retryAfterMs: Long = 0): ApiException {
             var code = "http_$status"; var reset = 0L; var msg = ""
             try {
                 val j = JSONObject(body)
@@ -30,7 +34,7 @@ class ApiException(val status: Int, val code: String, val resetAt: Long = 0, mes
                 reset = j.optLong("resetAt", 0)
                 msg = j.optString("message", "")
             } catch (_: Exception) { /* not JSON */ }
-            return ApiException(status, code, reset, msg)
+            return ApiException(status, code, reset, msg, retryAfterMs)
         }
     }
 }
@@ -141,7 +145,7 @@ class ApiClient(
     }
 
     private fun ok(res: Response): Response {
-        if (!res.isSuccessful) { val body = try { res.body?.string() ?: "" } catch (_: IOException) { "" }; res.close(); throw ApiException.from(res.code, body) }
+        if (!res.isSuccessful) { val body = try { res.body?.string() ?: "" } catch (_: IOException) { "" }; val ra = RetryAfter.parseMs(res.header("Retry-After")); res.close(); throw ApiException.from(res.code, body, ra) }
         return res
     }
 

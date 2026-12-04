@@ -74,6 +74,9 @@
                 <RadioButton android:id="@+id/uiLangEn" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/lang_en_native" />
             </RadioGroup>
 
+            <Switch android:id="@+id/pauseOnUnplugSwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/pause_on_unplug" />
+            <Switch android:id="@+id/resumeOnReconnectSwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/resume_on_reconnect" />
+
             <Button android:id="@+id/openMedia" style="@style/BtnSoft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="@string/open_media" />
         </LinearLayout>
 

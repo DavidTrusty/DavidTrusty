@@ -31,7 +31,7 @@ export function orbState(snap: Snapshot, voice: 'speaking' | 'generating' | 'idl
 }
 
 /** Online/offline from the browser (the WebView in the native apps). */
-function useOnline(): boolean {
+export function useOnline(): boolean {
   const [on, setOn] = useState(() => (Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -51,7 +51,7 @@ type Feature = { id: Section; icon: IconName; label: string; sub?: string };
  * three compact) and the six secondary features in a single glass tray. Only translation features
  * live here; office-productivity features belong to the owner's separate PDF Meeting Assistant.
  */
-export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onContinue, onFinish, onVoiceCommand, onUi }: {
+export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onContinue, onFinish, onVoiceCommand, onUi, onSimple }: {
   open: (s: Section) => void;
   snap: Snapshot;
   client: TranslatorClient;
@@ -63,6 +63,7 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
   onVoiceCommand?: () => void;
   /** interface language only: never the translation languages or voice */
   onUi?: (v: 'km' | 'en') => void;
+  onSimple?: () => void;
 }) {
   const th = useTheme();
   const { t, ui } = useT();
@@ -268,6 +269,13 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
           </Pressable>
         ))}
       </Glass>
+      {onSimple && (
+        <Pressable testID="hub-to-simple" accessibilityRole="button" onPress={() => { tap(); onSimple(); }}
+          style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, opacity: pressed ? 0.7 : 1 })}>
+          <Ionicons name="contract-outline" size={20} color={th.textDim} />
+          <Txt size={15} weight="semibold" color={th.textDim}>{t.m_toSimple}</Txt>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }

@@ -1,5 +1,22 @@
 # Changelog — Khmer Live
 
+## 3.3.0 — 2026-12-04 (intelligence, performance and everyday use; awaiting approval, not deployed)
+
+**Nothing here has been run on the real server, with real keys, on a phone or on an Android emulator.** New APK (3.3.0 / 30300). No redesign: Monochrome Glass and the Khmer/English switch are kept; no feature removed; no productivity feature added.
+
+- **Simple mode** (new, recommended for new users): status line (connection, microphone), «ខ្មែរ | English», settings; a large orb with automatic language detection and one-tap translation; the latest Khmer sentence in large type; three large tiles (Interpreter, Video & TV, Conversation); «More features» opens Full mode. The floating navigation shows only Home and Profile. **Full mode** is the complete 3.2 app plus «Switch to Simple mode». Switching is instant, keeps a running translation, and is remembered; Profile → Interface mode. People who already used the app stay in Full mode.
+- **Guided setup**: language → Simple or Full → Khmer voice with a preview → microphone permission and a 3-second level test (microphone released at once) → headphone check → Start. Skippable; no account, no keys.
+- **Translation intelligence**: context capped at 1 600 characters (newest pairs) in the app and in `api/translate.php`; prompt adds meaning over word-for-word, accents, recogniser repeats, translating from the language actually spoken, Khmer date order and units. TypeScript and PHP prompts are tested to be identical. A recogniser repeat within 6 s is not translated twice.
+- **Queue control**: Skip / Catch up drop the voice of everything waiting (subtitles stay; translations already in progress are shown but not spoken); the engine reports its delay; the interpreter and media screens show "Live" / "Behind N s" and offer Catch up from 8 s.
+- **Media screen**: Khmer voice speed (slower/normal/faster) and volume right on the player; a note that lowering YouTube/TikTok's own sound needs the Android app.
+- **Conversation**: replay button on each translated bubble.
+- **Reliability**: headphones unplugged → pause with an explanation (Settings switch, on by default); phone call or another app → pause and automatic resume; long outage → stops retrying after ~2½ min, keeps the text, Resume reconnects. Clear Khmer/English messages for all of these.
+- **Diagnostics**: live medians of recognition, translation, voice and total to the first Khmer sound, voice-queue delay, sound source, output, services; all in the copyable report (no keys, codes or transcripts).
+- **Settings**: voice preview; pause when headphones are unplugged.
+- **Android** (APK 3.3.0): delay badge and Catch up in the floating controller and media screen; drop reporting ("N sentences skipped", "New video — previous translation cleared"); duplicate-sentence filter; pause on headphone disconnect (noisy broadcast + device callback) with optional resume within 2 min; audio-focus policy (transient loss holds the voice); neutral error messages and limited translate retries with Retry-After; start-up retries capped at 5 min; capture stops after 15 min of silence; voice preview buttons; real audio length used for the delay estimate. 168 JVM tests (was 128).
+- Tests: app 257, server 121, e2e (existing) see TESTING_REPORT, new `tools/e2e-33.mjs` 36, `tools/e2e-lang.mjs` 20, Android 168. New `docs/PERFORMANCE.md` 3.3 section and 20-row `docs/REAL_WORLD_TEST_PLAN.md`.
+
+
 ## 3.2.0 — 2026-12-04 (Monochrome Glass; awaiting design approval, not deployed)
 
 **Nothing here has been run on the real server, with real keys, on a phone or on an Android emulator.** New APK (3.2.0 / 30200) because the default address and native colours changed.

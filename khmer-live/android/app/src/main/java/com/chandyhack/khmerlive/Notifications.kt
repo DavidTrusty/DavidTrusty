@@ -49,13 +49,14 @@ object Notifications {
         Intent(ctx, TranslateService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** The live-media notification: status, last Khmer sentence, Pause/Resume, Replay, Skip, Stop. */
-    fun media(ctx: Context, st: Status, lastKhmer: String, overlayHidden: Boolean): Notification {
+    /** [note] (e.g. "headphones disconnected — paused") replaces the sentence line while it applies. */
+    fun media(ctx: Context, st: Status, lastKhmer: String, overlayHidden: Boolean, note: String = ""): Notification {
         val running = st != Status.IDLE
         val paused = st == Status.PAUSED
         val plan = NotificationPlan.of(running, paused, lastKhmer.isNotEmpty())
         val b = Notification.Builder(ctx, CH_RUN)
             .setSmallIcon(R.drawable.ic_stat).setContentTitle(TranslateService.statusText(ctx, st))
-            .setContentText(lastKhmer.ifEmpty { ctx.getString(R.string.n_text) })
+            .setContentText(note.ifEmpty { lastKhmer.ifEmpty { ctx.getString(R.string.n_text) } })
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(openMedia(ctx))
             .setCategory(Notification.CATEGORY_SERVICE).setColor(accent(ctx)).setVisibility(Notification.VISIBILITY_PUBLIC)
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

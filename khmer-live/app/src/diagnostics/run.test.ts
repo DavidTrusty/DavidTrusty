@@ -70,3 +70,18 @@ describe('phone diagnostics (3.1)', () => {
     expect(txt).not.toMatch(/token|code:/i);
   });
 });
+
+describe('diagReport 3.3', () => {
+  it('adds live timings, queue delay, source and services — never text, keys or codes', () => {
+    const r = diagReport({
+      app: '3.3.0', when: new Date(0), userAgent: 'test', steps: [], label: (id) => id,
+      live: { recognition: 900, translation: 700, voice: 400, total: 2100, n: 12, lagMs: 3400, input: 'Built-in mic', capture: 'Microphone' },
+      providers: { stt: 'azure', translate: 'server', tts: ['azure', 'device'], khmerRecognition: 'good' },
+    });
+    expect(r).toContain('median of 12 sentences');
+    expect(r).toContain('total to first Khmer sound 2100 ms');
+    expect(r).toContain('Voice queue delay now: 3.4 s');
+    expect(r).toContain('voice azure → device');
+    expect(r).not.toMatch(/key|token|code\b/i);
+  });
+});

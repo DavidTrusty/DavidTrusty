@@ -20,10 +20,15 @@ export function systemPrompt(req: Pick<TranslateRequest, 'mode' | 'register' | '
     '- If the segment continues a sentence begun in <previous>, continue that sentence; do not restart it.',
     '- Keep names of people, places, parties, companies and institutions accurate. Keep numbers, dates, amounts and percentages exactly; write numbers with digits.',
     '- If a word is obviously a recognition mistake, translate what the speaker most plausibly said given the context. If the segment is only noise or filler (e.g. "uh", "hmm", music markers), output nothing at all.',
+    '- Speakers may have strong regional or non-native accents; recognition errors follow from that. Reconstruct the intended meaning from the context, but never invent facts that are not there.',
+    '- If the segment begins with words already translated at the end of <previous> (the recogniser repeated them), translate only the new part. Do not otherwise drop repetitions the speaker made on purpose.',
+    '- If the segment is clearly in a different language than the one stated, translate from the language it is really in.',
+    '- Translate the meaning, not word by word: reorder and rephrase so the result sounds natural, while keeping every fact.',
   ];
   if (toKhmer) {
     lines.push(
       '- Write natural, fluent Khmer as spoken by an educated native speaker, in Khmer script, ending sentences with ។ . It will be read aloud by a voice, so prefer clear sentence structure and words that are easy to hear.',
+      '- Dates in Khmer order (ថ្ងៃទី 15 ខែមករា ឆ្នាំ 2026); keep currencies and units (dollars, riel, kilometres, per cent) and translate them into their usual Khmer words.',
       '- Transliterate foreign personal names into Khmer script the way Cambodian news media do; use the established Khmer names for countries, cities and international organisations (e.g. សហរដ្ឋអាមេរិក, អង្គការសហប្រជាជាតិ, សហភាពអឺរ៉ុប).',
     );
     if (req.mode === 'meeting' || req.register === 'formal') {
@@ -43,8 +48,25 @@ export function systemPrompt(req: Pick<TranslateRequest, 'mode' | 'register' | '
   return lines.join('\n');
 }
 
+/** Total characters of <previous> context sent with one request: enough for the topic and names, small enough to keep requests fast. */
+export const CONTEXT_CHARS = 1600;
+
+/** Keep the newest context pairs that fit in CONTEXT_CHARS (always at least the newest one, truncated). */
+export function boundedContext<T extends { src: string; tgt: string }>(ctx: T[], maxChars = CONTEXT_CHARS): { src: string; tgt: string }[] {
+  const out: { src: string; tgt: string }[] = [];
+  let used = 0;
+  for (let i = ctx.length - 1; i >= 0; i--) {
+    const c = ctx[i]!;
+    const size = c.src.length + c.tgt.length;
+    if (out.length && used + size > maxChars) break;
+    out.unshift(out.length ? { src: c.src, tgt: c.tgt } : { src: c.src.slice(-Math.floor(maxChars * 0.4)), tgt: c.tgt.slice(-Math.floor(maxChars * 0.6)) });
+    used += size;
+  }
+  return out;
+}
+
 export function userPrompt(req: TranslateRequest): string {
-  const prev = req.context.map((c) => `${c.src}\n=> ${c.tgt}`).join('\n');
+  const prev = boundedContext(req.context).map((c) => `${c.src}\n=> ${c.tgt}`).join('\n');
   return (
     (prev ? `<previous>\n${prev}\n</previous>\n` : '') +
     `<segment language="${langName(req.srcLang)}" continues="${req.endOfPhrase ? 'false' : 'true'}">\n${req.text}\n</segment>`

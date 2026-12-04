@@ -14,9 +14,10 @@ class SpeechQueue(
     private val onSkip: (id: Int, reason: String) -> Unit,
     private val onSpeaking: (Boolean) -> Unit,
     private val onNoVoice: (id: Int) -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private enum class St { NEW, PREPARING, READY, NO_VOICE }
-    private class Item(val id: Int, val text: String, val estMs: Long) {
+    private class Item(val id: Int, val text: String, var estMs: Long) {
         var st = St.NEW
         var prepared: Voice.Prepared? = null
         @Volatile var dropped = false
@@ -28,12 +29,37 @@ class SpeechQueue(
     private var currentCancel: CancelToken? = null
     private var closed = false
     private var speaking = false
+    private var currentStartedAt = 0L
+    /** audio focus lent to another app for a moment: nothing new starts speaking until [hold] (false) */
+    private var held = false
 
     private val synth = Thread({ synthLoop() }, "kl-synth").apply { isDaemon = true; start() }
     private val player = Thread({ playLoop() }, "kl-play").apply { isDaemon = true; start() }
 
-    /** Estimated speech not yet finished, in ms. */
-    fun lagMs(): Long = synchronized(lock) { waiting.sumOf { it.estMs } + (current?.estMs ?: 0) }
+    /**
+     * Speech not yet finished, in ms: the waiting sentences plus what is left of the one being spoken.
+     * Each sentence counts with its real audio length once the voice has prepared it (when the engine
+     * knows it), before that with the estimate from its text.
+     */
+    fun lagMs(): Long = synchronized(lock) {
+        waiting.sumOf { it.estMs } + (current?.let { maxOf(0L, it.estMs - (clock() - currentStartedAt)) } ?: 0L)
+    }
+
+    /** Number of sentences waiting (not counting the one being spoken). */
+    fun waitingCount(): Int = synchronized(lock) { waiting.size }
+
+    /**
+     * Hold the voice (another app has audio focus for a moment): the sentence being spoken stops, and
+     * nothing new starts until the hold ends. Sentences keep queueing; the backlog rules still apply.
+     */
+    fun hold(on: Boolean) {
+        synchronized(lock) {
+            if (held == on) return
+            held = on
+            if (on) currentCancel?.cancel()
+            lock.notifyAll()
+        }
+    }
 
     fun enqueue(id: Int, text: String) {
         val skipped = ArrayList<Int>()
@@ -100,6 +126,8 @@ class SpeechQueue(
                 synchronized(lock) {
                     item.prepared = p
                     item.st = if (p != null) St.READY else St.NO_VOICE
+                    // the real length of the audio replaces the estimate (it already includes the speed-up)
+                    p?.durationMs?.takeIf { it > 0 }?.let { item.estMs = it }
                     lock.notifyAll()
                 }
             }
@@ -112,13 +140,13 @@ class SpeechQueue(
                 val item: Item
                 val cancel = CancelToken()
                 synchronized(lock) {
-                    while (!closed && (waiting.isEmpty() || waiting.first().st == St.NEW || waiting.first().st == St.PREPARING)) {
+                    while (!closed && (held || waiting.isEmpty() || waiting.first().st == St.NEW || waiting.first().st == St.PREPARING)) {
                         if (waiting.isEmpty() && speaking) { speaking = false; lock.notifyAll(); notifySpeaking(false) }
                         lock.wait()
                     }
                     if (closed) { if (speaking) { speaking = false; notifySpeaking(false) }; return }
                     item = waiting.removeFirst()
-                    current = item; currentCancel = cancel
+                    current = item; currentCancel = cancel; currentStartedAt = clock()
                     lock.notifyAll()
                 }
                 val p = item.prepared

@@ -31,4 +31,13 @@ class BridgeJsonTest {
         assertEquals(BridgeJson.Settings(), BridgeJson.settings(null))
         assertNull(BridgeJson.settings("""{"overlay":"yes"}""").overlay)
     }
+
+    @Test fun pauseOnUnplugIsOptionalAndBooleanOnly() {
+        assertEquals(false, BridgeJson.settings("""{"pauseOnUnplug":false,"uiLang":"km"}""").pauseOnUnplug)
+        assertEquals("km", BridgeJson.settings("""{"pauseOnUnplug":false,"uiLang":"km"}""").uiLang)
+        assertEquals(true, BridgeJson.settings("""{"pauseOnUnplug":true}""").pauseOnUnplug)
+        assertNull(BridgeJson.settings("""{"uiLang":"en"}""").pauseOnUnplug) // absent: the native default (on) stays
+        assertNull(BridgeJson.settings("""{"pauseOnUnplug":"no"}""").pauseOnUnplug)
+        assertNull(BridgeJson.settings("""{"pauseOnUnplug":0}""").pauseOnUnplug)
+    }
 }

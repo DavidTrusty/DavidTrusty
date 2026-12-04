@@ -135,6 +135,7 @@ class NativeBridge(private val host: Host) {
         s.overlaySubtitle?.let { p.overlaySubtitle = it }
         s.detectTransitions?.let { p.detectTransitions = it }
         s.skipMusic?.let { p.skipMusic = it }
+        s.pauseOnUnplug?.let { p.pauseOnUnplug = it }
         s.uiLang?.let { p.uiLang = it }
         if (AppState.snapshot.running) host.send(TranslateService.ACTION_REFRESH)
     }

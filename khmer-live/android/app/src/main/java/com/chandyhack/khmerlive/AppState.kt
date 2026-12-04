@@ -33,6 +33,10 @@ object AppState {
         val source: String = "media",
         /** the floating controller was hidden by the user (translation continues) */
         val overlayHidden: Boolean = false,
+        /** how far the Khmer voice is behind, whole seconds in ms (LagStatus.published); 0 = on time */
+        val lagMs: Long = 0,
+        /** why the session paused by itself (headphones disconnected, another app took the sound), already localised */
+        val pauseReason: String = "",
     ) {
         val running: Boolean get() = status != Status.IDLE
         /** the last translated sentence, for the bridge, the overlay and "replay" */

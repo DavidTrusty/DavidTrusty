@@ -32,7 +32,7 @@ export interface SessionConfig {
   wholeFinals?: boolean;
 }
 import { khmerSpeakable } from './khmerNumbers';
-import { cleanTranslation } from './prompt';
+import { boundedContext, cleanTranslation } from './prompt';
 import { Segmenter, tokenize, type Unit } from './segmenter';
 
 export interface Transport {
@@ -103,6 +103,12 @@ export class Session {
   private lastSrc = '';
   private lastSpeechAt = 0;
   private abortAll = new AbortController();
+  /** bumped by "skip to live": translations of speech heard before it are shown but not spoken */
+  private epoch = 0;
+  private lastLag = -1;
+  private lastLagAt = 0;
+  /** recent source texts, to avoid translating a recogniser repeat twice */
+  private recentSrc: { norm: string; at: number }[] = [];
 
   constructor(
     private cfg: SessionConfig,
@@ -159,6 +165,9 @@ export class Session {
       case 'resume':
         this.paused = false;
         this.setState('listening');
+        break;
+      case 'skip_all':
+        this.skipAll();
         break;
       case 'ping':
         this.tx.sendJson({ t: 'pong', ts: msg.ts });
@@ -324,6 +333,7 @@ export class Session {
   private onTick(): void {
     if (this.closed) return;
     if (this.mem.lastLang && !this.paused) this.enqueue(this.seg.tick(this.now()), this.mem.lastLang);
+    this.reportLag();
     const hours = (this.now() - this.mem.startedAt) / 3_600_000;
     if (hours > this.cfg.maxSessionHours) {
       this.tx.sendJson({ t: 'error', code: 'limit_reached', message: `session longer than ${this.cfg.maxSessionHours} hours`, fatal: true });
@@ -378,7 +388,53 @@ export class Session {
     return 'km';
   }
 
+  /** The listener wants live again (new video, or the voice fell behind): drop what is waiting. Subtitles stay. */
+  private skipAll(): void {
+    this.epoch++;
+    this.queue = [];
+    for (const j of this.jobs) {
+      j.skipped = true;
+      j.abort.abort();
+      this.tx.sendJson({ t: 'skip', id: j.id, reason: 'user' });
+    }
+    this.jobs = [];
+    this.clientQueuedMs = 0;
+    this.sentSinceReportMs = 0;
+    this.clientReportAt = this.now();
+    this.reportLag(true);
+    this.refreshState();
+  }
+
+  /** Estimated delay of the voice behind the speech: audio still to hear + translations still to make. */
+  private reportLag(force = false): void {
+    const waiting = this.queue.reduce((n, q) => n + q.text.length * EST_MS_PER_CHAR, 0) / this.settings.rate;
+    const ms = this.settings.speak ? Math.round((this.lagMs() + waiting) / 500) * 500 : 0;
+    const t = this.now();
+    if (force || (ms !== this.lastLag && (Math.abs(ms - this.lastLag) >= 1000 || t - this.lastLagAt >= 2000))) {
+      this.lastLag = ms; this.lastLagAt = t;
+      this.tx.sendJson({ t: 'lag', ms });
+    }
+  }
+
+  /**
+   * A long unit identical to one translated a few seconds ago is a streaming recogniser repeating
+   * itself (a phrase re-finalised after a restart), not new speech. With recording-based recognition
+   * every recording is new audio, so nothing is filtered there.
+   */
+  private isRepeat(text: string): boolean {
+    if (this.cfg.wholeFinals) return false;
+    const norm = text.toLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim();
+    const t = this.now();
+    this.recentSrc = this.recentSrc.filter((r) => t - r.at < 6000);
+    const dup = norm.length >= 12 && this.recentSrc.some((r) => r.norm === norm);
+    this.recentSrc.push({ norm, at: t });
+    if (this.recentSrc.length > 4) this.recentSrc.shift();
+    return dup;
+  }
+
   private async translateUnit(p: Pending): Promise<void> {
+    if (this.isRepeat(p.text)) return;
+    const epoch = this.epoch;
     const id = this.mem.nextId++;
     const tgtLang = this.targetFor(p.lang);
     const base = { t: 'tr' as const, id, srcLang: p.lang, tgtLang, src: p.text };
@@ -388,8 +444,10 @@ export class Session {
     let spoken = 0; // characters of the translation already handed to the voice
     // Start the voice as soon as the first complete sentence of the translation exists, instead of
     // waiting for the whole answer. Only whole sentences are sent, so nothing is spoken twice or cut.
+    let skipSent = false;
     const speakReady = (final: boolean) => {
       if (!this.settings.speak) return;
+      if (epoch !== this.epoch) { if (!skipSent) { skipSent = true; this.tx.sendJson({ t: 'skip', id, reason: 'user' }); } return; }
       const text = cleanTranslation(acc);
       let end = final ? text.length : -1;
       if (!final) {
@@ -407,7 +465,7 @@ export class Session {
       acc = '';
       try {
         result = await this.providers.translate.translate(
-          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: [...this.mem.context], endOfPhrase: p.endOfPhrase, glossary: [this.glossary, this.settings.glossary].filter((g) => g.trim()).join('\n') },
+          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: boundedContext(this.mem.context), endOfPhrase: p.endOfPhrase, glossary: [this.glossary, this.settings.glossary].filter((g) => g.trim()).join('\n') },
           (d) => {
             if (lat.translateFirstMs === undefined) lat.translateFirstMs = this.now() - p.cutAt;
             acc += d;

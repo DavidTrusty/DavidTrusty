@@ -19,6 +19,7 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
                 <ImageView android:id="@+id/stateDot" android:layout_width="12dp" android:layout_height="12dp" android:importantForAccessibility="no" android:src="@drawable/dot" />
                 <TextView android:id="@+id/statusText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:lineSpacingMultiplier="1.25" android:text="@string/st_idle" android:textColor="@color/hero_text" android:textSize="28sp" android:textStyle="bold" />
+                <TextView android:id="@+id/lagText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:textColor="@color/hero_dim" android:textSize="16sp" android:visibility="gone" />
                 <com.chandyhack.khmerlive.WaveformView android:id="@+id/wave" android:layout_width="84dp" android:layout_height="28dp" android:importantForAccessibility="no" />
             </LinearLayout>
             <TextView android:id="@+id/langText" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingMultiplier="1.25" android:textColor="@color/hero_dim" android:textSize="18sp" />
@@ -63,6 +64,10 @@
                 <RadioButton android:id="@+id/voiceFemale" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/voice_female" />
                 <RadioButton android:id="@+id/voiceMale" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/voice_male" />
             </RadioGroup>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/testFemale" style="@style/BtnText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:text="@string/test_voice_female" />
+                <Button android:id="@+id/testMale" style="@style/BtnText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:text="@string/test_voice_male" />
+            </LinearLayout>
 
             <TextView android:id="@+id/speedLabel" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <SeekBar android:id="@+id/speedBar" android:layout_width="match_parent" android:layout_height="56dp" android:max="16" />

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import type { Snapshot } from '../engine/TranslatorClient';
+import { LAG_BEHIND_MS, type Snapshot } from '../engine/TranslatorClient';
 import { langLabel, useT } from '../i18n';
 import type { Mode } from '../core/protocol';
 import type { AppSettings } from '../store';
@@ -10,7 +10,7 @@ import { Orb } from '../ui/Orb';
 import { orbState } from './Hub';
 import { glassStyle } from '../ui/kit';
 import { BigButton } from '../ui/BigButton';
-import { Button, Chip, IconButton, ScreenHeader, Segmented, Txt, type IconName } from '../ui/kit';
+import { Button, Chip, IconButton, ScreenHeader, Segmented, Stepper, Txt, type IconName } from '../ui/kit';
 import { Subtitles } from '../ui/Subtitles';
 import { isConfidential } from '../core/protocol';
 import { when } from './Usage';
@@ -24,6 +24,8 @@ export interface HomeProps {
   onPause: () => void;
   onResume: () => void;
   onReplay: () => void;
+  /** jump to live: drop the voice of everything still waiting (subtitles stay) */
+  onSkip?: () => void;
   /** bookmark the latest sentence as an important moment */
   onBookmark?: () => void;
   lastBookmarked?: boolean;
@@ -162,12 +164,44 @@ export function Home(p: HomeProps) {
 
   const notice = snap.notice ? t[`n_${snap.notice}` as const] : on && out === 'speaker' && settings.speak ? t.speakerHint : null;
 
+  // how far the Khmer voice is behind the original speech (estimated by the engine, rounded to 0.5 s)
+  const lagS = Math.round(snap.lagMs / 1000);
+  const behind = on && settings.speak && snap.lagMs >= LAG_BEHIND_MS;
+  const delay = on && settings.speak ? (
+    <View style={{ gap: 8, alignItems: 'center' }}>
+      <View testID="delay-chip" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: behind ? th.warnSoft : th.accentSoft }}>
+        <Ionicons name={lagS >= 2 ? 'time-outline' : 'radio-outline'} size={15} color={behind ? th.warn : th.textDim} />
+        <Txt testID="delay-label" size={14} weight="semibold" color={behind ? th.warn : th.textDim}>{lagS >= 2 ? `${t.md_behind} ${lagS} ${t.md_sec}` : t.md_live}</Txt>
+      </View>
+      {behind && p.onSkip ? (
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <Txt size={13} color={th.textDim} center>{t.md_behindHint}</Txt>
+          <Button testID="catch-up" icon="play-skip-forward" label={t.md_catchUp} onPress={p.onSkip} />
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+
+  // media: the Khmer voice's speed and loudness, right where they are needed
+  const voiceControls = variant === 'media' && settings.speak ? (
+    <View testID="voice-controls" style={{ gap: 8 }}>
+      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>{t.md_speed}</Txt>
+      <Segmented<string> testID="speed" value={settings.rate <= 0.9 ? 'slow' : settings.rate >= 1.1 ? 'fast' : 'normal'}
+        onChange={(v) => p.update({ rate: v === 'slow' ? 0.85 : v === 'fast' ? 1.15 : 1 })}
+        options={[{ value: 'slow', label: t.md_slow }, { value: 'normal', label: t.md_normal }, { value: 'fast', label: t.md_fast }]} />
+      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>{t.md_volume}</Txt>
+      <Stepper testID="voice-volume" value={settings.volume} min={0.2} max={1.5} step={0.1} format={(v) => `${Math.round(v * 100)}%`} onChange={(volume) => p.update({ volume })} />
+      {!p.onNativeMedia && <Txt testID="mix-note" size={12} color={th.textFaint} center>{t.md_mixNote}</Txt>}
+    </View>
+  ) : null;
+
   const transport = on && (
-    <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>
+    <View style={{ flexDirection: 'row', gap: narrow ? 4 : 10, justifyContent: 'center', flexWrap: 'wrap' }}>
       {snap.phase === 'paused'
         ? <IconButton testID="resume" icon="play" label={t.resume} onPress={p.onResume} active />
         : <IconButton testID="pause" icon="pause" label={t.pause} onPress={p.onPause} />}
       <IconButton testID="replay" icon="refresh" label={t.replay} onPress={p.onReplay} disabled={!snap.canReplay} />
+      {p.onSkip && settings.speak && <IconButton testID="skip" icon="play-skip-forward-outline" label={t.md_skip} onPress={p.onSkip} />}
       {p.onBookmark && <IconButton testID="bookmark" icon={p.lastBookmarked ? 'bookmark' : 'bookmark-outline'} label={p.lastBookmarked ? t.bm_added : t.bm_add} onPress={p.onBookmark} active={p.lastBookmarked} disabled={!snap.lines.some((l) => l.done && l.text)} />}
       <IconButton testID="open-transcript" icon="document-text-outline" label={t.transcript} onPress={() => p.open('transcript')} />
     </View>
@@ -192,6 +226,7 @@ export function Home(p: HomeProps) {
       <Orb state={orbState(snap, 'idle')} subscribe={p.onLevel} size={wide ? 230 : on ? (compact ? 120 : 150) : compact ? 150 : 190} onPress={p.onToggle} testID="orb" label={on ? t.stop : t.start} />
       <Txt testID="state-label" size={18} weight="semibold" color={on ? th.text : th.textDim} style={{ marginTop: -6 }}>{stateLabel}</Txt>
       {notice ? <Txt testID="notice" size={13} color={th.warn} center>{notice}</Txt> : null}
+      {delay}
       <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 4 }}>
         {pill}
         {transport}
@@ -212,7 +247,9 @@ export function Home(p: HomeProps) {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
         <BigButton phase={snap.phase} onPress={p.onToggle} size={wide ? 132 : compact ? 84 : on ? 92 : 108} icon={variant === 'media' ? 'play' : 'mic'} />
       </View>
+      {delay}
       {transport}
+      {voiceControls}
     </View>
   );
   const controls = variant === 'interpreter' && p.onBack ? interpreterControls : mediaControls;

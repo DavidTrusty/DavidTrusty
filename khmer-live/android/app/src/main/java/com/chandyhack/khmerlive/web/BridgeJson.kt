@@ -39,7 +39,7 @@ object BridgeJson {
         val spend: String? = null, val voice: String? = null, val uiLang: String? = null, val speed: Int? = null,
         val volume: Int? = null, val audioMode: String? = null, val pace: String? = null, val source: String? = null,
         val overlay: Boolean? = null, val overlaySubtitle: Boolean? = null, val detectTransitions: Boolean? = null,
-        val skipMusic: Boolean? = null,
+        val skipMusic: Boolean? = null, val pauseOnUnplug: Boolean? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -68,6 +68,7 @@ object BridgeJson {
             overlaySubtitle = bool("overlaySubtitle") ?: bool("subtitles"),
             detectTransitions = bool("detectTransitions"),
             skipMusic = bool("skipMusic"),
+            pauseOnUnplug = bool("pauseOnUnplug"),
         )
     }
 

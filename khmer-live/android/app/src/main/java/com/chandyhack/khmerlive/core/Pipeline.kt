@@ -37,6 +37,10 @@ class Pipeline(
         val retryDelayMs: Long = 800,
         val backoffStartMs: Long = 1000,
         val backoffMaxMs: Long = 30_000,
+        /** retries after 429 / 5xx / dropped connections; null = the defaults with [retryDelayMs] as the base wait */
+        val retry: RetryPolicy? = null,
+        /** the voice does not say a sentence again that it said moments ago (the subtitle still shows) */
+        val dedupe: Boolean = true,
     )
 
     interface Events {
@@ -47,7 +51,9 @@ class Pipeline(
         fun onTranslateFailed(id: Int, source: String) {}
         /**
          * Something heard will not be spoken: "catch_up" (voice far behind: audio dropped, subtitle shown),
-         * "transition" (the listener moved to another clip), "slow_network" (a recording waited too long to be sent).
+         * "transition" (the listener moved to another clip), "slow_network" (a recording waited too long to be sent),
+         * "skip" / "catch_up" (asked for by the listener), "pause" (paused or a phone call), "duplicate" (the voice
+         * said the same sentence moments ago; its subtitle was shown).
          */
         fun onAudioSkipped(id: Int, reason: String) {}
         fun onNoVoice(id: Int) {}
@@ -55,6 +61,8 @@ class Pipeline(
         fun onSpeaking(speaking: Boolean) {}
         fun onRemaining(requests: Int, source: String?) {}
         fun onStretch(stretch: Double) {}
+        /** a non-fatal refusal (429 / 5xx): the request is being tried again */
+        fun onRetrying() {}
         fun onFatal(e: ApiException) {}
     }
 
@@ -90,8 +98,12 @@ class Pipeline(
     private var lastKhmer = ""
     private var lastSpeakable = ""
 
+    private val retry = opts.retry ?: RetryPolicy(baseDelayMs = opts.retryDelayMs)
+    private val dedupe = SpeechDedupe(clock = clock)
+
     private val speech = SpeechQueue(voice, opts.policy, opts.userRate, opts.dropAllowed,
-        onSkip = { id, why -> events.onAudioSkipped(id, why) }, onSpeaking = { events.onSpeaking(it) }, onNoVoice = { events.onNoVoice(it) })
+        onSkip = { id, why -> events.onAudioSkipped(id, why) }, onSpeaking = { events.onSpeaking(it) }, onNoVoice = { events.onNoVoice(it) },
+        clock = clock)
 
     private val threads = listOf(
         Thread({ sttLoop() }, "kl-stt-1"), Thread({ sttLoop() }, "kl-stt-2"), Thread({ translateLoop() }, "kl-translate"),
@@ -121,7 +133,25 @@ class Pipeline(
     }
 
     /** The listener moved to another clip. */
-    fun transition() {
+    fun transition() = abandon("transition")
+
+    /** Pause (or a phone call): like a transition, and the sentence being spoken stops too. The dropped sentences are reported as "pause". */
+    fun silence() { abandon("pause"); speech.stopNow() }
+
+    /**
+     * "Catch up" (the voice is far behind): the audio of every sentence waiting to be spoken is dropped
+     * and the sentence being spoken stops. Recognition and translation go on, so no subtitle is lost;
+     * the dropped sentences are reported as "catch_up" (never silently).
+     */
+    fun catchUp() = synchronized(speakLock) {
+        speech.clearWaiting("catch_up")
+        speech.stopNow()
+    }
+
+    /** Hold / release the voice while another app has audio focus for a moment (FocusPolicy). */
+    fun holdVoice(on: Boolean) = speech.hold(on)
+
+    private fun abandon(reason: String) {
         synchronized(lock) {
             epoch++
             for (j in waiting) done[j.seq] = null
@@ -133,11 +163,9 @@ class Pipeline(
             translateCancel?.cancel()
             deliverLocked()
         }
-        speech.clearWaiting("transition")
+        dedupe.clear()
+        speech.clearWaiting(reason)
     }
-
-    /** Pause: like a transition, and the sentence being spoken stops too. */
-    fun silence() { transition(); speech.stopNow() }
 
     /**
      * Manual "skip" (floating controller / notification / web app): everything of the current clip
@@ -157,6 +185,7 @@ class Pipeline(
             translateCancel?.cancel()
             deliverLocked()
         }
+        dedupe.clear()
         speech.clearWaiting("skip")
         speech.stopNow()
     }
@@ -225,13 +254,32 @@ class Pipeline(
         } catch (_: InterruptedException) { /* closed */ }
     }
 
+    /** A recording is sent at most twice (RetryPolicy): one more try after a dropped connection, if it still matters. */
     private fun transcribeWithRetry(job: Job, hint: String?, prompt: String?): Transcript? {
         if (stale(job.epoch)) return null
-        return try { backend.transcribe(job.wav, hint, prompt) } catch (e: IOException) {
-            // one more try for a dropped connection, if this recording still matters
-            Thread.sleep(opts.retryDelayMs)
-            if (stale(job.epoch)) return null
-            backend.transcribe(job.wav, hint, prompt)
+        var sent = 0
+        while (true) {
+            try { sent++; return backend.transcribe(job.wav, hint, prompt) } catch (e: Exception) {
+                if (e !is IOException && e !is ApiException) throw e
+                val wait = retry.transcribeDelay(e, sent) ?: throw e
+                Thread.sleep(wait)
+                if (stale(job.epoch)) return null
+            }
+        }
+    }
+
+    /** The translation of one sentence, with the retries RetryPolicy allows; null when it was abandoned. */
+    private fun translateWithRetry(h: Heard, ctx: List<Pair<String, String>>, cancel: CancelToken): String? {
+        var retryNo = 0
+        while (true) {
+            try { return backend.translate(h.text, h.lang, ctx, cancel) } catch (e: Exception) {
+                if (e !is IOException && e !is ApiException) throw e
+                if (cancel.cancelled || stale(h.epoch)) return null
+                val wait = retry.translateDelay(e, ++retryNo) ?: throw e
+                if (e is ApiException) events.onRetrying()
+                Thread.sleep(wait)
+                if (cancel.cancelled || stale(h.epoch)) return null
+            }
         }
     }
 
@@ -311,10 +359,7 @@ class Pipeline(
                 events.onHeard(h.id, h.text, h.lang)
                 var khmer: String? = null
                 try {
-                    khmer = try { backend.translate(h.text, h.lang, ctx, cancel) } catch (e: IOException) {
-                        if (cancel.cancelled || stale(h.epoch)) null
-                        else { Thread.sleep(opts.retryDelayMs); if (stale(h.epoch)) null else backend.translate(h.text, h.lang, ctx, cancel) }
-                    }
+                    khmer = translateWithRetry(h, ctx, cancel)
                 } catch (e: ApiException) {
                     if (e.fatal) { events.onTranslateFailed(h.id, h.text); fail(e); continue }
                 } catch (e: IOException) { /* reported below */ }
@@ -332,6 +377,8 @@ class Pipeline(
                     if (!current) return@synchronized // the clip changed (or skip) while this was being translated
                     if (km == null || speakable == null) { events.onTranslateFailed(h.id, h.text); return@synchronized }
                     events.onTranslated(h.id, km)
+                    // a sentence the voice said moments ago (recogniser repeating itself): subtitle shown, audio not repeated
+                    if (opts.dedupe && dedupe.isRepeat(h.text, km)) { events.onAudioSkipped(h.id, "duplicate"); return@synchronized }
                     speech.enqueue(h.id, speakable)
                 }
             }

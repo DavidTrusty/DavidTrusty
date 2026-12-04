@@ -47,6 +47,10 @@ class Prefs(ctx: Context) {
     var notificationsAsked: Boolean get() = sp.getBoolean("notificationsAsked", false); set(v) = sp.edit().putBoolean("notificationsAsked", v).apply()
     /** recordings that are plainly music or silence are not sent (MusicGate); on by default, conservative */
     var skipMusic: Boolean get() = sp.getBoolean("skipMusic", true); set(v) = sp.edit().putBoolean("skipMusic", v).apply()
+    /** headphones disconnected during a session → pause (OutputPolicy); on by default */
+    var pauseOnUnplug: Boolean get() = sp.getBoolean("pauseOnUnplug", true); set(v) = sp.edit().putBoolean("pauseOnUnplug", v).apply()
+    /** headphones back within 2 minutes of such a pause → continue by itself; on by default */
+    var resumeOnReconnect: Boolean get() = sp.getBoolean("resumeOnReconnect", true); set(v) = sp.edit().putBoolean("resumeOnReconnect", v).apply()
 
     /** The web app the shell hosts (normalised by OriginGuard.normaliseBase). */
     var webUrl: String

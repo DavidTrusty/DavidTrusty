@@ -16,7 +16,7 @@ export interface Line {
   tgtLang: string;
   done: boolean;
   /** the voice did not (or will not) read this line */
-  skipped?: 'catch_up' | 'tts_failed';
+  skipped?: 'catch_up' | 'tts_failed' | 'user';
   failed?: boolean;
   at: number;
   lat?: Latency;
@@ -27,7 +27,7 @@ export interface Line {
 }
 
 /** Things the app shows to the user; each maps to one Khmer sentence in i18n. */
-export type Problem = 'mic_denied' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | null;
+export type Problem = 'mic_denied' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | 'offline_paused' | null;
 
 export interface Snapshot {
   phase: Phase;
@@ -38,7 +38,9 @@ export interface Snapshot {
   liveSrc: string;
   problem: Problem;
   /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
-  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | null;
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | null;
+  /** estimated delay of the Khmer voice behind the original speech, ms (0 = live) */
+  lagMs: number;
   /** unix seconds at which a used-up allowance comes back (with problem 'free_exhausted' / 'limit') */
   resetAt: number | null;
   online: boolean;
@@ -63,11 +65,15 @@ export interface ClientDeps {
 const MAX_LINES = 200;
 const BUFFER_FRAMES = 100; // 10 s of speech kept while the connection is down
 const PING_MS = 5000;
+/** After this many failed reconnects in a row (about 2½ minutes) stop trying and wait for the user. */
+const MAX_RECONNECTS = 20;
+/** Lag above which the app offers "catch up" (ms). */
+export const LAG_BEHIND_MS = 8000;
 
 export class TranslatorClient {
   private snap: Snapshot = {
     phase: 'off', simulated: false, lang: '', route: null, lines: [], liveSrc: '', problem: null, notice: null,
-    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null,
+    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null, lagMs: 0,
   };
   private listeners = new Set<(s: Snapshot) => void>();
   private levelListeners = new Set<(level: number) => void>();
@@ -89,6 +95,12 @@ export class TranslatorClient {
   /** the last sentences' audio, in memory only, for instant replay */
   private audioRing: { id: number; pcm: Int16Array[]; rate: number; mp3: ArrayBuffer[] }[] = [];
   private now: () => number;
+  /** audio for sentences up to this id is ignored (the user skipped ahead) */
+  private skipThroughId = 0;
+  /** pause automatically when headphones are unplugged (private speech must not go to the loudspeaker) */
+  private pauseOnUnplug = true;
+  /** paused by an interruption (phone call…), not by the user: resume when it ends */
+  private autoPaused = false;
 
   constructor(private deps: ClientDeps) {
     this.now = deps.now ?? Date.now;
@@ -109,12 +121,12 @@ export class TranslatorClient {
     this.set({ problem: null, resetAt: null, notice: null, phase: 'connecting', lines: [], liveSrc: '', lang: '', canReplay: false });
     if (!(await this.deps.getToken())) { this.set({ phase: 'off', problem: 'need_code' }); return; }
     if (!(await this.deps.audio.requestPermission())) { this.set({ phase: 'off', problem: 'mic_denied' }); return; }
-    this.active = true; this.paused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset();
+    this.active = true; this.paused = false; this.autoPaused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset(); this.skipThroughId = 0;
     try {
       await this.deps.audio.start({
         onFrame: (f) => this.onFrame(f),
-        onRoute: (route) => this.set({ route }),
-        onInterruption: (began) => { if (began) { this.deps.audio.flush(); this.gate.reset(); } },
+        onRoute: (route) => this.onRoute(route),
+        onInterruption: (began) => this.onInterruption(began),
         onError: () => this.set({ problem: 'audio' }),
       }, this.deps.texts ?? { title: 'Khmer Live', text: '' });
     } catch {
@@ -148,9 +160,50 @@ export class TranslatorClient {
   resume(): void {
     if (!this.active || !this.paused) return;
     this.paused = false;
+    this.autoPaused = false;
     this.gate.reset();
+    if (this.snap.problem === 'offline_paused') this.set({ problem: null });
     this.sendJson({ t: 'resume' });
     this.set({ phase: this.link?.isOpen ? 'listening' : 'reconnecting' });
+    // gave up reconnecting earlier: try again now that the user asks
+    if (!this.link) { this.retry = 0; clearTimeout(this.retryTimer); void this.connect(); }
+  }
+
+  /**
+   * Jump back to live: stop the voice now and drop every translation still waiting to be spoken
+   * (a new video, or the voice fell too far behind). The subtitles stay on screen; the user is told.
+   */
+  skipAhead(): void {
+    if (!this.active) return;
+    this.deps.audio.flush();
+    this.skipThroughId = Math.max(this.skipThroughId, ...this.snap.lines.map((l) => l.id), this.lastAudio.id);
+    this.sendJson({ t: 'skip_all' });
+    this.set({ lagMs: 0 });
+    this.notify('skipped_user', 2500);
+  }
+
+  setPauseOnUnplug(on: boolean): void { this.pauseOnUnplug = on; }
+
+  private onRoute(route: RouteInfo): void {
+    const was = this.snap.route?.output;
+    this.set({ route });
+    const private_ = (o: string | undefined) => o === 'bluetooth' || o === 'wired';
+    // Headphones came out: the translation would suddenly play on the loudspeaker. Pause and say so.
+    if (this.active && !this.paused && this.pauseOnUnplug && private_(was) && route.output === 'speaker') {
+      this.deps.audio.flush();
+      this.pause();
+      this.notify('unplugged', 8000);
+    }
+  }
+
+  private onInterruption(began: boolean): void {
+    if (began) {
+      this.deps.audio.flush();
+      this.gate.reset();
+      if (this.active && !this.paused) { this.pause(); this.autoPaused = true; this.notify('interrupted', 6000); }
+    } else if (this.autoPaused) {
+      this.resume();
+    }
   }
 
   /** Voice, speed, mode… can change while listening. */
@@ -289,6 +342,8 @@ export class TranslatorClient {
         const delay = Math.min(8000, 500 * 2 ** Math.min(this.retry++, 4));
         // Before the very first successful connection, a few failures mean the address is wrong.
         if (!this.sessionId && this.retry > 4) { void this.fatal('no_server'); return; }
+        // A long outage: stop retrying (battery, requests) and wait. The transcript stays; Resume tries again.
+        if (this.retry > MAX_RECONNECTS) { this.paused = true; this.set({ phase: 'paused', problem: 'offline_paused' }); return; }
         this.retryTimer = setTimeout(() => void this.connect(), delay);
       },
     });
@@ -316,9 +371,10 @@ export class TranslatorClient {
       case 'tr': this.onLine(m); break;
       case 'skip': {
         this.patchLine(m.id, { skipped: m.reason });
-        this.notify(m.reason === 'catch_up' ? 'catch_up' : 'tts_failed');
+        if (m.reason !== 'user') this.notify(m.reason === 'catch_up' ? 'catch_up' : 'tts_failed');
         break;
       }
+      case 'lag': this.set({ lagMs: Math.max(0, m.ms) }); break;
       case 'usage': this.set({ sessionUsd: m.sessionUsd }); break;
       case 'pong': this.lastPong = this.now(); this.set({ pingMs: Math.max(0, this.now() - m.ts), online: true }); break;
       case 'error': this.onError(m.code, m.fatal, m.message, m.resetAt); break;
@@ -344,6 +400,7 @@ export class TranslatorClient {
 
   private onAudio(header: AudioHeader, payload: Uint8Array): void {
     if (!this.settings.speak || !this.active) return;
+    if (header.id <= this.skipThroughId) return; // skipped by the user
     if (header.seq === 0 && header.id !== this.lastAudio.id) {
       this.lastAudio = { id: header.id, pcm: [], rate: header.sampleRate, mp3: [] };
       this.audioRing.push(this.lastAudio);

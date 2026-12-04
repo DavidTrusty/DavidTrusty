@@ -6,6 +6,8 @@ Read `PROJECT_HANDOVER.md` first for the current state. This file holds the rule
 
 **Open → press the one big Start button (or tap one of six translation sections).** The user is an older person: the owner's father. He wants a personal interpreter, a meeting translator and a live media translator that work by themselves. Do not add a step, a choice or a technical word to a main path. New options go in Profile → settings with a sensible default.
 
+**Permanent priorities (owner, 3.3):** premium black-and-white Monochrome Glass design · Khmer and English interface · extremely simple everyday operation (Simple mode) · fast and natural Khmer voice translation · intelligent live media translation · reliability and low battery use · translator-only functionality · production domain **live.chandyhack.com**. Quality, speed and reliability come before new features.
+
 **Permanent direction (3.1): Khmer Live is a specialised premium AI translator, not an office-productivity app.** It listens, speaks, interprets, translates and saves translations. Document analysis, meeting management, scheduling, calendars, reminders, tasks, official reports and administrative work belong to the owner's separate **PDF Meeting Assistant**. Do not add them back (the 3.0 implementations are archived behind `app/src/features.ts`; keep them off unless the owner asks). Hand-over to the PDF Meeting Assistant is manual only (Share / Export).
 
 The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Glass):
@@ -14,6 +16,8 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 - **Meeting translator** keeps: live interpretation, silent transcription, auto-save, original + Khmer transcript, speaker labels, timestamps, basic summaries/minutes, Word/PDF/TXT, history. Do not expand it into report or task management.
 - **Floating glass navigation:** Home, Activity, Library, Profile.
 - **Design (permanent since 3.2): Monochrome Glass.** Black, white and cool grey only: pearl #F6F7F9 / #EEF1F4 backgrounds, frosted white glass rgba(255,255,255,0.70) with rgba(0,0,0,0.08) borders, text #111111, black buttons with white text; dark mode #0F1113 with rgba(255,255,255,0.06) surfaces and #F5F5F5 text. The palette lives in `app/src/theme.ts` (`MONO`); `theme.test.ts` enforces that every non-semantic colour is grey and that text passes WCAG AA. Secondary text is #636A76 (the owner's #6B7280 fails AA on #EEF1F4). No pink, aurora, rainbow, pastel or teal; amber/red only for SIMULATED, warnings and recording. The pink "Aurora Glass" draft was rejected by the owner: do not bring it back. Appearances Glass Light (default), Glass Dark, System; Hybrid, Glacier and Titanium remain as optional legacy choices.
+- **Simple / Full mode** (`settings.uiMode`, 3.3): Simple (default for new users) = status line, orb with one-tap translation, latest Khmer line, three tiles (Interpreter, Video & TV, Conversation), nav with Home + Profile only. Full = everything. Switching never stops a running translation and never deletes data. New features go into Full mode unless they serve the three Simple actions. The guided setup (`Onboarding` in `screens/Gate.tsx`) must stay short, skippable and key-free.
+- **Live queue rules** (3.3): order is strict; Skip/Catch up drop *voice* only, never subtitles; anything dropped is announced; headphones unplugged → pause; an automatic pause may be resumed automatically, a user pause never; retries are bounded (web ~2½ min, Android 5 min). The context sent per request is capped (`boundedContext` / `kl_bounded_context`, 1 600 chars) and the TS and PHP prompts must stay identical (`server-node/test/session33.test.ts`).
 - **Interface language** (`settings.ui`, Khmer default) is independent of the translation: switching it must never change the voice, source, partner language or direction. It is on the home screen, in Profile → Language and in Profile → Settings, applies instantly, persists, and is passed to the Android shell as `uiLang`. Every string goes into both `km` and `en` in `app/src/i18n.ts`. Glass always has a solid fallback (Profile → Appearance → solid surfaces) and respects reduced motion and large text. The orb shows only real states and the real microphone level.
 
 ## Rules that must not be broken
@@ -67,13 +71,14 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (250) + engine, relay and PHP backend (113; PHP tests need php on PATH, sync tests need MariaDB)
+npm test            # app (257) + engine, relay and PHP backend (122; PHP tests need php on PATH, sync tests need MariaDB)
 npm run typecheck
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
 npm run build       # → release/khmer-live-cpanel.zip
 npm run e2e         # 114 browser checks of the built package and the preview (Playwright Chromium + php)
 node tools/e2e-lang.mjs  # 20 targeted interface-language and layout checks (needs `npm run build` first)
-cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (128) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
+node tools/e2e-33.mjs    # 36 targeted 3.3 checks: setup, Simple/Full, live controls, layout (needs `npm run build`)
+cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (168) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
 npm run preview     # http://127.0.0.1:8080, simulated, access code 000000
 # iOS: never built locally; run .github/workflows/khmer-live-ios.yml (workflow_dispatch), see docs/IOS_BUILD_WINDOWS.md
 ```

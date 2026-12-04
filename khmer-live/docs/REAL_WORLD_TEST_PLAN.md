@@ -1,4 +1,4 @@
-# Real-world test plan (3.1)
+# Real-world test plan (3.3)
 
 Fill this in on real phones with real keys, after `GO_LIVE.md` Parts 1–7. Nothing in this table has been run yet. Until a row has a date, a phone and a result, that feature counts as **compiled, not tested**.
 
@@ -6,7 +6,7 @@ Fill this in on real phones with real keys, after `GO_LIVE.md` Parts 1–7. Noth
 - Server: `api/check.php` is all green.
 - Phone: Profile → Diagnostics → Run the check, then copy the report.
 - Write down the phone model, the Android version and the app version (Profile → About).
-- **Timings:** Profile → Usage → timing panel shows recognition, translation and voice times for the last sentences. Note the median, not the best value.
+- **Timings:** Profile → Diagnostics → «Live translation speed» (3.3) shows the median recognition, translation, voice and total time of the current or last session and the voice-queue delay. Note the median, not the best value. Copy the report: it contains no keys, codes or transcripts.
 
 | # | Test | How | Pass when | Date / phone / result |
 |---|---|---|---|---|
@@ -21,6 +21,15 @@ Fill this in on real phones with real keys, after `GO_LIVE.md` Parts 1–7. Noth
 | 9 | Bluetooth headphones / AirPods | Device test → route; then test 2 and 8 with each headset | The route shows the headset; Khmer voice comes through it; no echo into the microphone | |
 | 10 | Latency | Timing panel during tests 2, 5 and 6 | Note the median total time per sentence. Target 1–2 s; realistic with free services 3–7 s, 2–4 s with Azure streaming | |
 | 11 | Stability | Media → TV for 2 hours, screen on, charger connected | No crash, no growing delay, phone not overheating; saved meeting reopens | |
+| 12 | Simple mode with your father | Fresh install → guided setup (Khmer, Simple, voice, microphone test, headphones) → Start | He finishes setup without help; the three large buttons are understood; no clipped Khmer | |
+| 13 | New TikTok video | Android app, phone audio, TikTok; swipe to the next video while a long translation is playing | Within a few seconds: "New video…" and the old translation stops; if not, **Skip** in the floating controller stops it at once | |
+| 14 | Falling behind | Fast news for 10 min, Khmer priority | The delay badge appears; **Catch up** jumps to live; subtitles of skipped sentences stay | |
+| 15 | Headphones unplugged | During translation with AirPods / Samsung Buds / wired: take them off or disconnect | Translation pauses with the message; nothing comes out of the loudspeaker; reconnect within 2 min → resumes (Android) | |
+| 16 | Phone call | Receive a call during translation | Translation pauses; after the call it continues by itself; a pause you pressed is not undone | |
+| 17 | Original audio vs Khmer | Same video in Khmer priority, Mixed, Khmer only; change Khmer volume and speed | Priority ducks the original while Khmer speaks; Khmer only lowers it most (Android ducks; it cannot fully mute other apps); levels return to normal after Stop | |
+| 18 | Voice preview | Settings → Preview voice; Android media screen → Test voice (female, male) | Natural Khmer voice; a clear message if it is unavailable; never a paid service | |
+| 19 | Battery | 1 hour of media translation, screen off; then leave it silent for 20 min | Battery use noted in Android settings; capture stops by itself after 15 min of silence with a notification | |
+| 20 | Weak internet | Walk to a weak signal / switch Wi-Fi off for 3 min during translation | "Reconnecting", then translation continues; after a long outage it pauses with a clear message and Resume works; no duplicated sentences | |
 
 **Known limits to keep in mind (from the providers' official pages, 4 Dec 2026)**
 - Azure F0 allows **one recognition at a time**: two phones using Khmer recognition simultaneously → the second is refused.

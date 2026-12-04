@@ -1,4 +1,32 @@
-# Regression and test report — Khmer Live 3.2.0 (4 December 2026)
+# Regression and test report — Khmer Live 3.3.0 (4 December 2026)
+
+## 3.3 — targeted tests (4 Dec 2026)
+
+As the owner asked, the 3.3 testing is targeted: new tests for what changed and a re-run of the existing suites. It was not a repeat of every older manual scenario. **Every result below is automated or simulated.** Nothing was run on a phone, an emulator, the real cPanel server, with real provider keys, with YouTube/TikTok/Netflix, with Bluetooth or wired headphones, or listened to by a person.
+
+| Suite | What it is | Result |
+|---|---|---|
+| App unit tests (`app`, vitest) | engine client, queue, i18n parity, theme, diagnostics report; new `TranslatorClient 3.3` block (skip ahead, delay report, unplug → pause, unplug switch off, interruption pause/auto-resume, reconnect cap → offline pause) | **257 / 257 passed** |
+| Engine / relay / PHP backend (`server-node`, vitest; PHP 8.3 on PATH) | new `session33.test.ts`: skip_all keeps subtitles and drops voice, an in-flight translation is not spoken after skip, delay reporting, repeat filter (and no filtering for recording-based recognition), bounded context, prompt rules, TS ⇄ PHP parity of `kl_bounded_context` and the system prompt | **122 / 122 passed** |
+| Typecheck (`tsc --noEmit`, app) | includes km/en string parity | **passed** |
+| Existing browser suite `tools/e2e.mjs` (Chromium + `php -S`, fake services) | the 3.0–3.2 regression checks; adjusted only so a fresh start goes Simple → Full before the Full-mode checks | **114 / 114 passed** |
+| `tools/e2e-33.mjs` (new) | guided setup (steps, skip, no key field, mic test with fake device); Simple ⇄ Full while a simulated translation runs (keeps running, nothing lost, choice persists, independent of interface language); media controls (speed, voice volume, delay chip, Skip notice), Settings pause-on-unplug and voice preview, Diagnostics live timings and copyable report; clipping/overlap checks at 360 and 390 px in km and en | **36 / 36 passed** |
+| `tools/e2e-lang.mjs` | interface-language switch and layout (3.2), re-run | **20 / 20 passed** |
+| Android JVM/Robolectric (`./gradlew test`) | new LagStatus, DropReport, SpeechDedupe, OutputPolicy, FocusPolicy, retry/error messages, IdlePolicy, VoicePreview, pipeline catch-up/hold, queue hold and real audio length, bridge `pauseOnUnplug` | **168 / 168 passed**, `lintDebug` passed |
+| Android APK | `release/khmer-live-android-debug.apk`, versionCode 30300 / 3.3.0, debug-signed (not for the father; release signing per `docs/ANDROID_RELEASE.md`) | built, **not installed on any device** |
+
+Screenshots (headless Chromium, simulated engines): `docs/screenshots/3.3/` — Simple mode (km/en, light/dark, idle and live), Full mode, live media, conversation, profile with the mode switch, diagnostics, and the five-step guided setup in Khmer.
+
+### Not tested — needs the real-device checklist (`docs/REAL_WORLD_TEST_PLAN.md`, rows 12–20)
+- Real latency. The 1–2 s target is **not proven**; Diagnostics now measures recognition, translation, voice and total time per sentence on the real phone, so the first real session gives the numbers (`docs/PERFORMANCE.md` §3.3).
+- Real translation quality of the new prompt rules (accents, repeats, dates, register) with Groq/Gemini.
+- Khmer voice quality, male/female, speed and voice preview with real Azure Speech.
+- Android: headphone/Bluetooth connect and disconnect, calls and other interruptions, audio focus per app, which apps allow capture (YouTube, TikTok, Facebook, browsers…), music filtering, the floating controller in Khmer, screen-off and battery on a Samsung phone.
+- The web build cannot change the original video's volume; only Android ducks it through audio focus. Nothing claims full muting.
+- iOS: still never compiled.
+
+
+# Previous: 3.2.0
 
 ## 3.2 — targeted tests (4 Dec 2026)
 

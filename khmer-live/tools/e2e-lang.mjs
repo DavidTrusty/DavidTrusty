@@ -70,7 +70,8 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(php.url + '/', { waitUntil: 'networkidle' });
   if (await page.waitForSelector(id('onboarding-start'), { timeout: 8000 }).catch(() => null)) await page.click(id('onboarding-start'));
-  await page.waitForSelector(id('hub-media'));
+  if (await page.waitForSelector(id('simple-to-full'), { timeout: 3000 }).catch(() => null)) await page.click(id('simple-to-full'));
+  await page.waitForSelector(id('hub-meeting'));
 
   check('Khmer is the default interface language', KHMER.test(await page.textContent(id('home-heading'))) && (await page.getAttribute(id('ui-km'), 'aria-checked')) === 'true');
   check('home switch shows "ខ្មែរ | English" next to the profile button', (await page.textContent(id('ui-switch'))) === 'ខ្មែរEnglish' && !!(await page.$(id('hub-profile'))));

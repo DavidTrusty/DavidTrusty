@@ -9,6 +9,8 @@ interface VoiceEngine {
     /** Plays what [prepare] returned and returns when it has finished or [cancel] fired. */
     @Throws(Exception::class)
     fun play(prepared: Any, cancel: CancelToken)
+    /** Real speaking time of what [prepare] returned, when the engine knows it (null = unknown). */
+    fun durationMs(prepared: Any): Long? = null
 }
 
 /** What the pipeline speaks through. */
@@ -16,7 +18,7 @@ interface Voice {
     /** null = no voice available for this sentence (subtitles only). Never throws. */
     fun prepare(text: String, rate: Double): Prepared?
     fun play(p: Prepared, cancel: CancelToken)
-    class Prepared(val engine: VoiceEngine, val data: Any)
+    class Prepared(val engine: VoiceEngine, val data: Any, val durationMs: Long? = null)
 }
 
 /**
@@ -40,7 +42,8 @@ class VoiceChain(engines: List<VoiceEngine>, private val onChange: (from: String
                 try {
                     val data = e.prepare(text, rate)
                     synchronized(this) { strikes[e.name] = 0 }
-                    return Voice.Prepared(e, data)
+                    val ms = try { e.durationMs(data) } catch (_: Exception) { null }
+                    return Voice.Prepared(e, data, ms)
                 } catch (ex: Exception) {
                     val api = ex as? ApiException
                     val quota = api != null && (api.status == 402 || api.status == 403 || api.status == 503 || api.status == 401)

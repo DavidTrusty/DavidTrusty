@@ -63,6 +63,7 @@ export type ClientMsg =
   | { t: 'playback'; queuedMs: number } // how much translated audio is still waiting to be played
   | { t: 'pause' }
   | { t: 'resume' }
+  | { t: 'skip_all' } // the listener asked to jump to live: drop the voice of everything said before now (subtitles stay)
   | { t: 'stop' }
   | { t: 'ping'; ts: number };
 
@@ -105,7 +106,8 @@ export type ServerMsg =
       done: boolean;
       lat?: Latency;
     }
-  | { t: 'skip'; id: number; reason: 'catch_up' | 'tts_failed' } // audio of this sentence will not be played; the text stays
+  | { t: 'skip'; id: number; reason: 'catch_up' | 'tts_failed' | 'user' } // audio of this sentence will not be played; the text stays
+  | { t: 'lag'; ms: number } // estimated delay of the Khmer voice behind the original speech (queued + not yet translated)
   | { t: 'usage'; sessionUsd: number; dayUsd: number; dayLimitUsd: number; sessionMinutes: number }
   | { t: 'error'; code: ErrorCode; message: string; fatal: boolean; /** unix seconds when the allowance comes back, if known */ resetAt?: number }
   | { t: 'pong'; ts: number };

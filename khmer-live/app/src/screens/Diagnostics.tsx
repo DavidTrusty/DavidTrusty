@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import type { SpendMode } from '../core/protocol';
+import type { Stats } from '../engine/TranslatorClient';
 import { diagReport, runDiagnostics, TEST_SENTENCES, type StepId, type StepResult } from '../diagnostics/run';
 import type { Api } from '../engine/phpProviders';
 import { copyText } from '../exporter';
@@ -20,8 +21,10 @@ import type { Speaker } from '../voice/speaker';
  * plus an optional voice test and microphone test, and a report to copy. It shows what happened;
  * it never declares the phone or headphones "compatible".
  */
-export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack }: {
+export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack, live }: {
   api: Api; spend: SpendMode; glossary: string; speaker: Speaker; simulated: boolean; route: string; onBack: () => void;
+  /** 3.3: real timings and state of the current or last live session */
+  live?: { stats: Stats; lagMs: number; input: string; capture: string };
 }) {
   const th = useTheme();
   const { t } = useT();
@@ -31,6 +34,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const [heard, setHeard] = useState<'yes' | 'no' | null>(null);
   const [mic, setMic] = useState<{ text: string; language: string; ms: number } | { error: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [providers, setProviders] = useState<{ stt: string; translate: string; tts: string[]; khmerRecognition?: string } | null>(null);
   const khmerSample = useRef(TEST_SENTENCES.km);
   const label = (id: StepId) => t[`dg_s_${id}` as keyof Strings] as string;
   const hint = (code?: string) => {
@@ -43,6 +47,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
     setBusy('run'); setSteps([]);
     try {
       const r = await runDiagnostics({ api, spend, glossary, onStep: (s) => setSteps((v) => [...v, s]) });
+      if (r.session) setProviders({ stt: r.session.stt, translate: r.session.translate, tts: r.session.tts, khmerRecognition: r.session.khmerRecognition });
       const km = r.steps.find((s) => s.id === 'tr_en' && s.state === 'ok')?.detail.replace(/ \([^)]*\)$/, '');
       if (km) khmerSample.current = km;
     } finally { setBusy(''); }
@@ -70,7 +75,9 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const media = native.available ? native.mediaStatus() : null;
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
-    native: info, media, route, voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
+    native: info, media, route, providers,
+    live: live ? { recognition: live.stats.recognition.median, translation: live.stats.translation.median, voice: live.stats.voice.median, total: live.stats.total.median, n: live.stats.total.n, lagMs: live.lagMs, input: live.input, capture: live.capture } : null,
+    voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
   });
   const icon = (s: StepResult['state']) => (s === 'ok' ? 'checkmark-circle' : s === 'problem' ? 'alert-circle' : 'remove-circle-outline');
   const color = (s: StepResult['state']) => (s === 'ok' ? th.success : s === 'problem' ? th.danger : th.textFaint);
@@ -95,6 +102,39 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
               </View>
             ))}
           </Glass>
+        )}
+
+        {live && (
+          <Section title={t.dg_live} testID="dg-live">
+            {([
+              [t.u_recognition.split(' (')[0], live.stats.recognition.median], [t.u_translation.split(' (')[0], live.stats.translation.median],
+              [t.u_voice.split(' (')[0], live.stats.voice.median], [t.dg_total, live.stats.total.median],
+            ] as [string, number | null][]).map(([k, v]) => (
+              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                <Txt size={15} style={{ flex: 1 }}>{k}</Txt>
+                <Txt size={15} weight="semibold">{v === null ? '–' : `${(v / 1000).toFixed(1)} ${t.md_sec}`}</Txt>
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+              <Txt size={15} style={{ flex: 1 }}>{t.dg_queue}</Txt>
+              <Txt testID="dg-lag" size={15} weight="semibold">{`${(live.lagMs / 1000).toFixed(1)} ${t.md_sec}`}</Txt>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+              <Txt size={15} style={{ flex: 1 }}>{t.dg_capture}</Txt>
+              <Txt size={15} weight="semibold" style={{ flexShrink: 1, textAlign: 'right' }}>{live.capture}</Txt>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+              <Txt size={15} style={{ flex: 1 }}>{t.dg_output}</Txt>
+              <Txt size={15} weight="semibold" style={{ flexShrink: 1, textAlign: 'right' }}>{route}</Txt>
+            </View>
+            {providers && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                <Txt size={15} style={{ flex: 1 }}>{t.dg_providers}</Txt>
+                <Txt testID="dg-providers" size={15} weight="semibold" style={{ flexShrink: 1, textAlign: 'right' }}>{`${providers.stt} · ${providers.translate} · ${providers.tts.join('→')}`}</Txt>
+              </View>
+            )}
+            {live.stats.total.n === 0 && <Txt size={13} color={th.textDim}>{t.dg_liveEmpty}</Txt>}
+          </Section>
         )}
 
         <Section title={t.dg_voiceTitle}>

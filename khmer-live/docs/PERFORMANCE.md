@@ -1,5 +1,27 @@
 # Translation performance — what was done, what is measured, what is not
 
+## 3.3 — intelligence, speed and reliability (4 December 2026)
+
+**Still no real measurement.** Everything below was checked with fake recognisers, fake translators and fake voices (unit tests, headless Chromium, JVM tests). The 1–2 second goal after a meaningful speech segment **has not been demonstrated**. From 3.3, every live session records real timings, so the first real numbers will come from Profile → Diagnostics → "Live translation speed" on your phone (median recognition, translation, voice and total to the first Khmer sound, plus the current voice-queue delay). Copy the report and send it.
+
+What 3.3 changed, and why it matters for speed or accuracy:
+
+| Area | Before | 3.3 |
+|---|---|---|
+| Context per request | up to 6 previous sentence pairs, up to ~15 000 characters | still up to 6 pairs, but **at most 1 600 characters** (newest kept): the topic and names stay known, requests stay small and fast. Same rule in the app and in `api/translate.php` (tested to give identical results). |
+| Prompt | names, numbers, no omissions, registers | + meaning over word-for-word, accents, "do not translate a recogniser repeat twice", "translate from the language actually spoken" (automatic language switching), Khmer date order, currencies and units. Identical in TypeScript and PHP (tested). |
+| Repeats | a recogniser repeat could be translated and spoken twice | a long sentence identical to one translated in the last 6 s is skipped (web); Android drops a sentence already spoken in the last 8 s (subtitles kept). Short intentional repeats ("No, no.") stay. |
+| Falling behind | voice sped up from 2.5 s of backlog; TV mode dropped old voice past 14 s | unchanged, **plus** a visible delay indicator ("Behind 6 s"), a **Catch up** button from 8 s (web) / 10 s (Android overlay), and a **Skip** button: the voice of everything waiting is dropped and the subtitles stay. Translations that were already in progress when you skip are shown but not spoken. |
+| New video (Android) | clip-change detector cleared waiting translations silently | also says so ("New video — previous translation cleared"); drops are reported once per 1.5 s as "N sentences skipped". |
+| Interruptions | phone call: the Android app paused capture; the web app only flushed audio | web: a call or another app taking the audio pauses and resumes by itself afterwards; a pause you made is never resumed automatically. Android: transient focus loss holds the voice and resumes on regain. |
+| Headphones unplugged | the voice continued on the loudspeaker | **pauses** (web and Android) and explains why; Android resumes by itself only if it paused within the last 2 minutes and the headphones come back. Can be switched off in Settings. |
+| Long outages | web: retried every 8 s forever; Android: retried with back-off forever | web: stops after ~2½ minutes and waits for Resume (text kept); Android: stops after 5 minutes of failed starts with a message. |
+| Battery | Android capture kept running in long silence | Android stops capture after 15 minutes of silence (notification says why) and waits instead of polling while paused; the web onboarding microphone test releases the microphone immediately. |
+| Errors (Android) | unknown server errors were shown as "free allowance used up" | a neutral "service had a problem; trying again"; translation retries after 429/5xx at most twice, honouring Retry-After up to 10 s. Recordings are never sent twice for that reason. |
+
+Not changed on purpose: the segmenter thresholds (stable prefix after 3 partials or 900 ms, cut at 4–16 tokens), the parallel voice generation (2 sentences ahead) and the strictly ordered playback. They are already tuned for "start as soon as a stable clause exists"; changing them without real measurements would be guessing.
+
+
 **No benchmark against real providers exists yet.** No API key and no phone were available during development, so every delay figure below is an estimate from the design, not a measurement. The target of the Khmer voice starting 1–2 seconds after enough speech is a goal; with free recognition it is not reachable (see below).
 
 ## Where the time goes

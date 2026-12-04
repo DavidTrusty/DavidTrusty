@@ -1,4 +1,4 @@
-# Khmer Live 3.2 — what works, what is limited, what still needs a real device
+# Khmer Live 3.3 — what works, what is limited, what still needs a real device
 
 Three levels are used throughout, and they are not interchangeable:
 
@@ -7,6 +7,21 @@ Three levels are used throughout, and they are not interchangeable:
 - **Not built** = investigated or designed only.
 
 No feature in this project has yet been used with real speech, a real API key or a physical device.
+
+## 00. 3.3: intelligence, speed, reliability, Simple mode
+
+| Change | Level |
+|---|---|
+| Simple / Full mode, instant switching that keeps a running translation, remembered; Profile → Interface mode | Built and tested here (`tools/e2e-33.mjs`) |
+| Guided setup: language, mode, voice preview, microphone permission + level test, headphone check, start | Built and tested here with Chromium's fake microphone; the voice preview uses the simulated/device voice in tests |
+| Bounded context (1 600 chars) and refined prompt, identical in app and PHP | Built and tested here (fake translator; prompt parity test). **Translation quality with real models: not measured** |
+| Recogniser-repeat filter (streaming recognition only) | Built and tested here |
+| Skip / Catch up (voice dropped, subtitles kept, announced), delay indicator | Built and tested here (simulated engine) |
+| Voice speed and volume on the media player; per-bubble replay in conversation; voice preview in Settings | Built and tested here (interface); voice quality not judged |
+| Pause on headphone unplug; pause/resume around calls; bounded reconnects with Resume | Built and tested here with simulated route/interruption events. **Real headphones, AirPods, Samsung Buds, calls: not tested** |
+| Diagnostics: live timing medians, queue delay, source, output, services; in the report | Built and tested here (report content); real numbers only on a phone |
+| Android: delay badge + Catch up in the overlay, drop reports, duplicate filter, unplug pause (noisy + device callback), focus policy, retry policy, idle stop, voice preview | Built, JVM-tested (168), **not run on a device** |
+| Original-audio ducking (Khmer priority / Mixed / Khmer only) | Unchanged from 3.0: audio focus ducking; Android cannot fully mute another app; not tested on a device |
 
 ## 0. 3.2: Monochrome Glass, live.chandyhack.com, interface language
 

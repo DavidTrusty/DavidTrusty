@@ -1,6 +1,6 @@
 # Khmer Live — project handover
 
-Version 3.2.0 (Monochrome Glass edition; awaiting the owner's design approval, not deployed) · 4 December 2026
+Version 3.3.0 (Intelligence & Performance update on Monochrome Glass; awaiting the owner's approval, not deployed) · 4 December 2026
 
 ## What it is
 
@@ -56,7 +56,18 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 34. **Interface language switch «ខ្មែរ | English»** on the home screen (top right, next to the profile button), in Profile → Language and in Profile → Settings. Khmer is the default; the switch is instant, persistent, reaches the Android shell (`uiLang`) and never changes the translation languages, voice, source or direction.
 35. **Android release signing** happens on the owner's Windows PC with a permanent key (`docs/ANDROID_RELEASE.md` §0–1). The debug APK in `release/` is signed with a throw-away debug key and must not be given to the father; moving from it to the release build needs one uninstall.
 
-## Current state (3.2)
+**Added with 3.3 (4 December 2026) — permanent priorities:**
+
+36. **Priorities, in this order of spirit:** premium black-and-white Monochrome Glass · Khmer and English interface · extremely simple everyday operation · fast, natural Khmer voice translation · intelligent live media translation · reliability and low battery use · translator-only functionality · production domain live.chandyhack.com. Quality, speed and reliability before new features.
+37. **Simple mode is the father's app**: three large actions (Interpreter, Video & TV, Conversation), orb with one-tap translation, Khmer/English switch, settings, «More features» → Full mode. Full mode keeps everything. Switching is instant, keeps running translations and data, and is remembered. New users choose in the guided setup (Simple recommended); no account, no keys on his phone.
+38. **Live queue rules**: strict order; one Khmer voice at a time; Skip / Catch up drop voice, never subtitles, and are announced; headphones unplugged → pause; automatic pauses may auto-resume, user pauses never; retries bounded; context per request capped at 1 600 characters; TS and PHP prompts identical.
+39. **Honesty about speed and devices**: the 1–2 s target is unproven until Diagnostics on a real phone shows it; Bluetooth, TikTok/YouTube capture, ducking and voice quality count as untested until `docs/REAL_WORLD_TEST_PLAN.md` rows are filled.
+
+## Current state (3.3)
+
+3.3 adds Simple/Full mode, the guided setup, queue control (Skip/Catch up, delay indicator), unplug/interruption/outage handling, live Diagnostics timings, bounded context and prompt refinements, and the Android media reliability work (168 JVM tests). Targeted tests: app 257, server 122, `tools/e2e-33.mjs` 36/36, `tools/e2e-lang.mjs` 20/20, existing e2e suite 114/114, Android 168 with APK 3.3.0 / 30300 (debug-signed). Screenshots: `docs/screenshots/3.3/`. Performance: `docs/PERFORMANCE.md` §3.3. **Not deployed; nothing run on the real server, with real keys, on a phone or emulator.**
+
+## Previous state (3.2)
 
 3.2 is visual plus the domain and the interface-language switch; no feature was added or removed. Targeted tests: app 250 (+8 theme), server 113, e2e 114 (full run before the last layout fixes), `tools/e2e-lang.mjs` 20/20 (language switch and layout at 360/390 px), Android 128 with APK 3.2.0 / 30200 rebuilt (debug-signed). Screenshots: `docs/screenshots/3.2/`. **Not deployed; nothing run on the real server, with real keys or on a phone; the Android floating controller was restyled but not seen (no emulator).**
 
@@ -76,7 +87,7 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 | Documents: Word, real PDF (HarfBuzz), TXT, owner's templates, read-aloud; library with folders/tags/bin/versions | Complete; .docx validated, PDF generated in Node; never opened on a phone or in Microsoft Word |
 | Accounts, devices, E2E sync (`src/sync`, `sync.php`, `devices.php`, `install.php`) | Complete; real PHP against a throwaway local MariaDB |
 | App lock (WebAuthn / BiometricPrompt) | Written; never used with a real fingerprint or face |
-| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30200 / 3.2.0; it loads the hosted web app, so interface changes come from the server); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
+| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30300 / 3.3.0; it loads the hosted web app, so interface changes come from the server); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
 | iOS (`ios/`, `.github/workflows/khmer-live-ios.yml`) | Source + XcodeGen project; core logic tests run on Linux Swift (39); **never compiled by Xcode, never run** |
 | Real services, real phones, real headphones | **Never tested.** No API keys, no devices, no emulator, no Mac |
 
@@ -122,7 +133,7 @@ android/             native Kotlin app (WebView shell, MediaProjection dubbing, 
 ios/                 native iOS project (XcodeGen, WKWebView, ScreenCaptureKit 27.2+), never compiled
 docs/examples/       sample generated documents (fictional meeting)
 server-node/         optional relay (Fastify + ws) running core/session.ts; all engine + PHP tests
-tools/               build-pwa.mjs, e2e.mjs, e2e-lang.mjs, make-icons.mjs
+tools/               build-pwa.mjs, e2e.mjs, e2e-lang.mjs, e2e-33.mjs, make-icons.mjs
 ```
 
 ### Data flow (PWA, FREE mode — the default)

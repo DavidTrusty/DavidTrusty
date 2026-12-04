@@ -52,7 +52,7 @@ function setup(over: { token?: string | null; permission?: boolean; route?: Rout
   const loud = () => { const f = new Int16Array(1600); for (let i = 0; i < f.length; i++) f[i] = Math.sin(i / 5) * 9000; return f; };
   const quiet = () => new Int16Array(1600);
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  return { client, frame: (f: Int16Array) => cb!.onFrame(f), loud, quiet, played, setQueued: (n: number) => { queued = n; }, counts: () => ({ flushed, stopped }), tick, ws: () => FakeWS.instances.at(-1)! };
+  return { client, cb: () => cb!, frame: (f: Int16Array) => cb!.onFrame(f), loud, quiet, played, setQueued: (n: number) => { queued = n; }, counts: () => ({ flushed, stopped }), tick, ws: () => FakeWS.instances.at(-1)! };
 }
 
 const ready: ServerMsg = { t: 'ready', v: 1, sessionId: 's1', simulated: true, resumed: false, providers: { stt: 'm', translate: 'm', tts: 'm' } };
@@ -279,5 +279,83 @@ describe('audio helpers', () => {
     f.push(new Int16Array(1000)); f.push(new Int16Array(2500));
     expect(got).toEqual([1600, 1600]);
     expect(floatToInt16(Float32Array.from([1, -1, 0]))).toEqual(Int16Array.from([32767, -32768, 0]));
+  });
+});
+
+// 3.3: skip to live, delay, headphones unplugged, interruptions, long outages
+describe('TranslatorClient 3.3', () => {
+  const live = async () => { const s = setup(); await s.client.start(DEFAULT_SETTINGS); await s.tick(); s.ws().open(); s.ws().server(ready); return s; };
+
+  it('skipAhead stops the voice, tells the server, and ignores late audio of skipped sentences', async () => {
+    const s = await live();
+    s.ws().server({ t: 'tr', id: 3, srcLang: 'en', tgtLang: 'km', src: 'a', text: 'ក', done: true });
+    s.ws().audio(3, 0, false);
+    const before = s.played.length;
+    const flushed = s.counts().flushed;
+    s.client.skipAhead();
+    expect(s.counts().flushed).toBe(flushed + 1);
+    expect(s.ws().sentJson.at(-1)).toEqual({ t: 'skip_all' });
+    expect(s.client.snapshot.notice).toBe('skipped_user');
+    s.ws().audio(3, 1, true); // still in flight from before the skip
+    expect(s.played.length).toBe(before);
+    s.ws().audio(4, 0, true); // a new sentence plays
+    expect(s.played.length).toBe(before + 1);
+  });
+
+  it('shows the delay the engine reports', async () => {
+    const s = await live();
+    s.ws().server({ t: 'lag', ms: 9500 });
+    expect(s.client.snapshot.lagMs).toBe(9500);
+    s.client.skipAhead();
+    expect(s.client.snapshot.lagMs).toBe(0);
+  });
+
+  it('pauses when headphones are unplugged so the voice never jumps to the loudspeaker', async () => {
+    const s = await live();
+    s.cb().onRoute({ output: 'speaker', outputName: '', inputs: [], inputId: '' });
+    expect(s.client.snapshot.phase).toBe('paused');
+    expect(s.client.snapshot.notice).toBe('unplugged');
+    expect(s.ws().sentJson.at(-1)).toEqual({ t: 'pause' });
+    // the user resumes deliberately
+    s.client.resume();
+    expect(s.client.snapshot.phase).toBe('listening');
+  });
+
+  it('can be told not to pause when unplugged', async () => {
+    const s = await live();
+    s.client.setPauseOnUnplug(false);
+    s.cb().onRoute({ output: 'speaker', outputName: '', inputs: [], inputId: '' });
+    expect(s.client.snapshot.phase).toBe('listening');
+  });
+
+  it('a phone call pauses and the end of the call resumes; a user pause is never auto-resumed', async () => {
+    const s = await live();
+    s.cb().onInterruption(true);
+    expect(s.client.snapshot.phase).toBe('paused');
+    expect(s.client.snapshot.notice).toBe('interrupted');
+    s.cb().onInterruption(false);
+    expect(s.client.snapshot.phase).toBe('listening');
+    s.client.pause();
+    s.cb().onInterruption(true);
+    s.cb().onInterruption(false);
+    expect(s.client.snapshot.phase).toBe('paused');
+  });
+
+  it('stops reconnecting after a long outage, keeps the text, and tries again on Resume', async () => {
+    const s = await live();
+    s.ws().server({ t: 'tr', id: 1, srcLang: 'en', tgtLang: 'km', src: 'a', text: 'ក', done: true });
+    const real = globalThis.setTimeout;
+    // run reconnect timers immediately
+    (globalThis as { setTimeout: unknown }).setTimeout = ((fn: () => void) => { fn(); return 0; }) as unknown as typeof setTimeout;
+    try {
+      for (let i = 0; i < 30 && s.client.snapshot.problem !== 'offline_paused'; i++) { s.ws().close(); await new Promise((r) => real(r, 0)); }
+    } finally { (globalThis as { setTimeout: unknown }).setTimeout = real; }
+    expect(s.client.snapshot).toMatchObject({ phase: 'paused', problem: 'offline_paused' });
+    expect(s.client.snapshot.lines).toHaveLength(1);
+    const n = FakeWS.instances.length;
+    s.client.resume();
+    await s.tick(); await s.tick();
+    expect(FakeWS.instances.length).toBe(n + 1);
+    expect(s.client.snapshot.problem).toBeNull();
   });
 });

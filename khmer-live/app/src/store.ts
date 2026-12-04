@@ -43,6 +43,10 @@ export interface AppSettings extends SessionSettings {
   binDays: number;
   /** the short welcome was shown (or skipped) */
   onboarded: boolean;
+  /** 3.3: 'simple' = three large actions for everyday use (recommended), 'full' = every feature */
+  uiMode: 'simple' | 'full';
+  /** pause when headphones are unplugged, so private translation never jumps to the loudspeaker */
+  pauseOnUnplug: boolean;
   /** personal terminology as structured entries (also flattened into `glossary`) */
   terms: Term[];
   ui: UiLang;
@@ -98,6 +102,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   binDays: 30,
   terms: [],
   onboarded: false,
+  uiMode: 'simple',
+  pauseOnUnplug: true,
   ui: 'km',
   keepAwake: true,
   historyEnabled: false, // privacy first: nothing is kept unless the user asks
@@ -121,6 +127,8 @@ export async function loadSettings(): Promise<AppSettings> {
     // 2.x stored `theme: 'dark'|'light'`; 3.0 starts everyone on the approved Hybrid appearance
     delete (saved as { theme?: unknown }).theme;
     Object.assign(saved, migrateAppearance(saved)); // 3.2: Monochrome Glass becomes the default once
+    // 3.3: someone who already used the full app keeps it; new users start in Simple mode
+    if (saved.onboarded && !saved.uiMode) saved.uiMode = 'full';
     return { ...DEFAULT_APP_SETTINGS, ...saved, serverUrl: (FIXED_SERVER ? '' : saved.serverUrl) || DEFAULT_APP_SETTINGS.serverUrl };
   } catch { return DEFAULT_APP_SETTINGS; }
 }

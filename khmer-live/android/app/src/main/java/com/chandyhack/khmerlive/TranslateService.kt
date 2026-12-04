@@ -5,12 +5,17 @@ import android.app.Activity
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -26,7 +31,13 @@ import com.chandyhack.khmerlive.core.ApiClient
 import com.chandyhack.khmerlive.core.ApiException
 import com.chandyhack.khmerlive.core.AzureTokenCache
 import com.chandyhack.khmerlive.core.Bookmarks
+import com.chandyhack.khmerlive.core.DropReport
+import com.chandyhack.khmerlive.core.ErrorMessages
+import com.chandyhack.khmerlive.core.FocusPolicy
+import com.chandyhack.khmerlive.core.IdlePolicy
+import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.MusicGate
+import com.chandyhack.khmerlive.core.OutputPolicy
 import com.chandyhack.khmerlive.core.Pace
 import com.chandyhack.khmerlive.core.Pcm
 import com.chandyhack.khmerlive.core.Pipeline
@@ -73,9 +84,9 @@ class TranslateService : Service() {
     @Volatile private var resetChunker = false
     private val pending = HashSet<Int>()
 
-    private var source = "media"
+    @Volatile private var source = "media"
     private var projection: MediaProjection? = null
-    private var pipeline: Pipeline? = null
+    @Volatile private var pipeline: Pipeline? = null
     private var chunker: RecordingChunker? = null
     private var player: PcmPlayer? = null
     private var azure: AzureVoiceEngine? = null
@@ -89,6 +100,28 @@ class TranslateService : Service() {
     private var lastNotified: Triple<Status, String, Boolean>? = null
     @Volatile private var skipRequested = false
 
+    private val drops = DropReport()
+    private var dropsScheduled = false // main thread only
+    private val idle = IdlePolicy()
+    /** the capture thread waits here while paused; resume / stop wake it at once */
+    private val holdLock = Object()
+    private val output = OutputPolicy(setOf(
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET,
+    ))
+    private var outputWatched = false
+
+    /** Sound is about to move from headphones to the loudspeaker. */
+    private val noisy = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            if (i?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) onOutput(output.onNoisy(running && !paused, prefs.pauseOnUnplug))
+        }
+    }
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = devicesChanged()
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = devicesChanged()
+    }
+
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Prefs.localized(base))
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -97,17 +130,19 @@ class TranslateService : Service() {
         prefs = Prefs(this); tokens = TokenStore(this)
         api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend })
         voiceAttrs = voiceAttributes(prefs)
-        focus = FocusController(this, voiceAttrs)
+        // another app takes the sound: hold the voice for a moment, or pause (microphone source only — see FocusPolicy)
+        focus = FocusController(this, voiceAttrs, FocusPolicy { source == "mic" }) { a -> main.post { onFocus(a) } }
         Notifications.channels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> begin(intent)
-            ACTION_PAUSE -> setPaused(true)
-            ACTION_RESUME -> setPaused(false)
+            ACTION_PAUSE -> { output.onUserAction(); setPaused(true) }
+            ACTION_RESUME -> { output.onUserAction(); setPaused(false) }
             ACTION_REFRESH -> refresh()
             ACTION_SKIP -> skip()
+            ACTION_CATCH_UP -> catchUp()
             ACTION_REPLAY -> replay()
             ACTION_BOOKMARK -> bookmark()
             ACTION_SHOW_OVERLAY -> setOverlayHidden(false)
@@ -141,6 +176,8 @@ class TranslateService : Service() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_audio_needed)); return }
         running = true; paused = false; offline = false; inCall = false; speaking = false; skipRequested = false
         synchronized(pending) { pending.clear() }
+        drops.reset()
+        watchOutput(true)
 
         if (source == "media") {
             val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_DATA, Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(EXTRA_DATA)
@@ -166,14 +203,25 @@ class TranslateService : Service() {
 
     private fun runSession() {
         // 1. the server decides the engines; keep trying while there is no connection
+        // (at most 5 minutes in total, then stop and say so — IdlePolicy)
         var info: SessionInfo? = null
-        var wait = 1000L
+        var wait = 0L
+        val firstTry = System.currentTimeMillis()
         while (running && info == null) {
-            try { info = api.session() } catch (e: ApiException) { fatal(e); return } catch (e: IOException) {
+            var serverAsked = 0L
+            try { info = api.session() } catch (e: ApiException) {
+                if (!ErrorMessages.retryable(e)) { fatal(e); return }
+                // 429 / 5xx: the server had a problem; wait as long as it asked (at most 10 s) and try again
+                flashNotice(getString(R.string.m_service_retrying))
+                serverAsked = minOf(10_000L, e.retryAfterMs)
+            } catch (e: IOException) {
                 offline = true; publish()
-                try { Thread.sleep(wait) } catch (_: InterruptedException) { return }
-                wait = minOf(30_000L, wait * 2)
-            } catch (e: Exception) { Log.w(TAG, "session", e); end(getString(R.string.no_internet)); return }
+            } catch (e: Exception) { Log.w(TAG, "session", e); main.post { end(getString(R.string.no_internet), notify = true) }; return }
+            if (info != null) break
+            val next = idle.nextStartWait(System.currentTimeMillis() - firstTry, wait)
+            if (next == null) { main.post { if (running) end(getString(R.string.m_offline_gave_up), notify = true) }; return }
+            wait = next
+            try { Thread.sleep(maxOf(next, serverAsked)) } catch (_: InterruptedException) { return }
         }
         if (!running || info == null) return
         offline = false
@@ -188,12 +236,7 @@ class TranslateService : Service() {
             "device" -> DeviceVoiceEngine(this, voiceAttrs) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
         }
         val chain = VoiceChain(engines) { from, to, why ->
-            val quota = why == "free_exhausted" || why == "limit_reached"
-            val msg = when {
-                from == "azure" && to == "device" -> getString(if (quota) R.string.v_quota_device else R.string.v_failed_device)
-                from == "azure" -> getString(if (quota) R.string.v_quota_none else R.string.v_failed_none)
-                else -> getString(R.string.v_failed_none)
-            }
+            val msg = voiceChangeText(this, from, to, why)
             AppState.update { it.copy(voiceEngine = to, voiceKnown = true, message = msg) }
         }
         AppState.update { it.copy(voiceEngine = chain.current(), voiceKnown = true, message = if (engines.isEmpty()) getString(R.string.v_none) else it.message) }
@@ -215,8 +258,10 @@ class TranslateService : Service() {
             }
         }
         chunker = ch
-        timer = Executors.newSingleThreadScheduledExecutor().also {
+        timer = Executors.newScheduledThreadPool(2).also {
             it.scheduleWithFixedDelay({ reportUsage() }, 20, 20, TimeUnit.SECONDS)
+            // how far the voice is behind, for the badge and "catch up" (published only when the badge changes)
+            it.scheduleWithFixedDelay({ publishLag() }, 1, 1, TimeUnit.SECONDS)
         }
         main.post {
             // back on the main thread, where stop is handled: if Stop came in meanwhile, undo what was just built
@@ -267,7 +312,10 @@ class TranslateService : Service() {
                     if (recording) { try { record?.stop() } catch (_: Exception) { }; recording = false }
                     ch.reset(); detector.reset(); silence.reset()
                     if (hint != SilenceWatch.Hint.NONE) { hint = SilenceWatch.Hint.NONE; AppState.update { it.copy(hint = "") } }
-                    Thread.sleep(200)
+                    // no busy polling while paused: wait, woken at once by resume / stop; a call is checked twice a second
+                    synchronized(holdLock) { if (running && (paused || inCall)) holdLock.wait(idle.pausedWaitMs) }
+                    // the call ended: translation continues by itself only because it was the call that paused it;
+                    // a pause the listener made (before or during the call) stays (paused is checked first above)
                     if (inCall && !focus.inCall()) { inCall = false; publish() }
                     continue
                 }
@@ -305,12 +353,18 @@ class TranslateService : Service() {
                         val text = when (h) { SilenceWatch.Hint.BLOCKED -> getString(R.string.hint_blocked); SilenceWatch.Hint.QUIET -> getString(R.string.hint_quiet); else -> "" }
                         AppState.update { it.copy(hint = text) }
                     }
+                    // a long stretch of nothing heard: stop instead of using the battery for nothing (IdlePolicy)
+                    if (idle.stopForSilence(silence.silentMs())) {
+                        main.post { if (running) end(getString(R.string.m_idle_stopped), notify = true) }
+                        break
+                    }
                     if (prefs.detectTransitions) detector.feed(frame)?.let { t ->
                         // a new clip began: forget the audio, the queued speech and the context of the previous one
                         ch.keepTail(t.boundaryAgoMs * Pcm.BYTES_PER_SEC / 1000)
+                        drops.newVideo()
                         pipe.transition()
                         synchronized(pending) { pending.clear() }
-                        flashNotice(getString(R.string.new_clip))
+                        flushDrops() // "New video — previous translation cleared", once
                         publish()
                         null
                     }
@@ -335,7 +389,8 @@ class TranslateService : Service() {
         override fun onHeard(id: Int, text: String, lang: String) { synchronized(pending) { pending.add(id) }; AppState.heard(id, text, lang); publish() }
         override fun onTranslated(id: Int, khmer: String) { synchronized(pending) { pending.remove(id) }; AppState.translated(id, khmer); publish() }
         override fun onTranslateFailed(id: Int, source: String) { synchronized(pending) { pending.remove(id) }; AppState.failed(id); publish() }
-        override fun onAudioSkipped(id: Int, reason: String) { if (reason == "catch_up" || reason == "slow_network") flashNotice(getString(R.string.skipped_note)) }
+        override fun onAudioSkipped(id: Int, reason: String) { if (drops.add(reason)) flushDrops() }
+        override fun onRetrying() = flashNotice(getString(R.string.m_service_retrying))
         override fun onOnline(online: Boolean) { offline = !online; publish() }
         override fun onSpeaking(speaking: Boolean) { this@TranslateService.speaking = speaking; applyFocus(); publish() }
         override fun onRemaining(requests: Int, source: String?) = AppState.update { it.copy(remainingRequests = requests, remainingSource = source) }
@@ -345,17 +400,85 @@ class TranslateService : Service() {
 
     private fun fatal(e: ApiException) {
         val reset = if (e.resetAt > 0) "\n" + getString(R.string.m_reset_at, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.resetAt * 1000))) else ""
-        val msg = when {
-            e.unauthorized -> { tokens.clear(); getString(R.string.m_unauthorized) }
-            // free allowance spent: stop and say so, with the time it comes back. Nothing paid is tried.
-            e.code == "free_exhausted" -> getString(R.string.m_free_exhausted) + reset
-            e.code == "limit_reached" -> getString(R.string.m_limit_reached) + reset
-            e.code == "not_approved" -> getString(R.string.m_not_approved)
-            e.code == "https_required" -> getString(R.string.m_https)
-            e.code == "provider_unavailable" -> getString(R.string.m_unavailable)
-            else -> getString(R.string.m_free_exhausted) + reset
-        }
+        // free allowance spent: stop and say so, with the time it comes back. Nothing paid is tried.
+        // An unknown code gets a neutral message, never "free allowance used up" (ErrorMessages).
+        val key = ErrorMessages.key(e)
+        if (key == ErrorMessages.Key.UNAUTHORIZED) tokens.clear()
+        val msg = errorText(key) + if (ErrorMessages.showsReset(key)) reset else ""
         main.post { end(msg, notify = true) }
+    }
+
+    private fun errorText(k: ErrorMessages.Key): String = errorText(this, k)
+
+    /** One notice per ~1.5 s for dropped sentences (DropReport), shown on the main thread. */
+    private fun flushDrops() { main.post { flushDropsNow() } }
+
+    private fun flushDropsNow() {
+        drops.poll()?.let { n ->
+            flashNotice(when {
+                n.newVideo -> getString(R.string.new_clip_cleared)
+                n.skipped > 0 -> resources.getQuantityString(R.plurals.sentences_skipped, n.skipped, n.skipped)
+                else -> getString(R.string.skipped_manual)
+            })
+        }
+        if (drops.pending() && !dropsScheduled) {
+            dropsScheduled = true
+            main.postDelayed({ dropsScheduled = false; flushDropsNow() }, maxOf(50L, drops.nextAt() - System.currentTimeMillis()))
+        }
+    }
+
+    private fun publishLag() {
+        val lag = pipeline?.speechLagMs() ?: 0L
+        val shown = if (running && !paused && !inCall) LagStatus.published(lag) else 0L
+        if (AppState.snapshot.lagMs != shown) AppState.update { it.copy(lagMs = shown) }
+    }
+
+    // ---- headphones / audio focus -----------------------------------------------------------------
+
+    private fun watchOutput(on: Boolean) {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        if (on && !outputWatched) {
+            output.start(focus.outputTypes())
+            val f = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            try {
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(noisy, f, RECEIVER_NOT_EXPORTED) else registerReceiver(noisy, f)
+                am.registerAudioDeviceCallback(devices, main)
+                outputWatched = true
+            } catch (e: Exception) { Log.w(TAG, "output watch", e) }
+        } else if (!on && outputWatched) {
+            outputWatched = false
+            try { unregisterReceiver(noisy) } catch (_: Exception) { }
+            try { am.unregisterAudioDeviceCallback(devices) } catch (_: Exception) { }
+        }
+    }
+
+    private fun devicesChanged() {
+        if (!running) return
+        onOutput(output.onDevices(focus.outputTypes(), running && !paused, paused, prefs.pauseOnUnplug, prefs.resumeOnReconnect))
+    }
+
+    private fun onOutput(a: OutputPolicy.Action) {
+        when (a) {
+            OutputPolicy.Action.PAUSE -> autoPause(getString(R.string.unplug_paused))
+            OutputPolicy.Action.RESUME -> setPaused(false)
+            OutputPolicy.Action.NONE -> Unit
+        }
+    }
+
+    private fun onFocus(a: FocusPolicy.Action) {
+        when (a) {
+            FocusPolicy.Action.HOLD_VOICE -> pipeline?.holdVoice(true)
+            FocusPolicy.Action.RELEASE_VOICE -> pipeline?.holdVoice(false)
+            // microphone source only; the listener resumes
+            FocusPolicy.Action.PAUSE_SESSION -> autoPause(getString(R.string.focus_paused))
+            FocusPolicy.Action.NONE -> Unit
+        }
+    }
+
+    /** Paused by the app itself, with the reason shown in the floating controller, the notification and the screen. */
+    private fun autoPause(reason: String) {
+        if (!running || paused) return
+        setPaused(true, reason)
     }
 
     private var noticeSeq = 0
@@ -378,10 +501,20 @@ class TranslateService : Service() {
     private fun skip() {
         if (!running) return
         skipRequested = true
+        drops.manualSkip()
         pipeline?.skip()
         synchronized(pending) { pending.clear() }
-        flashNotice(getString(R.string.skipped_manual))
+        flushDrops()
         publish()
+    }
+
+    /** "Catch up" (voice far behind): the waiting audio is dropped and the voice stops; recognition and subtitles go on. */
+    private fun catchUp() {
+        if (!running || paused) return
+        drops.manualSkip()
+        pipeline?.catchUp()
+        flushDrops()
+        publishLag()
     }
 
     /** Say the last Khmer sentence again. */
@@ -407,11 +540,14 @@ class TranslateService : Service() {
         publish()
     }
 
-    private fun setPaused(p: Boolean) {
+    private fun setPaused(p: Boolean, reason: String = "") {
         if (!running || paused == p) return
         paused = p
         if (p) { pipeline?.silence(); synchronized(pending) { pending.clear() } } else resetChunker = true
-        applyFocus(); publish()
+        // a reason belongs to the automatic pause it explains; a pause by hand or a resume clears it
+        AppState.update { it.copy(pauseReason = if (p) reason else "") }
+        synchronized(holdLock) { holdLock.notifyAll() }
+        applyFocus(); publishLag(); publish()
     }
 
     /** A setting changed while running. */
@@ -439,7 +575,7 @@ class TranslateService : Service() {
         val st = status()
         AppState.update { it.copy(status = st) }
         val snap = AppState.snapshot
-        val key = Triple(st, snap.lastKhmer, snap.overlayHidden)
+        val key = Triple(st, snap.lastKhmer + "\u0000" + snap.pauseReason, snap.overlayHidden)
         if (key != lastNotified && running) {
             lastNotified = key
             try { getSystemService(NotificationManager::class.java).notify(Notifications.ID_MEDIA, notification(st)) } catch (_: Exception) { }
@@ -449,11 +585,13 @@ class TranslateService : Service() {
     private fun end(message: String, notify: Boolean = false) {
         if (!running && sessionThread == null) { AppState.sessionEnded(message); stopForegroundCompat(); stopSelf(); return }
         running = false
+        synchronized(holdLock) { holdLock.notifyAll() }
+        watchOutput(false)
         sessionThread?.interrupt(); captureThread?.interrupt()
         timer?.shutdownNow(); timer = null
         val pipe = pipeline; pipeline = null
         val cap = captureThread; captureThread = null; sessionThread = null
-        focus.release()
+        focus.release() // always given back (FocusController.release abandons unconditionally)
         overlay?.remove(); overlay = null
         try { projection?.stop() } catch (_: Exception) { }
         projection = null
@@ -490,7 +628,8 @@ class TranslateService : Service() {
     // ---- notification -----------------------------------------------------------------------------
 
     private fun notification(st: Status): Notification =
-        Notifications.media(this, st, AppState.snapshot.lastKhmer, AppState.snapshot.overlayHidden)
+        Notifications.media(this, st, AppState.snapshot.lastKhmer, AppState.snapshot.overlayHidden,
+            if (st == Status.PAUSED) AppState.snapshot.pauseReason else "")
 
     companion object {
         private const val TAG = "KhmerLive"
@@ -500,6 +639,7 @@ class TranslateService : Service() {
         const val ACTION_RESUME = "com.chandyhack.khmerlive.RESUME"
         const val ACTION_REFRESH = "com.chandyhack.khmerlive.REFRESH"
         const val ACTION_SKIP = "com.chandyhack.khmerlive.SKIP"
+        const val ACTION_CATCH_UP = "com.chandyhack.khmerlive.CATCH_UP"
         const val ACTION_REPLAY = "com.chandyhack.khmerlive.REPLAY"
         const val ACTION_BOOKMARK = "com.chandyhack.khmerlive.BOOKMARK"
         const val ACTION_SHOW_OVERLAY = "com.chandyhack.khmerlive.SHOW_OVERLAY"
@@ -507,6 +647,27 @@ class TranslateService : Service() {
         const val EXTRA_SOURCE = "source"
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
+
+        fun errorText(ctx: Context, k: ErrorMessages.Key): String = ctx.getString(when (k) {
+            ErrorMessages.Key.UNAUTHORIZED -> R.string.m_unauthorized
+            ErrorMessages.Key.FREE_EXHAUSTED -> R.string.m_free_exhausted
+            ErrorMessages.Key.LIMIT_REACHED -> R.string.m_limit_reached
+            ErrorMessages.Key.NOT_APPROVED -> R.string.m_not_approved
+            ErrorMessages.Key.HTTPS -> R.string.m_https
+            ErrorMessages.Key.UNAVAILABLE -> R.string.m_unavailable
+            ErrorMessages.Key.SERVICE_RETRYING -> R.string.m_service_retrying
+            ErrorMessages.Key.SERVICE_STOPPED -> R.string.m_service_stopped
+        })
+
+        /** What the listener is told when the voice chain moves from one engine to the next. */
+        fun voiceChangeText(ctx: Context, from: String, to: String?, why: String): String {
+            val quota = why == "free_exhausted" || why == "limit_reached"
+            return when {
+                from == "azure" && to == "device" -> ctx.getString(if (quota) R.string.v_quota_device else R.string.v_failed_device)
+                from == "azure" -> ctx.getString(if (quota) R.string.v_quota_none else R.string.v_failed_none)
+                else -> ctx.getString(R.string.v_failed_none)
+            }
+        }
 
         fun statusText(ctx: Context, st: Status): String = ctx.getString(when (st) {
             Status.IDLE -> R.string.st_idle; Status.STARTING -> R.string.st_starting; Status.LISTENING -> R.string.st_listening

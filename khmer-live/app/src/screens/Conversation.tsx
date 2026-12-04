@@ -17,7 +17,9 @@ import { when } from './Usage';
  * The other person's words are on the left, the user's own on the right; each bubble shows what
  * was said (small) and its translation (large).
  */
-export function Conversation({ snap, settings, update, onToggle, onPause, onResume, onLevel, onBack, dismissProblem, openUsage }: {
+export function Conversation({ snap, settings, update, onToggle, onPause, onResume, onLevel, onBack, dismissProblem, openUsage, replayLine, canReplayLine }: {
+  /** play one translated sentence again (kept in memory only) */
+  replayLine?: (id: number) => void; canReplayLine?: (id: number) => boolean;
   snap: Snapshot; settings: AppSettings; update: (p: Partial<AppSettings>) => void; onToggle: () => void; onPause: () => void; onResume: () => void;
   onLevel: (fn: (l: number) => void) => () => void; onBack: () => void; dismissProblem: () => void; openUsage: () => void;
 }) {
@@ -111,6 +113,11 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
               <View testID={mine ? 'bubble-me' : 'bubble-them'} style={[mine ? { backgroundColor: th.accent } : glassStyle(th), { flexShrink: 1, borderRadius: 24, borderBottomRightRadius: mine ? 8 : 24, borderBottomLeftRadius: mine ? 24 : 8, paddingHorizontal: 16, paddingVertical: 10, gap: 2 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Txt size={12} weight="semibold" color={mine ? th.accentText : th.textDim} style={{ flex: 1, opacity: mine ? 0.75 : 1 }}>{mine ? t.c_you : langLabel(l.srcLang, ui)}</Txt>
+                  {l.done && !l.failed && replayLine && canReplayLine?.(l.id) ? (
+                    <Pressable testID="bubble-replay" accessibilityRole="button" accessibilityLabel={t.replay} hitSlop={10} onPress={() => { tap(); replayLine(l.id); }}>
+                      <Ionicons name="volume-high-outline" size={17} color={mine ? th.accentText : th.textDim} style={{ opacity: 0.75 }} />
+                    </Pressable>
+                  ) : null}
                   {l.done && !l.failed && Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard ? (
                     <Pressable testID="bubble-copy" accessibilityRole="button" accessibilityLabel={t.copy} hitSlop={10} onPress={() => { tap(); void navigator.clipboard.writeText(l.text).catch(() => undefined); }}>
                       <Ionicons name="copy-outline" size={16} color={mine ? th.accentText : th.textDim} style={{ opacity: 0.7 }} />

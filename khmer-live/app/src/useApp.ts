@@ -109,6 +109,7 @@ export function useApp() {
       void saveSettings(next);
       client.updateSettings(sessionSettings(next));
       if (patch.volume !== undefined) client.setVolume(next.volume);
+      if (patch.pauseOnUnplug !== undefined) client.setPauseOnUnplug(next.pauseOnUnplug);
     },
     [client],
   );
@@ -124,6 +125,7 @@ export function useApp() {
         beginRecording(newDoc(st.mode === 'conversation' ? 'conversation' : 'media', `${name} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`, false));
       }
       client.setVolume(ref.current.volume);
+      client.setPauseOnUnplug(ref.current.pauseOnUnplug);
       if (ref.current.outputHint !== 'auto') client.setOutputHint(ref.current.outputHint);
       void client.start(sessionSettings(ref.current));
     } else {

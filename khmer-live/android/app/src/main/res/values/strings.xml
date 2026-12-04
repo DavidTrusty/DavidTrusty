@@ -98,8 +98,6 @@ Khmer Live ស្តាប់តែសំឡេងប៉ុណ្ណោះ។ �
     <string name="n_text">ចុចដើម្បីបើក Khmer Live</string>
     <string name="n_stopped_title">ការបកប្រែបានឈប់</string>
     <string name="failed_suffix">(បកប្រែមិនបាន)</string>
-    <string name="skipped_note">⏭ រំលងសំឡេងខ្លះ ដើម្បីតាមឱ្យទាន់វីដេអូ</string>
-    <string name="new_clip">⏭ វីដេអូថ្មី</string>
     <string name="privacy_note">មិនរក្សាទុកសំឡេង ឬអក្សរអ្វីទេ។ គ្មានប្រវត្តិ។</string>
     <string name="version_line">Khmer Live សម្រាប់ Android %1$s</string>
     <!-- 3.0: web shell, bridge, updates, meeting, floating controller -->
@@ -175,4 +173,24 @@ Khmer Live ស្តាប់តែសំឡេងប៉ុណ្ណោះ។ �
     <string name="update_err_failed">ការដំឡើងមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។</string>
     <string name="debug_notice_title">នេះជាកំណែសាកល្បង</string>
     <string name="debug_notice">កំណែនេះសម្រាប់សាកល្បង។ ពេលដំឡើងកំណែពេញលើកក្រោយ ត្រូវលុបកម្មវិធីនេះសិន ហើយការលុបនោះលុបឯកសារដែលរក្សាទុកក្នុងទូរសព្ទ។ ដូច្នេះ មុនពេលប្តូរ សូមបម្រុងទុក៖ ឯកសាររក្សាទុក → បម្រុងទុក (ឯកសារមានពាក្យសម្ងាត់)។</string>
+    <!-- 3.3 -->
+    <string name="m_service_retrying">សេវាបកប្រែមានបញ្ហាបន្តិច — កំពុងព្យាយាមម្តងទៀត…</string>
+    <string name="m_service_stopped">សេវាបកប្រែមានបញ្ហា ហើយការបកប្រែបានឈប់។ សូមចុច «ចាប់ផ្តើម» ម្តងទៀតបន្តិចក្រោយ។</string>
+    <string name="m_offline_gave_up">គ្មានអ៊ីនធឺណិតអស់ ៥ នាទីហើយ ដូច្នេះការបកប្រែបានឈប់។ ពេលមានអ៊ីនធឺណិតវិញ សូមចុច «ចាប់ផ្តើម» ម្តងទៀត។</string>
+    <string name="m_idle_stopped">មិនឮសំឡេងអ្វីអស់ ១៥ នាទីហើយ ដូច្នេះការបកប្រែបានឈប់ ដើម្បីសន្សំថ្ម។ សូមចុច «ចាប់ផ្តើម» ពេលអ្នកចង់មើលម្តងទៀត។</string>
+    <string name="unplug_paused">កាសត្រូវបានផ្តាច់ — បានផ្អាក</string>
+    <string name="focus_paused">កម្មវិធីផ្សេងកំពុងចាក់សំឡេង — បានផ្អាក។ ចុច «បន្ត» ដើម្បីបន្ត។</string>
+    <string name="new_clip_cleared">⏭ វីដេអូថ្មី — បានសម្អាតការបកប្រែមុន</string>
+    <plurals name="sentences_skipped">
+        <item quantity="other">⏭ បានរំលង %d ប្រយោគ</item>
+    </plurals>
+    <string name="lag_badge">+%1$d វិ</string>
+    <string name="lag_description">សំឡេងខ្មែរយឺតជាងវីដេអូ %1$d វិនាទី</string>
+    <string name="catch_up">តាមឱ្យទាន់</string>
+    <string name="test_voice_female">▶ សាកស្តាប់សំឡេងស្រី</string>
+    <string name="test_voice_male">▶ សាកស្តាប់សំឡេងប្រុស</string>
+    <string name="voice_testing">កំពុងសាកសំឡេង…</string>
+    <string name="voice_sample">សួស្តី។ នេះជាសំឡេងខ្មែរដែលនឹងបកប្រែវីដេអូឱ្យអ្នកស្តាប់។</string>
+    <string name="pause_on_unplug">ផ្អាកពេលផ្តាច់កាស</string>
+    <string name="resume_on_reconnect">បន្តវិញដោយខ្លួនឯង ពេលភ្ជាប់កាសឡើងវិញក្នុង ២ នាទី</string>
 </resources>

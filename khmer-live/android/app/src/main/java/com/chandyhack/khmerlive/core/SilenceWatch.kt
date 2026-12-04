@@ -20,6 +20,9 @@ class SilenceWatch(
 
     fun reset() { silentMs = 0; silentWhileActiveMs = 0 }
 
+    /** Continuous silence so far, in ms (IdlePolicy stops the capture after a long stretch). */
+    fun silentMs(): Long = silentMs
+
     fun feed(rms: Double, mediaActive: Boolean, frameMs: Int = 100): Hint {
         if (rms >= silenceRms) { reset(); return Hint.NONE }
         silentMs += frameMs

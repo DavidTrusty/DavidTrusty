@@ -82,7 +82,12 @@ export function diagReport(o: {
   media?: { running: boolean; source: string; error: string } | null;
   route?: string; voiceHeard?: 'yes' | 'no' | null; voiceMs?: number | null; voiceError?: string;
   mic?: { text: string; language: string; ms: number } | { error: string } | null;
+  /** 3.3: measurements of the current/last live session (medians of real timings; no text) */
+  live?: { recognition: number | null; translation: number | null; voice: number | null; total: number | null; n: number; lagMs: number; input: string; capture: string } | null;
+  /** which services the server offers this device (names only, never keys) */
+  providers?: { stt: string; translate: string; tts: string[]; khmerRecognition?: string } | null;
 }): string {
+  const ms = (v: number | null) => (v === null ? '–' : `${v} ms`);
   const mark = (s: StepState) => (s === 'ok' ? '✓' : s === 'problem' ? '✗' : '–');
   const lines = [
     `Khmer Live diagnostics ${o.app} — ${o.when.toISOString()}`,
@@ -90,6 +95,10 @@ export function diagReport(o: {
     o.native ? `Native app: ${o.native.platform} ${o.native.versionName} (${o.native.versionCode}), SDK ${o.native.sdk}` : 'Native app: no (browser)',
     o.media ? `Media translation service: ${o.media.running ? 'running' : 'stopped'} · source ${o.media.source}${o.media.error ? ` · last error: ${o.media.error}` : ''}` : '',
     o.route ? `Audio output: ${o.route}` : '',
+    o.live ? `Sound source: ${o.live.capture} · microphone: ${o.live.input}` : '',
+    o.live ? `Live timings (median of ${o.live.n} sentences): recognition ${ms(o.live.recognition)} · translation ${ms(o.live.translation)} · voice ${ms(o.live.voice)} · total to first Khmer sound ${ms(o.live.total)}` : '',
+    o.live ? `Voice queue delay now: ${Math.round(o.live.lagMs / 100) / 10} s` : '',
+    o.providers ? `Services: recognition ${o.providers.stt}${o.providers.khmerRecognition ? ` (Khmer ${o.providers.khmerRecognition})` : ''} · translation ${o.providers.translate} · voice ${o.providers.tts.join(' → ') || 'none'}` : '',
     '',
     ...o.steps.map((s) => `${mark(s.state)} ${o.label(s.id)}${s.ms !== undefined ? ` — ${s.ms} ms` : ''}${s.detail ? ` — ${s.detail}` : ''}${s.code ? ` [${s.code}]` : ''}`),
     o.voiceMs !== undefined || o.voiceHeard || o.voiceError ? `Khmer voice test: ${o.voiceError ? `error ${o.voiceError}` : `played in ${o.voiceMs ?? '?'} ms`} · heard by the tester: ${o.voiceHeard ?? 'not answered'}` : '',

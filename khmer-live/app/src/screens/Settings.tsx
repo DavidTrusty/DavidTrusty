@@ -8,7 +8,7 @@ import { FIXED_SERVER, clearToken, getToken, login, type AppSettings } from '../
 import { TOUCH, font, useTheme } from '../theme';
 import { Button, Label, Section, Segmented, Stepper, ToggleRow, Txt } from '../ui/kit';
 
-export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling }: { settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
+export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling, onPreviewVoice }: { onPreviewVoice?: () => void; settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
   const th = useTheme();
   const { t, ui } = useT();
   const [url, setUrl] = useState(settings.serverUrl);
@@ -56,6 +56,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
 
         <Section title={t.s_voice}>
           <Segmented testID="voice" value={settings.voice} onChange={(voice) => update({ voice })} options={[{ value: 'female', label: t.s_female, icon: 'woman-outline' }, { value: 'male', label: t.s_male, icon: 'man-outline' }]} />
+          {onPreviewVoice && <Button testID="voice-preview" kind="ghost" icon="play" label={t.s_voiceTest} onPress={onPreviewVoice} />}
           <Label>{t.s_speed}</Label>
           <Stepper testID="rate" value={settings.rate} min={0.7} max={1.5} step={0.1} format={pct} onChange={(rate) => update({ rate })} />
           <Label>{t.s_volume}</Label>
@@ -110,6 +111,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
           <Label>{t.s_language}</Label>
           <Txt size={14} color={th.textDim}>{t.s_languageHint}</Txt>
           <Segmented testID="ui" value={settings.ui} onChange={(v) => update({ ui: v })} options={[{ value: 'km', label: 'ខ្មែរ' }, { value: 'en', label: 'English' }]} />
+          <ToggleRow testID="pause-unplug" label={t.s_pauseUnplug} hint={t.s_pauseUnplugHint} value={settings.pauseOnUnplug} onChange={(pauseOnUnplug) => update({ pauseOnUnplug })} />
           <ToggleRow testID="keepawake" label={t.s_keepAwake} value={settings.keepAwake} onChange={(keepAwake) => update({ keepAwake })} />
           <ToggleRow testID="datasaver" label={t.s_data} hint={t.s_dataHint} value={settings.audioOut === 'mp3'} onChange={(v) => update({ audioOut: v ? 'mp3' : 'pcm' })} />
         </Section>

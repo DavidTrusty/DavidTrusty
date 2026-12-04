@@ -26,6 +26,7 @@ $context = [];
 foreach (array_slice(is_array($b['context'] ?? null) ? $b['context'] : [], -6) as $c) {
     if (is_array($c) && isset($c['src'], $c['tgt'])) $context[] = ['src' => mb_substr((string) $c['src'], 0, 1000), 'tgt' => mb_substr((string) $c['tgt'], 0, 1500)];
 }
+$context = kl_bounded_context($context);
 // terminology: the owner's (config.php) first, then the user's own from the app
 $userGlossary = trim(mb_substr((string) ($b['glossary'] ?? ''), 0, 2000));
 $glossary = implode("\n", array_filter([trim((string) $cfg['glossary']), $userGlossary], fn($g) => $g !== ''));

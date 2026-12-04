@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.RadioGroup
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.chandyhack.khmerlive.update.UpdateMachine
@@ -68,6 +69,8 @@ class AdvancedActivity : Activity() {
         radio(R.id.paceGroup, prefs.pace, mapOf(R.id.paceFast to "fast", R.id.paceBalanced to "balanced", R.id.paceSaver to "saver")) { prefs.pace = it }
         radio(R.id.channelGroup, prefs.voiceChannel, mapOf(R.id.channelAssistant to "assistant", R.id.channelMedia to "media")) { prefs.voiceChannel = it }
         radio(R.id.uiLangGroup, prefs.uiLang, mapOf(R.id.uiLangKm to "km", R.id.uiLangEn to "en")) { prefs.uiLang = it; recreate() }
+        switch(R.id.pauseOnUnplugSwitch, prefs.pauseOnUnplug) { prefs.pauseOnUnplug = it }
+        switch(R.id.resumeOnReconnectSwitch, prefs.resumeOnReconnect) { prefs.resumeOnReconnect = it }
         binding = false
 
         findViewById<View>(R.id.openMedia).setOnClickListener { startActivity(Intent(this, MediaActivity::class.java)) }
@@ -101,6 +104,11 @@ class AdvancedActivity : Activity() {
         }
         findViewById<View>(R.id.updateInstall).visibility = if (m != null && !updater.machine.busy && s.error != "migration") View.VISIBLE else View.GONE
         findViewById<View>(R.id.updateCheck).isEnabled = !updater.machine.busy
+    }
+
+    private fun switch(id: Int, value: Boolean, onChange: (Boolean) -> Unit) = findViewById<Switch>(id).apply {
+        isChecked = value
+        setOnCheckedChangeListener { _, on -> if (!binding) onChange(on) }
     }
 
     private fun radio(groupId: Int, current: String, map: Map<Int, String>, onChange: (String) -> Unit) {

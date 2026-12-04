@@ -27,9 +27,14 @@ function kl_system_prompt(string $mode, string $register, string $tgtLang, strin
         '- If the segment continues a sentence begun in <previous>, continue that sentence; do not restart it.',
         '- Keep names of people, places, parties, companies and institutions accurate. Keep numbers, dates, amounts and percentages exactly; write numbers with digits.',
         '- If a word is obviously a recognition mistake, translate what the speaker most plausibly said given the context. If the segment is only noise or filler (e.g. "uh", "hmm", music markers), output nothing at all.',
+        '- Speakers may have strong regional or non-native accents; recognition errors follow from that. Reconstruct the intended meaning from the context, but never invent facts that are not there.',
+        '- If the segment begins with words already translated at the end of <previous> (the recogniser repeated them), translate only the new part. Do not otherwise drop repetitions the speaker made on purpose.',
+        '- If the segment is clearly in a different language than the one stated, translate from the language it is really in.',
+        '- Translate the meaning, not word by word: reorder and rephrase so the result sounds natural, while keeping every fact.',
     ];
     if ($toKhmer) {
         $lines[] = '- Write natural, fluent Khmer as spoken by an educated native speaker, in Khmer script, ending sentences with ។ . It will be read aloud by a voice, so prefer clear sentence structure and words that are easy to hear.';
+        $lines[] = '- Dates in Khmer order (ថ្ងៃទី 15 ខែមករា ឆ្នាំ 2026); keep currencies and units (dollars, riel, kilometres, per cent) and translate them into their usual Khmer words.';
         $lines[] = '- Transliterate foreign personal names into Khmer script the way Cambodian news media do; use the established Khmer names for countries, cities and international organisations (e.g. សហរដ្ឋអាមេរិក, អង្គការសហប្រជាជាតិ, សហភាពអឺរ៉ុប).';
         if ($mode === 'meeting' || $register === 'formal') {
             $lines[] = '- Register: formal, official Khmer as used in government communiqués and diplomatic interpretation. Use the correct official terminology for government, administrative, legal, diplomatic, political and economic terms, and the correct honorifics and titles (e.g. សម្តេច, ឯកឧត្តម, លោកជំទាវ, លោក, លោកស្រី) for officials.';
@@ -44,6 +49,19 @@ function kl_system_prompt(string $mode, string $register, string $tgtLang, strin
     if ($mode === 'conversation') $lines[] = '- This is a face-to-face conversation: keep the tone of the speaker (questions stay questions, polite stays polite).';
     if (trim($glossary) !== '') { $lines[] = ''; $lines[] = 'Required terminology (source = translation). Always use these:'; $lines[] = trim($glossary); }
     return implode("\n", $lines);
+}
+
+/** Same as boundedContext() in app/src/core/prompt.ts: newest pairs that fit in 1600 characters (at least the newest one, cut). */
+function kl_bounded_context(array $ctx, int $max = 1600): array {
+    $out = []; $used = 0;
+    for ($i = count($ctx) - 1; $i >= 0; $i--) {
+        $c = $ctx[$i];
+        $size = mb_strlen($c['src']) + mb_strlen($c['tgt']);
+        if ($out && $used + $size > $max) break;
+        array_unshift($out, $out ? $c : ['src' => mb_substr($c['src'], -intdiv($max * 4, 10)), 'tgt' => mb_substr($c['tgt'], -intdiv($max * 6, 10))]);
+        $used += $size;
+    }
+    return $out;
 }
 
 function kl_user_prompt(string $text, string $srcLang, bool $endOfPhrase, array $context): string {

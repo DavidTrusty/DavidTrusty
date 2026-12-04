@@ -15,6 +15,7 @@ import android.speech.tts.UtteranceProgressListener
 import com.chandyhack.khmerlive.core.AzureToken
 import com.chandyhack.khmerlive.core.AzureTokenCache
 import com.chandyhack.khmerlive.core.CancelToken
+import com.chandyhack.khmerlive.core.FocusPolicy
 import com.chandyhack.khmerlive.core.Pcm
 import com.chandyhack.khmerlive.core.Ssml
 import com.chandyhack.khmerlive.core.UsageMeter
@@ -149,6 +150,9 @@ class AzureVoiceEngine(
 
     override fun play(prepared: Any, cancel: CancelToken) = player.play(prepared as ByteArray, cancel)
 
+    /** 24 kHz mono PCM16: 48 bytes per millisecond. */
+    override fun durationMs(prepared: Any): Long? = (prepared as? ByteArray)?.let { it.size / 48L }
+
     @Synchronized fun close() = reset()
 }
 
@@ -220,22 +224,51 @@ class DeviceVoiceEngine(ctx: Context, private val attrs: AudioAttributes, privat
  *   mixed:    no focus request at all;
  *   only:     focus held for the whole time the translation is running.
  */
-class FocusController(ctx: Context, attrs: AudioAttributes) {
+class FocusController(
+    ctx: Context,
+    attrs: AudioAttributes,
+    private val policy: FocusPolicy = FocusPolicy { false },
+    private val onAction: (FocusPolicy.Action) -> Unit = {},
+) {
     private val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         .setAudioAttributes(attrs).setWillPauseWhenDucked(false)
-        .setOnAudioFocusChangeListener({ change -> if (change == AudioManager.AUDIOFOCUS_LOSS) held = false }, Handler(Looper.getMainLooper()))
+        .setOnAudioFocusChangeListener({ change -> onFocusChange(change) }, Handler(Looper.getMainLooper()))
         .build()
     @Volatile private var held = false
 
-    @Synchronized
-    fun update(mode: String, active: Boolean, speaking: Boolean) {
-        val want = when (mode) { "mixed" -> false; "only" -> active; else -> active && speaking }
-        if (want && !held) held = am.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        else if (!want && held) { am.abandonAudioFocusRequest(request); held = false }
+    private fun onFocusChange(change: Int) {
+        val c = when (change) {
+            AudioManager.AUDIOFOCUS_GAIN, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK -> FocusPolicy.Change.GAIN
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> FocusPolicy.Change.LOSS_TRANSIENT
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> FocusPolicy.Change.LOSS_TRANSIENT_CAN_DUCK
+            AudioManager.AUDIOFOCUS_LOSS -> FocusPolicy.Change.LOSS
+            else -> return
+        }
+        if (c == FocusPolicy.Change.LOSS) {
+            // lost for good: give the request back (Android keeps the listener registered until then)
+            synchronized(this) { try { am.abandonAudioFocusRequest(request) } catch (_: Exception) { }; held = false }
+        }
+        policy.on(c).forEach(onAction)
     }
 
-    fun release() = update("mixed", active = false, speaking = false)
+    @Synchronized
+    fun update(mode: String, active: Boolean, speaking: Boolean) {
+        // while the voice is held for another app, keep the request: Android gives focus back with GAIN
+        val want = when (mode) { "mixed" -> false; "only" -> active; else -> active && (speaking || policy.voiceHeld()) }
+        if (want && !held) held = am.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        else if (!want && held) abandon()
+    }
+
+    /** Session end: focus is always given back, whatever state it is believed to be in. */
+    @Synchronized
+    fun release() = abandon()
+
+    private fun abandon() {
+        try { am.abandonAudioFocusRequest(request) } catch (_: Exception) { }
+        held = false
+        policy.onAbandoned().forEach(onAction)
+    }
 
     /** True when sound goes to headphones (wired, Bluetooth, USB, hearing aid) rather than the phone's speaker. */
     fun headphones(): Boolean = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
@@ -244,6 +277,9 @@ class FocusController(ctx: Context, attrs: AudioAttributes) {
             AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
         )
     }
+
+    /** Types of the output devices connected now (for OutputPolicy). */
+    fun outputTypes(): List<Int> = try { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type } } catch (_: Exception) { emptyList() }
 
     fun mediaActive(): Boolean = am.isMusicActive
     fun inCall(): Boolean = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION || am.mode == AudioManager.MODE_RINGTONE

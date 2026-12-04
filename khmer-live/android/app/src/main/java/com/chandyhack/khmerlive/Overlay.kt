@@ -16,6 +16,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
+import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.Langs
 import com.chandyhack.khmerlive.core.OverlayGeometry
 import kotlin.math.abs
@@ -55,6 +56,7 @@ class Overlay(private val service: Context, private val prefs: Prefs) {
         click(R.id.ovPause) { TranslateService.send(service, if (AppState.snapshot.status == Status.PAUSED) TranslateService.ACTION_RESUME else TranslateService.ACTION_PAUSE) }
         click(R.id.ovReplay) { TranslateService.send(service, TranslateService.ACTION_REPLAY) }
         click(R.id.ovSkip) { TranslateService.send(service, TranslateService.ACTION_SKIP) }
+        click(R.id.ovCatchUp) { TranslateService.send(service, TranslateService.ACTION_CATCH_UP) }
         click(R.id.ovBookmark) { TranslateService.send(service, TranslateService.ACTION_BOOKMARK) }
         click(R.id.ovStop) { TranslateService.send(service, TranslateService.ACTION_STOP) }
         click(R.id.ovHide) { TranslateService.send(service, TranslateService.ACTION_HIDE_OVERLAY) } // translation continues
@@ -151,9 +153,19 @@ class Overlay(private val service: Context, private val prefs: Prefs) {
         val active = s.status == Status.LISTENING || s.status == Status.TRANSLATING
         v.findViewById<TextView>(R.id.ovLang).text = when {
             s.notice.isNotEmpty() -> s.notice
+            s.status == Status.PAUSED && s.pauseReason.isNotEmpty() -> s.pauseReason
             active -> if (s.lang.isEmpty() || s.lang == "und") service.getString(R.string.lang_unknown) else Langs.name(s.lang, prefs.uiLang == "km")
             else -> TranslateService.statusText(service, s.status)
         }
+        val lagSec = if (active) LagStatus.badgeSeconds(s.lagMs) else 0
+        val far = active && LagStatus.offerCatchUp(s.lagMs)
+        v.findViewById<TextView>(R.id.ovLag).apply {
+            visibility = if (lagSec > 0) View.VISIBLE else View.GONE
+            text = service.getString(R.string.lag_badge, lagSec)
+            contentDescription = service.getString(R.string.lag_description, lagSec)
+            setTextColor(service.getColor(if (far) R.color.overlay_wait else R.color.overlay_text_dim)) // amber only as a warning
+        }
+        v.findViewById<View>(R.id.ovCatchUp).visibility = if (far) View.VISIBLE else View.GONE
         val paused = s.status == Status.PAUSED
         v.findViewById<ImageView>(R.id.ovPause).apply {
             setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)

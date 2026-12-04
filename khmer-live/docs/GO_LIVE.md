@@ -132,18 +132,18 @@ Two terms to be aware of (your decision, not a technical blocker):
 
 **Signing: decide this once, before your father uses the app every day.** The APK in the repository is signed with a temporary *debug* key from my build machine. That machine is deleted after the session, so a later update signed with a different key **cannot install over it**. Android would ask to uninstall first, which deletes the documents saved on the phone.
 
-- **For your own testing now:** the debug APK (`release/khmer-live-android-debug.apk`, 3.2.0) is fine. Do not install it on your father's phone: see `ANDROID_RELEASE.md` §0.
+- **For your own testing now:** the debug APK (`release/khmer-live-android-debug.apk`, 3.3.0) is fine. Do not install it on your father's phone: see `ANDROID_RELEASE.md` §0.
 - **For your father's everyday phone:** create your own release key once (`ANDROID_RELEASE.md` §1: one `keytool` command on your Windows PC; Java needed). Then build the APK on GitHub (`ANDROID_RELEASE.md` §3, **Actions → Run workflow**; the key goes into GitHub *Secrets*, never into the repository). All future updates use the same key.
 
 **Publish the APK and the download page:**
-1. cPanel File Manager → `live.chandyhack.com/updates/` → **Upload** the APK, renamed to e.g. `khmer-live-3.2.0.apk`.
+1. cPanel File Manager → `live.chandyhack.com/updates/` → **Upload** the APK, renamed to e.g. `khmer-live-3.3.0.apk`.
 2. In `updates/`, copy `android.json.sample` to **`android.json`** and edit it. Use the values from GitHub's `SHA256SUMS.txt`, or from the table in my reply for the debug build:
    - `versionCode`, `versionName`
    - `apkUrl` (just the file name)
    - `sha256`, `size`, `certSha256`, `published`
 3. Open **`https://live.chandyhack.com/download/`** on the phone. It shows the version, checks on the server that the file matches the SHA-256, and gives the **Download** button plus Khmer install steps. If the file does not match, it shows "do not install" and no button.
 
-**What your father does:** open the download page → Download → Install (allow "unknown apps" once) → open Khmer Live → type his access code. The APK already points at `https://live.chandyhack.com/`; there are **no API keys on the phone** and nothing else to set. In the Android app, media translation starts in **Khmer priority** mode (the original is lowered while the Khmer voice speaks).
+**What your father does (3.3):** open the download page → Download → Install (allow "unknown apps" once) → open Khmer Live → the short guided setup: language **ខ្មែរ**, **Simple mode** (recommended), Khmer voice (press «ស្តាប់» to hear it), allow the microphone and test it, put on his headphones and listen again → done. Then (best done by you, once) Settings → type his access code → Connect. From then on he sees only the orb, the Start button and three large tiles; «មុខងារច្រើនទៀត» opens everything else. The APK already points at `https://live.chandyhack.com/`; there are **no API keys on the phone** and nothing else to set. In the Android app, media translation starts in **Khmer priority** mode (the original is lowered while the Khmer voice speaks).
 
 ## Part 7 — First real tests and diagnostics
 
@@ -151,6 +151,8 @@ On the phone: **Profile → Diagnostics → Run the check**. It tests, with real
 - the server and the sign-in;
 - whether spoken Khmer can be recognised (Azure) and whether the natural Khmer voice is available;
 - real **English, Chinese and French → Khmer** and **Khmer → English** translations, with the time each took.
+
+After a few minutes of real translation, open Diagnostics again: **Live translation speed** shows the real median times (recognition, translation, voice, total to the first Khmer sound) and the voice-queue delay. These are the first real speed measurements; send them with the report.
 
 Then press **Read a Khmer sentence** (answer "did you hear it?") and **Say one sentence** (the microphone and recognition). Press **Copy report** and paste it to me. The report contains no codes or keys.
 

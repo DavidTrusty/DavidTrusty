@@ -148,7 +148,7 @@ wrong volume slider on Samsung, Advanced → «ឆានែលសំឡេងខ
 
 ### Media compatibility
 
-**Not one app was tested.** Android lets an app's audio be captured only if the app allows it
+**Not one app was tested (3.3 included).** This table can only be filled in on a real phone; use `docs/REAL_WORLD_TEST_PLAN.md` row 7 and write the result into the last column. Android lets an app's audio be captured only if the app allows it
 (default for modern apps), the usage is media/game/unknown, and the content is not DRM-protected.
 Blocked apps deliver silence; after ~20 s the app shows «មិនឮសំឡេងពីកម្មវិធីដែលកំពុងចាក់ទេ … អាចប្តូរទៅ «មីក្រូហ្វូន»».
 
@@ -164,6 +164,9 @@ Blocked apps deliver silence; after ~20 s the app shows «មិនឮសំឡ�
 | Samsung Internet | as Chrome | **not tested** |
 | Podcast apps | each app decides | **not tested** |
 | Spotify | likely blocks capture | **not tested** |
+| Netflix / Disney+ / paid film apps | protected (DRM): silence, by design; Khmer Live does not try to get around it | **not tested** |
+
+3.3 on Android: Skip and **Catch up** in the floating controller, a delay badge, "New video — previous translation cleared", automatic pause when headphones are unplugged, voice held during a short audio-focus loss, duplicate-sentence filter, stop after 15 minutes of silence, and voice preview buttons in the media screen. The overlay was restyled earlier and has **not been seen on a phone** (no emulator).
 
 ## Meetings with the screen off
 

@@ -25,7 +25,15 @@ import android.widget.TextView
 import android.widget.Toast
 import com.chandyhack.khmerlive.core.ApiClient
 import com.chandyhack.khmerlive.core.ApiException
+import com.chandyhack.khmerlive.core.AzureTokenCache
+import com.chandyhack.khmerlive.core.CancelToken
+import com.chandyhack.khmerlive.core.ErrorMessages
+import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.Langs
+import com.chandyhack.khmerlive.core.UsageMeter
+import com.chandyhack.khmerlive.core.VoiceChain
+import com.chandyhack.khmerlive.core.VoiceEngine
+import com.chandyhack.khmerlive.core.VoicePreview
 
 /**
  * The native live-media screen ("បកប្រែវីដេអូផ្ទាល់" when started from the web app, or opened from
@@ -42,6 +50,7 @@ class MediaActivity : Activity() {
     private lateinit var api: ApiClient
     private var binding = false
     private var localMessage = ""
+    @Volatile private var previewing = false
     private val observer: (AppState.Snapshot) -> Unit = { render(it) }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Prefs.localized(base))
@@ -62,6 +71,8 @@ class MediaActivity : Activity() {
         findViewById<View>(R.id.skipButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_SKIP) }
         findViewById<View>(R.id.bookmarkButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_BOOKMARK) }
         findViewById<View>(R.id.showOverlayButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_SHOW_OVERLAY) }
+        findViewById<View>(R.id.testFemale).setOnClickListener { testVoice("female") }
+        findViewById<View>(R.id.testMale).setOnClickListener { testVoice("male") }
         findViewById<View>(R.id.advancedButton).setOnClickListener { startActivity(Intent(this, AdvancedActivity::class.java)) }
         // started by the web app (bridge startMedia) with "start now": run the start flow once, not again after rotation
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_AUTOSTART, false) && !AppState.snapshot.running) startFlow()
@@ -148,11 +159,74 @@ class MediaActivity : Activity() {
 
     private fun showLocal(text: String) { localMessage = text; render(AppState.snapshot) }
 
+    // ---- voice preview ----------------------------------------------------------------------------
+
+    /**
+     * "Test voice": a fixed short Khmer sentence through the same VoiceChain as a session — the
+     * engines and their order come from the server (api/session.php), the natural voice only with a
+     * token the server grants for the current spending mode (free by default). When it is refused the
+     * phone's own voice speaks, with the usual message. Never while a translation is running.
+     */
+    private fun testVoice(gender: String) {
+        if (previewing || AppState.snapshot.running) return
+        if (tokens.get() == null) { askCode { testVoice(gender) }; return }
+        previewing = true
+        showLocal(getString(R.string.voice_testing))
+        val sample = getString(R.string.voice_sample)
+        Thread({
+            var msg = ""
+            var azure: AzureVoiceEngine? = null; var device: DeviceVoiceEngine? = null; var player: PcmPlayer? = null
+            val meter = UsageMeter()
+            try {
+                val info = api.session()
+                if (!VoicePreview.allowed(info)) msg = getString(R.string.m_simulated)
+                else {
+                    val attrs = voiceAttributes(prefs)
+                    val engines = ArrayList<VoiceEngine>()
+                    for (name in VoicePreview.engines(info)) when (name) {
+                        "azure" -> {
+                            val p = PcmPlayer(attrs) { prefs.volume }.also { player = it }
+                            engines.add(AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { VoicePreview.voiceName(info, gender) }, meter, p).also { azure = it })
+                        }
+                        "device" -> DeviceVoiceEngine(this, attrs) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
+                    }
+                    if (engines.isEmpty()) msg = getString(R.string.v_none)
+                    else {
+                        var change = ""
+                        val chain = VoiceChain(engines) { from, to, why -> change = TranslateService.voiceChangeText(this, from, to, why) }
+                        val p = chain.prepare(sample, prefs.speed / 100.0)
+                        if (p != null) chain.play(p, CancelToken())
+                        msg = change.ifEmpty { if (p == null) getString(R.string.v_failed_none) else "" }
+                    }
+                }
+            } catch (e: ApiException) {
+                val k = ErrorMessages.key(e)
+                if (k == ErrorMessages.Key.UNAUTHORIZED) tokens.clear()
+                msg = TranslateService.errorText(this, k)
+            } catch (e: Exception) {
+                msg = getString(R.string.no_internet)
+            } finally {
+                azure?.close(); device?.close(); player?.release()
+                // the natural voice's characters count against the free allowance: report them like a session does
+                if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars) }
+            }
+            runOnUiThread { previewing = false; showLocal(msg) }
+        }, "kl-voice-test").start()
+    }
+
     // ---- screen -----------------------------------------------------------------------------------
 
     private fun render(s: AppState.Snapshot) {
         val km = prefs.uiLang == "km"
         findViewById<TextView>(R.id.statusText).text = TranslateService.statusText(this, s.status)
+        val active = s.status == Status.LISTENING || s.status == Status.TRANSLATING
+        val lagSec = if (active) LagStatus.badgeSeconds(s.lagMs) else 0
+        findViewById<TextView>(R.id.lagText).apply {
+            visibility = if (lagSec > 0) View.VISIBLE else View.GONE
+            text = getString(R.string.lag_badge, lagSec)
+            contentDescription = getString(R.string.lag_description, lagSec)
+            setTextColor(getColor(if (LagStatus.offerCatchUp(s.lagMs)) R.color.overlay_wait else R.color.hero_dim))
+        }
         findViewById<ImageView>(R.id.stateDot).imageTintList = ColorStateList.valueOf(getColor(when (s.status) {
             Status.LISTENING, Status.TRANSLATING -> R.color.overlay_live
             Status.IDLE, Status.PAUSED, Status.CALL -> R.color.hero_dim
@@ -164,7 +238,8 @@ class MediaActivity : Activity() {
             s.lang.isEmpty() || s.lang == "und" -> getString(R.string.lang_unknown)
             else -> getString(R.string.lang_detected, Langs.name(s.lang, km))
         }
-        val msg = listOf(localMessage, s.message, s.hint).filter { it.isNotEmpty() }.joinToString("\n\n")
+        val reason = if (s.status == Status.PAUSED) s.pauseReason else ""
+        val msg = listOf(localMessage, reason, s.message, s.hint).filter { it.isNotEmpty() }.joinToString("\n\n")
         findViewById<TextView>(R.id.messageText).apply { text = msg; visibility = if (msg.isEmpty()) View.GONE else View.VISIBLE }
 
         findViewById<Button>(R.id.startButton).apply {
@@ -196,6 +271,7 @@ class MediaActivity : Activity() {
         }
         for (id in intArrayOf(R.id.sourceMedia, R.id.sourceMic)) findViewById<View>(id).isEnabled = !s.running
         findViewById<View>(R.id.sourceLocked).visibility = if (s.running) View.VISIBLE else View.GONE
+        for (id in intArrayOf(R.id.testFemale, R.id.testMale)) findViewById<View>(id).isEnabled = !s.running && !previewing
     }
 
     private fun radio(groupId: Int, current: String, map: Map<Int, String>, onChange: (String) -> Unit) {
