@@ -1,48 +1,48 @@
 {
- "when": "2026-12-03T23:10:15.808Z",
+ "when": "2026-12-04T04:27:39.050Z",
  "device": "iPhone 15 Pro Max",
  "engine": "webkit",
  "results": [
   {
    "name": "[iPhone 15 Pro Max portrait] Sign-in screen fits, input ≥16px (no iOS auto-zoom)",
    "ok": true,
-   "ms": 3149,
+   "ms": 2526,
    "info": "input 18px; UA iPhone OS 17_5"
   },
   {
    "name": "PWA: Apple meta tags, 180px touch icon, splash screens, manifest, service worker",
    "ok": true,
-   "ms": 382,
+   "ms": 277,
    "info": "20 splash images, SW ready, install hint shown"
   },
   {
    "name": "Upload PDF (file picker) and render; toolbar fits the screen",
    "ok": true,
-   "ms": 1926,
+   "ms": 1613,
    "info": "finger drawing auto-enabled"
   },
   {
    "name": "Finger CIRCLE in AI Pen mode → Article 5 sent, Khmer answer streamed",
    "ok": true,
-   "ms": 2600,
+   "ms": 2899,
    "info": "ok"
   },
   {
    "name": "Finger UNDERLINE → only the underlined line",
    "ok": true,
-   "ms": 1706,
+   "ms": 1710,
    "info": "ok"
   },
   {
    "name": "Finger VERTICAL line beside Article 3 → whole paragraph",
    "ok": true,
-   "ms": 1740,
+   "ms": 1682,
    "info": "2 lines"
   },
   {
    "name": "Two-finger drag scrolls in AI Pen mode, no AI request",
    "ok": true,
-   "ms": 916,
+   "ms": 911,
    "info": "scrolled 250 px"
   },
   {
@@ -54,31 +54,31 @@
   {
    "name": "Scroll mode: one finger scrolls normally, no AI request",
    "ok": true,
-   "ms": 1259,
+   "ms": 1175,
    "info": "scrolled 752 px"
   },
   {
    "name": "Finger drawing can be switched off in Settings (Stylus only) (then fingers navigate)",
    "ok": true,
-   "ms": 4785,
+   "ms": 2877,
    "info": "ok"
   },
   {
    "name": "Scanned PDF on iPhone → image fallback (WebKit canvas crop)",
    "ok": true,
-   "ms": 4726,
+   "ms": 3823,
    "info": "2 images"
   },
   {
    "name": "Long 121-page PDF on iPhone: lazy rendering within iOS canvas limits",
    "ok": true,
-   "ms": 2893,
-   "info": "open 1127 ms, 3 canvases, 3.9 MP total"
+   "ms": 3261,
+   "info": "open 1280 ms, 3 canvases, 3.9 MP total"
   },
   {
    "name": "[iPhone 15 Pro Max landscape] Sign in, document + side panel, finger circle → answer",
    "ok": true,
-   "ms": 7462,
+   "ms": 5768,
    "info": "viewer 474px · panel 302px"
   }
  ],

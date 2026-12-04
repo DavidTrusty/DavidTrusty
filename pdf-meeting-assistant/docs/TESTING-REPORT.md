@@ -1,5 +1,22 @@
 # Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
 
+## v2.2 step 3 — on-device Khmer/English OCR, search inside text: full regression
+
+Commit b93566b, `bash tests/run-parallel.sh` on four local lanes, synthetic documents only, mock AI, emulated devices.
+
+| Result | Detail |
+|---|---|
+| 59 of 60 suites passed first time | includes the new `e2e-ocr` (Chromium tablet 10/10) and `e2e-ocr-ipad` (WebKit iPad 10/10), all unit tests, upgrade matrix, sync, bulk import, document management |
+| 1 failed once under full parallel load | e2e-pen-ipad, the same save/reopen render check that read 0,0 once in the v2.1 run (24/25). Rerun alone: **2 × 25/25**. Recorded as a load-timing intermittent, not hidden; the ink code was not changed in this step |
+| Viewer change checked | PDF.js now always uses its own JPEG decoder (`isImageDecoderSupported:false`): WebKit's ImageDecoder drew page 1 of `tests/fixtures/ocr/scan-2pages.pdf` completely white. All viewer, scan, outline, compare and pen suites passed with the change |
+
+OCR accuracy (characters, spaces ignored, against the exact text drawn by `tools/make-ocr-fixtures.cjs`): clean page
+99.6 %, degraded photo 98.9 %, sideways 99.6 % (turned 270° automatically), upside down 99.8 %, table page 94.4 %
+(81.3 % before table borders were removed), 2-page scanned PDF 97.2 % (Chromium) / 98.0 % (WebKit). A deliberately
+unreadable photo (confidence 21 %) stored no text. Time in this container: ≈ 1–2 s per upright page, 4–6 s for a
+sideways one, ≈ 18–20 s for the 4-document test set including the first engine load. **Not measured:** real
+photographed letters, real tablets/phones (speed, memory), handwriting (not supported by the engine).
+
 ## v2.2 checkpoint (steps 1–2) — document organisation, bulk import, on-device text reading: full regression
 
 Run on commit `df0f4d9` (no code changed during the run). Local PHP 8.2 server, mock Claude API, **emulated** devices
