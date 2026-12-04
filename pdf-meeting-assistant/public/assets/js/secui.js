@@ -29,6 +29,9 @@ export class SecUI {
   /** After a successful sign-in: say so when wrong passwords or codes were tried since the previous sign-in. */
   async afterLogin(sec) {
     if (!sec || (!sec.fails && !sec.locked)) return;
+    // never replace a dialog that is already open (e.g. the first-run privacy notice): wait until it is answered
+    for (let i = 0; i < 1200 && !$('dialog').hidden; i++) await new Promise((r) => setTimeout(r, 250));
+    if (!$('dialog').hidden) return;
     const body = t('secAlertBody', { n: num(sec.fails), l: num(sec.locked), when: sec.prev ? fmtWhen(sec.prev) : t('secNever') });
     const r = await this.c.dialog({ title: t('secAlertTitle'), html: `<p>${esc(body)}</p><p class="muted">${esc(t('secAlertHelp'))}</p>`, ok: t('secView') });
     if (r.ok) this.show();

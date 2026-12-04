@@ -164,8 +164,13 @@ function paraBox(model, startIdx) {
     await page.click('#lock-submit');
     await page.waitForSelector('#dialog:not([hidden])');
     await page.screenshot({ path: path.join(SHOTS, '02-privacy-notice.png') });
+    assert(await page.isHidden('#dialog-cancel'), 'the privacy notice comes first (it has no Cancel button)');
     await page.click('#dialog-ok');
-    return 'wrong password rejected, correct accepted, disclosure shown';
+    // v3.1: only after the privacy notice is answered, the wrong password above is reported (security alert,
+    // tested in e2e-sechistory); it must not replace the notice. Acknowledge it.
+    await page.waitForFunction(() => !document.getElementById('dialog').hidden && !document.getElementById('dialog-cancel').hidden, null, { timeout: 5000 });
+    await page.click('#dialog-cancel');
+    return 'wrong password rejected, correct accepted, disclosure shown, then the wrong attempt reported';
   });
 
   let m0, m1;

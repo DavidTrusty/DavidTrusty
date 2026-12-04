@@ -63,6 +63,10 @@ const nowStep = () => Math.floor(Date.now() / 30000);
     const code = totp(secret, nowStep() + 1);
     await p.fill('#lock-otp', code); await p.click('#lock-submit');
     await p.waitForSelector('#lock', { state: 'hidden', timeout: 10000 });
+    // v3.1: step 2's wrong code is reported after this sign-in ("wrong passwords or codes since your last sign-in",
+    // tested in e2e-sechistory); acknowledge the alert so the later Settings steps can be reached.
+    await p.waitForFunction((w) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === w, await tr(p, 'secAlertTitle'), { timeout: 5000 });
+    await p.click('#dialog-cancel');
     const q = await fresh();
     await signInPw(q); await q.waitForSelector('#lock-otp:not([hidden])');
     await q.fill('#lock-otp', code); await q.click('#lock-submit');

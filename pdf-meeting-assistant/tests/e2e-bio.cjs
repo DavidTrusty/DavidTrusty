@@ -54,6 +54,9 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await p.click('#lock-bio');
     await p.waitForSelector('#lock', { state: 'hidden', timeout: 15000 });
     assert((await p.inputValue('#lock-password')) === '', 'password was put into the field');
+    // v3.1: step 2's wrong password is reported after this sign-in (security alert, tested in e2e-sechistory); acknowledge it
+    await p.waitForFunction((w) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === w, await tr('secAlertTitle'), { timeout: 5000 });
+    await p.click('#dialog-cancel');
   });
 
   await step('4. After a password change it switches itself off and says so', async () => {
@@ -81,6 +84,9 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(await p.isHidden('#lock-bio'), 'button still shown');
     await p.fill('#lock-password', PW); await p.click('#lock-submit');
     await p.waitForSelector('#lock', { state: 'hidden', timeout: 15000 });
+    // v3.1: the stale stored password was a wrong attempt; it is reported after this sign-in — acknowledge it
+    await p.waitForFunction((w) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === w, await tr('secAlertTitle'), { timeout: 5000 });
+    await p.click('#dialog-cancel');
   });
 
   // Last on purpose: after one unverified attempt Chromium's virtual authenticator keeps refusing even when set back to

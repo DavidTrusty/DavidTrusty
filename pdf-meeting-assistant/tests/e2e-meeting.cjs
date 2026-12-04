@@ -412,6 +412,11 @@ const mock = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsS
     await login(PW);
     await page.waitForFunction(() => document.getElementById('lock-msg').textContent.length > 0);
     await login('New-Meeting-Pass-2027'); await unlocked();
+    // v3.1: this step itself made two wrong attempts ('wrong-one' above and the old password just now), so the app
+    // correctly shows its "wrong passwords since your last sign-in" alert (tested in e2e-sechistory). Acknowledge it.
+    await page.waitForFunction(() => !document.getElementById('dialog').hidden, null, { timeout: 5000 });
+    assert(/2/.test(await page.textContent('#dialog-body')), 'security alert should name the 2 wrong attempts');
+    await page.click('#dialog-cancel');
     const ok = await M(() => window.__mas.library.active && window.__mas.library.docs.length === 1);
     // change back for the other test suites
     await page.click('#btn-settings'); await page.click('#btn-change-pw');

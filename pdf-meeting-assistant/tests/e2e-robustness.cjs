@@ -59,7 +59,10 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForFunction(() => document.getElementById('lock-msg').textContent.length > 0, null, { timeout: 15000 });
     await page.fill('#lock-password', PW); await page.click('#lock-submit');
     await page.waitForSelector('#lock', { state: 'hidden', timeout: 20000 });
-    return 'empty tap → focus; wrong password → message; right password → in';
+    // v3.1: the wrong password above is reported after signing in (security alert, tested in e2e-sechistory); acknowledge it
+    await page.waitForFunction(() => !document.getElementById('dialog').hidden, null, { timeout: 5000 });
+    await page.click('#dialog-cancel');
+    return 'empty tap → focus; wrong password → message; right password → in; wrong attempt reported';
   });
 
   let longId = null;
