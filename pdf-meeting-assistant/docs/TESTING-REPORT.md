@@ -19,6 +19,7 @@ by the real-device step of `docs/STAGING-PLAN.md` §4.
 | `tests/security.sh` (part of the full run) | 81/81 |
 | Unit tests | 135/135 |
 | Preview test against `chandydocument-preview-v3.1.html` (Chromium) | 5/5 |
+| Release ZIP `dist/archive/pdf-meeting-assistant-v3.1.0.zip` (40 MB, SHA-256 in `.sha256`) unpacked into an empty folder and run as a fresh install (own storage and mock API; the test harness copied beside it, not into the package) | no `config.php`, no stored data, no fixtures; version 3.1.0; `e2e-launch` 7/7, `e2e-sechistory` 7/7, `e2e-backupcheck` 7/7 (each on a fresh store — `e2e-sechistory` run straight after another suite on the same store saw that suite's sign-ins and failed 4/7, as expected for a test that counts events) |
 | Live site, public read-only checks `tools/verify-live.sh https://chandyhack.com` (no password, no AI request) | 38 OK, 0 failed, 1 warning (http→https redirect not checkable from this network) — the live site is **v1.8.2** |
 
 New v3.1 suites (all in the full run): `e2e-sechistory` 7/7, `e2e-backupcheck` 7/7, `e2e-signedupdate` 7/7,
