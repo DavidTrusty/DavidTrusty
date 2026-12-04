@@ -1657,6 +1657,7 @@ notes = new Notes({ dialog, toast });
 chat.notes = notes;
 library = new Library({
   dialog, toast, actionSheet, busy,
+  quietOk: () => !(recorder && recorder.recording) && $('dialog').hidden && $('loading-doc').hidden,   // v3.2: automatic backup waits
   extractText: (doc, file) => extractText(doc, file, () => false),   // v3.0: library.ensureText (second devices)
   online: () => navigator.onLine && !state.offline,
   verifyPassword: async (pw) => { try { await postJson('api/verify-password.php', { password: pw }); return true; } catch (_) { return false; } },

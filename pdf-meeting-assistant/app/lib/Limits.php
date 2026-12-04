@@ -102,6 +102,28 @@ final class Limits
         $allowed = ['ts', 'mode', 'status', 'model', 'ms', 'ttft_ms', 'in', 'out', 'cache_r', 'cache_w', 'usd', 'err', 'img', 'chars', 'stop'];
         $line = array_intersect_key($meta, array_flip($allowed));
         $line['ts'] = gmdate('c');
-        @file_put_contents($dir . '/usage-' . gmdate('Y-m') . '.log', json_encode($line) . "\n", FILE_APPEND | LOCK_EX);
+        $file = $dir . '/usage-' . gmdate('Y-m') . '.log';
+        $newMonth = !is_file($file);
+        @file_put_contents($file, json_encode($line) . "\n", FILE_APPEND | LOCK_EX);
+        if ($newMonth) {
+            self::pruneUsageLogs($dir, (int) (app_config()['usage_log_months'] ?? 24));
+        }
+    }
+
+    /** v3.2 retention: keep the newest $months monthly usage logs (metadata only); 0 = keep all. */
+    public static function pruneUsageLogs(string $dir, int $months): int
+    {
+        if ($months <= 0) {
+            return 0;
+        }
+        $files = glob($dir . '/usage-[0-9][0-9][0-9][0-9]-[0-9][0-9].log') ?: [];
+        sort($files);
+        $n = 0;
+        foreach (array_slice($files, 0, max(0, count($files) - $months)) as $f) {
+            if (@unlink($f)) {
+                $n++;
+            }
+        }
+        return $n;
     }
 }

@@ -70,6 +70,8 @@ return [
     'monthly_budget_usd'    => 40.00,  // stop AI answers for the month after this
     'max_requests_per_minute' => 12,
     'max_requests_per_day'    => 400,
+    // v3.2 retention: monthly AI usage logs (time, model, tokens, cost — never document text) kept on the server
+    'usage_log_months'        => 24,
 
     // ---------------------------------------------------------------
     // Security

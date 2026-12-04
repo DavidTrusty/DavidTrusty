@@ -273,6 +273,7 @@ $v = rawurlencode(APP_VERSION);
           </div>
           <div class="home-continue" id="home-continue" hidden></div>
           <div class="home-warn" id="lib-warn" hidden></div>
+          <div class="home-warn bk-due" id="bk-due" hidden><span id="bk-due-text"></span> <button class="btn-primary" id="bk-due-now" type="button" data-i18n="bkNow">បម្រុងទុកឥឡូវ</button> <button class="btn-secondary" id="bk-due-later" type="button" data-i18n="bkLater">ពេលក្រោយ</button></div>
           <div class="lib-consent" id="lib-consent" hidden>
             <p data-i18n="libConsentText">រក្សាទុកឯកសារ ការគូស ចម្លើយ AI និងកំណត់ត្រា ក្នុងឧបករណ៍នេះ ដើម្បីបើកវិញពេលក្រោយ។ ទិន្នន័យត្រូវបានអ៊ិនគ្រីប និងការពារដោយពាក្យសម្ងាត់ ហើយមិនផ្ញើទៅណាទេ។</p>
             <button class="btn-primary" id="lib-enable" type="button" data-i18n="libEnable">បើកការរក្សាទុកក្នុងឧបករណ៍នេះ</button>
@@ -490,6 +491,14 @@ $v = rawurlencode(APP_VERSION);
       <p class="muted" id="lib-status"></p>
       <div class="set-row"><span><span data-i18n="ocrSetting">អានស្កេន និងរូបថតនៅលើឧបករណ៍នេះ (OCR)</span><small data-i18n="ocrHelp">ខ្មែរ និងអង់គ្លេស</small></span>
         <div class="seg" id="set-ocr"><button type="button" data-v="off" data-i18n="ocrOff">បិទ</button><button type="button" data-v="on" data-i18n="ocrOn">បើក</button></div></div>
+      <div class="set-row"><span><span data-i18n="bkAuto">បម្រុងទុកដោយស្វ័យប្រវត្តិ</span><small id="bk-auto-note"></small></span>
+        <div class="seg" id="set-bk"><button type="button" data-v="off" data-i18n="bkOff">បិទ</button><button type="button" data-v="daily" data-i18n="bkDaily">រៀងរាល់ថ្ងៃ</button><button type="button" data-v="weekly" data-i18n="bkWeekly">រៀងរាល់សប្តាហ៍</button></div></div>
+      <div class="set-row" id="bk-folder-row" hidden><span><span data-i18n="bkFolder">ថតសម្រាប់ឯកសារបម្រុង</span><small id="bk-folder-name"></small></span>
+        <button class="btn-secondary" id="btn-bk-folder" type="button" data-i18n="bkChoose">ជ្រើសរើសថត</button></div>
+      <div class="set-row" id="bk-keep-row" hidden><span><span data-i18n="bkKeep">ទុកឯកសារបម្រុងស្វ័យប្រវត្តិចុងក្រោយ</span></span>
+        <div class="seg" id="set-bk-keep"><button type="button" data-v="3">3</button><button type="button" data-v="7">7</button><button type="button" data-v="14">14</button></div></div>
+      <div class="set-row"><span><span data-i18n="binAuto">សម្អាតធុងសំរាមដោយស្វ័យប្រវត្តិ</span><small id="bin-auto-note"></small></span>
+        <div class="seg" id="set-bin"><button type="button" data-v="0" data-i18n="binNever">កុំ</button><button type="button" data-v="30" data-i18n="bin30">30 ថ្ងៃ</button><button type="button" data-v="90" data-i18n="bin90">90 ថ្ងៃ</button></div></div>
       <div class="set-btns">
         <button class="btn-secondary" id="btn-backup" type="button" data-i18n="backupMake">បម្រុងទុក (Backup)</button>
         <button class="btn-secondary" id="btn-restore" type="button" data-i18n="backupRestore">ស្តារពីឯកសារបម្រុង</button>

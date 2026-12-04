@@ -7,6 +7,7 @@ import { t, num } from './i18n.js';
 import * as M from './docmeta.js';
 import * as DI from './docintel.js';
 import * as W from './workcore.js';
+import * as AB from './autobackup.js';
 
 const $ = (id) => document.getElementById(id);
 /** File-type badge for a stored document (from what was saved; nothing is opened). */
@@ -94,6 +95,8 @@ export class Library {
     await this._loadNotes();
     await this.refresh();
     if (this.c.onUnlocked) this.c.onUnlocked();
+    this.renderBackupUI();
+    clearTimeout(this._bkT); this._bkT = setTimeout(() => this.autoCheck(), 5000);   // v3.2: after the screen has settled
   }
   touch() { if (this.active) this.vault.touchCache(); }
 
@@ -486,6 +489,7 @@ export class Library {
     $('btn-backup').disabled = $('btn-lib-disable').disabled = !this.active;
     $('btn-restore').disabled = !this.supported;
     if ($('btn-backup-check')) $('btn-backup-check').disabled = !this.supported;
+    this.renderBackupUI();
     if (!this.supported) { el.textContent = t('libUnsupported'); return; }
     if (!this.exists) { el.textContent = t('libOffStatus'); return; }
     if (!this.active) { el.textContent = t('libLockedStatus'); return; }
@@ -582,21 +586,131 @@ export class Library {
   }
 
   async _binMenu(d) {
-    const a = await this.c.actionSheet(d.title || d.name, [['restore', t('libRestore')], ['purge', t('libPurge'), 'danger']], t('libBinNote', { d: fmtDate(d.binnedAt) }));
+    const a = await this.c.actionSheet(d.title || d.name, [['restore', t('libRestore')], ['purge', t('libPurge'), 'danger']], (this.bkSettings().binDays ? t('libBinNoteAuto', { d: fmtDate(d.binnedAt), days: num(this.bkSettings().binDays) }) : t('libBinNote', { d: fmtDate(d.binnedAt) })));
     if (a === 'restore') { await this._patch(d.id, { binnedAt: 0 }); this.c.toast(t('libRestored')); }
     if (a === 'purge') {
       const r = await this.c.dialog({ title: t('libPurge'), html: `<p>${esc(t('libDeleteBody', { name: d.title || d.name }))}</p>`, ok: t('libDeleteOk'), danger: true });
       if (!r.ok) return;
       try {
-        await this.vault.deleteDoc(d.id);
-        await this.vault.kvDel('text:' + d.id).catch(() => {});
-        this._grams.delete(d.id);
-        this._setAll(this.all.filter((x) => x.id !== d.id));
+        await this._purgeDoc(d.id);
         this.render();
         if (this.c.saved) this.c.saved();
         this.c.toast(t('libDeleted'));
       } catch (e) { this.c.toast(`${t('saveFailed')} — ${this._why(e)}`, 6000); }
     }
+  }
+
+  async _purgeDoc(id) {
+    await this.vault.deleteDoc(id);
+    await this.vault.kvDel('text:' + id).catch(() => {});
+    this._grams.delete(id);
+    this._setAll(this.all.filter((x) => x.id !== id));
+  }
+
+  // ------------------------------------------------------------------ v3.2 automatic backups and retention (opt-in)
+  bkSettings() {
+    return { period: ls.get('bk.period', 'off'), keep: ls.get('bk.keep', 7), binDays: ls.get('bk.binDays', 0), last: ls.get('lib.backupAt', 0) };
+  }
+
+  /** Bin retention: only items older than the chosen days AND covered by a checked backup made after they were binned. */
+  async applyBinRetention(now = Date.now()) {
+    const { binDays, last } = this.bkSettings();
+    if (!this.active || !binDays) return { purged: 0, waiting: 0 };
+    const dec = AB.binDecision(this.all, now, binDays, last);
+    let purged = 0;
+    for (const id of dec.purge) { try { await this._purgeDoc(id); purged++; } catch (_) { /* stays in the bin; tried again next time */ } }
+    this.binWaiting = dec.waiting;
+    if (purged) { this.render(); if (this.c.saved) this.c.saved(); this.c.toast(t('binAutoDone', { n: num(purged) }), 6000); }
+    return { purged, waiting: dec.waiting };
+  }
+
+  /** Called after unlocking and every 30 minutes. Never interrupts: no dialog, no busy screen. */
+  async autoCheck(now = Date.now()) {
+    if (!this.active || this._bkRunning) return 'idle';
+    await this.applyBinRetention(now);
+    const { period, last } = this.bkSettings();
+    if (!AB.isDue(now, last, AB.PERIODS[period] || 0)) { this._showDue(false); return 'not-due'; }
+    if (this.c.quietOk && !this.c.quietOk()) return 'later';                        // recording, a dialog open…
+    const h = AB.folderSupported() ? await AB.handles.get('backupDir') : null;
+    if (h && (await h.queryPermission({ mode: 'readwrite' }).catch(() => 'denied')) === 'granted') return (await this._backupToFolder(h)) ? 'saved' : 'failed';
+    this._showDue(true, !!h);
+    return 'due';
+  }
+
+  async _backupToFolder(h) {
+    this._bkRunning = true;
+    try {
+      await this.flush();
+      const blob = await this.vault.exportBackup();
+      const chk = await this.vault.verifyBackup(blob);
+      if (chk.bad) throw new Error('verify');
+      const fh = await h.getFileHandle(AB.autoName(), { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob); await w.close();
+      const names = [];
+      for await (const [n, e] of h.entries()) if (e.kind === 'file') names.push(n);
+      for (const n of AB.toPrune(names, this.bkSettings().keep)) await h.removeEntry(n).catch(() => {});
+      ls.set('lib.backupAt', Date.now()); ls.set('bk.lastAuto', Date.now());
+      this.lastBackupCheck = chk;
+      this._showDue(false);
+      this.c.toast(t('bkAutoSaved', { n: num(chk.docs), size: fmtSize(blob.size) }), 5000);
+      this.renderBackupUI();
+      return true;
+    } catch (_) {
+      this._showDue(true, true);
+      this.c.toast(t('bkAutoFailed'), 7000);
+      return false;
+    } finally { this._bkRunning = false; }
+  }
+
+  _showDue(on, folder = false) {
+    const el = $('bk-due');
+    if (!el) return;
+    el.hidden = !on;
+    if (on) $('bk-due-text').textContent = t(folder ? 'bkDueFolder' : 'bkDue', { when: this.bkSettings().last ? fmtDate(this.bkSettings().last) : t('bkNever') });
+  }
+
+  /** The "Back up now" button on the due bar (a tap, so the browser may show its permission or save dialog). */
+  async backupNowFromBar() {
+    const h = AB.folderSupported() ? await AB.handles.get('backupDir') : null;
+    if (h) {
+      const p = await h.requestPermission({ mode: 'readwrite' }).catch(() => 'denied');
+      if (p === 'granted') { await this._backupToFolder(h); return; }
+    }
+    if (await this.backup()) this._showDue(false);
+  }
+
+  async chooseBackupFolder() {
+    if (!AB.folderSupported()) return;
+    let h;
+    try { h = await window.showDirectoryPicker({ id: 'chandydocument-backups', mode: 'readwrite' }); } catch (_) { return; }   // cancelled
+    await AB.handles.set('backupDir', h);
+    this.renderBackupUI();
+    this.c.toast(t('bkFolderSet', { name: h.name }), 4000);
+    if (this.bkSettings().period !== 'off') this.autoCheck();
+  }
+
+  async setBackupOption(key, v) {
+    if (key === 'binDays' && v > 0) {
+      const r = await this.c.dialog({ title: t('binAuto'), html: `<p>${esc(t('binAutoConfirm', { d: num(v) }))}</p>`, ok: t('binAutoOn'), danger: true });
+      if (!r.ok) { this.renderBackupUI(); return; }
+    }
+    ls.set('bk.' + key, v);
+    this.renderBackupUI();
+    if (this.active) this.autoCheck();
+  }
+
+  async renderBackupUI() {
+    const s = this.bkSettings();
+    const mark = (id, v) => $(id)?.querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
+    mark('set-bk', s.period); mark('set-bk-keep', s.keep); mark('set-bin', s.binDays);
+    const fs = AB.folderSupported();
+    const h = fs ? await AB.handles.get('backupDir') : null;
+    if ($('bk-folder-row')) $('bk-folder-row').hidden = !fs;
+    if ($('bk-keep-row')) $('bk-keep-row').hidden = !fs || !h;
+    if ($('bk-folder-name')) $('bk-folder-name').textContent = h ? h.name : t('bkFolderNone');
+    if ($('bk-auto-note')) $('bk-auto-note').textContent = (fs ? t(h ? 'bkNoteFolder' : 'bkNoteChoose') : t('bkNoteNoFolder')) + ' ' + t('bkLast', { when: s.last ? fmtDate(s.last) : t('bkNever') });
+    if ($('bin-auto-note')) $('bin-auto-note').textContent = t('binAutoHelp') + (this.binWaiting ? ' ' + t('binAutoWaiting', { n: num(this.binWaiting) }) : '');
   }
 
   async _patch(id, patch) {
@@ -971,6 +1085,7 @@ export class Library {
       const d = new Date();
       await saveFile(blob, `meeting-assistant-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.masbackup`);
       ls.set('lib.backupAt', Date.now());
+      this._showDue(false); this.renderBackupUI();
       this.c.busy(false);
       await this.c.dialog({ title: t('backupMake'), html: `<p>${esc(t('backupDone', { size: fmtSize(blob.size) }))}</p><p class="ok-line">${esc(t('backupVerified', { n: num(chk.docs), m: num(chk.items) }))}</p>`, cancel: null });
       return true;
@@ -1047,6 +1162,15 @@ export class Library {
       if (e.target.id === 'lib-lost-dismiss') { ls.set('lib.count', 0); ls.set('lib.on', false); this.render(); }
     });
     $('btn-backup').addEventListener('click', () => this.backup());
+    // v3.2 automatic backups and retention
+    for (const [id, key, num_] of [['set-bk', 'period', false], ['set-bk-keep', 'keep', true], ['set-bin', 'binDays', true]]) {
+      $(id)?.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) this.setBackupOption(key, num_ ? Number(b.dataset.v) : b.dataset.v); });
+    }
+    $('btn-bk-folder')?.addEventListener('click', () => this.chooseBackupFolder());
+    $('bk-due-now')?.addEventListener('click', () => this.backupNowFromBar());
+    $('bk-due-later')?.addEventListener('click', () => { $('bk-due').hidden = true; });
+    setInterval(() => { if (document.visibilityState === 'visible') this.autoCheck(); }, 30 * 60000);
+    this.renderBackupUI();
     $('btn-restore').addEventListener('click', () => $('restore-input').click());
     $('btn-backup-check')?.addEventListener('click', () => $('backup-check-input').click());
     $('backup-check-input')?.addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; this.checkBackup(f); });
