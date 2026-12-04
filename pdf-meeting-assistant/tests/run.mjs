@@ -66,7 +66,8 @@ if (flag('list')) {
 fs.mkdirSync(OUT, { recursive: true });
 let CWD = ROOT;
 if (!flag('no-snapshot')) {
-  CWD = path.join(OUT, 'snapshot'); fs.mkdirSync(path.join(CWD, 'dist'), { recursive: true });
+  CWD = path.join(OUT, 'snapshot'); fs.rmSync(CWD, { recursive: true, force: true });   // a reused output folder: start from a clean copy
+  fs.mkdirSync(path.join(CWD, 'dist'), { recursive: true });
   for (const d of ['public', 'app', 'tests', 'tools']) execSync(`cp -a "${path.join(ROOT, d)}" "${CWD}/"`);
   if (fs.existsSync(path.join(ROOT, 'dist/archive'))) fs.symlinkSync(path.join(ROOT, 'dist/archive'), path.join(CWD, 'dist/archive'));   // released packages: read-only
 }

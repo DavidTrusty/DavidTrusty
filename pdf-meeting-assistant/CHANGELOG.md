@@ -1,6 +1,20 @@
 # Changelog
 
-## v2.7.0 (in development) — minutes and recording
+## v3.0.0 (release candidate — not deployed) — integrated release
+
+- Version 3.0.0 combines v2.2 – v2.9 (document management and OCR, Knowledge Centre, projects and two-document
+  reading, secretary, writing, minutes and recording). Nothing is switched on that was off before: sync, recording
+  and Google Drive keys stay off until the owner enables them.
+- **v2.9 review:** working-day simulation across a tablet and a phone (`tests/e2e-workday.cjs`) — morning
+  briefing, preparation, pen notes and an AI answer, minutes → tasks, sync to the second device, drafting with a
+  consistency check and Word export, changes merged both ways, nothing readable on the server.
+- Fixes found in the review: OCR progress line overwrote "paused" after Pause (button state race); a recording's
+  saved length became 0 when the last audio piece arrived after Stop.
+- Release documents: `docs/V3.0-FEATURE-COMPLETION.md`, `docs/SECURITY-ARCHITECTURE.md`, `docs/COST-REPORT.md`,
+  `docs/USER-GUIDE-KM.md`, `docs/DEPLOYMENT-ROLLBACK-PLAN.md`; testing report updated.
+- Test runner: a reused output folder no longer crashes the snapshot step; `e2e-record` and `e2e-workday` added.
+
+## v2.7.0 (part of v3.0) — minutes and recording
 
 - **Minutes from a meeting record** (Writing): paste notes or a transcript; the AI drafts topics, decisions,
   proposals, responsibilities and open questions from the record only. Each decision / responsibility shows the
@@ -13,7 +27,7 @@
   first. Without the setting the site forbids the microphone as before. **No speech-to-text**: that needs a
   speech service and the owner's approval.
 
-## v2.6.0 (in development) — official writing
+## v2.6.0 (part of v3.0) — official writing
 
 - **Writing** (Work → សរសេរ): drafts and templates, encrypted and synced like projects.
 - **AI first draft** from instructions, stated facts and an optional template; missing facts stay as `[ … ]`.
@@ -30,7 +44,7 @@
 - New endpoint `api/write.php` (same sign-in, CSRF, limits and budget checks as the other AI endpoints; content is
   wrapped as data; nothing logged but metadata).
 
-## v2.5.0 (in development) — personal secretary
+## v2.5.0 (part of v3.0) — personal secretary
 
 - **Work → Today**: a morning briefing (today's meetings, overdue items, deadlines of the next 7 days, documents
   needing attention with the reason for each, follow-ups, coming meetings, documents for today), an **evening**
@@ -48,7 +62,7 @@
 - Not in this step: reminders for tasks without a calendar event, Cambodian public holidays (needs an approved
   list), Google / Outlook / Telegram links (need approval — third-party services).
 
-## v2.4.0 (in development) — step 2: reading two documents
+## v2.4.0 (part of v3.0) — step 2: reading two documents
 
 - **Tabs** above the page for the documents opened since signing in; each keeps its reading position.
 - **Side by side**: a second saved document (PDF, Word, photo…) opens read-only next to the first, with its own
@@ -59,7 +73,7 @@
   decision.
 - Fix: asking about the same words in a different document within 15 s was refused as a duplicate request.
 
-## v2.4.0 (in development) — step 1: project workspaces, tasks, advanced search
+## v2.4.0 (part of v3.0) — step 1: project workspaces, tasks, advanced search
 
 - **Work** (ការងារ) in the navigation: **projects** and **tasks**.
   A project links documents (they stay where they are; one document can be in several projects), calendar
@@ -78,7 +92,7 @@
 - Stored encrypted in the library (one new entry, `work`) and synced like the calendar. No storage migration.
 - The server's double-tap protection no longer refuses the same words asked in a *different* document.
 
-## v2.3.0 (in development) — AI Knowledge Centre
+## v2.3.0 (part of v3.0) — AI Knowledge Centre
 
 - **Knowledge** (ចំណេះដឹង) in the navigation: search and ask across the whole saved library.
   *Search on this device* reads only the text already kept on the device (text layers, Word text, on-device OCR)
@@ -105,7 +119,7 @@
   security / encryption / sync / data-integrity set; `--full` for checkpoints. Each run tests a snapshot copy, so
   work continues meanwhile. See docs/TESTING-STRATEGY.md.
 
-## v2.2.0 (in development) — step 4: recent, timeline, keep on this device, version comparison
+## v2.2.0 (part of v3.0) — step 4: recent, timeline, keep on this device, version comparison
 
 - **Recent** and **Timeline** filters in the library. Timeline entries say which date they are ordered by (the
   document's own date, the date added, or the date revised) under month headings.
@@ -120,7 +134,7 @@
 - Fixed: handwriting on a reopened document could stay invisible on a busy iPad until the page was touched — ink
   is now drawn as soon as a page comes near the screen, not only once its image has finished rendering.
 
-## v2.2.0 (in development) — step 3: on-device Khmer/English OCR
+## v2.2.0 (part of v3.0) — step 3: on-device Khmer/English OCR
 
 - **Read scans and photos on this device (OCR)** — Settings, off by default. Tesseract.js 7 with Khmer + English
   data, served from this site only (no CDN), about 8 MB downloaded once per device and kept for offline use.
@@ -132,7 +146,7 @@
 - *Details* shows how the text was read and offers *Read the text again*.
 - Fixed: Safari/WebKit drew some scanned (JPEG) PDF pages blank — PDF.js's own JPEG decoder is now used everywhere.
 
-## v2.2.0 (in development) — document management (steps 1–2)
+## v2.2.0 (part of v3.0) — document management (steps 1–2)
 
 Not deployed. **No storage migration**: new optional fields in the encrypted document details; documents saved by
 earlier versions work unchanged. Organisation suggestions are computed **on the device**; nothing is sent anywhere.
@@ -162,7 +176,7 @@ earlier versions work unchanged. Organisation suggestions are computed **on the 
 - **Reading the text** of documents that have none yet happens on the device while the library is showing (PDF text,
   Word, ODT, RTF, DOC, TXT); scans and photos are marked as needing OCR — no text is guessed.
 
-## v2.1.0 (in development) — sync between devices, end-to-end encrypted
+## v2.1.0 (part of v3.0) — sync between devices, end-to-end encrypted
 
 Not deployed, and **switched off by default** (`'sync_enabled' => false` in `app/config.php`). Turning it on for
 chandyhack.com needs the owner's approval. Nothing changes for a device until its user turns sync on in Settings.

@@ -6,7 +6,10 @@ S=/tmp/mas-sec-store; rm -rf $S; mkdir -p $S
 pass=0; fail=0
 ok() { echo "PASS  $1"; pass=$((pass+1)); }
 ko() { echo "FAIL  $1  — $2"; fail=$((fail+1)); }
+# servers left over from an interrupted earlier run would answer on these fixed ports: clear them first
+pkill -f "mock-anthropic.mjs 9(1[0-9]0|200) " 2>/dev/null; pkill -f "php -S 127.0.0.1:8(1[0-9]0|200) " 2>/dev/null; sleep 0.3
 start() { # $1 port, $2 mock mode, $3 extra config json
+  pkill -f "php -S 127.0.0.1:$1 " 2>/dev/null; pkill -f "mock-anthropic.mjs $(( $1 + 1000 )) " 2>/dev/null
   MOCK_MODE=$2 node tests/mock-anthropic.mjs $(( $1 + 1000 )) $S/mock-$1.json > /dev/null 2>&1 &
   APP_ENV=test APP_TEST_ANTHROPIC_BASE_URL=http://127.0.0.1:$(( $1 + 1000 )) \
   APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S/$1\",\"anthropic_api_key\":\"sk-mock\",\"setup_key\":\"setupkey-123456\",\"login_max_attempts\":3$3}" \

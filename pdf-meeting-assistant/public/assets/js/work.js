@@ -296,7 +296,7 @@ export class Work {
   async suggestTasks(docId) {
     if (!this.loaded) await this.load();
     const lib = this.c.library, d = this._doc(docId); if (!d) return;
-    const rec = await lib.textRecord(docId);
+    const rec = await lib.ensureText(docId);
     if (!rec || !rec.t || rec.source === 'none') { this.c.toast(t('wSugNoText'), 6000); return; }
     let data;
     this.c.busy(true, t('wSugBusy'));

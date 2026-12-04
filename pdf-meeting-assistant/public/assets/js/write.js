@@ -198,7 +198,7 @@ export class Writer {
     const r = await pr;
     const id = (document.querySelector('#dc-list input:checked') || {}).value;
     if (!r.ok || !id) return;
-    const rec = await lib.textRecord(id), other = docs.find((x) => x.id === id);
+    const rec = await lib.ensureText(id), other = docs.find((x) => x.id === id);
     if (!rec || !rec.t || rec.source === 'none') return this.c.toast(t('wSugNoText'), 6000);
     this.c.busy(true, t('dWorking'));
     let data = null;
@@ -313,7 +313,7 @@ export class Writer {
     const lib = this.c.library, docs = lib.all.filter((x) => !x.binnedAt);
     const key = await this.c.actionSheet(t('dPickDoc'), docs.slice(0, 60).map((x) => [x.id, x.title || x.name || '?']), t('dPickDocNote'));
     if (!key) return null;
-    const rec = await lib.textRecord(key), d = docs.find((x) => x.id === key);
+    const rec = await lib.ensureText(key), d = docs.find((x) => x.id === key);
     if (!rec || !rec.t || rec.source === 'none') { this.c.toast(t('wSugNoText'), 6000); return null; }
     return { id: key, name: d.title || d.name || '?', text: rec.t };
   }
@@ -321,7 +321,7 @@ export class Writer {
   async fromDocument(docId) {
     if (!this.loaded) await this.load();
     const lib = this.c.library, m = lib.all.find((x) => x.id === docId); if (!m) return;
-    const rec = await lib.textRecord(docId);
+    const rec = await lib.ensureText(docId);
     if (!rec || !rec.t || rec.source === 'none') return this.c.toast(t('wSugNoText'), 6000);
     const name = m.title || m.name || '?';
     return this.newDraft({ title: t('dCopyOf', { name }), text: rec.t.slice(0, C.TEXT_MAX), base: rec.t.slice(0, C.TEXT_MAX), source: { doc: docId, name } });

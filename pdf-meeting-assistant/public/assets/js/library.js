@@ -686,6 +686,39 @@ export class Library {
   }
 
   /** The stored text record of a document (decrypted), or null. */
+  /**
+   * v3.0: the text a feature needs (task suggestions, writing checks). Extracted text is not synced — each device
+   * reads it from the file — so on a second device a document may still be in the cloud or not read yet: download
+   * it (sync) and read its text now instead of answering "no text". Never re-reads a document already found to
+   * have none (e.g. a scan with OCR off). Returns the text record, or null.
+   */
+  async ensureText(id) {
+    let rec = await this.textRecord(id);
+    if (rec && rec.t && rec.source !== 'none') return rec;
+    const d = this.all.find((x) => x.id === id);
+    if (!d || !this.c.extractText || (rec && !d.remote)) return rec;
+    try {
+      if (d.remote) {
+        if (!this.c.download) return rec;
+        this.c.busy(true, t('libOpening'));
+        await this.c.download(id);
+        await this.refresh();
+        rec = await this.textRecord(id);
+        if (rec && rec.t && rec.source !== 'none') return rec;
+      }
+      this.c.busy(true, t('libReadingText'));
+      const { doc, files } = await this.vault.loadFiles(id);
+      const file = files.find((f) => f.role === 'file') || files.find((f) => f.role === 'out') || files[0];
+      if (!file) return rec;
+      const r = await this.c.extractText(doc, file);
+      const has = r.text && r.text.replace(/\s/g, '').length >= 20;
+      await this.storeText(id, has ? r.text : '', has ? r.source : 'none', { pages: r.pages || 0, empty: (r.empty || []).slice(0, 200), ...(r.ocr || {}) });
+      return await this.textRecord(id);
+    } catch (e) {
+      if (e && e.code === 'offline') this.c.toast(t('syncNeedNet'), 6000);
+      return rec;
+    } finally { this.c.busy(false); }
+  }
   async textRecord(id) { try { return (await this.vault.kvGet('text:' + id)) || null; } catch (_) { return null; } }
   /** Documents on this device whose text has not been read yet (oldest first); removes text of deleted documents. */
   async textPending() {

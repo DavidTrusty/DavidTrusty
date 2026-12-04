@@ -15,8 +15,8 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | v2.6 | Official document writing and editing | Core Tested (targeted; emulated; **simulated AI**): drafts, templates, AI draft, wording check, tracked changes, translation, consistency, Word export, redaction · Word *editing in place* and PowerPoint **not built** (see table) |
 | v2.7 | Meeting intelligence (recording, transcription, minutes) | Minutes from a typed/pasted record Tested (**simulated AI**) · audio recording Tested (Chromium, fake microphone; **off by default**, needs approval to switch on) · speech-to-text, speakers, live translation **Require approval** (third-party speech service) |
 | v2.8 | Integrations and device expansion | **Requires approval** — every item sends data to a third party or needs accounts / app-store work (see table). Not started |
-| v2.9 | Full quality and security review | Planned |
-| v3.0 | Integrated release | Planned |
+| v2.9 | Full quality and security review | Done in the development environment: review fixes (OCR pause line, recording length, runner), working-day simulation across two emulated devices (`e2e-workday`), full regression at the checkpoint — see `docs/TESTING-REPORT.md`. External audit: not done |
+| v3.0 | Integrated release | **Release candidate 3.0.0 prepared — not deployed** (needs the owner's approval). Package, feature completion report, testing report, security architecture, cost report, Khmer user guide, deployment and rollback plan in `docs/` |
 
 ## v2.1 — secure sync
 
@@ -188,7 +188,7 @@ preview tests, the release-ZIP smoke test.
 
 | Test | For |
 |---|---|
-| Two browsers: a project and a task made on one device appear on the other; both edit → merged | v2.4 sync of `work` |
+| ~~Two browsers: a project and a task made on one device appear on the other; both edit → merged~~ — **written**: `e2e-workday` (project, tasks, drafts across tablet + phone; task done on one, draft edited on the other, merged both ways) | v2.4 / v2.6 sync of `work` and `write` |
 | Browser test of *Possibly related documents* and linking a calendar meeting to a project | v2.4 |
 | In-browser search time with 2 000 documents in the Knowledge Centre (`kperf.cjs` exists, not run) | v2.3 |
 | Upgrade matrix entry: a v2.1 library opened by this build shows projects empty and loses nothing | v2.4 (the matrix passed 31/31 with v2.3; `work` is a new entry only) |
