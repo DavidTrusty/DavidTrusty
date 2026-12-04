@@ -204,8 +204,10 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
 
   await step('Pause on the progress line stops reading scans (nothing stored for the page in progress); Continue finishes', async () => {
     await reread(ids.scan);
-    await page.waitForSelector('#lib-ocr-btn[data-act="pause"]:not([hidden])', { timeout: 30000 });
-    await page.click('#lib-ocr-btn[data-act="pause"]').catch(async (e) => { throw new Error('Pause click: ' + e.message.split('\n')[0] + ' · line: ' + await page.evaluate(() => document.getElementById('lib-text-line').outerHTML)); });
+    // tap Pause the moment it shows, checked and clicked in one step inside the page: Playwright's own click first
+    // waits for the button to be "stable", and on a busy WebKit main thread a 2-page scan can finish meanwhile
+    await page.waitForFunction(() => { const b = document.getElementById('lib-ocr-btn'); if (b && !b.hidden && b.dataset.act === 'pause' && !document.getElementById('lib-text-line').hidden) { b.click(); return true; } return false; }, null, { timeout: 30000, polling: 50 })
+      .catch(async (e) => { throw new Error('Pause not shown: ' + e.message.split('\n')[0] + ' · line: ' + await page.evaluate(() => document.getElementById('lib-text-line').outerHTML)); });
     await page.waitForSelector('#lib-ocr-btn[data-act="resume"]:not([hidden])', { timeout: 30000 });
     await waitQueue(idle, 60000);
     await page.waitForTimeout(2500);   // the queue looks again: the text layer may be read, the scan must wait
