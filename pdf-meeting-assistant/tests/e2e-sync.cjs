@@ -31,7 +31,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
   const saved = (p) => p.waitForFunction(() => { const l = window.__mas.library; return l.status === 'saved' && !l.dirty && !l.saving && !l.calDirty && !l.notesDirty; }, null, { timeout: 20000 });
   const dialogTitled = (p, title, timeout = 60000) => p.waitForFunction((t) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === t, title, { timeout });
   const tr = (p, k) => p.evaluate((key) => import('./assets/js/i18n.js').then((m) => m.t(key)), k);
-  const openSettings = async (p, btn) => { if (await p.evaluate(() => !document.getElementById('settings').hidden)) await p.click('#settings-close'); await p.click('#btn-settings'); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
+  const openSettings = async (p, btn) => { if (await p.evaluate(() => !document.getElementById('settings').hidden)) await p.click('#settings-close'); await p.click('#btn-settings'); await p.waitForFunction((b) => { const e = document.querySelector('#sync-adv ' + b); if (e && !e.hidden) e.closest('details').open = true; return document.querySelector(b + ':not([hidden])'); }, btn, { timeout: 15000 }); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
   const syncNow = (p) => p.evaluate(() => window.__mas.syncui.engine.sync().catch((e) => e.code));
   let A, B, C, code, docTitle;
 

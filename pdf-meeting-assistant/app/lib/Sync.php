@@ -5,7 +5,8 @@ declare(strict_types=1);
  * v2.1 secure sync — server side. Stores ONLY data encrypted on the devices:
  *   • records  (encrypted JSON: document details, annotations, notes, calendar …), versioned
  *   • pieces   (encrypted parts of document files), content-addressed by an opaque id
- *   • envelopes (the Library Key wrapped by the recovery code / a family recovery code)
+ *   • envelopes (the Library Key wrapped by the recovery code / a family recovery code / v3.3: the account
+ *     password, derived on the device — the server never sees the derived key)
  * The server never has the Library Key. It knows only opaque ids, sizes, version numbers and times.
  *
  * Storage: <storage>/sync/index.sqlite (+ r/ records, p/ pieces), outside the web root.
@@ -358,7 +359,7 @@ final class Sync
     // ------------------------------------------------------------------ envelopes (wrapped Library Key)
     private static function putEnvelopeRaw(string $kind, string $data): void
     {
-        if (!in_array($kind, ['recovery', 'family'], true) || strlen($data) > 4096) {
+        if (!in_array($kind, ['recovery', 'family', 'account'], true) || strlen($data) > 4096) {
             throw new InvalidArgumentException('bad_envelope');
         }
         self::db()->prepare('INSERT INTO envelopes (kind, data, updated) VALUES (?, ?, ?) ON CONFLICT(kind) DO UPDATE SET data = excluded.data, updated = excluded.updated')

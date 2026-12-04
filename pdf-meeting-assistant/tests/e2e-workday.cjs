@@ -140,7 +140,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 
   await step('Sync is turned on at the tablet: recovery code confirmed, everything sent', async () => {
     await home(A);
-    await A.click('#btn-settings'); await A.waitForSelector('#btn-sync-on:not([hidden])', { timeout: 15000 });
+    await A.click('#btn-settings'); await A.waitForFunction(() => { const e = document.getElementById('btn-sync-on'); if (!e.hidden) document.getElementById('sync-adv').open = true; return !e.hidden; }, null, { timeout: 15000 });
     await A.click('#btn-sync-on'); await sheet(A, 'go');
     await dialogTitled(A, await tr(A, 'syncCodeTitle'), 10000);
     code = (await A.textContent('#dialog-body .sync-code')).trim();
@@ -153,7 +153,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 
   await step('Later on the phone: after joining, the documents, notes, meetings, project, tasks and the minutes draft are all there', async () => {
     B = await device('iPhone 13', 'phone');
-    await B.click('#btn-settings'); await B.waitForSelector('#btn-sync-join:not([hidden])', { timeout: 15000 });
+    await B.click('#btn-settings'); await B.waitForFunction(() => { const e = document.getElementById('btn-sync-join'); if (!e.hidden) document.getElementById('sync-adv').open = true; return !e.hidden; }, null, { timeout: 15000 });
     await B.click('#btn-sync-join'); await sheet(B, 'code');
     await dialogTitled(B, await tr(B, 'syncJoinCode'), 10000);
     await B.fill('#dialog-input', code); await B.click('#dialog-ok');

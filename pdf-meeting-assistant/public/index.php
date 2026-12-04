@@ -537,18 +537,25 @@ $v = rawurlencode(APP_VERSION);
       <h3 data-i18n="syncTitle">ធ្វើសមកាលកម្មរវាងឧបករណ៍</h3>
       <p class="muted" id="sync-status" aria-live="polite"></p>
       <div class="set-btns">
-        <button class="btn-primary" id="btn-sync-on" type="button" data-i18n="syncOn" hidden>បើកការធ្វើសមកាលកម្ម</button>
-        <button class="btn-primary" id="btn-sync-join" type="button" data-i18n="syncJoin" hidden>ភ្ជាប់ឧបករណ៍នេះទៅបណ្ណាល័យដែលមានស្រាប់</button>
         <button class="btn-secondary" id="btn-sync-now" type="button" data-i18n="syncNow" hidden>ធ្វើសមកាលកម្មឥឡូវ</button>
         <button class="btn-secondary" id="btn-sync-conflicts" type="button" hidden></button>
-        <button class="btn-secondary" id="btn-sync-add" type="button" data-i18n="syncAddDevice" hidden>បន្ថែមឧបករណ៍</button>
         <button class="btn-secondary" id="btn-sync-devices" type="button" data-i18n="syncDevices" hidden>ឧបករណ៍</button>
-        <button class="btn-secondary" id="btn-sync-check" type="button" data-i18n="syncCheckCode" hidden>ពិនិត្យលេខកូដស្តារ</button>
-        <button class="btn-secondary" id="btn-sync-code" type="button" data-i18n="syncRecovery" hidden>លេខកូដស្តារថ្មី</button>
-        <button class="btn-secondary" id="btn-sync-family" type="button" data-i18n="syncFamily" hidden>លេខកូដស្តារសម្រាប់គ្រួសារ</button>
-        <button class="btn-secondary" id="btn-sync-rotate" type="button" data-i18n="syncRotate" hidden>ប្តូរសោសមកាលកម្ម</button>
-        <button class="btn-secondary" id="btn-sync-off" type="button" data-i18n="syncTurnOff" hidden>បិទលើឧបករណ៍នេះ</button>
       </div>
+      <!-- v3.3: sync starts by itself after sign-in; these are for emergencies only -->
+      <details class="sync-adv" id="sync-adv">
+        <summary data-i18n="syncAdvanced">កម្រិតខ្ពស់ (សម្រាប់ករណីបន្ទាន់)</summary>
+        <p class="muted" data-i18n="syncAdvancedNote">ធម្មតាមិនចាំបាច់ប្រើទេ។</p>
+        <div class="set-btns">
+          <button class="btn-secondary" id="btn-sync-on" type="button" data-i18n="syncOn" hidden>បើកការធ្វើសមកាលកម្ម</button>
+          <button class="btn-secondary" id="btn-sync-join" type="button" data-i18n="syncJoin" hidden>ភ្ជាប់ឧបករណ៍នេះទៅបណ្ណាល័យដែលមានស្រាប់</button>
+          <button class="btn-secondary" id="btn-sync-add" type="button" data-i18n="syncAddDevice" hidden>បន្ថែមឧបករណ៍</button>
+          <button class="btn-secondary" id="btn-sync-code" type="button" data-i18n="syncRecovery" hidden>លេខកូដស្តារថ្មី</button>
+          <button class="btn-secondary" id="btn-sync-check" type="button" data-i18n="syncCheckCode" hidden>ពិនិត្យលេខកូដស្តារ</button>
+          <button class="btn-secondary" id="btn-sync-family" type="button" data-i18n="syncFamily" hidden>លេខកូដស្តារសម្រាប់គ្រួសារ</button>
+          <button class="btn-secondary" id="btn-sync-rotate" type="button" data-i18n="syncRotate" hidden>ប្តូរសោសមកាលកម្ម</button>
+          <button class="btn-secondary" id="btn-sync-off" type="button" data-i18n="syncTurnOff" hidden>បិទលើឧបករណ៍នេះ</button>
+        </div>
+      </details>
     </div>
     <div class="set-group">
       <h3 data-i18n="aiSettings">AI (Claude)</h3>

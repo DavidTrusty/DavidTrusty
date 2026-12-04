@@ -25,7 +25,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
   };
   const tr = (p, k) => p.evaluate((key) => import('./assets/js/i18n.js').then((m) => m.t(key)), k);
   const dialogTitled = (p, title, timeout = 60000) => p.waitForFunction((t) => !document.getElementById('dialog').hidden && document.getElementById('dialog-title').textContent === t, title, { timeout });
-  const openSettings = async (p, btn) => { if (await p.evaluate(() => !document.getElementById('settings').hidden)) await p.click('#settings-close'); await p.click('#btn-settings'); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
+  const openSettings = async (p, btn) => { if (await p.evaluate(() => !document.getElementById('settings').hidden)) await p.click('#settings-close'); await p.click('#btn-settings'); await p.waitForFunction((b) => { const e = document.querySelector('#sync-adv ' + b); if (e && !e.hidden) e.closest('details').open = true; return document.querySelector(b + ':not([hidden])'); }, btn, { timeout: 15000 }); await p.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
   const syncNow = (p) => p.evaluate(async () => { await window.__mas.work._q; await window.__mas.writer._q; await window.__mas.library.flush(); return window.__mas.syncui.engine.sync().then(() => 'ok', (e) => e.code); });
   const view = (p) => p.evaluate(() => ({
     projects: window.__mas.work.projects.map((x) => x.name),

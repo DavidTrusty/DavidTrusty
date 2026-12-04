@@ -27,7 +27,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
   const tr = (k, v) => A.evaluate(([key, v]) => import('./assets/js/i18n.js').then((m) => m.t(key, v)), [k, v]);
   const dialogOpen = () => A.waitForSelector('#dialog:not([hidden])', { timeout: 60000 });
   const closeDialog = async () => { await A.click('#dialog-ok'); await A.waitForSelector('#dialog', { state: 'hidden' }); };
-  const openSettings = async (btn) => { if (await A.evaluate(() => !document.getElementById('settings').hidden)) await A.click('#settings-close'); await A.click('#btn-settings'); await A.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
+  const openSettings = async (btn) => { if (await A.evaluate(() => !document.getElementById('settings').hidden)) await A.click('#settings-close'); await A.click('#btn-settings'); await A.waitForFunction((b) => { const e = document.querySelector('#sync-adv ' + b); if (e && !e.hidden) e.closest('details').open = true; return document.querySelector(b + ':not([hidden])'); }, btn, { timeout: 15000 }); await A.waitForSelector(btn + ':not([hidden])', { timeout: 15000 }); };
   const checkFile = async (file, pw) => {
     await A.setInputFiles('#backup-check-input', file);
     await A.waitForFunction(() => !document.getElementById('dialog').hidden && document.getElementById('dialog-input').type === 'password', null, { timeout: 15000 });

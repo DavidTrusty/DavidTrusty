@@ -58,6 +58,7 @@ export const SUITES = [
   S('e2e-launch', 'e2e-launch.cjs', ['core', 'offline']),
   S('e2e-calplus', 'e2e-calplus.cjs', ['calendar']),
   S('e2e-transcript', 'e2e-transcript.cjs', ['record', 'write', 'library'], {}, { serverEnv: { MAS_EXTRA_CONFIG: '"allow_recording":true' } }),
+  S('e2e-autosync', 'e2e-autosync.cjs', ['sync', 'vault', 'guard']),
   S('e2e-syncchip', 'e2e-syncchip.cjs', ['sync']),
   S('e2e-syncwork', 'e2e-syncwork.cjs', ['sync', 'work', 'write']),
   S('e2e-hostcheck', 'e2e-hostcheck.cjs', ['sync', 'core']),

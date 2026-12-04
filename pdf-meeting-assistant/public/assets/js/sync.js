@@ -17,7 +17,9 @@
 import { LibraryKeys, b64, unb64, b64u, unb64u, fingerprint } from './synccrypto.js';
 import { merge3 } from './syncmerge.js';
 
-const KV_SYNCED = ['notes', 'chats', 'calendar', 'work', 'write'];     // 'work' (v2.4): projects and tasks
+const KV_SYNCED = ['notes', 'chats', 'calendar', 'work', 'write', 'kc:history', 'kc:prefs'];   // 'work' (v2.4): projects and tasks; 'kc:*' (v3.3): Knowledge Centre
+// v3.3: removing this many documents in one go (here, or arriving from another device) is confirmed first
+export const isMassDeletion = (n, total) => n >= 25 || (n > 5 && n >= total * 0.2);
 // fields of a stored document that belong to this device only
 const LOCAL_ONLY = new Set(['id', 'files', 'size', 'gen', 'openedAt', 'remote', 'damaged', 'syncFiles']);
 const PART_MAX = 4 << 20;
@@ -248,6 +250,14 @@ export class SyncEngine {
       if (!r.more) break;
     }
     for (const oid of deferred) if (!todo.has(oid)) todo.set(oid, { oid, deferred: true });
+    // v3.3: many documents deleted on another device at once → ask before removing them here (if not, they are kept
+    // and stored again, so nothing is lost on any device). The server's flag is only used for counting.
+    this._keepDel = null;
+    const delDocs = [...todo.values()].filter((c) => c.deleted && byOid.has(c.oid) && kindOf(byOid.get(c.oid)) === 'doc').map((c) => c.oid);
+    if (delDocs.length) {
+      const total = Object.keys(this.idx).filter((k) => kindOf(k) === 'doc').length;
+      if (isMassDeletion(delDocs.length, total) && !(this.h.confirmMass && await this.h.confirmMass({ where: 'there', n: delDocs.length, total }))) this._keepDel = new Set(delDocs);
+    }
     const stillDeferred = new Set();
     const fetchList = [];
     for (const c of todo.values()) {
@@ -279,7 +289,7 @@ export class SyncEngine {
     catch (_) { throw new SyncError('decrypt'); }      // never applied: a record that does not open is not ours or was tampered with
     const key = opened.key;
     if (typeof key !== 'string' || !/^(doc|state|kv):/.test(key)) throw new SyncError('decrypt');
-    if (kindOf(key) === 'kv' && !KV_SYNCED.includes(idOf(key))) throw new SyncError('decrypt');
+    if (kindOf(key) === 'kv' && !KV_SYNCED.includes(idOf(key))) return 'same';   // an item kind from a newer version: left for that version
     if (await this._oid(key) !== rec.oid) throw new SyncError('decrypt');   // a record moved to another name
     if (opened.n !== rec.ver) throw new SyncError('stale');                  // an older record passed off as a newer version
     // only an encrypted deletion record counts; the server's own "deleted" flag alone is ignored
@@ -298,6 +308,7 @@ export class SyncEngine {
         const sk = 'state:' + idOf(key), se = this.idx[sk], sl = await this._local(sk);
         editedHere = sl !== undefined && (!se || await this._fp(sk, sl) !== se.fp);
       }
+      if (!editedHere && this._keepDel && this._keepDel.has(rec.oid)) editedHere = true;   // v3.3: mass deletion not confirmed → keep
       if (editedHere) {                                                    // changed here after it was deleted there → keep
         this._conflict(key, '', 'kept-edited');
         res.conflicts++;
@@ -412,6 +423,19 @@ export class SyncEngine {
       await this._pushOne(key, L, res, 0);
       done++;
       if (this.h.progress) this.h.progress({ phase: 'push', done, total: work.length });
+    }
+    // v3.3: many documents gone from this device at once (not a normal delete: deleting moves to the bin first) →
+    // ask before deleting them everywhere; if not confirmed they are downloaded again from the server copy.
+    const gone = Object.entries(this.idx).filter(([key, ent]) => !present.has(key) && !deferred.has(ent.oid) && kindOf(key) === 'doc').map(([key]) => key);
+    if (gone.length) {
+      const total = Object.keys(this.idx).filter((k) => kindOf(k) === 'doc').length;
+      if (isMassDeletion(gone.length, total) && !(this.h.confirmMass && await this.h.confirmMass({ where: 'here', n: gone.length, total }))) {
+        for (const key of gone) { delete this.idx[key]; delete this.idx['state:' + idOf(key)]; await this.vault.kvDel(this.prefix + 'base:' + key).catch(() => {}); }
+        this.conf.cursor = 0;                 // read the whole change list again: the removed documents come back
+        this.again = true;
+        res.restored = gone.length;
+        return;
+      }
     }
     // removed on this device → move to the server bin (restorable for 30 days)
     for (const [key, ent] of Object.entries(this.idx)) {

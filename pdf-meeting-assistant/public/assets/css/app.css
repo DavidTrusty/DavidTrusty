@@ -1894,3 +1894,7 @@ html.fx-lite .cal-head { background: var(--surface); }
 .cal-hol-line { margin: 2px 0 6px; font-size: 13px; color: #b03a2e; font-weight: 600; }
 .cal-outcome { border-left: 3px solid var(--accent, #4b45c6); padding-left: 8px; }
 .k-hist-proj { margin: 6px 0; } .k-hist-proj > summary { cursor: pointer; font-weight: 600; padding: 4px 0; } .k-hist-proj .k-hist { margin-top: 6px; }
+/* v3.3: the sync indicator stays visible (quietly) while everything is saved */
+.sync-chip[data-state="synced"], .sync-chip[data-state="idle"] { background: transparent; color: var(--muted); border-color: transparent; }
+.sync-adv { margin-top: 10px; }
+.sync-adv > summary { cursor: pointer; color: var(--muted); min-height: 44px; display: flex; align-items: center; }

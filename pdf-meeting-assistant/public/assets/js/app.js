@@ -545,6 +545,25 @@ function localThrottle(failed) {
   return 0;
 }
 
+/**
+ * v3.3: with sync switched on for this server, signing in is all that is needed: the encrypted library on this device
+ * is switched on (with the password just typed — no extra question) and connected to the same cloud library as the
+ * other devices. With sync off on the server nothing changes (the library stays an explicit choice).
+ */
+async function afterSignInSync(pw) {
+  try {
+    if (!syncui || !pw) return;
+    // test-only (debug builds): the older suites drive the manual "Advanced" set-up themselves
+    // test builds (debug on) keep the older manual flow unless a test opts in, so suites written for it stay meaningful
+    if (localStorage.getItem('mas.debug') === 'true' && localStorage.getItem('mas.autoSync') !== 'true') return;
+    if (!library.exists) {
+      if (!library.prepared || !(await syncui.serverOn())) return;
+      if (!(await library.enable())) return;
+    }
+    state.lastAutoSync = await syncui.autoConnect(pw);
+  } catch (_) { /* sync retries at the next sign-in; documents on this device are untouched */ }
+}
+
 /** The app password was changed since this device's documents were protected: ask for the old one once. */
 async function resolveVaultMismatch(newPw) {
   $('dialog').classList.add('over-lock');          // this question is asked while the sign-in screen is still up
@@ -660,6 +679,7 @@ $('lock-form').addEventListener('submit', async (e) => {
     if ((await library.onPassword(pw)) === 'mismatch') await resolveVaultMismatch(pw);
     unlockUI();
     secui.afterLogin(r.security);   // v3.1: wrong passwords or codes since the previous sign-in
+    afterSignInSync(pw);            // v3.3: sign in → everything syncs (runs in the background, never blocks reading)
   } catch (err) {
     if (err.code === 'otp_required' || err.code === 'otp_invalid') {
       const otpEl = $('lock-otp');
@@ -2314,6 +2334,7 @@ $('btn-change-pw').addEventListener('click', async () => {
   try {
     const r = await postJson('api/change-password.php', { current: a.value, new: b.value });
     if (r.csrf) setCsrf(r.csrf);
+    if (syncui) await syncui.passwordChanged(b.value);   // v3.3: other devices sign in with the new password
     const hadBio = Bio.enabled();
     if (hadBio) Bio.disable();   // the password kept for fingerprint / face unlock is now out of date
     await dialog({ title: t('changePw'), html: `<p>${t('changePwDone')}</p>${hadBio ? `<p>${t('bioPwChanged')}</p>` : ''}`, cancel: null });

@@ -39,7 +39,8 @@ export class SyncUI {
   }
 
   // ------------------------------------------------------------------ lifecycle (called by the app)
-  async onUnlock() {
+  onUnlock() { this.ready = this._onUnlock(); return this.ready; }
+  async _onUnlock() {
     const lib = this.c.library;
     if (!lib.active) return;
     this.engine = new SyncEngine({
@@ -51,6 +52,7 @@ export class SyncUI {
         status: (s, d) => { if (s === 'error' && d && d.code) this._lastErr = d.code; this.render(); },
         progress: (p) => { this.progress = p; if (this._onProgress) this._onProgress(p); },
         beforeSync: () => lib.flush(),
+        confirmMass: (m) => this._confirmMass(m),
       },
     });
     await this.engine.load().catch(() => {});
@@ -60,7 +62,83 @@ export class SyncUI {
     this.soon(1500);
     this.render();
   }
-  onLock() { clearInterval(this.tick); clearTimeout(this.timer); this.engine = null; this.render(); }
+  onLock() { clearInterval(this.tick); clearTimeout(this.timer); this.engine = null; this.ready = null; this.render(); }
+
+  // ------------------------------------------------------------------ v3.3: sign in → sync (no codes, no pairing)
+  /**
+   * Called right after a successful sign-in, with the password the user just typed (kept only for this call).
+   * • this device already syncs → make sure the server holds the key wrapped by the CURRENT password
+   * • no library on the server yet → create it (this device becomes the first)
+   * • a library exists → open its key with the password and connect; the first sync only adds and merges
+   * Never asks anything during normal use. Returns a short outcome word (also used by the tests).
+   */
+  async autoConnect(password) {
+    try {
+      if (this.ready) await this.ready;
+      const e = this.engine;
+      if (!e || !password || !this.c.online()) return 'skipped';
+      if (await this.c.library.vault.kvGet('syncOptOut').catch(() => null)) return 'opted-out';
+      const info = await api('info', {}, e.conf ? e.conf.token : '');
+      this.available = true; this.serverInfo = info;
+      const env = (await api('envelopes', {}, e.conf ? e.conf.token : '')).envelopes || {};
+      if (e.enabled) {
+        let current = false;
+        if (env.account) { try { const k = await SC.unwrapWithPassword(env.account.data, password); current = SC.b64u(k) === e.conf.lk; k.fill(0); } catch (_) { /* old password or another key */ } }
+        if (!current) await api('envelope-put', { kind: 'account', data: await SC.wrapWithPassword(SC.unb64u(e.conf.lk), password) }, e.conf.token);
+        this.accountNote = '';
+        this.render();
+        return current ? 'connected' : 'envelope-updated';
+      }
+      let lk = null, how = '';
+      if (!info.library) {
+        lk = SC.LibraryKeys.generate();
+        try { await e.create(lk, { account: await SC.wrapWithPassword(lk, password) }, this._label()); how = 'created'; }
+        catch (err) { if (err.code !== 'exists') throw err; lk.fill(0); lk = null; return this.autoConnect(password); }   // another device was quicker
+      } else if (env.account) {
+        try { lk = await SC.unwrapWithPassword(env.account.data, password); }
+        catch (_) { this.accountNote = t('syncAccountOld'); this.render(); return 'password-mismatch'; }
+        await e.join(lk, this._label()); how = 'joined';
+      } else {
+        // a library made by v3.2 (recovery code / pairing only): the first device that already syncs adds the
+        // password envelope the next time it is signed in; until then the advanced options still work
+        this.accountNote = t('syncAccountPending'); this.render();
+        return 'pending';
+      }
+      lk.fill(0);
+      this.accountNote = '';
+      this.soon(0);
+      this.render();
+      return how;
+    } catch (err) {
+      this._lastErr = err.code || 'error';
+      this.render();
+      return 'error:' + (err.code || 'error');
+    }
+  }
+
+  /** v3.3: after a password change on this device, re-wrap the key so other devices sign in with the new one. */
+  async passwordChanged(newPassword) {
+    const e = this.engine;
+    if (!e || !e.enabled || !newPassword) return;
+    try { await api('envelope-put', { kind: 'account', data: await SC.wrapWithPassword(SC.unb64u(e.conf.lk), newPassword) }, e.conf.token); }
+    catch (_) { /* done again at the next sign-in */ }
+  }
+
+  /** v3.3: many documents removed at once — the one question sync may ask. */
+  async _confirmMass(m) {
+    const r = await this.c.dialog({
+      title: t('syncMassTitle'),
+      html: `<p>${esc(t(m.where === 'here' ? 'syncMassHere' : 'syncMassThere', { n: num(m.n), total: num(m.total) }))}</p>`,
+      ok: t('syncMassDelete'), cancel: t('syncMassKeep'), danger: true,
+    });
+    return !!r.ok;
+  }
+
+  /** v3.3: is sync switched on for this server? (no device needed) */
+  async serverOn() {
+    try { const i = await api('info', {}, ''); this.available = true; this.serverInfo = i; return true; }
+    catch (_) { return false; }
+  }
 
   async checkServer() {
     try { const i = await api('info', {}, this.engine && this.engine.conf ? this.engine.conf.token : ''); this.available = true; this.serverInfo = i; }
@@ -86,9 +164,10 @@ export class SyncUI {
     const st = e ? e.state : 'off';
     const chip = $('sync-chip');
     if (chip) {
-      chip.hidden = !on || st === 'synced' || st === 'idle';
+      // v3.3: a small, always-present indicator while sync is on: syncing / saved / offline / problem
+      chip.hidden = !on;
       chip.dataset.state = st;
-      $('sync-chip-text').textContent = st === 'syncing' ? t('syncStSyncing') : t('syncChip');
+      $('sync-chip-text').textContent = st === 'syncing' ? t('syncStSyncing') : st === 'offline' ? t('syncChipOffline') : (st === 'error' || st === 'signin') ? t('syncChipError') : st === 'waiting' ? t('syncChip') : t('syncChipSaved');
     }
     if (!g) return;
     g.hidden = !(this.c.library.active && (on || this.available || st === 'revoked'));
@@ -101,9 +180,11 @@ export class SyncUI {
     $('sync-status').dataset.state = st;
     const show = (id, v) => { const b = $(id); if (b) b.hidden = !v; };
     const libExists = !!(this.serverInfo && this.serverInfo.library);
+    // v3.3: sync starts by itself after sign-in. Manual set-up stays only in "Advanced" for emergencies.
     show('btn-sync-on', !on && this.available && !libExists);
     show('btn-sync-join', !on && this.available && libExists);
     for (const id of ['btn-sync-now', 'btn-sync-devices', 'btn-sync-add', 'btn-sync-code', 'btn-sync-check', 'btn-sync-family', 'btn-sync-rotate', 'btn-sync-off']) show(id, on);
+    if (this.accountNote && !on) $('sync-status').textContent = this.accountNote;
     if (on) this.engine.conflicts().then((list) => { const b = $('btn-sync-conflicts'); if (b) { b.hidden = !list.length; b.textContent = t('syncConflicts', { n: num(list.length) }); } }).catch(() => {});
     else show('btn-sync-conflicts', false);
   }
@@ -111,6 +192,7 @@ export class SyncUI {
   // ------------------------------------------------------------------ turning sync on (first device)
   async enable() {
     const lib = this.c.library;
+    await lib.vault.kvDel('syncOptOut').catch(() => {});
     if (!this.c.online()) return this.c.toast(t('syncStOffline'));
     const docs = lib.docs.filter((d) => !d.damaged);
     const size = docs.reduce((a, d) => a + (d.size || 0), 0);
@@ -183,6 +265,7 @@ export class SyncUI {
   // ------------------------------------------------------------------ connecting another device
   async join() {
     if (!this.c.online()) return this.c.toast(t('syncStOffline'));
+    await this.c.library.vault.kvDel('syncOptOut').catch(() => {});
     const a = await this.c.actionSheet(t('syncJoinHow'), [['pair', t('syncJoinPair')], ['code', t('syncJoinCode')]]);
     if (a === 'code') return this._joinWithCode();
     if (a === 'pair') return this._joinByPairing();
@@ -362,6 +445,7 @@ export class SyncUI {
     const r = await this.c.dialog({ title: t('syncTurnOff'), html: `<p>${esc(t('syncOffAsk'))}</p>`, ok: t('syncTurnOff'), danger: true });
     if (!r.ok) return;
     await this.engine.turnOff();
+    await this.c.library.vault.kvSet('syncOptOut', true).catch(() => {});   // v3.3: stays off on this device until turned on again here
     await this.checkServer();
   }
 

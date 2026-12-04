@@ -134,6 +134,33 @@ export async function unwrapWithCode(envelope, code, kind) {
   return gcmDec(await recoveryKey(body, kind), unb64u(envelope), 'lk:' + kind);
 }
 
+// ------------------------------------------------------------------ v3.3 account envelope (sign in → sync)
+// The Library Key wrapped by a key derived ON THE DEVICE from the account password (PBKDF2-SHA-256, 600,000
+// iterations, its own random salt — not the local vault's salt), AES-GCM with the purpose bound in. The server stores
+// only this envelope. Owner-approved trade-off (4 Dec 2026): whoever learns the password (e.g. by controlling the
+// server during a sign-in) can open the library; stolen server files alone need the password to be guessed.
+export const ACCOUNT_ITERATIONS = 600_000;
+async function accountKey(password, salt, iterations) {
+  const base = await subtle().importKey('raw', te.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await subtle().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256));
+  return aesKey(await hkdfBits(bits, 'chandydocument account v1'));
+}
+/** "p1.<salt>.<iterations>.<sealed key>" (base64url parts; the server's envelope field allows these characters). */
+export async function wrapWithPassword(lk, password, iterations = ACCOUNT_ITERATIONS) {
+  if (!password) throw new SyncCryptoError('bad_password');
+  const salt = rnd(16);
+  const ct = await gcmEnc(await accountKey(password, salt, iterations), lk, 'lk:account');
+  return `p1.${b64u(salt)}.${iterations}.${b64u(ct)}`;
+}
+/** The Library Key, or throws SyncCryptoError('decrypt') for a wrong password / damaged envelope. */
+export async function unwrapWithPassword(envelope, password) {
+  const m = /^p1\.([A-Za-z0-9_-]+)\.(\d{5,7})\.([A-Za-z0-9_-]+)$/.exec(String(envelope || ''));
+  if (!m) throw new SyncCryptoError('decrypt');
+  const it = Number(m[2]);
+  if (it < 100_000 || it > 5_000_000) throw new SyncCryptoError('decrypt');
+  return gcmDec(await accountKey(password, unb64u(m[1]), it), unb64u(m[3]), 'lk:account');
+}
+
 // ------------------------------------------------------------------ pairing a new device
 export async function pairKeys() {
   const kp = await subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);

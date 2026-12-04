@@ -30,11 +30,11 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await p.setInputFiles('#file-input', path.join(FIX, 'khmer-textlayer.pdf'));
     await p.waitForFunction(() => window.__mas.state.doc && window.__mas.state.doc.libId, null, { timeout: 60000 });
     assert(!(await chip()).shown, 'chip shown while sync is off');
-    await p.click('#btn-settings'); await p.waitForSelector('#btn-sync-on:not([hidden])', { timeout: 15000 });
+    await p.click('#btn-settings'); await p.evaluate(() => { document.getElementById('sync-adv').open = true; }); await p.waitForSelector('#btn-sync-on:not([hidden])', { timeout: 15000 });
     return 'off';
   });
 
-  await step('2. Sync turned on and finished: the chip stays hidden (nothing to say); Settings says when it last synced', async () => {
+  await step('2. Sync turned on and finished: the indicator quietly says "Saved" (v3.3: always visible while sync is on); Settings says when it last synced', async () => {
     await p.click('#btn-sync-on');
     await p.waitForSelector('#actions:not([hidden])'); await p.click('#actions-list [data-k="go"]');
     await dialogTitled(await tr('syncCodeTitle'), 10000);
@@ -43,7 +43,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await dialogTitled(await tr('syncDoneTitle')); await p.click('#dialog-ok');
     await p.waitForFunction(() => window.__mas.syncui.engine.state === 'synced', null, { timeout: 30000 });
     const c = await chip();
-    assert(!c.shown && c.state === 'synced', JSON.stringify(c));
+    assert(c.shown && c.state === 'synced' && c.text === 'Saved', JSON.stringify(c));
     const line = await p.textContent('#sync-status');
     assert(line.length > 3, 'empty Settings line');
     return 'Settings: ' + line.trim();
@@ -59,12 +59,12 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     return `chip "${c.text}"; Settings: ${line}`;
   });
 
-  await step('4. Network back: the next sync succeeds and the chip goes away by itself', async () => {
+  await step('4. Network back: the next sync succeeds and the indicator returns to "Saved" by itself', async () => {
     await ctx.setOffline(false);
     assert((await syncNow()) === 'ok', 'sync failed');
     const c = await chip();
-    assert(!c.shown && c.state === 'synced', JSON.stringify(c));
-    return 'hidden again';
+    assert(c.shown && c.state === 'synced' && c.text === 'Saved', JSON.stringify(c));
+    return 'Saved again';
   });
 
   await step('5. A server failure shows the "error" state with its code; tapping the chip opens Settings', async () => {
@@ -79,7 +79,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(line.includes('server_error'), 'the error code is not named: ' + line);
     await p.unroute('**/api/sync.php**');
     assert((await syncNow()) === 'ok', 'did not recover');
-    assert(!(await chip()).shown, 'chip left after recovery');
+    { const c2 = await chip(); assert(c2.shown && c2.state === 'synced' && c2.text === 'Saved', 'not back to Saved after recovery: ' + JSON.stringify(c2)); }
     return `code ${r}; Settings: ${line}`;
   });
 
