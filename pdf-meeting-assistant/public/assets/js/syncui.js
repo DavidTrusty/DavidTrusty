@@ -48,7 +48,7 @@ export class SyncUI {
         busy: (k) => this.c.isBusy(k),
         applied: (k, v) => this.c.applied(k, v),
         docsChanged: () => { clearTimeout(this._rt); this._rt = setTimeout(() => lib.refresh(), 300); },
-        status: () => this.render(),
+        status: (s, d) => { if (s === 'error' && d && d.code) this._lastErr = d.code; this.render(); },
         progress: (p) => { this.progress = p; if (this._onProgress) this._onProgress(p); },
         beforeSync: () => lib.flush(),
       },

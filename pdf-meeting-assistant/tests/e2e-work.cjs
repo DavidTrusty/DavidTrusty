@@ -80,6 +80,22 @@ const NAME = 'គម្រោងច្បាប់ធនធានទឹក';
     return '3 linked; library unchanged';
   });
 
+  await step('«Possibly related documents» (worked out on the device, 0 requests): the other document on the same topic is offered first with a reason; nothing is added without OK', async () => {
+    const r0 = reqs.length;
+    const want = await M(([ids, t1]) => window.__mas.library.all.filter((d) => !ids.includes(d.id) && (d.name || '').startsWith(t1 + '-')).map((d) => d.id), [ids, T1]);
+    assert(want.length === 1, 'fixture: one T1 document outside the project, got ' + want.length);
+    await page.click('#w-related'); await page.waitForSelector('#wr-list li');
+    const offered = await page.$$eval('#wr-list li', (l) => l.map((li) => ({ id: li.querySelector('input').value, why: li.querySelector('small').textContent })));
+    assert(offered[0].id === want[0], 'first offer: ' + JSON.stringify(offered.slice(0, 3)));
+    assert(offered.every((o) => !ids.includes(o.id)), 'a project document was offered');
+    assert(offered[0].why.trim().length > 3, 'no reason shown');
+    await page.click('#wr-list input[value="' + want[0] + '"]');
+    await page.click('#dialog-cancel'); await page.waitForSelector('#dialog', { state: 'hidden' });
+    assert((await proj()).docs.length === 3, 'added after Cancel');
+    assert(reqs.length === r0, 'requests made');
+    return `${offered.length} offered; first: ${offered[0].why.trim().slice(0, 60)}`;
+  });
+
   await step('Library menu → «Add to a project» links one more document', async () => {
     const id = await M((ids) => window.__mas.library.all.find((d) => !ids.includes(d.id)).id, ids);
     const p = M((id) => window.__mas.work.fileDoc(id), id);
