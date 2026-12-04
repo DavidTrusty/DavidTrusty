@@ -131,7 +131,7 @@ export type Template =
 
 export type Section =
   | 'details' | 'summary' | 'objectives' | 'keyPoints' | 'statements' | 'decisions' | 'agreements'
-  | 'actions' | 'unresolved' | 'followUps' | 'recommendations' | 'notes' | 'transcriptKhmer' | 'transcriptBilingual';
+  | 'actions' | 'unresolved' | 'followUps' | 'recommendations' | 'notes' | 'transcriptKhmer' | 'transcriptBilingual' | 'speakers';
 
 export const TEMPLATE_SECTIONS: Record<Exclude<Template, 'custom'>, Section[]> = {
   khmer: ['details', 'transcriptKhmer'],

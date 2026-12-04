@@ -160,9 +160,9 @@ class ApiClient(
         return AuthResult(t, j.optBoolean("simulated", false))
     }
 
-    /** The server decides the engines of this listening session. */
+    /** The server decides the engines of this listening session (kind=tv: public media, never confidential). */
     fun session(): SessionInfo {
-        val j = json(request("session.php?mode=${spend()}&confidential=0").get().build())
+        val j = json(request("session.php?mode=${spend()}&confidential=0&kind=tv").get().build())
         val az = j.optJSONObject("azure") ?: JSONObject()
         val tts = j.optJSONArray("tts") ?: JSONArray()
         return SessionInfo(

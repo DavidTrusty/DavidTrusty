@@ -1,0 +1,75 @@
+package com.chandyhack.khmerlive.web
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * JSON shapes of the bridge (app/src/native/bridge.ts, bridge version 1) and the lenient parsing of
+ * what the web app hands over. Pure (org.json only), unit-tested.
+ */
+object BridgeJson {
+    const val BRIDGE_VERSION = 1
+
+    fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
+        .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
+        .put("sdk", sdk).put("bridge", BRIDGE_VERSION).toString()
+
+    data class Media(
+        val running: Boolean, val paused: Boolean, val source: String, val lang: String, val lastKhmer: String, val error: String,
+        /** extra (not in bridge.ts v1, ignored by older pages): number of bookmarks waiting in mediaBookmarks() */
+        val bookmarks: Int = 0,
+    )
+
+    /** MediaStatus. [source] in the app's terms ("media" | "mic") is mapped to bridge terms ("playback" | "microphone"). */
+    fun media(m: Media): String = JSONObject()
+        .put("running", m.running).put("paused", m.paused)
+        .put("source", if (m.source == "mic" || m.source == "microphone") "microphone" else "playback")
+        .put("lang", m.lang).put("lastKhmer", m.lastKhmer).put("error", m.error).put("bookmarks", m.bookmarks).toString()
+
+    fun auth(id: String, ok: Boolean, error: String): String = JSONObject().put("id", id).put("ok", ok).put("error", error).toString()
+
+    fun empty(): String = "{}"
+
+    /**
+     * Settings the web app may hand over with setSession / startMedia. Unknown keys and invalid values
+     * are ignored (the native default stays). Spending can be set because the SERVER caps it
+     * (CLAUDE.md rule 9: the phone can only ask; the default stays "free").
+     */
+    data class Settings(
+        val spend: String? = null, val voice: String? = null, val uiLang: String? = null, val speed: Int? = null,
+        val volume: Int? = null, val audioMode: String? = null, val pace: String? = null, val source: String? = null,
+        val overlay: Boolean? = null, val overlaySubtitle: Boolean? = null, val detectTransitions: Boolean? = null,
+        val skipMusic: Boolean? = null,
+    )
+
+    fun settings(json: String?): Settings {
+        val j = try { JSONObject(json ?: "") } catch (_: Exception) { return Settings() }
+        fun pick(key: String, allowed: Set<String>, alias: Map<String, String> = emptyMap()): String? =
+            j.optString(key, "").let { alias[it] ?: it }.takeIf { it in allowed }
+        fun bool(key: String): Boolean? = if (j.has(key) && j.opt(key) is Boolean) j.getBoolean(key) else null
+        /** percent 70…150 given either as 0.7…1.5 or as 70…150 */
+        fun percent(key: String, lo: Int, hi: Int): Int? {
+            if (!j.has(key)) return null
+            val d = j.optDouble(key, Double.NaN)
+            if (d.isNaN()) return null
+            val p = if (d <= 3.0) (d * 100).toInt() else d.toInt()
+            return p.coerceIn(lo, hi)
+        }
+        return Settings(
+            spend = pick("spend", setOf("free", "automatic", "premium")) ?: pick("spendingMode", setOf("free", "automatic", "premium")),
+            voice = pick("voice", setOf("female", "male")),
+            uiLang = pick("uiLang", setOf("km", "en")) ?: pick("lang", setOf("km", "en")),
+            speed = percent("speed", 70, 150) ?: percent("rate", 70, 150),
+            volume = percent("volume", 20, 200),
+            audioMode = pick("audioMode", setOf("priority", "mixed", "only")),
+            pace = pick("pace", setOf("fast", "balanced", "saver")),
+            source = pick("source", setOf("media", "mic"), mapOf("playback" to "media", "microphone" to "mic")),
+            overlay = bool("overlay") ?: bool("floating"),
+            overlaySubtitle = bool("overlaySubtitle") ?: bool("subtitles"),
+            detectTransitions = bool("detectTransitions"),
+            skipMusic = bool("skipMusic"),
+        )
+    }
+
+    fun stringList(items: List<String>): String = JSONArray(items).toString()
+}

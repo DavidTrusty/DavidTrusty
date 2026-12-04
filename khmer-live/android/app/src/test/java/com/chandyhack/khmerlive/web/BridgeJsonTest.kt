@@ -1,0 +1,34 @@
+package com.chandyhack.khmerlive.web
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class BridgeJsonTest {
+    @Test fun infoHasTheBridgeVersion() {
+        val j = JSONObject(BridgeJson.info("3.0.0", 300, 35))
+        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(1, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
+    }
+
+    @Test fun mediaStatusUsesTheBridgeNames() {
+        val j = JSONObject(BridgeJson.media(BridgeJson.Media(true, false, "mic", "en", "សួស្តី", "", 2)))
+        assertEquals("microphone", j.getString("source")); assertEquals("សួស្តី", j.getString("lastKhmer")); assertEquals(2, j.getInt("bookmarks"))
+        assertEquals("playback", JSONObject(BridgeJson.media(BridgeJson.Media(false, false, "media", "", "", ""))).getString("source"))
+        // every field of MediaStatus in bridge.ts is present
+        for (k in listOf("running", "paused", "source", "lang", "lastKhmer", "error")) assert(j.has(k)) { k }
+    }
+
+    @Test fun settingsAreLenientAndValidated() {
+        val s = BridgeJson.settings("""{"spend":"premium","voice":"male","speed":1.2,"volume":150,"audioMode":"only","source":"microphone","overlay":true,"pace":"x","uiLang":"en"}""")
+        assertEquals("premium", s.spend); assertEquals("male", s.voice); assertEquals(120, s.speed); assertEquals(150, s.volume)
+        assertEquals("only", s.audioMode); assertEquals("mic", s.source); assertEquals(true, s.overlay); assertNull(s.pace); assertEquals("en", s.uiLang)
+        assertEquals(150, BridgeJson.settings("""{"speed":2}""").speed) // factor 2 → 200 % → clamped to 150
+        assertEquals(70, BridgeJson.settings("""{"speed":9}""").speed) // 9 is read as 9 % → clamped to 70
+        assertEquals(70, BridgeJson.settings("""{"speed":0.1}""").speed)
+        assertNull(BridgeJson.settings("""{"spend":"unlimited"}""").spend) // only the three known modes; the server caps anyway
+        assertEquals(BridgeJson.Settings(), BridgeJson.settings("undefined"))
+        assertEquals(BridgeJson.Settings(), BridgeJson.settings(null))
+        assertNull(BridgeJson.settings("""{"overlay":"yes"}""").overlay)
+    }
+}

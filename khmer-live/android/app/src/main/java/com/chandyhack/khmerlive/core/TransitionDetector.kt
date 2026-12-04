@@ -1,10 +1,7 @@
 package com.chandyhack.khmerlive.core
 
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.log10
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -152,39 +149,11 @@ class TransitionDetector(private val cfg: Config = Config()) {
     }
 
     private companion object {
-        const val N = 512
+        const val N = Fft.N
         const val BANDS = 8
         /** band edges in FFT bins (31.25 Hz each): 94, 312, 625, 1000, 1600, 2500, 4000, 6000, 8000 Hz */
         val EDGES = intArrayOf(3, 10, 20, 32, 51, 80, 128, 192, 256)
-        val HANN = DoubleArray(N) { 0.5 - 0.5 * cos(2 * PI * it / (N - 1)) }
-        val COS = DoubleArray(N / 2) { cos(2 * PI * it / N) }
-        val SIN = DoubleArray(N / 2) { sin(2 * PI * it / N) }
-
-        /** In-place iterative radix-2 FFT. */
-        fun fft(re: DoubleArray, im: DoubleArray) {
-            var j = 0
-            for (i in 1 until N) {
-                var bit = N shr 1
-                while (j and bit != 0) { j = j xor bit; bit = bit shr 1 }
-                j = j xor bit
-                if (i < j) { val tr = re[i]; re[i] = re[j]; re[j] = tr; val ti = im[i]; im[i] = im[j]; im[j] = ti }
-            }
-            var size = 2
-            while (size <= N) {
-                val half = size / 2; val step = N / size
-                var i = 0
-                while (i < N) {
-                    for (k in 0 until half) {
-                        val wr = COS[k * step]; val wi = -SIN[k * step]
-                        val a = i + k; val b = a + half
-                        val tr = re[b] * wr - im[b] * wi; val ti = re[b] * wi + im[b] * wr
-                        re[b] = re[a] - tr; im[b] = im[a] - ti
-                        re[a] += tr; im[a] += ti
-                    }
-                    i += size
-                }
-                size *= 2
-            }
-        }
+        val HANN = Fft.HANN
+        fun fft(re: DoubleArray, im: DoubleArray) = Fft.fft(re, im)
     }
 }

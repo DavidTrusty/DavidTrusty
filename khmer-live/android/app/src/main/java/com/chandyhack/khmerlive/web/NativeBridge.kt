@@ -1,0 +1,167 @@
+package com.chandyhack.khmerlive.web
+
+import android.webkit.JavascriptInterface
+import com.chandyhack.khmerlive.AppState
+import com.chandyhack.khmerlive.Prefs
+import com.chandyhack.khmerlive.Status
+import com.chandyhack.khmerlive.TranslateService
+import com.chandyhack.khmerlive.core.Bookmarks
+
+/**
+ * `window.KhmerLiveNative` — bridge version 1, exactly the RawBridge of app/src/native/bridge.ts
+ * plus one documented extra (mediaBookmarks). See docs/NATIVE_BRIDGE.md.
+ *
+ * SECURITY: every method first checks that the page currently shown in the WebView has the origin of
+ * the configured web address ([Host.pageUrl], read on the UI thread at the moment of the call). Any
+ * other page gets "" / "error" / nothing. Methods run on WebView's JavaBridge thread; UI work is posted.
+ */
+class NativeBridge(private val host: Host) {
+    /** What the bridge needs from the activity (a fake in tests). */
+    interface Host {
+        val prefs: Prefs
+        /** device token storage (Android Keystore AES-GCM in the app) */
+        fun saveToken(token: String)
+        fun clearToken()
+        val shares: ShareStore
+        val versionName: String
+        val versionCode: Int
+        val sdk: Int
+        /** URL of the top-level page right now (read on the UI thread), or null */
+        fun pageUrl(): String?
+        fun baseUrl(): String
+        fun send(action: String)
+        fun startMedia()
+        fun authenticate(id: String, title: String)
+        fun canAuthenticate(): String
+        fun checkUpdate()
+        fun startUpdate()
+        fun updateJson(): String
+        fun startMeeting(title: String)
+        fun stopMeeting()
+        fun keepScreenOn(on: Boolean)
+        fun saveFile(name: String, mime: String, b64: String): Boolean
+        fun shareFile(name: String, mime: String, b64: String, text: String): Boolean
+        fun printHtml(html: String, job: String)
+        fun emitMedia()
+    }
+
+    /** True only for a page of the configured origin. */
+    fun allowed(): Boolean = OriginGuard.sameOrigin(host.pageUrl(), host.baseUrl())
+
+    private inline fun <T> guarded(denied: T, f: () -> T): T = if (allowed()) try { f() } catch (_: Exception) { denied } else denied
+
+    @JavascriptInterface fun info(): String = guarded("") { BridgeJson.info(host.versionName, host.versionCode, host.sdk) }
+
+    @JavascriptInterface fun setSession(token: String?, serverUrl: String?, settingsJson: String?) = guarded(Unit) {
+        val t = token?.trim().orEmpty()
+        if (t.isEmpty() || t.length > 4096 || t.any { it < ' ' }) return@guarded
+        // the API address the web app uses; empty → the web address itself. https only.
+        val api = OriginGuard.apiBase(serverUrl?.takeIf { it.isNotBlank() && it != "undefined" && it != "null" } ?: host.baseUrl()) ?: return@guarded
+        host.saveToken(t)
+        host.prefs.baseUrl = api
+        apply(BridgeJson.settings(settingsJson))
+    }
+
+    @JavascriptInterface fun clearSession() = guarded(Unit) {
+        host.clearToken()
+        if (AppState.snapshot.running) host.send(TranslateService.ACTION_STOP)
+    }
+
+    @JavascriptInterface fun startMedia(optionsJson: String?) = guarded(Unit) {
+        apply(BridgeJson.settings(optionsJson))
+        host.startMedia()
+    }
+
+    @JavascriptInterface fun stopMedia() = guarded(Unit) { host.send(TranslateService.ACTION_STOP) }
+    @JavascriptInterface fun pauseMedia() = guarded(Unit) { host.send(TranslateService.ACTION_PAUSE) }
+    @JavascriptInterface fun resumeMedia() = guarded(Unit) { host.send(TranslateService.ACTION_RESUME) }
+    @JavascriptInterface fun skipMedia() = guarded(Unit) { host.send(TranslateService.ACTION_SKIP) }
+    @JavascriptInterface fun replayMedia() = guarded(Unit) { host.send(TranslateService.ACTION_REPLAY) }
+
+    @JavascriptInterface fun mediaStatus(): String = guarded("") { mediaJson() }
+
+    fun mediaJson(): String {
+        val s = AppState.snapshot
+        return BridgeJson.media(BridgeJson.Media(
+            running = s.running, paused = s.status == Status.PAUSED,
+            source = if (s.running) s.source else host.prefs.source,
+            lang = s.lang, lastKhmer = s.lastKhmer, error = s.message, bookmarks = AppState.bookmarks.count(),
+        ))
+    }
+
+    /** EXTRA (not in bridge.ts v1): the "remember this moment" marks, as JSON [{time,khmer,source,lang}]; taking empties the list. */
+    @JavascriptInterface fun mediaBookmarks(): String = guarded("[]") {
+        val out = Bookmarks.toJson(AppState.bookmarks.take())
+        host.emitMedia()
+        out
+    }
+
+    @JavascriptInterface fun pendingShares(): String = guarded("[]") { host.shares.pendingJson() }
+    @JavascriptInterface fun readShare(id: String?, offset: Int, length: Int): String = guarded("") { host.shares.read(id ?: "", offset.toLong(), length) }
+    @JavascriptInterface fun releaseShare(id: String?) = guarded(Unit) { host.shares.release(id ?: "") }
+
+    @JavascriptInterface fun authenticate(id: String?, titleKm: String?) = guarded(Unit) {
+        val i = id?.take(64).orEmpty()
+        if (i.isNotEmpty()) host.authenticate(i, titleKm.orEmpty())
+    }
+    @JavascriptInterface fun canAuthenticate(): String = guarded("unavailable") { host.canAuthenticate() }
+
+    @JavascriptInterface fun checkUpdate() = guarded(Unit) { host.checkUpdate() }
+    @JavascriptInterface fun startUpdate() = guarded(Unit) { host.startUpdate() }
+    @JavascriptInterface fun updateStatus(): String = guarded("") { host.updateJson() }
+
+    @JavascriptInterface fun startMeetingService(titleKm: String?) = guarded(Unit) { host.startMeeting(titleKm.orEmpty().take(200)) }
+    @JavascriptInterface fun stopMeetingService() = guarded(Unit) { host.stopMeeting() }
+    @JavascriptInterface fun keepScreenOn(on: Boolean) = guarded(Unit) { host.keepScreenOn(on) }
+
+    @JavascriptInterface fun saveFile(name: String?, mime: String?, base64: String?): String =
+        guarded("error") { if (host.saveFile(name.orEmpty(), mime.orEmpty(), base64.orEmpty())) "saved" else "error" }
+
+    @JavascriptInterface fun shareFile(name: String?, mime: String?, base64: String?, textKm: String?): String =
+        guarded("error") { if (host.shareFile(name.orEmpty(), mime.orEmpty(), base64.orEmpty(), textKm.orEmpty())) "shared" else "error" }
+
+    @JavascriptInterface fun printHtml(html: String?, jobName: String?) = guarded(Unit) { if (!html.isNullOrEmpty()) host.printHtml(html, jobName.orEmpty()) }
+
+    private fun apply(s: BridgeJson.Settings) {
+        val p = host.prefs
+        s.spend?.let { p.spend = it }
+        s.voice?.let { p.voice = it }
+        s.speed?.let { p.speed = it }
+        s.volume?.let { p.volume = it }
+        s.audioMode?.let { p.audioMode = it }
+        s.pace?.let { p.pace = it }
+        if (!AppState.snapshot.running) s.source?.let { p.source = it } // the source cannot change while running
+        s.overlay?.let { p.overlay = it }
+        s.overlaySubtitle?.let { p.overlaySubtitle = it }
+        s.detectTransitions?.let { p.detectTransitions = it }
+        s.skipMusic?.let { p.skipMusic = it }
+        s.uiLang?.let { p.uiLang = it }
+        if (AppState.snapshot.running) host.send(TranslateService.ACTION_REFRESH)
+    }
+
+    companion object {
+        const val NAME = "KhmerLiveNative"
+        private val EVENT = Regex("^[a-z]{1,20}$")
+
+        /** A JavaScript string literal for [s] (safe inside a script: quotes, backslashes, control characters, U+2028/9 and '<' escaped). */
+        fun jsString(s: String): String = buildString(s.length + 16) {
+            append('"')
+            for (c in s) when {
+                c == '"' -> append("\\\"")
+                c == '\\' -> append("\\\\")
+                c == '\n' -> append("\\n")
+                c == '\r' -> append("\\r")
+                c == '<' -> append("\\u003c")
+                c < ' ' || c == ' ' || c == ' ' || c == '\u007f' -> append("\\u%04x".format(c.code))
+                else -> append(c)
+            }
+            append('"')
+        }
+
+        /** The script that delivers an event to app/src/native/bridge.ts, or null for an invalid event name. */
+        fun eventScript(event: String, json: String): String? {
+            if (!EVENT.matches(event)) return null
+            return "window.__klNative && window.__klNative.emit(${jsString(event)}, ${jsString(json)})"
+        }
+    }
+}

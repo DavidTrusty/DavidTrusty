@@ -45,9 +45,28 @@ class Prefs(ctx: Context) {
     var detectTransitions: Boolean get() = sp.getBoolean("detectTransitions", true); set(v) = sp.edit().putBoolean("detectTransitions", v).apply()
     var captureExplained: Boolean get() = sp.getBoolean("captureExplained", false); set(v) = sp.edit().putBoolean("captureExplained", v).apply()
     var notificationsAsked: Boolean get() = sp.getBoolean("notificationsAsked", false); set(v) = sp.edit().putBoolean("notificationsAsked", v).apply()
+    /** recordings that are plainly music or silence are not sent (MusicGate); on by default, conservative */
+    var skipMusic: Boolean get() = sp.getBoolean("skipMusic", true); set(v) = sp.edit().putBoolean("skipMusic", v).apply()
+
+    /** The web app the shell hosts (normalised by OriginGuard.normaliseBase). */
+    var webUrl: String
+        get() = str("webUrl", BuildConfig.DEFAULT_WEB_URL).ifBlank { BuildConfig.DEFAULT_WEB_URL }
+        set(v) = put("webUrl", v.trim())
+
+    // floating controller: position as fractions of the screen, minimised to a dot
+    var overlayFx: Float get() = sp.getFloat("overlayFx", 0f); set(v) = sp.edit().putFloat("overlayFx", v).apply()
+    var overlayFy: Float get() = sp.getFloat("overlayFy", 0.18f); set(v) = sp.edit().putFloat("overlayFy", v).apply()
+    var overlayMini: Boolean get() = sp.getBoolean("overlayMini", false); set(v) = sp.edit().putBoolean("overlayMini", v).apply()
+
+    // updates
+    var lastUpdateCheck: Long get() = sp.getLong("lastUpdateCheck", 0); set(v) = sp.edit().putLong("lastUpdateCheck", v).apply()
+    var updateNotifiedCode: Int get() = sp.getInt("updateNotifiedCode", 0); set(v) = sp.edit().putInt("updateNotifiedCode", v).apply()
+    /** when the "this is a test build — back up before switching" notice was last dismissed */
+    var debugNoticeDismissedAt: Long get() = sp.getLong("debugNoticeAt", 0); set(v) = sp.edit().putLong("debugNoticeAt", v).apply()
 
     companion object {
-        const val DEFAULT_BASE = "https://chandyhack.com/khmerlive"
+        /** API base of the media service until the web app hands over its own (setSession). */
+        const val DEFAULT_BASE = "https://translate.chandyhack.com"
 
         /** The app speaks Khmer whatever the phone's language is (or English, if chosen in the advanced area). */
         fun localized(base: Context): Context {

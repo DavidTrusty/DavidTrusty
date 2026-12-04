@@ -30,6 +30,7 @@
  */
 import type { Block } from './model';
 import type { DocMeta } from './docx';
+import { FOUR_COLUMNS } from './docx';
 import { breakKhmer, hasKhmer, stripBreaks } from './khmerBreak';
 import { createShaper } from './shaper';
 import type { HbFont, ShapedGlyph, Shaper } from './shaper';
@@ -446,7 +447,9 @@ function table(w: Writer, widths: number[], rows: CellSpec[][], header: CellSpec
   w.space(0);
   const headH = headLines ? rowHeight(headLines) : 0;
   const first = rows.length ? rowHeight(layout(rows[0])) : 0;
-  w.ensure(headH + Math.min(first, lh + 2 * CELL_PAD_Y));
+  // the header row never stands alone at the foot of a page: it goes with the whole first row
+  // (or as much of it as a page can hold)
+  w.ensure(headH + Math.min(first, w.fullHeight - headH));
   drawHeader();
   for (const spec of rows) {
     const cells = layout(spec);
@@ -465,6 +468,10 @@ function table(w: Writer, widths: number[], rows: CellSpec[][], header: CellSpec
   w.after(6);
 }
 
+function tableWidths(n: number): number[] {
+  return n === 4 ? FOUR_COLUMNS.map((f) => CONTENT_W * f) : columnWidths(n, n === 3 ? 0.5 : 1 / n);
+}
+
 function columnWidths(n: number, first: number): number[] {
   if (n <= 1) return [CONTENT_W];
   const a = CONTENT_W * first;
@@ -472,11 +479,19 @@ function columnWidths(n: number, first: number): number[] {
   return [a, ...Array.from({ length: n - 1 }, () => rest)];
 }
 
-/** the height a block's first line needs (keep a heading with what follows) */
-function firstLineHeight(b: Block | undefined): number {
+/** the height the start of a block needs (keep a heading with what follows) */
+function firstLineHeight(w: Writer, b: Block | undefined): number {
   if (!b) return 0;
-  if (b.t === 'meta' || b.t === 'table') return 2 * (BODY * LH + 2 * CELL_PAD_Y);
-  return BODY * LH * 2;
+  const lh = BODY * LH;
+  if (b.t === 'meta' || b.t === 'table') {
+    const n = b.t === 'meta' ? 2 : Math.max(1, b.head.length);
+    const widths = b.t === 'meta' ? columnWidths(2, 0.28) : tableWidths(n);
+    const rowH = (cells: string[], bold: boolean) =>
+      Math.max(1, ...cells.map((c, i) => paraLines(w, [{ text: c, style: body({ bold }) }], { width: widths[i] - 2 * CELL_PAD_X, align: 'left', lineHeight: lh, size: BODY }).length)) * lh + 2 * CELL_PAD_Y;
+    const first = b.t === 'meta' ? (b.rows[0] ? rowH([...b.rows[0]], false) : 0) : rowH(b.head, true) + (b.rows[0] ? rowH(b.rows[0], false) : 0);
+    return Math.min(first, w.fullHeight / 2);
+  }
+  return lh * 2;
 }
 
 function renderBlocks(w: Writer, blocks: Block[], lang: 'km' | 'en'): void {
@@ -502,7 +517,7 @@ function renderBlocks(w: Writer, blocks: Block[], lang: 'km' | 'en'): void {
       case 'h': {
         w.space(14);
         const lines = paraLines(w, [{ text: b.text, style: body({ bold: true }) }], { width: CONTENT_W, align: 'left', lineHeight: lh, size: BODY });
-        w.ensure(lines.length * lh + 4 + firstLineHeight(blocks[idx + 1]));
+        w.ensure(lines.length * lh + 4 + firstLineHeight(w, blocks[idx + 1]));
         placeLines(w, lines, PDF_PAGE.left, { width: CONTENT_W, align: 'left', lineHeight: lh, size: BODY });
         w.after(4);
         break;
@@ -528,7 +543,7 @@ function renderBlocks(w: Writer, blocks: Block[], lang: 'km' | 'en'): void {
         break;
       case 'table': {
         const n = Math.max(1, b.head.length);
-        const widths = columnWidths(n, n === 3 ? 0.5 : n === 4 ? 0.34 : 1 / n);
+        const widths = tableWidths(n);
         const fit = (cells: string[]) => Array.from({ length: n }, (_, i) => cells[i] ?? '');
         table(
           w,

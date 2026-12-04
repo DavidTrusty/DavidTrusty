@@ -14,6 +14,8 @@ expo-env.d.ts
 web-build/
 ios/
 android/
+# Khmer Live keeps its native projects in the repository (KH GoPay's are generated)
+!/khmer-live/ios/
 .DS_Store
 test-results/
 playwright-report/

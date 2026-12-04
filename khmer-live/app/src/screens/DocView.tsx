@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { SpendMode } from '../core/protocol';
-import { buildBlocks, toDocx, toHtml, toPlainText } from '../docs';
+import { applyTemplate, buildBlocks, DOCX_MIME, PDF_MIME, toDocx, toHtml, toPdf, toPlainText } from '../docs';
 import type { Library } from '../docs/library';
 import type { Minutes, SavedDoc, Template } from '../docs/model';
 import { exampleMinutes, generateMinutes } from '../engine/minutes';
@@ -11,7 +11,8 @@ import { docLabels, langLabel, useT } from '../i18n';
 import { PREVIEW } from '../store';
 import { TOUCH, font, useTheme } from '../theme';
 import { Button, Label, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
-import { printHtml, saveOrShare } from '../web';
+import { pickFile, printHtml, saveOrShare } from '../web';
+import type { Speaker } from '../voice/speaker';
 import { dateTime } from './LibraryScreen';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -31,8 +32,8 @@ function fileName(doc: SavedDoc, ext: string): string {
  * One saved document: read the summary or the whole translated meeting, correct it, write (or
  * rewrite) the minutes, and export as Word, PDF or text.
  */
-export function DocView({ library, id, api, spend, glossary, header, fontUrl, autoMinutes, onBack, onChanged }: {
-  library: Library; id: string; api: Api; spend: SpendMode; glossary: string; header: string; fontUrl?: string; autoMinutes: boolean; onBack: () => void; onChanged: () => void;
+export function DocView({ library, id, api, spend, glossary, header, fontUrl, autoMinutes, onBack, onChanged, speaker }: {
+  library: Library; id: string; api: Api; spend: SpendMode; glossary: string; header: string; fontUrl?: string; autoMinutes: boolean; onBack: () => void; onChanged: () => void; speaker?: Speaker;
 }) {
   const th = useTheme();
   const { t, ui } = useT();
@@ -48,6 +49,12 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
   const [exportMsg, setExportMsg] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [started, setStarted] = useState(false);
+  const [reading, setReading] = useState<number | null>(null);
+  const [readLang, setReadLang] = useState<'km' | 'src'>('km');
+  const [tagDraft, setTagDraft] = useState('');
+  const [showVersions, setShowVersions] = useState(false);
+  const readGen = useRef(0);
+  useEffect(() => () => { readGen.current++; speaker?.stop(); }, [speaker]);
 
   useEffect(() => { void library.get(id).then((d) => { setDoc(d); if (d && !d.minutes && d.kind !== 'meeting') setTab('full'); }); }, [library, id]);
   const save = async (next: SavedDoc) => { setDoc(next); await library.put(next); onChanged(); };
@@ -87,13 +94,58 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
     setExportMsg('');
     try {
       if (kind === 'preview') { setPreview(toHtml(blocks(), { ...meta, fontUrl })); return; }
-      if (kind === 'pdf') { printHtml(toHtml(blocks(), { ...meta, fontUrl })); return; }
+      if (kind === 'pdf') {
+        // a real PDF file (Khmer shaped by HarfBuzz); if that cannot load, fall back to printing
+        try {
+          const r = await saveOrShare(await toPdf(blocks(), meta), fileName(doc, 'pdf'), PDF_MIME, true);
+          setExportMsg(r === 'shared' || r === 'downloaded' ? `${t.saved}: ${fileName(doc, 'pdf')}` : '');
+        } catch { printHtml(toHtml(blocks(), { ...meta, fontUrl })); }
+        return;
+      }
       const r = kind === 'docx'
         ? await saveOrShare(toDocx(blocks(), meta), fileName(doc, 'docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true)
         : await saveOrShare(toPlainText(blocks()), fileName(doc, 'txt'), 'text/plain;charset=utf-8', true);
       setExportMsg(r === 'shared' || r === 'downloaded' ? `${t.saved}: ${fileName(doc, kind)}` : '');
     } catch { setExportMsg(t.d_genFailed); }
   };
+
+  /** Word inside the owner's own template (.docx with {{KHMER_LIVE_CONTENT}}); the last one is remembered, encrypted. */
+  const exportTemplate = async (pickNew: boolean) => {
+    setExportMsg('');
+    try {
+      let tplB64 = pickNew ? null : await library.getRecord<string>('template:docx');
+      if (!tplB64) {
+        const f = await pickFile('.docx,.dotx,application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        if (!f) return;
+        const b = new Uint8Array(await f.arrayBuffer());
+        let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+        tplB64 = btoa(bin);
+        await library.putRecord('template:docx', tplB64);
+      }
+      const tplBytes = Uint8Array.from(atob(tplB64), (c) => c.charCodeAt(0));
+      const out = await applyTemplate(tplBytes, blocks(), meta);
+      const r = await saveOrShare(out, fileName(doc, 'docx'), DOCX_MIME, true);
+      setExportMsg(r === 'shared' || r === 'downloaded' ? `${t.saved}: ${fileName(doc, 'docx')}` : '');
+    } catch (e) { setExportMsg(`${t.d_templateFailed}${(e as Error)?.message ? `: ${(e as Error).message}` : ''}`); }
+  };
+
+  // read aloud, one paragraph (transcript line or body paragraph) at a time
+  const paragraphs: { km: string; src: string; srcLang: string }[] = doc.lines.length
+    ? doc.lines.map((l) => ({ km: l.text || l.src, src: l.src, srcLang: l.srcLang }))
+    : (doc.body ?? '').split(/\n{1,}/).map((x) => x.trim()).filter(Boolean).map((x) => ({ km: x, src: x, srcLang: 'km' }));
+  const readFrom = async (start: number) => {
+    if (!speaker) return;
+    const gen = ++readGen.current;
+    for (let i = Math.max(0, start); i < paragraphs.length; i++) {
+      if (readGen.current !== gen) return;
+      setReading(i);
+      const p = paragraphs[i]!;
+      try { await speaker.speak(readLang === 'km' ? p.km : p.src, readLang === 'km' ? 'km' : p.srcLang); } catch { setExportMsg(t.ra_noVoice); break; }
+    }
+    if (readGen.current === gen) setReading(null);
+  };
+  const stopReading = () => { readGen.current++; speaker?.stop(); setReading(null); };
+  const speakerIds = [...new Set(doc.lines.map((l) => l.speakerId).filter((x): x is string => !!x))];
 
   const list = (title: string, items: string[]) => (
     <View key={title} style={{ gap: 4 }}>
@@ -119,6 +171,17 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
       </View>
       <ScrollView testID="doc-body" contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 60 }}>
         {error && <Txt testID="doc-error" color={th.danger}>{error}</Txt>}
+        {speaker && paragraphs.length > 0 && (
+          <View testID="read-aloud" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', backgroundColor: th.accentSoft, borderRadius: 18, padding: 8 }}>
+            <Ionicons name="volume-high-outline" size={20} color={th.accentStrong} />
+            <Txt size={14} weight="semibold" style={{ flex: 1 }}>{t.ra_title}{reading !== null ? ` · ${reading + 1}/${paragraphs.length}` : ''}</Txt>
+            {doc.lines.length > 0 && <Segmented testID="ra-lang" value={readLang} onChange={(v) => { stopReading(); setReadLang(v); }} options={[{ value: 'km', label: t.ra_khmer }, { value: 'src', label: t.ra_original }]} />}
+            <Pressable testID="ra-prev" accessibilityRole="button" accessibilityLabel={t.ra_prev} disabled={reading === null} onPress={() => void readFrom((reading ?? 1) - 1)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: reading === null ? 0.4 : 1 }}><Ionicons name="play-skip-back" size={20} color={th.accentStrong} /></Pressable>
+            <Pressable testID="ra-play" accessibilityRole="button" accessibilityLabel={reading === null ? t.ra_play : t.ra_pause} onPress={() => (reading === null ? void readFrom(0) : stopReading())} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={reading === null ? 'play' : 'pause'} size={22} color={th.accentText} /></Pressable>
+            <Pressable testID="ra-next" accessibilityRole="button" accessibilityLabel={t.ra_next} disabled={reading === null} onPress={() => void readFrom((reading ?? -1) + 1)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: reading === null ? 0.4 : 1 }}><Ionicons name="play-skip-forward" size={20} color={th.accentStrong} /></Pressable>
+          </View>
+        )}
+        {!!doc.body && !doc.lines.length && tab === 'full' && <Txt testID="doc-text-body" size={18} selectable>{doc.body}</Txt>}
         {busy && <Txt testID="doc-busy" color={th.accentStrong} weight="semibold">{busy}</Txt>}
 
         {tab === 'summary' && (
@@ -171,8 +234,8 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
                 </View>
               </View>
             ) : (
-              <Pressable key={i} testID="doc-line" onPress={() => { setEditing(i); setDraft({ text: l.text, speaker: l.speaker }); }} style={{ gap: 2 }}>
-                <Txt size={12} color={th.textFaint}>{clock(l.at)}{l.speaker ? ` · ${l.speaker}` : ''} · {langLabel(l.srcLang, ui)}{l.edited ? ` · ${t.d_edit}` : ''}</Txt>
+              <Pressable key={i} testID="doc-line" onPress={() => { setEditing(i); setDraft({ text: l.text, speaker: l.speaker }); }} style={{ gap: 2, borderRadius: 12, padding: reading === i ? 8 : 0, backgroundColor: reading === i ? th.accentSoft : 'transparent' }}>
+                <Txt size={12} color={th.textFaint}>{clock(l.at)}{l.speakerId && doc.speakers?.[l.speakerId] ? ` · ${doc.speakers[l.speakerId]}` : l.speakerId ? ` · ${t.spk_label} ${l.speakerId}` : ''}{l.speaker ? ` · ${l.speaker}` : ''} · {langLabel(l.srcLang, ui)}{l.edited ? ` · ${t.d_edit}` : ''}</Txt>
                 <Txt size={18} selectable>{l.text || `(${t.failedLine})`}</Txt>
                 <Txt size={14} color={th.textDim} selectable>{l.src}</Txt>
               </Pressable>
@@ -194,9 +257,55 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
             <Button testID="export-docx" icon="document-outline" label={t.d_word} onPress={() => void exportAs('docx')} />
             <Button testID="export-pdf" kind="ghost" icon="print-outline" label={t.d_pdf} onPress={() => void exportAs('pdf')} />
             <Button testID="export-txt" kind="ghost" icon="reader-outline" label={t.d_txt} onPress={() => void exportAs('txt')} />
+            <Button testID="export-template" kind="ghost" icon="document-attach-outline" label={t.d_withTemplate} onPress={() => void exportTemplate(false)} />
             {Platform.OS === 'web' && <Button testID="export-preview" kind="ghost" icon="eye-outline" label={t.d_preview} onPress={() => void exportAs('preview')} />}
           </View>
           {!!exportMsg && <Txt testID="export-msg" size={13} color={th.textDim}>{exportMsg}</Txt>}
+          <Pressable testID="template-change" onPress={() => void exportTemplate(true)}><Txt size={13} color={th.accentStrong}>{t.d_templateChange}</Txt></Pressable>
+        </Section>
+
+        {speakerIds.length > 0 && (
+          <Section title={t.spk_title} testID="doc-speakers">
+            {speakerIds.map((sid) => (
+              <View key={sid} style={{ gap: 4 }}>
+                <Label>{t.spk_label} {sid}</Label>
+                <TextInput testID={`spk-name-${sid}`} defaultValue={doc.speakers?.[sid] ?? ''} placeholder={t.spk_namePlaceholder} placeholderTextColor={th.textFaint}
+                  onEndEditing={(e) => void save({ ...doc, speakers: { ...(doc.speakers ?? {}), [sid]: e.nativeEvent.text.trim() } })} style={input} />
+              </View>
+            ))}
+          </Section>
+        )}
+
+        <Section title={t.lib_folders}>
+          <Label>{t.lib_move}</Label>
+          <TextInput testID="doc-folder" defaultValue={doc.folder ?? ''} placeholder={t.lib_newFolder} placeholderTextColor={th.textFaint} onEndEditing={(e) => void save({ ...doc, folder: e.nativeEvent.text.trim().slice(0, 80) })} style={input} />
+          <Label>{t.lib_tags}</Label>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(doc.tags ?? []).map((tg) => (
+              <Pressable key={tg} testID={`doc-tag-${tg}`} onPress={() => void save({ ...doc, tags: (doc.tags ?? []).filter((x) => x !== tg) })} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, minHeight: 36, borderRadius: 18, backgroundColor: th.accentSoft }}>
+                <Txt size={13}>#{tg}</Txt><Ionicons name="close" size={14} color={th.textDim} />
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput testID="doc-tag-input" value={tagDraft} onChangeText={setTagDraft} placeholder={t.lib_addTag} placeholderTextColor={th.textFaint} style={{ ...input, flex: 1 }}
+              onSubmitEditing={() => { const v = tagDraft.trim().replace(/^#/, ''); if (v) { void save({ ...doc, tags: [...new Set([...(doc.tags ?? []), v])].slice(0, 20) }); setTagDraft(''); } }} />
+            <Button testID="doc-tag-add" kind="ghost" icon="add" label={t.lib_addTag} disabled={!tagDraft.trim()} onPress={() => { const v = tagDraft.trim().replace(/^#/, ''); void save({ ...doc, tags: [...new Set([...(doc.tags ?? []), v])].slice(0, 20) }); setTagDraft(''); }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <Button testID="doc-duplicate" kind="ghost" icon="copy-outline" label={t.lib_duplicate} onPress={() => void library.duplicate(doc.id).then(() => { onChanged(); setExportMsg(t.lib_duplicate + ' ✓'); })} />
+            <Button testID="doc-versions" kind="ghost" icon="time-outline" label={`${t.lib_versions}${doc.versions?.length ? ` (${doc.versions.length})` : ''}`} onPress={() => setShowVersions((v) => !v)} />
+          </View>
+          {showVersions && (
+            <View testID="doc-version-list" style={{ gap: 8 }}>
+              {!doc.versions?.length ? <Txt size={14} color={th.textFaint}>{t.lib_noVersions}</Txt> : doc.versions.map((v) => (
+                <View key={v.at} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Txt size={14} style={{ flex: 1 }}>{dateTime(v.at)} · {v.title}</Txt>
+                  <Button testID="doc-version-restore" kind="ghost" label={t.lib_restoreVersion} onPress={() => void library.restoreVersion(doc.id, v.at).then(async () => { setDoc(await library.get(doc.id)); onChanged(); setShowVersions(false); })} />
+                </View>
+              ))}
+            </View>
+          )}
         </Section>
 
         <Section title={t.d_details}>
@@ -212,7 +321,7 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
             <View style={{ gap: 8 }}>
               <Txt color={th.danger}>{t.d_deleteAsk}</Txt>
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Button testID="doc-delete-yes" kind="danger" icon="trash-outline" label={t.d_delete} onPress={() => { void library.remove(doc.id).then(() => { onChanged(); onBack(); }); }} />
+                <Button testID="doc-delete-yes" kind="danger" icon="trash-outline" label={t.d_delete} onPress={() => { void library.trash(doc.id).then(() => { onChanged(); onBack(); }); }} />
                 <Button kind="ghost" label={t.d_cancel} onPress={() => setConfirmDelete(false)} />
               </View>
             </View>

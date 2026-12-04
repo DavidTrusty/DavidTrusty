@@ -51,6 +51,15 @@ class SpeechQueue(
         skipped.forEach { onSkip(it, "catch_up") }
     }
 
+    /** Speak [text] next, before anything else waiting (the listener asked to hear the last sentence again). */
+    fun enqueueNext(id: Int, text: String) {
+        synchronized(lock) {
+            if (closed) return
+            waiting.addFirst(Item(id, text, policy.estimateMs(text, userRate())))
+            lock.notifyAll()
+        }
+    }
+
     /** Forget everything not yet started (the listener moved to another clip). The sentence being spoken finishes. */
     fun clearWaiting(reason: String = "transition") {
         val skipped = synchronized(lock) { val ids = waiting.map { it.dropped = true; it.id }; waiting.clear(); lock.notifyAll(); ids }

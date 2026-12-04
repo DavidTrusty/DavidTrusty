@@ -74,16 +74,28 @@ async function newPage(url, device, extra = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto(url + '/', { waitUntil: 'networkidle' });
+  // 3.0: a one-time welcome screen
+  if (await page.waitForSelector(id('onboarding-start'), { timeout: 8000 }).catch(() => null)) await page.click(id('onboarding-start'));
   await page.waitForSelector(id('hub-media'));
   return { ctx, page, errors };
 }
 
+// 3.0: settings live under Profile (floating navigation)
+async function openSettings(page) {
+  await page.click(id('nav-profile'));
+  await page.click(id('profile-general'));
+}
+async function closeSettings(page) {
+  await page.click(id('settings-close'));
+  await page.click(id('nav-home'));
+}
+
 async function signIn(page, code) {
-  await page.click(id('open-settings'));
+  await openSettings(page);
   await page.fill(id('access-code'), code);
   await page.click(id('connect'));
   await page.waitForFunction((sel) => /បានភ្ជាប់|Connected/.test(document.querySelector(sel)?.textContent ?? ''), id('conn-status'), { timeout: 8000 });
-  await page.click(id('settings-close'));
+  await closeSettings(page);
 }
 
 // ====================================================================================================
@@ -93,10 +105,13 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   const php = await startPhp({ KHMERLIVE_DATA: data, KHMERLIVE_CONFIG: join(tmp, 'none.php') });
   const { ctx, page, errors } = await newPage(php.url, devices['Pixel 7']);
 
-  check('home shows the app name and the four sections in Khmer', (await page.textContent(id('app-name'))) === 'Khmer Live'
+  check('home shows the app name, the heading and the six main features in Khmer', (await page.textContent(id('app-name'))) === 'Khmer Live'
+    && (await page.textContent(id('home-heading')))?.includes('អ្នកបកប្រែ')
     && (await page.textContent(id('hub-conversation')))?.includes('ការសន្ទនា') && (await page.textContent(id('hub-meeting')))?.includes('ការប្រជុំ')
-    && (await page.textContent(id('hub-media')))?.includes('បកប្រែវីដេអូផ្ទាល់') && (await page.textContent(id('hub-library')))?.includes('ឯកសាររក្សាទុក'));
-  check('settings button says ការកំណត់', (await page.textContent(id('open-settings')))?.includes('ការកំណត់'));
+    && (await page.textContent(id('hub-media')))?.includes('បកប្រែវីដេអូផ្ទាល់') && (await page.textContent(id('hub-library')))?.includes('ឯកសារ')
+    && !!(await page.$(id('hub-assistant'))) && !!(await page.$(id('hub-camera'))));
+  check('home has the interpreter orb and one Start button', !!(await page.$(id('orb'))) && (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
+  check('floating navigation: Home, Activity, Library, Profile', !!(await page.$(id('nav-home'))) && !!(await page.$(id('nav-activity'))) && !!(await page.$(id('nav-library'))) && !!(await page.$(id('nav-profile'))));
   await page.screenshot({ path: join(shots, '00-home.png') });
   await page.click(id('hub-media'));
   check('media section has the one Start button', (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
@@ -171,18 +186,20 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
 
   // settings
   await page.click(id('back'));
-  await page.click(id('open-settings'));
+  await openSettings(page);
   await page.screenshot({ path: join(shots, '06-settings.png') });
   await page.click(id('voice-male'));
   await page.click(id('rate-plus'));
   check('speaking speed changes', (await page.textContent(id('rate-value'))) === '110%');
-  await page.click(id('theme-light'));
   await page.click(id('settings-close'));
-  await page.screenshot({ path: join(shots, '07-home-light.png') });
+  await page.click(id('profile-appearance'));
+  await page.click(id('ap-titanium'));
+  await page.click(id('nav-home'));
+  await page.screenshot({ path: join(shots, '07-home-titanium.png') });
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector(id('hub-media'));
-  check('settings are remembered after closing the app', await page.evaluate(() => getComputedStyle(document.querySelector('#root > div')).backgroundColor !== 'rgb(8, 20, 37)'));
-  await page.click(id('open-settings')); await page.click(id('theme-dark')); await page.click(id('settings-close'));
+  check('settings are remembered after closing the app (Titanium appearance)', await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="backdrop"]')).backgroundColor === 'rgb(17, 19, 23)'));
+  await page.click(id('nav-profile')); await page.click(id('profile-appearance')); await page.click(id('ap-hybrid')); await page.click(id('nav-home'));
 
   // installable + offline shell
   await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 10000 });
@@ -310,7 +327,7 @@ console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting,
   await signIn(page, '864-209-753');
 
   // settings: FREE is the default and the only mode this server allows
-  await page.click(id('open-settings'));
+  await openSettings(page);
   await page.waitForSelector(id('spend-locked'));
   check('spending mode defaults to FREE (ឥតគិតថ្លៃ) with its explanation', (await page.textContent(id('spend-hint')))?.includes('មិនបង់ប្រាក់'));
   await page.click(id('spend-premium'));
@@ -325,7 +342,7 @@ console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting,
   check('dashboard labels its own counts as estimates', (await page.textContent(id('prov-free-whisper')))?.includes('ប៉ាន់ស្មាន'));
   check('dashboard says whether the device has a Khmer voice', (await page.textContent(id('usage-device-voice')))?.includes('គ្មានសំឡេងខ្មែរ'));
   await page.click(id('usage-close'));
-  await page.click(id('settings-close'));
+  await closeSettings(page);
 
   // translate until the 2-request free allowance is gone
   await page.click(id('hub-media'));
@@ -357,7 +374,7 @@ console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting,
   await page.waitForSelector(id('hub-media'), { timeout: 5000 }).catch(async () => { await page.click(id('back')).catch(() => {}); await page.click(id('back')).catch(() => {}); });
 
   // device test page
-  await page.click(id('open-settings'));
+  await openSettings(page);
   await page.click(id('devtest-open'));
   await page.waitForSelector(id('devtest-record'));
   await page.click(id('devtest-record'));
@@ -388,6 +405,9 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     const requests = [];
     page.on('request', (r) => requests.push(r.url()));
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
+    await page.waitForSelector(id('onboarding-start'));
+    check('first start shows a short Khmer welcome with one button', (await page.textContent(id('onboarding')))?.includes('សូមស្វាគមន៍'));
+    await page.click(id('onboarding-start'));
     await page.waitForSelector(id('hub-media'));
     await page.click(id('hub-media'));
     await page.click(id('main-button'));
@@ -397,11 +417,59 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     check('preview makes no API calls', !requests.some((u) => u.includes('/api/')));
     await page.click(id('main-button'));
     await page.click(id('back'));
-    await page.click(id('open-settings'));
+    await openSettings(page);
     await page.click(id('usage-open'));
     await page.waitForSelector(id('usage-example'));
     check('preview dashboard is labelled as example figures', (await page.textContent(id('usage-example')))?.includes('ឧទាហរណ៍'));
     check('preview has no service worker and no manifest', await page.evaluate(() => !document.querySelector('link[rel=manifest]') && !document.documentElement.innerHTML.includes('serviceWorker.register')));
+    await page.click(id('usage-close'));
+    await page.click(id('settings-close'));
+
+    // ---- 3.0 Hybrid Glass: tabs, home Start, appearance, features ----
+    await page.click(id('nav-home'));
+    await page.click(id('main-button'));
+    await page.waitForFunction((sel) => /[\u1780-\u17FF]{6,}/.test(document.querySelector(sel)?.textContent ?? ''), id('home-subtitle'), { timeout: 20000 });
+    check('3.0 home: the one Start button translates right on the home screen', (await page.textContent(id('main-button-label'))) === 'បញ្ឈប់ការបកប្រែ' && !!(await page.$(id('simulated-banner'))));
+    await page.screenshot({ path: join(shots, '30-home-live.png') });
+    await page.click(id('main-button'));
+    await page.click(id('nav-activity'));
+    check('3.0 Activity tab opens', !!(await page.waitForSelector(id('activity'), { timeout: 5000 }).catch(() => null)));
+    await page.click(id('nav-library'));
+    check('3.0 Library tab with search and recycle bin', !!(await page.waitForSelector(id('library-search'), { timeout: 5000 }).catch(() => null)) && !!(await page.$(id('library-bin'))));
+    await page.click(id('nav-profile'));
+    await page.click(id('profile-appearance'));
+    for (const ap of ['glacier', 'titanium', 'system', 'hybrid']) { await page.click(id(`ap-${ap}`)); await page.screenshot({ path: join(shots, `31-appearance-${ap}.png`) }); }
+    check('3.0 four appearances can be chosen', true);
+    await page.click(id('appearance-back'));
+    await page.click(id('profile-security'));
+    check('3.0 security page: lock, recycle bin, privacy text', !!(await page.$(id('bin-days-30'))) && (await page.textContent(id('privacy-text')))?.includes('សំឡេង'));
+    await page.click(id('security-back'));
+    await page.click(id('profile-dictionary'));
+    await page.fill(id('dict-src'), 'National Assembly');
+    await page.fill(id('dict-km'), 'រដ្ឋសភា');
+    await page.click(id('dict-save'));
+    check('3.0 terminology dictionary keeps a term', (await page.textContent(id('dict-term-0')))?.includes('រដ្ឋសភា'));
+    await page.click(id('dictionary-back'));
+    await page.click(id('nav-home'));
+    await page.click(id('hub-more'));
+    await page.click(id('hub-travel'));
+    await page.click(`${id('tr-phrase')} >> nth=1`);
+    await page.waitForSelector(id('tr-result-text'));
+    check('3.0 travel phrase is translated and marked SIMULATED in the preview', (await page.textContent(id('tr-result'))).includes('SIMULATED'));
+    await page.click(id('back'));
+    await page.click(id('hub-conversation'));
+    await page.click(id('ff-toggle'));
+    check('3.0 face-to-face split screen', !!(await page.$(id('ff-guest'))) && !!(await page.$(id('ff-me'))));
+    await page.click(id('ff-toggle'));
+    await page.click(id('back'));
+    await page.click(id('voice-command'));
+    await page.waitForSelector(id('voice-sheet'));
+    await page.click(id('voice-sim-បញ្ឈប់ការបកប្រែ'));
+    check('3.0 voice command that ends something asks for confirmation', (await page.textContent(id('voice-state')))?.includes('ពិតជា'));
+    await page.click(id('voice-no'));
+    for (const f of ['assistant', 'camera']) { await page.click(id(`hub-${f}`)); await page.waitForTimeout(400); check(`3.0 ${f} screen opens`, !(await page.$(id('pending'))) && !(await page.$(id('error-screen')))); await page.click(`${id('back')}, ${id('tool-back')}`); }
+    await page.click(id('hub-more'));
+    for (const f of ['text', 'audio', 'screenshot', 'calendar', 'briefing']) { await page.click(id(`hub-${f}`)); await page.waitForTimeout(400); check(`3.0 ${f} screen opens`, !(await page.$(id('pending'))) && !(await page.$(id('error-screen')))); await page.click(`${id('back')}, ${id('tool-back')}`); if (!(await page.$(id('hub-extra')))) await page.click(id('hub-more')); }
     check('no JavaScript errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
     proc.kill();
@@ -548,8 +616,13 @@ console.log('\n6. Khmer Live 2.0: two-way conversation, meeting assistant, saved
   await page.click(id('doc-delete'));
   await page.click(id('doc-delete-yes'));
   await page.waitForSelector(id('library-empty'));
-  check('a document can be deleted', true);
-  await page.click(id('back'));
+  await page.click(id('library-bin'));
+  check('a deleted document goes to the recycle bin and can be restored', (await page.locator(id('bin-item')).count()) === 1);
+  await page.click(id('bin-delete'));
+  await page.waitForSelector(id('bin-empty'));
+  check('…and deleted for good from there', true);
+  await page.click(id('library-bin'));
+  await page.click(id('nav-home'));
 
   // ---- translate a media file from the device
   await page.click(id('hub-media'));

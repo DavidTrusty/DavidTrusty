@@ -52,7 +52,7 @@ class ApiClientTest {
         assertEquals("whisper", s.stt); assertEquals(listOf("azure", "device", "hologram"), s.tts)
         assertEquals("southeastasia", s.azureRegion); assertEquals("km-KH-PisethNeural", s.voiceMale); assertTrue(s.spellNumbers)
         val req = server.takeRequest()
-        assertEquals("GET", req.method); assertEquals("/khmerlive/api/session.php?mode=free&confidential=0", req.path)
+        assertEquals("GET", req.method); assertEquals("/khmerlive/api/session.php?mode=free&confidential=0&kind=tv", req.path)
         assertEquals("Bearer DEVICE.TOKEN", req.getHeader("Authorization")); assertEquals("DEVICE.TOKEN", req.getHeader("X-KL-Token"))
 
         server.enqueue(json("{}"))

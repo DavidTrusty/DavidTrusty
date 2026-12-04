@@ -9,6 +9,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { canShareTab } from './src/audio/AudioIO';
 import type { SpendMode } from './src/core/protocol';
 import { newDoc } from './src/docs/library';
+import { setPdfResourceLoader } from './src/docs';
+import { loadPdfResources } from './src/docs/pdfAssets';
 import { fetchDashboard } from './src/engine/dashboard';
 import { I18nContext, strings } from './src/i18n';
 import { Conversation } from './src/screens/Conversation';
@@ -42,7 +44,7 @@ import { Meeting } from './src/screens/Meeting';
 import { Settings } from './src/screens/Settings';
 import { Transcript } from './src/screens/Transcript';
 import { Usage } from './src/screens/Usage';
-import { PREVIEW, setToken } from './src/store';
+import { PREVIEW, getToken, sessionSettings, setToken } from './src/store';
 import { native, type SharedItem } from './src/native/bridge';
 import { shouldLock } from './src/security/lock';
 import { ThemeContext, themeFor } from './src/theme';
@@ -96,6 +98,20 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
     });
     return () => sub.remove();
   }, [app.loaded, st.appLock, st.lockAfterMin]);
+  // Android app: give the native side the device token and settings (never a provider key), and
+  // keep a running meeting alive with the screen off; Stop in the notification ends the meeting
+  useEffect(() => {
+    if (!native.available || !app.loaded) return;
+    void getToken().then((tk) => { if (tk) native.setSession(tk, st.serverUrl || location.origin + new URL('.', location.href).pathname, sessionSettings(st)); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.loaded, st]);
+  useEffect(() => {
+    if (!native.available) return;
+    if (app.recording?.kind === 'meeting') { native.startMeetingService(app.recording.title || i18n.t.hubMeeting); return () => native.stopMeetingService(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.recording?.id]);
+  const stopRef = useRef<() => void>(() => undefined);
+  useEffect(() => native.on((e) => { if (e.event === 'meeting' && !e.data.running && e.data.reason === 'notification_stop') stopRef.current(); }), []);
   // Android: files and text shared into the app (Share → Khmer Live) open the matching translator
   useEffect(() => {
     if (!native.available || !app.loaded) return;
@@ -122,6 +138,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
     return () => { off(); sync.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sync]);
+  // real PDF files: the shaper (vendor/harfbuzz.wasm) and the app's own Khmer fonts, loaded on first use
+  useEffect(() => { if (Platform.OS === 'web') setPdfResourceLoader(() => loadPdfResources(new URL('.', location.href).pathname.replace(/\/$/, ''))); }, []);
   // calendar reminders while the app is open (the .ics export carries alarms for the phone's own calendar)
   useEffect(() => { if (!app.library) return; return startReminders(app.library, 'Khmer Live'); }, [app.library]);
   // recycle bin: delete for good after the chosen number of days
@@ -192,6 +210,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
     if (d && app.library) { setDocId(d.id); setAutoMinutes(app.settings.meetingKind === 'minutes'); setBack('tabs'); setTab('library'); setScreen('doc'); }
     else home();
   };
+  stopRef.current = () => { if (app.recording?.kind === 'meeting') stopMeeting(); };
   const finishUnfinished = () => {
     if (!unfinished || !app.library) return;
     void app.library.get(unfinished.id).then(async (d) => {
@@ -301,11 +320,12 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
         <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
           onReplay={() => app.client.replay()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
           setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
-          source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName} />
+          source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName}
+          onNativeMedia={native.available ? () => { if (app.client.snapshot.phase !== 'off') app.toggle(); native.startMedia(sessionSettings(st)); } : undefined} />
       )}
       {screen === 'doc' && docId && app.library && (
         <DocView library={app.library} id={docId} api={app.api} spend={app.settings.spend} glossary={app.settings.glossary} header={app.settings.docHeader} fontUrl={fontUrl}
-          autoMinutes={autoMinutes} onBack={() => setScreen(back === 'doc' ? 'tabs' : back)} onChanged={app.bumpLibrary} />
+          autoMinutes={autoMinutes} onBack={() => setScreen(back === 'doc' ? 'tabs' : back)} onChanged={app.bumpLibrary} speaker={speaker} />
       )}
       {screen === 'settings' && (
         <Settings settings={app.settings} update={app.update} snap={app.snap} onClose={home} onOpenHistory={() => { setTab('library'); home(); }} onOpenUsage={() => go('usage')} onOpenDeviceTest={() => go('devicetest')} setInput={(id) => void app.client.setInput(id)} ceiling={ceiling} />

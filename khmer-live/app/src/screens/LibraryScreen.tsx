@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { matches, type Library } from '../docs/library';
 import type { SavedDoc } from '../docs/model';
 import { useT } from '../i18n';
@@ -80,9 +80,12 @@ export function LibraryScreen({ library, onOpen, onBack: _onBack, version, onCha
     } catch { setMsg(t.l_restoreFailed); }
   };
 
+  // a bin row is not a button itself (its restore / delete buttons must stay tappable)
+  const Wrap = ({ onPress, style, children, testID }: { onPress?: () => void; style: (s: { pressed: boolean }) => StyleProp<ViewStyle>; children: ReactNode; testID: string }) =>
+    onPress ? <Pressable testID={testID} onPress={onPress} style={style}>{children}</Pressable> : <View testID={testID} style={style({ pressed: false })}>{children}</View>;
   const card = (d: SavedDoc, inBin: boolean) => (
-    <Pressable key={d.id} testID={inBin ? 'bin-item' : 'library-item'} disabled={inBin} onPress={() => onOpen(d.id)}
-      style={({ pressed }) => [glassStyle(th), { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, opacity: pressed ? 0.75 : 1 }]}>
+    <Wrap key={d.id} testID={inBin ? 'bin-item' : 'library-item'} onPress={inBin ? undefined : () => onOpen(d.id)}
+      style={({ pressed }: { pressed: boolean }) => [glassStyle(th), { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, opacity: pressed ? 0.75 : 1 }]}>
       <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: th.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={kindIcon(d.kind)} size={24} color={th.accentStrong} />
       </View>
@@ -107,7 +110,7 @@ export function LibraryScreen({ library, onOpen, onBack: _onBack, version, onCha
           <Ionicons name="chevron-forward" size={20} color={th.textFaint} />
         </>
       )}
-    </Pressable>
+    </Wrap>
   );
 
   return (

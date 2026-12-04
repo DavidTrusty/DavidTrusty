@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider: only these two cache folders can ever be handed to another app -->
+<paths>
+    <cache-path name="outgoing" path="outgoing/" />
+    <cache-path name="camera" path="camera/" />
+</paths>

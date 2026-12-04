@@ -71,6 +71,7 @@ class PcmPlayer(attrs: AudioAttributes, private val volumePercent: () -> Int) {
             if (n <= 0) break
             System.arraycopy(pcm, o, chunk, 0, n)
             Pcm.applyGain(chunk, n, volumePercent() / 100.0)
+            AppState.voiceLevel = Pcm.rms(chunk, 0, n).toFloat() // the floating waveform shows the real Khmer voice level
             val w = track.write(chunk, 0, n)
             if (w < 0) throw IOException("audio output error $w")
             o += w; written += w / 2
@@ -79,6 +80,7 @@ class PcmPlayer(attrs: AudioAttributes, private val volumePercent: () -> Int) {
         val deadline = System.currentTimeMillis() + 3000
         while (!cancel.cancelled && (track.playbackHeadPosition.toLong() and 0xffffffffL) < written && System.currentTimeMillis() < deadline) Thread.sleep(20)
         if (cancel.cancelled) { track.pause(); track.flush(); written = 0 }
+        AppState.voiceLevel = 0f
     }
 
     fun release() { try { track.pause(); track.flush() } catch (_: Exception) { }; track.release() }
@@ -196,10 +198,14 @@ class DeviceVoiceEngine(ctx: Context, private val attrs: AudioAttributes, privat
         tts.setSpeechRate(p.second.toFloat())
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (volumePercent() / 100f).coerceIn(0f, 1f)) }
         if (tts.speak(p.first, TextToSpeech.QUEUE_FLUSH, params, "kl" + System.nanoTime()) != TextToSpeech.SUCCESS) throw IOException("device voice refused")
+        // the phone's TTS plays from another app: its level cannot be measured here (-1 = "speaking, level unknown")
+        AppState.voiceLevel = -1f
         val deadline = System.currentTimeMillis() + 20_000 + p.first.length * 200L
-        while (!done.await(100, TimeUnit.MILLISECONDS)) {
-            if (cancel.cancelled || System.currentTimeMillis() > deadline) { tts.stop(); break }
-        }
+        try {
+            while (!done.await(100, TimeUnit.MILLISECONDS)) {
+                if (cancel.cancelled || System.currentTimeMillis() > deadline) { tts.stop(); break }
+            }
+        } finally { AppState.voiceLevel = 0f }
     }
 
     fun close() { try { tts.stop(); tts.shutdown() } catch (_: Exception) { } }

@@ -60,7 +60,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
         ? `radial-gradient(120% 70% at 15% 0%, rgba(142,170,211,0.10) 0%, rgba(17,19,23,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 70%)`
         : `radial-gradient(110% 60% at 10% 0%, #FFFFFF 0%, rgba(255,255,255,0) 55%), radial-gradient(90% 60% at 100% 10%, rgba(224,234,249,0.9) 0%, rgba(224,234,249,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 80%)` }
     : {};
-  return <View style={[{ flex: 1, backgroundColor: th.bg }, web]}>{children}</View>;
+  return <View testID="backdrop" style={[{ flex: 1, backgroundColor: th.bg }, web]}>{children}</View>;
 }
 
 export function Chip({ icon, label, tone = 'neutral', testID, onPress }: { icon: IconName; label: string; tone?: 'neutral' | 'good' | 'warn' | 'bad'; testID?: string; onPress?: () => void }) {

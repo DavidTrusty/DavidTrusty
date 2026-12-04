@@ -29,9 +29,22 @@ object AppState {
         val remainingRequests: Int? = null,
         val remainingSource: String? = null,
         val paceSeconds: Double = 6.0,
+        /** "media" | "mic" of the running session */
+        val source: String = "media",
+        /** the floating controller was hidden by the user (translation continues) */
+        val overlayHidden: Boolean = false,
     ) {
         val running: Boolean get() = status != Status.IDLE
+        /** the last translated sentence, for the bridge, the overlay and "replay" */
+        val lastKhmer: String get() = lines.lastOrNull { it.khmer != null }?.khmer ?: ""
+        val lastSource: String get() = lines.lastOrNull { it.khmer != null }?.source ?: ""
     }
+
+    /** "Remember this moment" marks, memory only, taken by the web app (bridge mediaBookmarks()). */
+    val bookmarks = com.chandyhack.khmerlive.core.Bookmarks()
+
+    /** Level (0…1) of the Khmer voice being played by this app, for the floating waveform. -1 = unknown (the phone's TTS plays it). */
+    @Volatile var voiceLevel: Float = 0f
 
     @Volatile var snapshot = Snapshot()
         private set
@@ -59,5 +72,5 @@ object AppState {
     fun failed(id: Int) = update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(failed = true) else it }) }
 
     /** A session ended: nothing of what was heard stays in memory. */
-    fun sessionEnded(message: String = "") = update { Snapshot(message = message) }
+    fun sessionEnded(message: String = "") { voiceLevel = 0f; update { Snapshot(message = message, source = it.source) } }
 }

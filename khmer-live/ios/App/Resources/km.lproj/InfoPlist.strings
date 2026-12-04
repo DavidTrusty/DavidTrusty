@@ -1,0 +1,7 @@
+/* UNCOMPILED BY XCODE — Khmer permission texts (not yet reviewed by a native speaker). */
+"CFBundleDisplayName" = "Khmer Live";
+"NSMicrophoneUsageDescription" = "Khmer Live ស្តាប់សំឡេងរបស់អ្នក និងអ្នកដទៃ ពេលអ្នកចុច «ចាប់ផ្តើម» ក្នុងការសន្ទនា ឬការប្រជុំ ដើម្បីបកប្រែ។ សំឡេងមិនត្រូវបានរក្សាទុកទេ។";
+"NSCameraUsageDescription" = "Khmer Live ប្រើកាមេរ៉ា ដើម្បីថតរូបអក្សរ ឬឯកសារ ដែលអ្នកចង់បកប្រែ។ រូបភាពមិនត្រូវបានរក្សាទុកដោយកម្មវិធីទេ។";
+"NSFaceIDUsageDescription" = "Khmer Live ប្រើ Face ID ដើម្បីចាក់សោឯកសាររក្សាទុករបស់អ្នក។";
+"NSPhotoLibraryAddUsageDescription" = "Khmer Live រក្សាទុករូបភាពទៅក្នុងរូបថត តែពេលអ្នកជ្រើស «រក្សាទុករូបភាព» ប៉ុណ្ណោះ។";
+"NSScreenCaptureUsageDescription" = "Khmer Live ស្តាប់សំឡេងវីដេអូដែលអ្នកកំពុងមើល ដើម្បីបកប្រែជាភាសាខ្មែរ។ វាមិនថត ឬរក្សាទុកអេក្រង់ ឬសំឡេងទេ។";

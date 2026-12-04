@@ -34,6 +34,8 @@ export interface HomeProps {
   source?: 'mic' | 'file' | 'tab';
   onSource?: (s: 'mic' | 'file' | 'tab') => void;
   canTab?: boolean;
+  /** Android app: translate other apps' audio (YouTube, TikTok…) with the native capture */
+  onNativeMedia?: () => void;
   fileName?: string;
 }
 
@@ -80,7 +82,9 @@ export function Home(p: HomeProps) {
         options={[{ value: 'mic', label: t.m_mic, icon: 'mic-outline' }, { value: 'file', label: t.m_file, icon: 'film-outline' }, ...(p.canTab ? [{ value: 'tab' as const, label: t.m_tab, icon: 'browsers-outline' as const }] : [])]}
       />
       {p.source === 'file' && p.fileName ? <Txt testID="source-file-name" size={13} color={th.textDim} center numberOfLines={1}>{p.fileName}</Txt> : null}
-      {(p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
+      {p.onNativeMedia ? (
+        <Button testID="native-media" icon="phone-portrait-outline" label={t.m_nativeMedia} onPress={p.onNativeMedia} />
+      ) : (p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
     </View>
   ) : null;
 

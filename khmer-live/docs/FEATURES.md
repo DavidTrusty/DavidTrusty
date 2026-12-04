@@ -1,4 +1,4 @@
-# Khmer Live 2.0 — what works, what is limited, what still needs a real device
+# Khmer Live 3.0 — what works, what is limited, what still needs a real device
 
 Three levels are used throughout, and they are not interchangeable:
 
@@ -7,6 +7,28 @@ Three levels are used throughout, and they are not interchangeable:
 - **Not built** = investigated or designed only.
 
 No feature in this project has yet been used with real speech, a real API key or a physical device.
+
+## 0. New in 3.0 (Hybrid Glass Edition)
+
+| Requirement | Status |
+|---|---|
+| Hybrid Glass design, approved palette only; appearances Hybrid / Glacier / Titanium / System; solid-surface fallback, reduced motion, large text | Built and tested here (e2e checks Titanium persistence, every appearance renders) |
+| Home: branding, heading, orb driven by the real microphone level, language indicator, one big Start, six features + More | Built and tested here |
+| Floating navigation Home / Activity / Library / Profile | Built and tested here |
+| Push-to-talk and face-to-face split screen in Conversation; Travel phrase book | Built and tested here with simulated engines |
+| Instant replay and bookmarks (transcript, media screen, Android floating controller) | Built and tested here (PWA); Android part built, not run |
+| Camera / photo / screenshot translation, voice-message and audio-file translation, text translation (Paste only on request) | Built and tested here against fake providers (`CAMERA_AUDIO_TEXT.md`) |
+| AI assistant with meeting memory and citations; daily / weekly briefings; calendar and tasks with confirmation | Built and tested here against fake providers (`ASSISTANT_CALENDAR.md`) |
+| Speaker names per meeting (typed by the user, no voice biometrics) | Built and tested here |
+| Real PDF export (HarfBuzz-shaped Khmer), owner's own Word templates, read-aloud | Built and tested here; PDF never opened on a phone, read-aloud never heard on a device (`DOCUMENTS.md`) |
+| Library: folders, tags, favourites, search, filters, rename, duplicate, versions, recycle bin, backup | Built and tested here |
+| Terminology dictionary (CSV import/export) feeding the server glossary | Built and tested here |
+| Voice commands after a tap, with confirmation for destructive ones | Built and tested here with simulated phrases |
+| App lock: WebAuthn (PWA) / BiometricPrompt (Android) | Built; WebAuthn exercised only as far as the browser API in headless Chromium; biometrics never used on a device |
+| Accounts, device list, revocation, end-to-end encrypted sync (optional isolated MySQL) | Built and tested here: real PHP against a throwaway local MariaDB (skipped when MariaDB is absent) (`ACCOUNTS_SYNC.md`, `DATABASE.md`); never run on the real host |
+| Android: share intake, verified APK updates, release-signing workflow, meeting foreground service | Built; JVM/Robolectric tests only, **never run on a device or emulator** (`ANDROID_RELEASE.md`) |
+| iOS native project and Windows build workflow | Built as source; **never compiled** (`IOS_BUILD_WINDOWS.md`) |
+| 1–2 s voice delay | A target only; free recognition is estimated at 3–7 s; nothing measured (`RELEASE_REPORT_3.0.md`) |
 
 ## 1. Two-way conversation (ការសន្ទនា)
 
@@ -27,7 +49,7 @@ No feature in this project has yet been used with real speech, a real API key or
 | Requirement | Status |
 |---|---|
 | **Android: translate YouTube / TikTok / Facebook / Instagram audio in the background** | See `ANDROID_APP.md` — native app, built, **not run on any device** |
-| iPhone / iPad: the same | Not built as an app. Feasibility report and uncompiled proof-of-concept source: `IOS_FEASIBILITY.md`, `ios-poc/` |
+| iPhone / iPad: the same | Native iOS project in `ios/` (XcodeGen + WKWebView shell; live capture of other apps only with ScreenCaptureKit on iOS/iPadOS 27.2+). **Never compiled by Xcode, never run.** Built through GitHub Actions (`IOS_BUILD_WINDOWS.md`); report in `IOS_FEASIBILITY.md` |
 | A website/PWA hearing other apps | **Impossible**, on every phone. The app says so on the media screen |
 | Physical television through the microphone | Built and tested here |
 | An audio or video file from the device | Built and tested here (new) |

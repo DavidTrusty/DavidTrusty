@@ -1,11 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- HYBRID GLASS (Khmer Live 3.0) — Glacier variant (light system mode). Same tokens as app/src/theme.ts.
+     No turquoise / neon. Semantic colours only for recording / error / warning / success. -->
 <resources>
-    <color name="navy">#081425</color>
-    <color name="card">#10233D</color>
-    <color name="card2">#1B3558</color>
-    <color name="emerald">#2ED8A7</color>
-    <color name="text">#F2F6FB</color>
-    <color name="muted">#9FB2C9</color>
-    <color name="red">#E5484D</color>
-    <color name="amber">#F5B94A</color>
+    <color name="bg">#EDF1F6</color>
+    <color name="bg2">#F5F7FA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="glass">#B8FFFFFF</color>
+    <color name="glass_border">#D5DDE7</color>
+    <color name="text">#171D26</color>
+    <color name="text2">#728094</color>
+    <color name="steel">#8EAAD3</color>
+    <color name="steel_strong">#3D5F8F</color>
+    <color name="ice">#E0EAF9</color>
+    <color name="on_steel">#111317</color>
+    <color name="raised">#0D171D26</color>
+    <!-- titanium interpreter panel: dark in both variants -->
+    <color name="titanium">#1C2533</color>
+    <color name="titanium_nav">#1B2430</color>
+    <color name="hero_text">#F2F5F9</color>
+    <color name="hero_dim">#A7B3C3</color>
+    <color name="hero_raised">#14FFFFFF</color>
+    <color name="charcoal">#111317</color>
+    <color name="dark_surface">#22262B</color>
+    <color name="platinum">#DDE3EB</color>
+    <!-- semantic -->
+    <color name="danger">#C4333B</color>
+    <color name="danger_soft">#1AC4333B</color>
+    <color name="warn">#8A5B00</color>
+    <color name="warn_soft">#24D69600</color>
+    <color name="success">#1F7A4D</color>
+    <color name="recording">#D63A3A</color>
+    <!-- floating controller: always titanium glass over videos -->
+    <color name="overlay_bg">#E61C2533</color>
+    <color name="overlay_border">#73DDE3EB</color>
+    <color name="overlay_text">#F2F5F9</color>
+    <color name="overlay_text_dim">#A7B3C3</color>
+    <color name="overlay_live">#6CD3A0</color>
+    <color name="overlay_wait">#F2C46B</color>
+    <color name="danger_on_dark">#FF7A7F</color>
 </resources>

@@ -58,6 +58,8 @@ class Pipeline(
         fun onFatal(e: ApiException) {}
     }
 
+    companion object { const val REPLAY_ID = -1 }
+
     private class Job(val seq: Int, val epoch: Int, val wav: ByteArray)
     private class Heard(val id: Int, val epoch: Int, val text: String, val lang: String)
 
@@ -85,6 +87,8 @@ class Pipeline(
     private val heard = LinkedBlockingQueue<Heard>()
     private val context = ArrayList<Pair<String, String>>()
     private var translateCancel: CancelToken? = null
+    private var lastKhmer = ""
+    private var lastSpeakable = ""
 
     private val speech = SpeechQueue(voice, opts.policy, opts.userRate, opts.dropAllowed,
         onSkip = { id, why -> events.onAudioSkipped(id, why) }, onSpeaking = { events.onSpeaking(it) }, onNoVoice = { events.onNoVoice(it) })
@@ -134,6 +138,49 @@ class Pipeline(
 
     /** Pause: like a transition, and the sentence being spoken stops too. */
     fun silence() { transition(); speech.stopNow() }
+
+    /**
+     * Manual "skip" (floating controller / notification / web app): everything of the current clip
+     * that is queued, being recognised or being translated is abandoned and the sentence being spoken
+     * stops — the same as a clip change, plus stopping the voice at once. The skipped sentences are
+     * reported through [Events.onAudioSkipped] with reason "skip" (never silently).
+     */
+    fun skip() = synchronized(speakLock) {
+        synchronized(lock) {
+            epoch++
+            for (j in waiting) done[j.seq] = null
+            waiting.clear()
+            probing = false
+            tail = ""; lang = ""; langRuns = 0; sinceCheck = 0
+            context.clear()
+            heard.clear()
+            translateCancel?.cancel()
+            deliverLocked()
+        }
+        speech.clearWaiting("skip")
+        speech.stopNow()
+    }
+
+    /**
+     * Held from "is this sentence still current?" to "handed to the voice", and by [skip] around its whole
+     * clean-up, so a sentence translated just before a skip can never be spoken after it.
+     * Order: speakLock, then lock / the speech queue's lock.
+     */
+    private val speakLock = Object()
+
+    /** The last Khmer sentence that was handed to the voice ("" before the first one). */
+    fun lastKhmer(): String = synchronized(lock) { lastKhmer }
+
+    /**
+     * "Say it again": the last Khmer sentence is spoken once more, next in line (after the sentence
+     * being spoken). Returns false when there is nothing to repeat. A deliberate repetition asked for
+     * by the listener — it does not count as a duplicate in the sense of rule 8.
+     */
+    fun replay(): Boolean {
+        val text = synchronized(lock) { if (closed || fatal || lastSpeakable.isEmpty()) return false; lastSpeakable }
+        speech.enqueueNext(REPLAY_ID, text)
+        return true
+    }
 
     fun close() {
         synchronized(lock) { closed = true; waiting.clear(); heard.clear(); translateCancel?.cancel(); lock.notifyAll() }
@@ -271,15 +318,22 @@ class Pipeline(
                 } catch (e: ApiException) {
                     if (e.fatal) { events.onTranslateFailed(h.id, h.text); fail(e); continue }
                 } catch (e: IOException) { /* reported below */ }
-                val current = synchronized(lock) {
-                    val ok = !closed && !fatal && h.epoch == epoch
-                    if (ok && !khmer.isNullOrEmpty()) { context.add(h.text to khmer); while (context.size > 6) context.removeAt(0) }
-                    ok
+                val km: String? = khmer?.takeIf { it.isNotEmpty() }
+                val speakable = km?.takeIf { it.isNotEmpty() }?.let { if (opts.spellNumbers()) KhmerNumbers.speakable(it) else it }
+                synchronized(speakLock) {
+                    val current = synchronized(lock) {
+                        val ok = !closed && !fatal && h.epoch == epoch
+                        if (ok && km != null && speakable != null) {
+                            context.add(h.text to km); while (context.size > 6) context.removeAt(0)
+                            lastKhmer = km; lastSpeakable = speakable
+                        }
+                        ok
+                    }
+                    if (!current) return@synchronized // the clip changed (or skip) while this was being translated
+                    if (km == null || speakable == null) { events.onTranslateFailed(h.id, h.text); return@synchronized }
+                    events.onTranslated(h.id, km)
+                    speech.enqueue(h.id, speakable)
                 }
-                if (!current) continue // the clip changed while this was being translated
-                if (khmer.isNullOrEmpty()) { events.onTranslateFailed(h.id, h.text); continue }
-                events.onTranslated(h.id, khmer)
-                speech.enqueue(h.id, if (opts.spellNumbers()) KhmerNumbers.speakable(khmer) else khmer)
             }
         } catch (_: InterruptedException) { /* closed */ }
     }

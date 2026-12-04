@@ -3,9 +3,7 @@ package com.chandyhack.khmerlive
 import android.Manifest
 import android.app.Activity
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -27,6 +25,8 @@ import android.util.Log
 import com.chandyhack.khmerlive.core.ApiClient
 import com.chandyhack.khmerlive.core.ApiException
 import com.chandyhack.khmerlive.core.AzureTokenCache
+import com.chandyhack.khmerlive.core.Bookmarks
+import com.chandyhack.khmerlive.core.MusicGate
 import com.chandyhack.khmerlive.core.Pace
 import com.chandyhack.khmerlive.core.Pcm
 import com.chandyhack.khmerlive.core.Pipeline
@@ -86,7 +86,8 @@ class TranslateService : Service() {
     @Volatile private var activeRecord: AudioRecord? = null
     private var timer: ScheduledExecutorService? = null
     private val meter = UsageMeter()
-    private var lastStatus: Status? = null
+    private var lastNotified: Triple<Status, String, Boolean>? = null
+    @Volatile private var skipRequested = false
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Prefs.localized(base))
     override fun onBind(intent: Intent?): IBinder? = null
@@ -97,9 +98,7 @@ class TranslateService : Service() {
         api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend })
         voiceAttrs = voiceAttributes(prefs)
         focus = FocusController(this, voiceAttrs)
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_RUN, getString(R.string.n_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-        nm.createNotificationChannel(NotificationChannel(CH_INFO, getString(R.string.n_info_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        Notifications.channels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -108,6 +107,11 @@ class TranslateService : Service() {
             ACTION_PAUSE -> setPaused(true)
             ACTION_RESUME -> setPaused(false)
             ACTION_REFRESH -> refresh()
+            ACTION_SKIP -> skip()
+            ACTION_REPLAY -> replay()
+            ACTION_BOOKMARK -> bookmark()
+            ACTION_SHOW_OVERLAY -> setOverlayHidden(false)
+            ACTION_HIDE_OVERLAY -> setOverlayHidden(true)
             ACTION_STOP -> end("")
             // Restarted by Android without an intent: the capture permission is gone with the old
             // process and cannot be re-used, so there is nothing to resume. The user presses Start again.
@@ -121,21 +125,21 @@ class TranslateService : Service() {
     private fun begin(intent: Intent) {
         if (running) return
         source = if (intent.getStringExtra(EXTRA_SOURCE) == "mic") "mic" else "media"
-        AppState.update { AppState.Snapshot(status = Status.STARTING, paceSeconds = Pace.of(prefs.pace).max) }
+        AppState.update { AppState.Snapshot(status = Status.STARTING, paceSeconds = Pace.of(prefs.pace).max, source = source) }
         // Android 14+: the foreground service of type mediaProjection may only start after the user
         // accepted the capture dialog (the activity did that), and before getMediaProjection().
         try {
             when {
-                source == "media" -> startForeground(NOTIF_ID, notification(Status.STARTING), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or micTypeIfAllowed())
-                Build.VERSION.SDK_INT >= 30 -> startForeground(NOTIF_ID, notification(Status.STARTING), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-                else -> startForeground(NOTIF_ID, notification(Status.STARTING)) // Android 10 has no microphone type yet
+                source == "media" -> startForeground(Notifications.ID_MEDIA, notification(Status.STARTING), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or micTypeIfAllowed())
+                Build.VERSION.SDK_INT >= 30 -> startForeground(Notifications.ID_MEDIA, notification(Status.STARTING), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                else -> startForeground(Notifications.ID_MEDIA, notification(Status.STARTING)) // Android 10 has no microphone type yet
             }
         } catch (e: Exception) {
             Log.w(TAG, "startForeground failed", e)
             AppState.sessionEnded(getString(R.string.m_start_failed)); stopSelf(); return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_audio_needed)); return }
-        running = true; paused = false; offline = false; inCall = false; speaking = false
+        running = true; paused = false; offline = false; inCall = false; speaking = false; skipRequested = false
         synchronized(pending) { pending.clear() }
 
         if (source == "media") {
@@ -200,7 +204,16 @@ class TranslateService : Service() {
         ))
         pipeline = pipe
         // playback capture is digital and may be ducked while the Khmer voice speaks: a lower "sound" threshold than for a microphone
-        val ch = RecordingChunker({ Pace.of(prefs.pace) }, if (source == "media") 0.002 else 0.008) { pipe.submit(it) }
+        val gate = MusicGate()
+        val ch = RecordingChunker({ Pace.of(prefs.pace) }, if (source == "media") 0.002 else 0.008) { rec ->
+            // plainly music or silence is not sent (saves free requests, avoids Whisper inventing words); when unsure it is sent
+            if (!prefs.skipMusic || source != "media") pipe.submit(rec)
+            else when (gate.classify(rec).verdict) {
+                MusicGate.Verdict.SEND -> pipe.submit(rec)
+                MusicGate.Verdict.MUSIC -> flashNotice(getString(R.string.music_skipped))
+                MusicGate.Verdict.SILENCE -> Unit
+            }
+        }
         chunker = ch
         timer = Executors.newSingleThreadScheduledExecutor().also {
             it.scheduleWithFixedDelay({ reportUsage() }, 20, 20, TimeUnit.SECONDS)
@@ -270,6 +283,7 @@ class TranslateService : Service() {
                     recording = true
                 }
                 if (resetChunker) { resetChunker = false; ch.reset(); detector.reset() }
+                if (skipRequested) { skipRequested = false; ch.reset() } // manual skip: the audio heard so far belongs to what was skipped
                 var got = 0
                 while (got < frame.size && running) {
                     val r = record.read(frame, got, frame.size - got)
@@ -360,6 +374,39 @@ class TranslateService : Service() {
 
     // ---- pause / settings / stop --------------------------------------------------------------------
 
+    /** Manual skip: drop what is queued / being translated for the current clip and silence the voice now. */
+    private fun skip() {
+        if (!running) return
+        skipRequested = true
+        pipeline?.skip()
+        synchronized(pending) { pending.clear() }
+        flashNotice(getString(R.string.skipped_manual))
+        publish()
+    }
+
+    /** Say the last Khmer sentence again. */
+    private fun replay() {
+        if (!running || paused) return
+        if (pipeline?.replay() != true) flashNotice(getString(R.string.nothing_to_replay))
+    }
+
+    /** Remember this moment (memory only; the web app takes the marks with mediaBookmarks()). */
+    private fun bookmark() {
+        if (!running) return
+        val s = AppState.snapshot
+        AppState.bookmarks.add(Bookmarks.Mark(System.currentTimeMillis(), s.lastKhmer, s.lastSource, s.lang))
+        flashNotice(getString(R.string.bookmarked))
+        publish()
+    }
+
+    private fun setOverlayHidden(hidden: Boolean) {
+        if (!running) return
+        AppState.update { it.copy(overlayHidden = hidden) }
+        if (hidden) { overlay?.remove(); overlay = null }
+        else if (prefs.overlay && android.provider.Settings.canDrawOverlays(this) && overlay == null) overlay = Overlay(this, prefs).also { it.show() }
+        publish()
+    }
+
     private fun setPaused(p: Boolean) {
         if (!running || paused == p) return
         paused = p
@@ -371,7 +418,7 @@ class TranslateService : Service() {
     private fun refresh() {
         if (!running) { stopSelf(); return }
         applyFocus()
-        val want = prefs.overlay && android.provider.Settings.canDrawOverlays(this)
+        val want = prefs.overlay && android.provider.Settings.canDrawOverlays(this) && !AppState.snapshot.overlayHidden
         if (want && overlay == null) overlay = Overlay(this, prefs).also { it.show() }
         if (!want) { overlay?.remove(); overlay = null }
         overlay?.refresh()
@@ -391,9 +438,11 @@ class TranslateService : Service() {
     private fun publish() {
         val st = status()
         AppState.update { it.copy(status = st) }
-        if (st != lastStatus && running) {
-            lastStatus = st
-            getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(st))
+        val snap = AppState.snapshot
+        val key = Triple(st, snap.lastKhmer, snap.overlayHidden)
+        if (key != lastNotified && running) {
+            lastNotified = key
+            try { getSystemService(NotificationManager::class.java).notify(Notifications.ID_MEDIA, notification(st)) } catch (_: Exception) { }
         }
     }
 
@@ -421,14 +470,12 @@ class TranslateService : Service() {
             az?.close(); dev?.close(); pl?.release()
             if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars) }
         }, "kl-teardown").start()
-        lastStatus = null
+        lastNotified = null
         AppState.sessionEnded(message)
         stopForegroundCompat()
         if (notify && message.isNotEmpty()) {
             // the user is probably in another app: say why the Khmer voice went quiet
-            val n = Notification.Builder(this, CH_INFO).setSmallIcon(R.drawable.ic_stat).setContentTitle(getString(R.string.n_stopped_title))
-                .setContentText(message).setStyle(Notification.BigTextStyle().bigText(message)).setAutoCancel(true).setContentIntent(openApp()).build()
-            try { getSystemService(NotificationManager::class.java).notify(NOTIF_STOPPED, n) } catch (_: Exception) { }
+            try { getSystemService(NotificationManager::class.java).notify(Notifications.ID_STOPPED, Notifications.stopped(this, message)) } catch (_: Exception) { }
         }
         stopSelf()
     }
@@ -442,24 +489,8 @@ class TranslateService : Service() {
 
     // ---- notification -----------------------------------------------------------------------------
 
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(this, 0,
-        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-
-    private fun action(action: String, req: Int): PendingIntent = PendingIntent.getService(this, req,
-        Intent(this, TranslateService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-
-    private fun notification(st: Status): Notification {
-        val title = statusText(this, st)
-        val b = Notification.Builder(this, CH_RUN)
-            .setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(getString(R.string.n_text))
-            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(openApp())
-            .setCategory(Notification.CATEGORY_SERVICE).setColor(getColor(R.color.emerald))
-        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        if (st == Status.PAUSED) b.addAction(Notification.Action.Builder(null, getString(R.string.resume), action(ACTION_RESUME, 2)).build())
-        else b.addAction(Notification.Action.Builder(null, getString(R.string.pause), action(ACTION_PAUSE, 1)).build())
-        b.addAction(Notification.Action.Builder(null, getString(R.string.stop), action(ACTION_STOP, 3)).build())
-        return b.build()
-    }
+    private fun notification(st: Status): Notification =
+        Notifications.media(this, st, AppState.snapshot.lastKhmer, AppState.snapshot.overlayHidden)
 
     companion object {
         private const val TAG = "KhmerLive"
@@ -468,13 +499,14 @@ class TranslateService : Service() {
         const val ACTION_PAUSE = "com.chandyhack.khmerlive.PAUSE"
         const val ACTION_RESUME = "com.chandyhack.khmerlive.RESUME"
         const val ACTION_REFRESH = "com.chandyhack.khmerlive.REFRESH"
+        const val ACTION_SKIP = "com.chandyhack.khmerlive.SKIP"
+        const val ACTION_REPLAY = "com.chandyhack.khmerlive.REPLAY"
+        const val ACTION_BOOKMARK = "com.chandyhack.khmerlive.BOOKMARK"
+        const val ACTION_SHOW_OVERLAY = "com.chandyhack.khmerlive.SHOW_OVERLAY"
+        const val ACTION_HIDE_OVERLAY = "com.chandyhack.khmerlive.HIDE_OVERLAY"
         const val EXTRA_SOURCE = "source"
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
-        private const val CH_RUN = "translate"
-        private const val CH_INFO = "info"
-        private const val NOTIF_ID = 1
-        private const val NOTIF_STOPPED = 2
 
         fun statusText(ctx: Context, st: Status): String = ctx.getString(when (st) {
             Status.IDLE -> R.string.st_idle; Status.STARTING -> R.string.st_starting; Status.LISTENING -> R.string.st_listening
@@ -489,7 +521,7 @@ class TranslateService : Service() {
             ctx.startForegroundService(i)
         }
 
-        /** Pause / resume / stop / refresh. Only meaningful while the service is running. */
+        /** Pause / resume / stop / refresh / skip / replay / bookmark. Only meaningful while the service is running. */
         fun send(ctx: Context, action: String) {
             if (!AppState.snapshot.running) return
             try { ctx.startService(Intent(ctx, TranslateService::class.java).setAction(action)) } catch (_: Exception) { }

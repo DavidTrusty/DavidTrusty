@@ -354,4 +354,41 @@ class PipelineTest {
         p.submit(rec(0)); Thread.sleep(50)
         assertTrue(backend.calls.isEmpty())
     }
+
+    // ---- 3.0: manual skip and replay -------------------------------------------------------------
+
+    @Test fun manualSkipStopsTheVoiceAndAbandonsEverythingQueued() {
+        // a long sentence (3 s) so a busy build machine cannot make "stopped at once" look like "finished"
+        // catch-up dropping is off and only 3 recordings are submitted (= maxWaitingRecordings, so the
+        // slow-network rule cannot drop one either): only the manual skip can drop anything here
+        val voice = FakeVoice(playMs = 3000)
+        val p = pipeline(voice, dropAllowed = false)
+        for (n in 0 until 3) p.submit(rec(n))
+        waitFor("first sentence speaking") { voice.spoken.size == 1 && voice.playing.get() == 1 }
+        val t0 = System.currentTimeMillis()
+        p.skip()
+        waitFor("voice stopped") { voice.playing.get() == 0 }
+        assertTrue("the sentence being spoken stops at once", System.currentTimeMillis() - t0 < 1500)
+        Thread.sleep(300)
+        assertEquals("log=${events.log}", listOf(k(0)), voice.spoken.toList())
+        assertTrue("skipped sentences are reported, never silent: ${events.log}", events.of("skip").all { it.endsWith("skip") } && events.of("skip").isNotEmpty())
+        // the next recording after the skip is handled normally, without the old context
+        p.submit(rec(9))
+        waitFor("sentence after skip") { voice.spoken.contains(k(9)) }
+        assertEquals(emptyList<Pair<String, String>>(), backend.translateCalls.last().second)
+    }
+
+    @Test fun replaySpeaksTheLastSentenceOnceMore() {
+        val voice = FakeVoice(1)
+        val p = pipeline(voice)
+        assertFalse("nothing to repeat yet", p.replay())
+        p.submit(rec(0)); waitFor("s0") { voice.spoken.size == 1 }
+        p.submit(rec(1)); waitFor("s1") { voice.spoken.size == 2 }
+        assertEquals(k(1), p.lastKhmer())
+        assertTrue(p.replay())
+        waitFor("replayed") { voice.spoken.size == 3 }
+        Thread.sleep(50)
+        assertEquals(listOf(k(0), k(1), k(1)), voice.spoken.toList())
+        assertEquals("replay is not a new translation", 2, backend.translateCalls.size)
+    }
 }

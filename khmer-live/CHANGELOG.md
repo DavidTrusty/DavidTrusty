@@ -1,5 +1,36 @@
 # Changelog — Khmer Live
 
+## 3.0.0 — 2026-12-04 (Hybrid Glass Edition)
+
+**Not tested with real services, on a phone, on an Android emulator or on an iPhone.** See `docs/RELEASE_REPORT_3.0.md`.
+
+Design
+- New Hybrid Glass design (Glacier + Titanium, approved palette only), with four appearances: Hybrid (default), Glacier, Titanium and System. There is a solid-surface fallback, plus reduced motion, large text and haptics settings.
+- New home screen: branding, the heading «អ្នកបកប្រែផ្ទាល់ខ្លួនរបស់អ្នក», and the interpreter orb, which follows the real microphone level and the real states. It also shows the language indicator, headphone status and one large Start button that translates right there. Below are six primary features plus "More".
+- Floating glass navigation: Home, Activity, Library, Profile. There is a one-time welcome screen and a calm error screen.
+
+New features
+- Camera, image/screenshot, audio and voice-message (Telegram via Share), text and travel translators. Travel phrases work offline after their first translation.
+- AI assistant with meeting memory and citations; daily, weekly, monthly and selection briefings; calendar and tasks suggested from minutes (confirmed by the user) with `.ics` export.
+- Instant replay of recent sentences, bookmarks and "save the moments"; read-aloud of documents.
+- Conversation: face-to-face split screen and push-to-talk.
+- Voice commands (only after a tap; asks before stopping anything).
+- Library: folders, tags, type filters, recycle bin with automatic emptying, earlier versions, duplicate, speaker names.
+- Documents: real Khmer PDF files (HarfBuzz shaping, embedded Kantumruy Pro), Word inside your own template, briefing and multi-meeting reports.
+- Personal terminology dictionary with categories and CSV import/export.
+- App lock with fingerprint, face or PIN (WebAuthn in the browser, BiometricPrompt on Android).
+- Optional accounts and devices, end-to-end encrypted sync between devices (isolated MySQL, `install.php`), and device revocation.
+- Update server (`api/update.php`). Android in-app updates check SHA-256 and the signing certificate, then go through the system installer.
+- Android app reworked for 3.0 (see `docs/ANDROID_APP.md`). iOS native project with a Windows-friendly build path (GitHub Actions + sideloading), never compiled by Xcode.
+
+Server
+- New endpoints: `vision.php`, `text.php`, `assistant.php`, `sync.php`, `devices.php`, `update.php`, `install.php`. All go through the provider router; FREE never reaches a paid provider, and confidential requests go to approved providers only (tested).
+- New address: https://translate.chandyhack.com/ (its own subdomain). Not deployed.
+
+Changed
+- Settings moved under Profile. The 2.x dark/light theme was replaced by the appearances (everyone starts on Hybrid).
+- Deleting a document moves it to the recycle bin.
+
 ## 2.0.0 — 2026-12-03 (personal interpreter, meeting assistant, documents, Android companion)
 
 The PWA, the PHP backend and cPanel compatibility are kept. `config.php` is unchanged from 0.2.0.

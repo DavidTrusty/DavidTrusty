@@ -8,8 +8,8 @@
  * Every method is optional: the web app must keep working in a plain browser.
  */
 
-export interface NativeInfo { platform: 'android'; versionName: string; versionCode: number; sdk: number; bridge: number }
-export interface MediaStatus { running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string }
+export interface NativeInfo { platform: 'android' | 'ios'; versionName: string; versionCode: number; sdk: number; bridge: number }
+export interface MediaStatus { running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number }
 export interface SharedItem { id: string; type: 'image' | 'audio' | 'text'; name: string; mime: string; size: number }
 export interface UpdateInfo { current: number; available: number | null; versionName: string | null; notesKm: string; notesEn: string; state: 'idle' | 'checking' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'error'; progress: number; error: string }
 
@@ -18,7 +18,8 @@ export type NativeEvent =
   | { event: 'shared'; data: SharedItem }
   | { event: 'update'; data: UpdateInfo }
   | { event: 'auth'; data: { id: string; ok: boolean; error: string } }
-  | { event: 'resume'; data: Record<string, never> };
+  | { event: 'resume'; data: Record<string, never> }
+  | { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } };
 
 /** What `window.KhmerLiveNative` offers (bridge version 1). All arguments and results are strings. */
 interface RawBridge {
@@ -34,6 +35,7 @@ interface RawBridge {
   skipMedia(): void;
   replayMedia(): void;
   mediaStatus(): string; // MediaStatus JSON
+  mediaBookmarks?(): string; // [{time, khmer, source, lang}] JSON; taking empties the list
   /** files shared into the app from other apps (screenshots, Telegram voice messages, text) */
   pendingShares(): string; // SharedItem[] JSON
   /** a shared file's content, base64, in chunks: readShare(id, offset, length) */
@@ -88,6 +90,7 @@ export const native = {
   skipMedia: () => raw()?.skipMedia?.(),
   replayMedia: () => raw()?.replayMedia?.(),
   mediaStatus: (): MediaStatus | null => parse<MediaStatus>(raw()?.mediaStatus?.()),
+  mediaBookmarks: (): { time: number; khmer: string; source: string; lang: string }[] => parse<{ time: number; khmer: string; source: string; lang: string }[]>(raw()?.mediaBookmarks?.()) ?? [],
   pendingShares: (): SharedItem[] => parse<SharedItem[]>(raw()?.pendingShares?.()) ?? [],
   /** Read a shared file completely as bytes. */
   async readShare(item: SharedItem): Promise<Uint8Array> {

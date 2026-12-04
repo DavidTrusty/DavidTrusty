@@ -1,0 +1,147 @@
+# Khmer Live — iPhone/iPad app: unit tests + UNSIGNED .ipa, built on a GitHub-hosted Mac.
+#
+# Runs ONLY when someone presses "Run workflow" on the Actions tab (workflow_dispatch).
+# It never runs on push, pull request or a schedule, so it never uses minutes by itself.
+#
+# Cost (see khmer-live/docs/IOS_BUILD_WINDOWS.md): public repository = free; private repository =
+# counted against the account's monthly Actions minutes, where macOS minutes count 10x. Expect
+# roughly 10–20 minutes per run (not measured — this workflow has never been run).
+#
+# The .ipa is NOT signed for any device. Install it with a sideloading tool that signs it with
+# the owner's own Apple Account (docs/IOS_BUILD_WINDOWS.md).
+
+name: Khmer Live iOS (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Address of the Khmer Live web app (https://…/)"
+        required: true
+        default: "https://translate.chandyhack.com/"
+      run_tests:
+        description: "Run the unit tests on a simulator first"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: khmer-live-ios
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Image with Xcode 27 (iOS 27 SDK, needed for ScreenCaptureKit on iPhone). Label from
+    # github.com/actions/runner-images README, read 4 Dec 2026: "xcode-27" (arm64).
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: khmer-live/ios
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Check the address
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          case "$BASE_URL" in
+            https://*/) echo "Web app address: $BASE_URL" ;;
+            *) echo "::error::base_url must start with https:// and end with /"; exit 1 ;;
+          esac
+
+      - name: Select the newest Xcode 27
+        run: |
+          XC=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "::error::No Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Unit tests (simulator)
+        if: ${{ inputs.run_tests }}
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          runtimes = sorted((k for k in d if "iOS" in k), reverse=True)
+          for rt in runtimes:
+              for dev in d[rt]:
+                  if dev.get("isAvailable") and dev["name"].startswith("iPhone"):
+                      print(dev["udid"]); sys.exit(0)
+          sys.exit(1)')
+          echo "Simulator: $UDID"
+          set -o pipefail
+          xcodebuild test \
+            -project KhmerLive.xcodeproj \
+            -scheme KhmerLiveCoreTests \
+            -destination "id=$UDID" \
+            -resultBundlePath build/CoreTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO | tee build-test.log | grep -E "Test Case|error:|warning: |TEST (SUCCEEDED|FAILED)|Executed" || true
+          grep -q "TEST SUCCEEDED" build-test.log
+
+      - name: Build the app for iPhone (unsigned)
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project KhmerLive.xcodeproj \
+            -scheme KhmerLive \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            KL_BASE_URL="$BASE_URL" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" | tee build-app.log | grep -E "error:|warning: |BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build-app.log
+
+      - name: Package Payload/ as an .ipa
+        run: |
+          APP=build/DerivedData/Build/Products/Release-iphoneos/KhmerLive.app
+          test -d "$APP"
+          test -d "$APP/PlugIns/KhmerLiveShare.appex" || echo "::warning::share extension missing from the app bundle"
+          # Ad-hoc signature that only carries the App Group entitlement, so that a sideloading
+          # tool can see which App Group to register. It does NOT make the app installable by itself;
+          # the sideloading tool re-signs everything with the owner's Apple Account.
+          codesign --force --sign - --entitlements Generated/KhmerLiveShare.entitlements "$APP/PlugIns/KhmerLiveShare.appex" || true
+          codesign --force --sign - --entitlements Generated/KhmerLive.entitlements "$APP" || true
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
+          zip -qry "KhmerLive-$VERSION-unsigned.ipa" Payload
+          ls -l *.ipa
+          shasum -a 256 *.ipa | tee SHA256.txt
+
+      - name: Upload the .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhmerLive-unsigned-ipa
+          path: |
+            khmer-live/ios/*.ipa
+            khmer-live/ios/SHA256.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            khmer-live/ios/build-*.log
+            khmer-live/ios/build/CoreTests.xcresult
+          retention-days: 7
+          if-no-files-found: ignore

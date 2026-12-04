@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -16,6 +17,7 @@ import android.text.InputType
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.Switch
@@ -26,11 +28,15 @@ import com.chandyhack.khmerlive.core.ApiException
 import com.chandyhack.khmerlive.core.Langs
 
 /**
- * The one screen: a big Start/Stop button, the status, the last Khmer subtitles and the settings.
- * Start order: access code (first time only) → "record audio" permission → notification permission
- * (Android 13+, optional) → Android's capture dialog (phone-audio source) → the service starts.
+ * The native live-media screen ("បកប្រែវីដេអូផ្ទាល់" when started from the web app, or opened from
+ * the notification): status, last Khmer subtitles, Start/Stop, pause / replay / skip / bookmark,
+ * and the media settings.
+ *
+ * Start order: device token (handed over by the web app's login via the bridge; the access-code
+ * dialog is only a fallback) → "record audio" permission → notification permission (Android 13+,
+ * optional) → one-time explanation → Android's capture dialog (phone-audio source) → the service.
  */
-class MainActivity : Activity() {
+class MediaActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var tokens: TokenStore
     private lateinit var api: ApiClient
@@ -44,12 +50,27 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this); tokens = TokenStore(this)
         api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend })
-        setContentView(R.layout.activity_main)
+        setContentView(R.layout.activity_media)
+        EdgeToEdge.apply(this, findViewById(R.id.scroll))
         bindSettings()
+        findViewById<View>(R.id.backButton).setOnClickListener { finish() }
         findViewById<Button>(R.id.startButton).setOnClickListener { if (AppState.snapshot.running) TranslateService.send(this, TranslateService.ACTION_STOP) else startFlow() }
         findViewById<Button>(R.id.pauseButton).setOnClickListener {
             TranslateService.send(this, if (AppState.snapshot.status == Status.PAUSED) TranslateService.ACTION_RESUME else TranslateService.ACTION_PAUSE)
         }
+        findViewById<View>(R.id.replayButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_REPLAY) }
+        findViewById<View>(R.id.skipButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_SKIP) }
+        findViewById<View>(R.id.bookmarkButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_BOOKMARK) }
+        findViewById<View>(R.id.showOverlayButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_SHOW_OVERLAY) }
+        findViewById<View>(R.id.advancedButton).setOnClickListener { startActivity(Intent(this, AdvancedActivity::class.java)) }
+        // started by the web app (bridge startMedia) with "start now": run the start flow once, not again after rotation
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_AUTOSTART, false) && !AppState.snapshot.running) startFlow()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_AUTOSTART, false) && !AppState.snapshot.running) startFlow()
     }
 
     override fun onStart() { super.onStart(); AppState.observe(observer) }
@@ -110,7 +131,7 @@ class MainActivity : Activity() {
         }
         val pad = (20 * resources.displayMetrics.density).toInt()
         val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
-        AlertDialog.Builder(this).setTitle(R.string.code_title).setView(box)
+        AlertDialog.Builder(this).setTitle(R.string.code_title).setMessage(R.string.code_explain).setView(box)
             .setPositiveButton(R.string.ok) { _, _ ->
                 val code = input.text.toString().trim()
                 if (code.isEmpty()) return@setPositiveButton
@@ -132,6 +153,11 @@ class MainActivity : Activity() {
     private fun render(s: AppState.Snapshot) {
         val km = prefs.uiLang == "km"
         findViewById<TextView>(R.id.statusText).text = TranslateService.statusText(this, s.status)
+        findViewById<ImageView>(R.id.stateDot).imageTintList = ColorStateList.valueOf(getColor(when (s.status) {
+            Status.LISTENING, Status.TRANSLATING -> R.color.overlay_live
+            Status.IDLE, Status.PAUSED, Status.CALL -> R.color.hero_dim
+            else -> R.color.overlay_wait
+        }))
         findViewById<TextView>(R.id.langText).text = when {
             !s.running -> ""
             s.notice.isNotEmpty() -> s.notice
@@ -144,17 +170,19 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.startButton).apply {
             setText(if (s.running) R.string.stop else R.string.start)
             setBackgroundResource(if (s.running) R.drawable.btn_stop else R.drawable.btn_start)
-            setTextColor(getColor(if (s.running) R.color.text else R.color.navy))
+            setTextColor(getColor(if (s.running) R.color.hero_text else R.color.on_steel))
         }
-        findViewById<Button>(R.id.pauseButton).apply {
-            visibility = if (s.running && s.status != Status.STARTING) View.VISIBLE else View.GONE
-            setText(if (s.status == Status.PAUSED) R.string.resume else R.string.pause)
-        }
+        val controls = s.running && s.status != Status.STARTING
+        findViewById<View>(R.id.controls).visibility = if (controls) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.pauseButton).setText(if (s.status == Status.PAUSED) R.string.resume else R.string.pause)
+        findViewById<View>(R.id.replayButton).isEnabled = s.lastKhmer.isNotEmpty() && s.status != Status.PAUSED
+        findViewById<View>(R.id.skipButton).isEnabled = s.status != Status.PAUSED
+        findViewById<View>(R.id.showOverlayButton).visibility = if (s.running && s.overlayHidden && prefs.overlay) View.VISIBLE else View.GONE
         // subtitles keep digits; a sentence whose translation failed shows the original words and says so
         val lines = s.lines.map { l -> when { l.khmer != null -> l.khmer; l.failed -> l.source + " " + getString(R.string.failed_suffix); else -> "… " + l.source } }
         findViewById<TextView>(R.id.subtitleText).apply {
             text = if (lines.isEmpty()) getString(R.string.subtitles_empty) else lines.joinToString("\n")
-            setTextColor(getColor(if (lines.isEmpty()) R.color.muted else R.color.text))
+            setTextColor(getColor(if (lines.isEmpty()) R.color.hero_dim else R.color.hero_text))
         }
         findViewById<TextView>(R.id.voiceText).apply {
             visibility = if (s.running && s.voiceKnown) View.VISIBLE else View.GONE
@@ -176,73 +204,52 @@ class MainActivity : Activity() {
         g.setOnCheckedChangeListener { _, id -> if (!binding) map[id]?.let { onChange(it); TranslateService.send(this, TranslateService.ACTION_REFRESH) } }
     }
 
+    private fun switch(id: Int, value: Boolean, onChange: (Boolean) -> Unit) = findViewById<Switch>(id).apply {
+        isChecked = value
+        setOnCheckedChangeListener { _, on -> if (!binding) onChange(on) }
+    }
+
     private fun bindSettings() {
         binding = true
         radio(R.id.sourceGroup, prefs.source, mapOf(R.id.sourceMedia to "media", R.id.sourceMic to "mic")) { prefs.source = it }
         radio(R.id.modeGroup, prefs.audioMode, mapOf(R.id.modePriority to "priority", R.id.modeMixed to "mixed", R.id.modeOnly to "only")) { prefs.audioMode = it }
         radio(R.id.voiceGroup, prefs.voice, mapOf(R.id.voiceFemale to "female", R.id.voiceMale to "male")) { prefs.voice = it }
-        radio(R.id.spendGroup, prefs.spend, mapOf(R.id.spendFree to "free", R.id.spendAuto to "automatic", R.id.spendPremium to "premium")) { prefs.spend = it }
-        radio(R.id.paceGroup, prefs.pace, mapOf(R.id.paceFast to "fast", R.id.paceBalanced to "balanced", R.id.paceSaver to "saver")) { prefs.pace = it }
-        radio(R.id.channelGroup, prefs.voiceChannel, mapOf(R.id.channelAssistant to "assistant", R.id.channelMedia to "media")) { prefs.voiceChannel = it }
-        radio(R.id.uiLangGroup, prefs.uiLang, mapOf(R.id.uiLangKm to "km", R.id.uiLangEn to "en")) { prefs.uiLang = it; recreate() }
 
         val speedLabel = findViewById<TextView>(R.id.speedLabel)
         findViewById<SeekBar>(R.id.speedBar).apply {
             progress = (prefs.speed - 70) / 5
             speedLabel.text = getString(R.string.speed_title, prefs.speed)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { prefs.speed = 70 + p * 5; speedLabel.text = getString(R.string.speed_title, prefs.speed) }
-                override fun onStartTrackingTouch(sb: SeekBar?) {}
-                override fun onStopTrackingTouch(sb: SeekBar?) {}
-            })
+            setOnSeekBarChangeListener(seek { p -> prefs.speed = 70 + p * 5; speedLabel.text = getString(R.string.speed_title, prefs.speed) })
         }
         val volumeLabel = findViewById<TextView>(R.id.volumeLabel)
         findViewById<SeekBar>(R.id.volumeBar).apply {
             progress = (prefs.volume - 20) / 10
             volumeLabel.text = getString(R.string.volume_title, prefs.volume)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { prefs.volume = 20 + p * 10; volumeLabel.text = getString(R.string.volume_title, prefs.volume) }
-                override fun onStartTrackingTouch(sb: SeekBar?) {}
-                override fun onStopTrackingTouch(sb: SeekBar?) {}
-            })
+            setOnSeekBarChangeListener(seek { p -> prefs.volume = 20 + p * 10; volumeLabel.text = getString(R.string.volume_title, prefs.volume) })
         }
 
-        findViewById<Switch>(R.id.overlaySwitch).apply {
-            isChecked = prefs.overlay && Settings.canDrawOverlays(this@MainActivity)
-            setOnCheckedChangeListener { _, on ->
-                if (binding) return@setOnCheckedChangeListener
-                prefs.overlay = on
-                if (on && !Settings.canDrawOverlays(this@MainActivity)) {
-                    Toast.makeText(this@MainActivity, R.string.overlay_perm_needed, Toast.LENGTH_LONG).show()
-                    try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
-                } else TranslateService.send(this@MainActivity, TranslateService.ACTION_REFRESH)
-            }
+        switch(R.id.overlaySwitch, prefs.overlay && Settings.canDrawOverlays(this)) { on ->
+            prefs.overlay = on
+            if (on && !Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, R.string.overlay_perm_needed, Toast.LENGTH_LONG).show()
+                try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+            } else TranslateService.send(this, TranslateService.ACTION_REFRESH)
         }
-        findViewById<Switch>(R.id.overlaySubtitleSwitch).apply {
-            isChecked = prefs.overlaySubtitle
-            setOnCheckedChangeListener { _, on -> if (!binding) { prefs.overlaySubtitle = on; TranslateService.send(this@MainActivity, TranslateService.ACTION_REFRESH) } }
-        }
-        findViewById<Switch>(R.id.transitionSwitch).apply {
-            isChecked = prefs.detectTransitions
-            setOnCheckedChangeListener { _, on -> if (!binding) prefs.detectTransitions = on }
-        }
-
-        val box = findViewById<View>(R.id.advancedBox)
-        findViewById<Button>(R.id.advancedButton).setOnClickListener { box.visibility = if (box.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        val server = findViewById<EditText>(R.id.serverEdit).apply { setText(prefs.baseUrl) }
-        findViewById<Button>(R.id.serverSave).setOnClickListener {
-            val v = server.text.toString().trim().ifEmpty { Prefs.DEFAULT_BASE }
-            if (v != prefs.baseUrl) { prefs.baseUrl = v; tokens.clear() } // a token belongs to the server that issued it
-            server.setText(prefs.baseUrl)
-            Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
-        }
-        findViewById<Button>(R.id.changeCode).setOnClickListener { askCode { Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show() } }
-        findViewById<TextView>(R.id.versionText).text = getString(R.string.version_line, packageManager.getPackageInfo(packageName, 0).versionName ?: "")
+        switch(R.id.overlaySubtitleSwitch, prefs.overlaySubtitle) { prefs.overlaySubtitle = it; TranslateService.send(this, TranslateService.ACTION_REFRESH) }
+        switch(R.id.transitionSwitch, prefs.detectTransitions) { prefs.detectTransitions = it }
+        switch(R.id.musicSwitch, prefs.skipMusic) { prefs.skipMusic = it }
         binding = false
     }
 
-    private companion object {
-        const val REQ_PERMISSIONS = 10
-        const val REQ_CAPTURE = 11
+    private fun seek(f: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) f(p) }
+        override fun onStartTrackingTouch(sb: SeekBar?) {}
+        override fun onStopTrackingTouch(sb: SeekBar?) {}
+    }
+
+    companion object {
+        const val EXTRA_AUTOSTART = "autostart"
+        private const val REQ_PERMISSIONS = 10
+        private const val REQ_CAPTURE = 11
     }
 }

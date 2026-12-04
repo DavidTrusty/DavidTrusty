@@ -1,16 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content" android:layout_height="wrap_content"
-    android:background="@drawable/pill" android:orientation="vertical"
-    android:paddingStart="12dp" android:paddingEnd="6dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+<!-- Floating controller: titanium glass pill (≈90 %), thin platinum border. Touch targets ≥ 48 dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content" android:layout_height="wrap_content">
 
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:id="@+id/ovDot" android:layout_width="14dp" android:layout_height="14dp" android:importantForAccessibility="no" android:src="@drawable/dot" />
-        <TextView android:id="@+id/ovLang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="4dp" android:maxWidth="150dp" android:maxLines="1" android:ellipsize="end" android:textColor="@color/text" android:textSize="16sp" />
-        <TextView android:id="@+id/ovPause" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="⏸" android:textColor="@color/text" android:textSize="22sp" android:contentDescription="@string/pause" />
-        <TextView android:id="@+id/ovStop" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="■" android:textColor="@color/red" android:textSize="22sp" android:contentDescription="@string/stop" />
-        <TextView android:id="@+id/ovHide" android:layout_width="40dp" android:layout_height="48dp" android:gravity="center" android:text="✕" android:textColor="@color/muted" android:textSize="18sp" android:contentDescription="@string/overlay_hide" />
+    <LinearLayout android:id="@+id/ovPill" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:background="@drawable/pill" android:orientation="vertical" android:elevation="6dp"
+        android:paddingStart="12dp" android:paddingEnd="6dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="44dp">
+            <ImageView android:id="@+id/ovDot" android:layout_width="12dp" android:layout_height="12dp" android:importantForAccessibility="no" android:src="@drawable/dot" />
+            <TextView android:id="@+id/ovLang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:maxWidth="150dp" android:maxLines="1" android:ellipsize="end" android:textColor="@color/overlay_text" android:textSize="15sp" />
+            <com.chandyhack.khmerlive.WaveformView android:id="@+id/ovWave" android:layout_width="64dp" android:layout_height="22dp" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/ovSubToggle" style="@style/OvButton" android:layout_width="44dp" android:src="@drawable/ic_subtitles" android:contentDescription="@string/ov_subtitles" />
+            <ImageView android:id="@+id/ovMinimise" style="@style/OvButton" android:layout_width="44dp" android:src="@drawable/ic_minimise" android:contentDescription="@string/ov_minimise" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/ovPause" style="@style/OvButton" android:src="@drawable/ic_pause" android:contentDescription="@string/pause" />
+            <ImageView android:id="@+id/ovReplay" style="@style/OvButton" android:src="@drawable/ic_replay" android:contentDescription="@string/replay" />
+            <ImageView android:id="@+id/ovSkip" style="@style/OvButton" android:src="@drawable/ic_skip" android:contentDescription="@string/skip" />
+            <ImageView android:id="@+id/ovBookmark" style="@style/OvButton" android:src="@drawable/ic_bookmark" android:contentDescription="@string/bookmark" />
+            <ImageView android:id="@+id/ovStop" style="@style/OvButton" android:src="@drawable/ic_stop" android:tint="@color/danger_on_dark" android:contentDescription="@string/stop" />
+            <ImageView android:id="@+id/ovHide" style="@style/OvButton" android:layout_width="44dp" android:src="@drawable/ic_close" android:contentDescription="@string/overlay_hide" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/ovSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="300dp" android:maxLines="1" android:ellipsize="start" android:paddingEnd="8dp" android:paddingBottom="6dp" android:lineSpacingMultiplier="1.3" android:textColor="@color/overlay_text" android:textSize="16sp" android:visibility="gone" />
     </LinearLayout>
 
-    <TextView android:id="@+id/ovSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="280dp" android:maxLines="2" android:ellipsize="start" android:paddingEnd="8dp" android:paddingBottom="6dp" android:lineSpacingMultiplier="1.25" android:textColor="@color/text" android:textSize="17sp" android:visibility="gone" />
-</LinearLayout>
+    <FrameLayout android:id="@+id/ovDotOnly" android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/pill_dot" android:elevation="6dp"
+        android:clickable="true" android:focusable="true" android:contentDescription="@string/ov_expand" android:visibility="gone">
+        <ImageView android:id="@+id/ovDotState" android:layout_width="14dp" android:layout_height="14dp" android:layout_gravity="center" android:importantForAccessibility="no" android:src="@drawable/dot" />
+    </FrameLayout>
+</FrameLayout>

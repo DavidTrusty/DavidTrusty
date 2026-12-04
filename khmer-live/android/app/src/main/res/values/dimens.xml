@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- side padding: phones / tablets and unfolded foldables (sw600dp) / large tablets (sw840dp) -->
+    <dimen name="side">20dp</dimen>
+</resources>

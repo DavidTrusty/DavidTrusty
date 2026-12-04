@@ -1,29 +1,22 @@
 # Khmer Live
 
-**A personal interpreter in Khmer: conversation, meetings, live video, saved documents.**
+**A personal interpreter in Khmer — 3.0 "Hybrid Glass Edition".** Conversation, live media, meetings, an AI assistant, camera, voice-message, text and travel translation, and an encrypted document library.
 
-Built for an older user — the home screen has four large buttons and each section has one Start button.
+Built for an older user: open the app → press the one big Start button → listen in Khmer. Six large features are one tap away (Conversation, Live Media, Meetings, AI Assistant, Camera, Documents), the rest under "More". Floating navigation: Home · Activity · Library · Profile. Four appearances: Hybrid (default), Glacier, Titanium, System.
 
-| Section | What it does |
-|---|---|
-| ការសន្ទនា (Conversation) | Two people talk normally; Khmer is spoken back in the other person's language and the other way round, with no buttons |
-| ការប្រជុំ (Meeting) | Listens, translates into formal Khmer, saves everything, and writes minutes as Word or PDF |
-| បកប្រែវីដេអូផ្ទាល់ (Live video) | Translates a television, a media file — and, with the **Android app**, YouTube / TikTok / Facebook while the phone is used normally |
-| ឯកសាររក្សាទុក (Saved documents) | Meetings and reports, encrypted on the device: search, edit, export |
+It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker or VPS; a MySQL database is **optional**, only for accounts and encrypted sync). The planned address is **https://translate.chandyhack.com/** (not deployed). A native **Android app** hosts the same interface and adds system-wide media dubbing, a floating controller, share intake, fingerprint lock and verified in-app updates. An **iOS project** (with a Windows-friendly build path) exists but has never been compiled by Xcode.
 
-It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker, VPS or database), plus a native **Android companion app** for translating other apps' audio in the background.
-
-> **Status — read this first.** The PWA, the PHP backend and the engine pass 265 automated checks (176 unit/integration, 89 in a browser engine), **all with simulated or fake speech and translation services**. The Android app builds into an installable APK and its logic passes 73 further tests, but it has **never run on a phone or an emulator** (`docs/ANDROID_APP.md`). No API key and no phone were available during development: **no real speech has been recognised, translated or spoken, and nothing has been tested on a physical iPhone, Android phone, AirPods or Bluetooth headphones.** `docs/FEATURES.md` lists what works, what is limited and what needs a real device; `docs/TESTING_REPORT.md` has the detail.
+> **Status — read this first.** 3.0 passes **612 automated checks**: 232 app unit tests, 105 server/PHP tests, 108 browser checks, 128 Android JVM/Robolectric tests and 39 iOS-core tests on Linux. **All of them use simulated or fake speech, translation and AI services.** No API key, no phone, no Android emulator (no virtualisation) and no Mac were available: **no real speech has been recognised, translated or spoken, and nothing has run on a physical iPhone, Android phone, tablet, emulator or headphones.** `docs/RELEASE_REPORT_3.0.md` has the reports and the device checklist; `docs/TESTING_REPORT.md` has the detail.
 
 ![Home](docs/screenshots/00-home.png)
 
 ## Install on your hosting
 
-1. Upload **`release/khmer-live-cpanel.zip`** to `public_html` in cPanel File Manager and extract it → folder `khmerlive`.
+1. In cPanel create the subdomain **translate.chandyhack.com** (own folder, AutoSSL), upload **`release/khmer-live-cpanel.zip`** there and extract it.
 2. Copy `config.sample.php` to `config.php`, add an access code and your free API keys (Groq and Gemini need no bank card).
-3. Open `https://your-site/khmerlive/api/check.php` to verify, then add `https://your-site/khmerlive/` to the phone's home screen.
+3. Open `https://translate.chandyhack.com/api/check.php` to verify, then add the site to the phone's home screen.
 
-Step by step: [`docs/INSTALL_CPANEL.txt`](docs/INSTALL_CPANEL.txt) · keys, free tiers and costs: [`docs/API_SETUP.md`](docs/API_SETUP.md)
+Step by step: [`docs/INSTALL_CPANEL.txt`](docs/INSTALL_CPANEL.txt) · keys, free tiers and costs: [`docs/API_SETUP.md`](docs/API_SETUP.md) · optional database: [`docs/DATABASE.md`](docs/DATABASE.md)
 
 Without keys the app runs in a clearly labelled **SIMULATED** mode, which is enough to see the interface and check the installation.
 
@@ -61,7 +54,8 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 - Live subtitles with adjustable size, full-screen subtitle view, pause/resume, replay last sentence, copy / share, export TXT or PDF.
 - Optional history (off by default; text only, on the device only). **Audio is never stored anywhere.**
 - Reconnects by itself after a network interruption; keeps the screen awake; clear internet and headphone indicators.
-- Dark and light themes; Khmer (default) and English interface; phone and tablet layouts.
+- Hybrid Glass design with four appearances, solid-surface fallback, reduced motion, large text; Khmer (default) and English interface; phone and tablet layouts.
+- **3.0:** camera / screenshot / voice-message / text / travel translators; AI assistant with meeting memory and citations; daily/weekly briefings; calendar and tasks (user-confirmed, .ics); instant replay and bookmarks; read-aloud; face-to-face and push-to-talk; voice commands; folders, tags, recycle bin, versions; real Khmer PDF and Word templates; terminology dictionary; app lock; optional end-to-end encrypted sync; verified Android updates.
 - **Spending modes** FREE (default) / AUTOMATIC / PREMIUM, with the server's setting as the ceiling.
 - **Provider switching in PHP** across free tiers, with hold-off, daily counters and provider-reported limits.
 - **Usage page**: remaining recognition, voice and translation allowance, reset times, estimated vs provider-reported.
@@ -78,12 +72,12 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 | `app/src/core/` | The translation engine: segmenter, session, prompt, Khmer numbers, provider adapters. Runs in the browser **and** in Node. |
 | `app/pwa/` | Manifest, service worker, icons, iPhone launch images. |
 | `server-php/` | The PHP backend that goes on the hosting (`api/*.php`, `config.sample.php`, `.htaccess`). |
-| `android/` | Native Kotlin companion app: captures other apps' audio and translates in the background. |
-| `ios-poc/` | Uncompiled Swift proof of concept for iPhone/iPad. |
+| `android/` | Native Kotlin app: hosts the web app, system-wide media dubbing, floating controller, share intake, biometrics, verified updates. |
+| `ios/` | Native iOS project (XcodeGen; WKWebView shell, share extension, ScreenCaptureKit for iOS 27.2+). Never compiled by Xcode. Built by `.github/workflows/khmer-live-ios.yml` (manual). |
 | `server-node/` | Optional WebSocket relay running the same engine on a server (for a future native app or non-PHP hosting). Also holds the test suites for the engine and for the PHP backend. |
 | `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `make-icons.mjs`. |
 | `release/khmer-live-cpanel.zip` | The package to upload. |
-| `release/khmer-live-android-debug.apk` | The Android companion app (debug build, for testing on your own phone). |
+| `release/khmer-live-android-debug.apk` | The Android app 3.0.0 (debug-signed, for testing on your own phone; release signing in `docs/ANDROID_RELEASE.md`). |
 | `release/preview/` | (not committed) the interface preview built by `npm run build:preview`: simulated engines, no server. |
 | `docs/` | Installation, API setup, browser limits, research, testing report, native-app notes. |
 
@@ -109,8 +103,14 @@ For interface work, edit files under `app/src`, then `npm run build && npm run p
 ## Documents
 
 - [`docs/FEATURES.md`](docs/FEATURES.md) — **what works, what is limited, what needs a real device**
-- [`docs/ANDROID_APP.md`](docs/ANDROID_APP.md) — the Android companion app: install, permissions, what is verified
-- [`docs/IOS_FEASIBILITY.md`](docs/IOS_FEASIBILITY.md) — what iPhone/iPad allow, and the proof of concept in `ios-poc/`
+- [`docs/RELEASE_REPORT_3.0.md`](docs/RELEASE_REPORT_3.0.md) — **3.0 reports: media compatibility, performance, providers and cost, emulator, device checklist, regression, limitations**
+- [`docs/ANDROID_APP.md`](docs/ANDROID_APP.md) — the Android app: install, permissions, what is verified · [`docs/ANDROID_RELEASE.md`](docs/ANDROID_RELEASE.md) — release signing and updates · [`docs/NATIVE_BRIDGE.md`](docs/NATIVE_BRIDGE.md) — web ⇄ native contract
+- [`docs/IOS_FEASIBILITY.md`](docs/IOS_FEASIBILITY.md) — what iPhone/iPad allow on iOS 27 · [`docs/IOS_BUILD_WINDOWS.md`](docs/IOS_BUILD_WINDOWS.md) — build on GitHub, install from a Windows PC
+- [`docs/CAMERA_AUDIO_TEXT.md`](docs/CAMERA_AUDIO_TEXT.md) — camera, image, voice-message and text translation
+- [`docs/ASSISTANT_CALENDAR.md`](docs/ASSISTANT_CALENDAR.md) — AI assistant, meeting memory, briefings, calendar
+- [`docs/DOCUMENTS.md`](docs/DOCUMENTS.md) — Word, real PDF, templates, reports
+- [`docs/ACCOUNTS_SYNC.md`](docs/ACCOUNTS_SYNC.md), [`docs/DATABASE.md`](docs/DATABASE.md) — optional accounts, devices, encrypted sync
+- [`docs/PDF_MEETING_ASSISTANT_INTEGRATION.md`](docs/PDF_MEETING_ASSISTANT_INTEGRATION.md) — integration proposal (nothing connected)
 - [`docs/SECURITY.md`](docs/SECURITY.md) — keys, documents, confidential meetings, sharing a domain
 - [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) — where the delay comes from, how to measure it
 - [`docs/examples/`](docs/examples) — sample Word and PDF documents (fictional meeting)

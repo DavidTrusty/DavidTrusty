@@ -1,0 +1,7 @@
+/* UNCOMPILED BY XCODE — English permission texts. */
+"CFBundleDisplayName" = "Khmer Live";
+"NSMicrophoneUsageDescription" = "Khmer Live listens to you and the people you talk with when you press Start in a conversation or a meeting, in order to translate. No audio is stored.";
+"NSCameraUsageDescription" = "Khmer Live uses the camera to photograph text or documents you want translated. The app does not keep the pictures.";
+"NSFaceIDUsageDescription" = "Khmer Live uses Face ID to lock your saved documents.";
+"NSPhotoLibraryAddUsageDescription" = "Khmer Live saves an image to Photos only when you choose \"Save Image\".";
+"NSScreenCaptureUsageDescription" = "Khmer Live listens to the sound of the video you are watching in order to translate it into Khmer. It does not record or keep the screen or the sound.";

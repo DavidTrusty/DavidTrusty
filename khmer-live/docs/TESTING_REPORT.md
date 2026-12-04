@@ -1,27 +1,41 @@
-# Regression and test report — Khmer Live 2.0.0 (3 December 2026)
+# Regression and test report — Khmer Live 3.0.0 (4 December 2026)
 
 ## Summary
 
 | Kind of test | Done? | Result |
 |---|---|---|
-| **Automated** unit and integration tests (PWA, engine, PHP backend) | Yes | 176 / 176 pass |
-| **Automated** browser tests of the built package (headless Chromium, fake microphone) | Yes | 89 / 89 pass |
-| **Automated** tests of the Android app's logic (JVM; 5 of them against the real PHP backend) | Yes | 73 / 73 pass |
-| Android app **build** (debug APK, lint) | Yes | builds; lint 0 errors, 15 warnings |
-| Android app **run** on an emulator or a phone | **No** | — |
-| **Simulated** services (fake recogniser, fake translation/minutes model, fake Azure token service) | Used by all of the above | — |
-| **Emulator** tests (Android emulator, iOS simulator) | **No** — none available | — |
-| **Real API** tests (Groq, Gemini, Azure, …) | **No** — no API key was available | — |
-| **Physical device** tests (Samsung phone/tablet, iPhone, iPad) | **No** | — |
-| AirPods / Galaxy Buds / any Bluetooth headphones | **No** | — |
-| YouTube, TikTok, Facebook, Instagram or any live media app | **No** | — |
-| Real conversations, real meetings, real television | **No** | — |
-| Latency, accuracy, voice quality, battery, data, cost measurements | **No** | — |
-| Generated Word documents in Microsoft Word, on a phone, or with Khmer OS fonts | **No** (validated with other tools, below) | — |
+| **Automated** app unit tests (`app/`: engine, docs incl. PDF/templates, library, sync client, translators, assistant/briefing/calendar, voice commands) | Yes | 232 / 232 pass |
+| **Automated** server tests (`server-node/test`: engine, relay, PHP backend incl. vision/text/assistant/sync/devices/update endpoints; MariaDB 10.11 throwaway database) | Yes | 105 / 105 pass |
+| **Automated** browser tests of the built package and the preview (headless Chromium, fake microphone, real PHP 8.3 with fake providers) | Yes | 108 / 108 pass |
+| **Automated** Android tests (110 JVM incl. 5 against the real PHP backend, 18 Robolectric) | Yes | 128 / 128 pass, lint 0 errors |
+| Android **build** (debug APK, versionCode 30000) | Yes | builds; release build needs the owner's key |
+| **Automated** iOS core tests (Swift Foundation-only code, Linux Swift 6.2 toolchain — *not iOS*) | Yes | 39 / 39 pass |
+| iOS app **compiled by Xcode** | **No** — no Mac; GitHub Actions workflow written, never run | — |
+| Android app **run** on an emulator or a phone | **No** — no virtualisation (no /dev/kvm) | — |
+| **Real API** tests (Groq, Gemini, Azure, vision models, …) | **No** — no API key | — |
+| **Physical device** tests (Samsung, iPhone, iPad, headphones) | **No** | — |
+| The real `.htaccess` on the host; MySQL on GoDaddy | **No** | — |
+| Generated Word/PDF in Microsoft Word, Acrobat, pdf.js, phones | **No** (validated with python-docx, ISO validator, LibreOffice, poppler, PDFium) | — |
+| Latency, accuracy, voice quality, battery, data | **No** | — |
 
-The 2.0 request asked for tests of French/English/Chinese/Vietnamese ↔ Khmer conversations, long meetings, TikTok scrolling, YouTube, Reels, Bluetooth headphones and battery use. **None of those can be done without real services and devices, and none was done.** What follows proves the logic, the safety rules and the layout — not the real-world behaviour.
+All automated tests use **simulated or fake services**. They prove the logic, the money and privacy rules and the layout — not real-world behaviour. Visual review: every screen was rendered in Chromium (phone size) in the four appearances and looked at (`docs/screenshots/`).
 
-Earlier functionality was re-run in full: every 0.2.0 test still passes (some were adapted to the new home screen; none was removed or weakened).
+### What the 3.0 browser checks add (19 new)
+Welcome screen; home heading, six features, orb and one Start button; floating navigation; Start translating on the home screen (SIMULATED); Activity, Library (search, recycle bin), Profile; four appearances and their persistence (Titanium); security page; terminology dictionary; travel phrase (marked SIMULATED); face-to-face split screen; voice command asks before stopping; assistant, camera, text, audio, screenshot, calendar and briefing screens open without errors; delete → recycle bin → delete for good.
+
+### 3.0 server tests (by area)
+Vision/text (13): image format/size/magic bytes, never stored, FREE never paid, confidential approved-only, answer reduced to a fixed shape. Assistant (9): citations validated, unknown fields dropped, memory mode without snippets makes no call, refusal paths. Accounts/sync/update (15): no-database mode unchanged, installer refusals, device revocation, account isolation, conflicts never overwrite, quotas, database outage keeps translation working, update manifest URL validation.
+
+### Fixed during 3.0 testing
+- Recycle-bin buttons could not be pressed (nested inside a disabled row) — found by e2e.
+- `.htaccess` Permissions-Policy blocked the camera (`camera=()`) — would have broken camera translation on the host; now `camera=(self)`. Not covered by e2e (the PHP test server ignores `.htaccess`).
+- Android: a sentence translated just before Skip could still be spoken; update manifest `minSdk: 0` was rejected.
+- Sync: two edits in the same millisecond could look identical (content now compared).
+- iOS proof of concept used macOS-only ScreenCaptureKit properties.
+
+---
+
+*The sections below are the 2.0 report, kept for reference; every 2.0 test still runs in the suites above (some adapted to the new navigation, none removed or weakened).*
 
 ## 1. Unit and integration tests — `npm test` (176)
 

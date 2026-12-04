@@ -1,7 +1,33 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+/*
+ * Release signing. The key NEVER lives in the repository. It is read from
+ *   1. android/keystore.properties (gitignored):  storeFile=…  storePassword=…  keyAlias=…  keyPassword=…
+ *   2. or the environment: KL_KEYSTORE_FILE, KL_KEYSTORE_PASSWORD, KL_KEY_ALIAS, KL_KEY_PASSWORD
+ * (the GitHub workflow .github/workflows/khmer-live-android-release.yml uses 2.).
+ * Without either, `assembleRelease` fails with a clear message; debug builds are unaffected.
+ * See docs/ANDROID_RELEASE.md.
+ */
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+fun signingValue(prop: String, env: String): String? =
+    (keystoreProps.getProperty(prop) ?: System.getenv(env))?.takeIf { it.isNotBlank() }
+val releaseStoreFile = signingValue("storeFile", "KL_KEYSTORE_FILE")
+val haveReleaseKey = releaseStoreFile != null && signingValue("storePassword", "KL_KEYSTORE_PASSWORD") != null &&
+    signingValue("keyAlias", "KL_KEY_ALIAS") != null
+
+// Version: raised for every published update (the updater only installs a HIGHER versionCode).
+// Scheme: major*10000 + minor*100 + patch (3.0.0 → 30000, 3.0.1 → 30001), as in server-php/updates/android.json.sample.
+// CI may override with -PklVersionCode=… -PklVersionName=…
+val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 30000
+val klVersionName = (findProperty("klVersionName") as String?) ?: "3.0.0"
 
 android {
     namespace = "com.chandyhack.khmerlive"
@@ -12,17 +38,34 @@ android {
         applicationId = "com.chandyhack.khmerlive"
         minSdk = 29 // AudioPlaybackCapture exists from Android 10
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = klVersionCode
+        versionName = klVersionName
         // Samsung phones and tablets are ARM; leaving out x86 halves the size of the Azure Speech libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // The web app the shell hosts. Changeable on the phone in the native "advanced" screen.
+        buildConfigField("String", "DEFAULT_WEB_URL", "\"https://translate.chandyhack.com/\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            if (haveReleaseKey) {
+                storeFile = rootProject.file(releaseStoreFile!!).let { if (it.isFile) it else file(releaseStoreFile) }
+                storePassword = signingValue("storePassword", "KL_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "KL_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "KL_KEY_PASSWORD") ?: signingValue("storePassword", "KL_KEYSTORE_PASSWORD")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = false // the Azure Speech SDK uses JNI + reflection; shrinking it was never tested on a device
+            if (haveReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -30,18 +73,34 @@ android {
     kotlinOptions { jvmTarget = "17" }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true // Robolectric tests load the real resources
         unitTests.all {
             // the integration test starts the real PHP backend from ../../server-php
             it.systemProperty("khmerlive.phpDir", rootProject.projectDir.resolve("../server-php").canonicalPath)
             it.testLogging { events("failed", "skipped") }
+            it.maxHeapSize = "2g"
+            // Robolectric downloads its Android jars from Maven Central at test time; behind a rate-limited
+            // egress (HTTP 429) point it at a mirror: ROBOLECTRIC_REPO_URL=https://maven-central.storage-download.googleapis.com/maven2
+            System.getenv("ROBOLECTRIC_REPO_URL")?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
         }
     }
     lint {
-        abortOnError = false
+        abortOnError = true // 0 errors is required; warnings are listed in the report
         checkReleaseBuilds = false
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
     packaging {
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1")
+    }
+}
+
+// Fail early and clearly instead of producing an unsigned or wrongly signed release APK.
+tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
+    doFirst {
+        if (!haveReleaseKey) throw GradleException(
+            "No release key. Create android/keystore.properties or set KL_KEYSTORE_FILE, KL_KEYSTORE_PASSWORD, " +
+                "KL_KEY_ALIAS, KL_KEY_PASSWORD — see khmer-live/docs/ANDROID_RELEASE.md",
+        )
     }
 }
 
@@ -49,9 +108,13 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Official Azure AI Speech SDK (Khmer neural voices). Used only with a 10-minute token from api/token.php.
     implementation("com.microsoft.cognitiveservices.speech:client-sdk:1.53.1")
+    // FileProvider only (sharing exported documents with Telegram / e-mail / Files)
+    implementation("androidx.core:core:1.18.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // android.jar only has stubs of org.json; unit tests need a real implementation
     testImplementation("org.json:json:20260814")
+    // JVM tests of Android components (bridge origin checks, share intents, notifications, web shell)
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }

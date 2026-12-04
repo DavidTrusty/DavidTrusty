@@ -4,18 +4,25 @@
 //   cd khmer-live/server-node && npx tsx ../tools/make-doc-examples.mjs
 //
 // Writes: minutes.docx, bilingual-transcript.docx, action-items.docx, minutes.html,
-//         minutes.pdf, bilingual-transcript.pdf, minutes-page1.png
-// The PDFs and the PNG are rendered from the HTML by headless Chromium (Playwright, expected to be
-// installed globally; without it the Word and HTML files are still written and the script says so).
-// The HTML/PDF embed the Kantumruy Pro font shipped with the app, because the build machine has
-// no Khmer fonts; the Word files embed nothing and name "Khmer OS Siemreap" / "Khmer OS Muol Light".
+//         minutes.pdf, bilingual-transcript.pdf, minutes-page1.png        (print route, Chromium)
+//         minutes-real.pdf, briefing-weekly.pdf (+ -page1.png)            (toPdf: the app's own PDF)
+//         briefing-weekly.docx, minutes-in-template.docx (+ -page1.png)   (reports, Word template)
+//         example-template.docx                                           (the synthetic template)
+// The print-route PDFs are rendered from the HTML by headless Chromium (Playwright, expected to be
+// installed globally; without it they are skipped and the script says so). The toPdf files need
+// nothing but Node: HarfBuzz (WebAssembly) and Kantumruy Pro come from app/node_modules.
+// The Word files embed no font and name "Khmer OS Siemreap" / "Khmer OS Muol Light"; the PNG of
+// the template document is a LibreOffice preview with those names replaced by Kantumruy Pro,
+// because this machine has no Khmer OS fonts (the .docx itself is unchanged).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildBlocks, toDocx, toHtml, toPlainText } from '../app/src/docs/index.ts';
-import { LABELS_KM, SAMPLE_TZ, sampleDoc } from '../app/src/docs/fixtures.ts';
+import { applyTemplate, BRIEFING_LABELS_KM, buildBlocks, buildBriefingBlocks, toDocx, toHtml, toPdf, toPlainText, unzip, zip } from '../app/src/docs/index.ts';
+import { LABELS_KM, SAMPLE_TZ, sampleBriefing, sampleDoc } from '../app/src/docs/fixtures.ts';
+import { templateFixture } from '../app/src/docs/templateFixture.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'docs', 'examples');
@@ -44,6 +51,43 @@ write('action-items.docx', toDocx(blocks('actions'), meta));
 const html = { minutes: toHtml(blocks('minutes'), htmlMeta), bilingual: toHtml(blocks('bilingual'), htmlMeta) };
 write('minutes.html', html.minutes);
 if (process.argv.includes('--text')) console.log(toPlainText(blocks('minutes')));
+
+// ---- the app's own PDF (HarfBuzz + embedded Kantumruy Pro), briefing, Word template ----
+const resources = {
+  harfbuzzWasm: readFileSync(join(root, 'app/node_modules/harfbuzzjs/dist/harfbuzz.wasm')),
+  regular: readFileSync(join(fontFile, '400Regular/KantumruyPro_400Regular.ttf')),
+  bold: readFileSync(join(fontFile, '700Bold/KantumruyPro_700Bold.ttf')),
+};
+write('minutes-real.pdf', await toPdf(blocks('minutes'), { ...meta, resources }));
+const brief = sampleBriefing();
+if (!brief.title.includes('EXAMPLE')) throw new Error('the sample briefing must be marked as an example');
+const briefBlocks = buildBriefingBlocks(brief, BRIEFING_LABELS_KM, env);
+const briefMeta = { title: brief.title, lang: 'km', pageLabel: LABELS_KM.page, createdAt: brief.generatedAt };
+write('briefing-weekly.docx', toDocx(briefBlocks, briefMeta));
+write('briefing-weekly.pdf', await toPdf(briefBlocks, { ...briefMeta, resources }));
+const template = await templateFixture();
+write('example-template.docx', template);
+write('minutes-in-template.docx', await applyTemplate(template, blocks('minutes'), meta));
+
+const tryRun = (cmd, args, opts = {}) => { try { execFileSync(cmd, args, { stdio: 'ignore', ...opts }); return true; } catch { return false; } };
+for (const name of ['minutes-real', 'briefing-weekly']) {
+  if (tryRun('pdftoppm', ['-png', '-r', '110', '-f', '1', '-l', '1', '-singlefile', join(out, `${name}.pdf`), join(out, `${name}-page1`)])) console.log(`wrote ${name}-page1.png (pdftoppm)`);
+  else console.log(`pdftoppm not found: ${name}-page1.png NOT written`);
+}
+{
+  // LibreOffice preview of the template document, Khmer OS names → Kantumruy Pro (see top)
+  const tmp = mkdtempSync(join(tmpdir(), 'kl-tpl-'));
+  const entries = await unzip(readFileSync(join(out, 'minutes-in-template.docx')));
+  const swapped = entries.map((e) => (/\.xml$/.test(e.name) ? { name: e.name, data: new TextDecoder().decode(e.data).replace(/Khmer OS [A-Za-z ]+?"/g, 'Kantumruy Pro"') } : e));
+  writeFileSync(join(tmp, 'preview.docx'), zip(swapped));
+  const fonts = join(tmp, 'xdg', 'fonts');
+  mkdirSync(fonts, { recursive: true });
+  for (const f of ['400Regular/KantumruyPro_400Regular.ttf', '700Bold/KantumruyPro_700Bold.ttf']) writeFileSync(join(fonts, f.split('/')[1]), readFileSync(join(fontFile, f)));
+  const ok = tryRun('soffice', [`-env:UserInstallation=file://${join(tmp, 'profile')}`, '--headless', '--convert-to', 'pdf', '--outdir', tmp, join(tmp, 'preview.docx')], { env: { ...process.env, XDG_DATA_HOME: join(tmp, 'xdg') }, timeout: 180_000 })
+    && tryRun('pdftoppm', ['-png', '-r', '110', '-f', '1', '-l', '1', '-singlefile', join(tmp, 'preview.pdf'), join(out, 'minutes-in-template-page1')]);
+  console.log(ok ? 'wrote minutes-in-template-page1.png (LibreOffice preview)' : 'soffice/pdftoppm not available: minutes-in-template-page1.png NOT written');
+  rmSync(tmp, { recursive: true, force: true });
+}
 
 // ---- PDF + first page as an image, through the browser's own print engine ----
 let chromium;

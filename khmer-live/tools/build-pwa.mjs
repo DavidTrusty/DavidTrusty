@@ -44,6 +44,9 @@ cpSync(join(app, 'pwa', 'manifest.webmanifest'), join(out, 'manifest.webmanifest
 mkdirSync(join(out, 'vendor'));
 cpSync(join(app, 'node_modules/microsoft-cognitiveservices-speech-sdk/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js'), join(out, 'vendor', 'speech-sdk.js'));
 cpSync(join(app, 'node_modules/microsoft-cognitiveservices-speech-sdk/LICENSE'), join(out, 'vendor', 'speech-sdk.LICENSE.txt'));
+// HarfBuzz text shaper (MIT) for real Khmer PDF files; fetched the first time a PDF is made
+cpSync(join(app, 'node_modules/harfbuzzjs/dist/harfbuzz.wasm'), join(out, 'vendor', 'harfbuzz.wasm'));
+for (const lic of ['LICENSE', 'COPYING']) { const f = join(app, 'node_modules/harfbuzzjs', lic); if (existsSync(f)) cpSync(f, join(out, 'vendor', 'harfbuzz.LICENSE.txt')); }
 
 // 3. index.html: Khmer language, install tags, launch images, boot screen, service worker
 let html = readFileSync(join(out, 'index.html'), 'utf8');
@@ -64,7 +67,8 @@ if (PREVIEW) {
   h = h.replace(/<script>\s*if \('serviceWorker'[\s\S]*?<\/script>/, '').replace(/\s*<link rel="manifest"[^>]*>/, '').replace(/\s*<link rel="apple-touch-startup-image"[^>]*>/g, '').replace('viewport-fit=cover, ', '');
   writeFileSync(join(out, 'index.html'), h);
   rmSync(join(out, 'splash'), { recursive: true, force: true });
-  rmSync(join(out, 'vendor'), { recursive: true, force: true });
+  // no Speech SDK in the preview (no server); the PDF shaper stays so PDF export works
+  for (const f of ['speech-sdk.js', 'speech-sdk.LICENSE.txt']) rmSync(join(out, 'vendor', f), { force: true });
   rmSync(join(out, 'manifest.webmanifest'), { force: true });
   // the preview host reserves names starting with "_": move the bundle to app/app.js
   const js = /src="\.\/(_expo\/[^"]+\.js)"/.exec(h)[1];

@@ -1,24 +1,33 @@
 package com.chandyhack.khmerlive
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.os.Build
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import com.chandyhack.khmerlive.core.Langs
+import com.chandyhack.khmerlive.core.OverlayGeometry
 import kotlin.math.abs
 
 /**
- * Optional floating controller (needs the "display over other apps" permission, off by default):
- * a small pill that can be dragged anywhere, showing whether the translation is active, the
- * language heard, pause/resume and stop, and optionally one line of Khmer subtitle. Hiding it does
- * not stop the translation. It draws its own small window only — it does not read the screen.
+ * Optional floating controller (needs "display over other apps", off by default). A small titanium
+ * glass pill: active state, language heard, live waveform of the Khmer voice, optional one-line
+ * subtitle; buttons pause/resume, replay last sentence, skip current translation, remember moment,
+ * stop, minimise to a dot, hide (translation continues; the notification brings it back).
+ * Dragged anywhere, then it snaps to the nearer side edge and never stays in the bottom band where
+ * players put their controls (OverlayGeometry). Position is kept as fractions of the screen, so it
+ * survives rotation and folding. It draws its own small window only — it does not read the screen.
  */
 class Overlay(private val service: Context, private val prefs: Prefs) {
     private val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -26,65 +35,146 @@ class Overlay(private val service: Context, private val prefs: Prefs) {
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 240 }
+    ).apply { gravity = Gravity.TOP or Gravity.START }
 
     private val observer: (AppState.Snapshot) -> Unit = { render(it) }
+    private val margin get() = (8 * service.resources.displayMetrics.density).toInt()
+
+    private val configCallbacks = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) { view?.post { place(fromSaved = true) } }
+        @Deprecated("Deprecated in Java") override fun onLowMemory() {}
+    }
 
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     fun show() {
         if (view != null) return
         val v = LayoutInflater.from(service).inflate(R.layout.overlay, null)
-        v.findViewById<View>(R.id.ovPause).setOnClickListener {
-            TranslateService.send(service, if (AppState.snapshot.status == Status.PAUSED) TranslateService.ACTION_RESUME else TranslateService.ACTION_PAUSE)
-        }
-        v.findViewById<View>(R.id.ovStop).setOnClickListener { TranslateService.send(service, TranslateService.ACTION_STOP) }
-        v.findViewById<View>(R.id.ovHide).setOnClickListener { remove() } // translation continues
-        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
-        v.setOnTouchListener { _, e ->
+        fun click(id: Int, f: () -> Unit) = v.findViewById<View>(id).setOnClickListener { f() }
+        click(R.id.ovPause) { TranslateService.send(service, if (AppState.snapshot.status == Status.PAUSED) TranslateService.ACTION_RESUME else TranslateService.ACTION_PAUSE) }
+        click(R.id.ovReplay) { TranslateService.send(service, TranslateService.ACTION_REPLAY) }
+        click(R.id.ovSkip) { TranslateService.send(service, TranslateService.ACTION_SKIP) }
+        click(R.id.ovBookmark) { TranslateService.send(service, TranslateService.ACTION_BOOKMARK) }
+        click(R.id.ovStop) { TranslateService.send(service, TranslateService.ACTION_STOP) }
+        click(R.id.ovHide) { TranslateService.send(service, TranslateService.ACTION_HIDE_OVERLAY) } // translation continues
+        click(R.id.ovMinimise) { setMini(true) }
+        click(R.id.ovSubToggle) { prefs.overlaySubtitle = !prefs.overlaySubtitle; render(AppState.snapshot) }
+        click(R.id.ovDotOnly) { setMini(false) }
+        drag(v, v)
+        drag(v.findViewById(R.id.ovDotOnly), v)
+        try {
+            wm.addView(v, params); view = v
+            AppState.observe(observer)
+            service.registerComponentCallbacks(configCallbacks)
+            v.post { place(fromSaved = true) }
+        } catch (_: Exception) { view = null }
+    }
+
+    /** Drag on [handle] moves [root]; a tap is passed on as a click. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun drag(handle: View, root: View) {
+        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
+        handle.setOnTouchListener { h, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; true }
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; moved = false; false }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(e.rawX - downX) > 6 || abs(e.rawY - downY) > 6) {
+                    if (moved || abs(e.rawX - downX) > TOUCH_SLOP || abs(e.rawY - downY) > TOUCH_SLOP) {
+                        moved = true
                         params.x = startX + (e.rawX - downX).toInt(); params.y = startY + (e.rawY - downY).toInt()
-                        try { wm.updateViewLayout(v, params) } catch (_: Exception) { }
+                        try { wm.updateViewLayout(root, params) } catch (_: Exception) { }
                     }
-                    true
+                    moved
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (moved) { place(fromSaved = false); h.isPressed = false; true } else false
                 }
                 else -> false
             }
         }
-        try { wm.addView(v, params); view = v; AppState.observe(observer) } catch (_: Exception) { view = null }
     }
+
+    private fun setMini(mini: Boolean) {
+        prefs.overlayMini = mini
+        render(AppState.snapshot)
+        view?.post { place(fromSaved = false) }
+    }
+
+    private data class Screen(val w: Int, val h: Int, val insets: OverlayGeometry.Insets)
+
+    private fun screen(): Screen {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val m = wm.currentWindowMetrics
+            val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            return Screen(m.bounds.width(), m.bounds.height(), OverlayGeometry.Insets(i.left, i.top, i.right, i.bottom))
+        }
+        val dm = service.resources.displayMetrics
+        val top = (24 * dm.density).toInt(); val bottom = (48 * dm.density).toInt()
+        return Screen(dm.widthPixels, dm.heightPixels, OverlayGeometry.Insets(0, top, 0, bottom))
+    }
+
+    /** Snap to an edge (outside the bottom band) and remember the place as fractions. */
+    private fun place(fromSaved: Boolean) {
+        val v = view ?: return
+        val s = screen()
+        val w = v.width.takeIf { it > 0 } ?: v.measuredWidth
+        val h = v.height.takeIf { it > 0 } ?: v.measuredHeight
+        val target = if (fromSaved) OverlayGeometry.fromFraction(prefs.overlayFx, prefs.overlayFy, w, h, s.w, s.h, s.insets, margin)
+        else OverlayGeometry.snap(params.x, params.y, w, h, s.w, s.h, s.insets, margin)
+        val (fx, fy) = OverlayGeometry.toFraction(target, s.w, s.h)
+        prefs.overlayFx = fx; prefs.overlayFy = fy
+        if (fromSaved || !ValueAnimator.areAnimatorsEnabled()) { params.x = target.x; params.y = target.y; update(v); return }
+        val sx = params.x; val sy = params.y
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 180
+            addUpdateListener { a -> val f = a.animatedFraction; params.x = (sx + (target.x - sx) * f).toInt(); params.y = (sy + (target.y - sy) * f).toInt(); update(v) }
+            start()
+        }
+    }
+
+    private fun update(v: View) { try { if (view === v) wm.updateViewLayout(v, params) } catch (_: Exception) { } }
 
     fun refresh() = render(AppState.snapshot)
 
     private fun render(s: AppState.Snapshot) {
         val v = view ?: return
+        val mini = prefs.overlayMini
+        v.findViewById<View>(R.id.ovPill).visibility = if (mini) View.GONE else View.VISIBLE
+        v.findViewById<View>(R.id.ovDotOnly).visibility = if (mini) View.VISIBLE else View.GONE
         val color = service.getColor(when (s.status) {
-            Status.LISTENING, Status.TRANSLATING -> R.color.emerald
-            Status.PAUSED, Status.CALL -> R.color.muted
-            else -> R.color.amber
+            Status.LISTENING, Status.TRANSLATING -> R.color.overlay_live
+            Status.PAUSED, Status.CALL -> R.color.overlay_text_dim
+            else -> R.color.overlay_wait
         })
         v.findViewById<ImageView>(R.id.ovDot).imageTintList = ColorStateList.valueOf(color)
-        v.findViewById<TextView>(R.id.ovLang).text =
-            if (s.status == Status.LISTENING || s.status == Status.TRANSLATING) (if (s.lang.isEmpty() || s.lang == "und") "…" else Langs.name(s.lang, prefs.uiLang == "km"))
-            else TranslateService.statusText(service, s.status)
-        v.findViewById<TextView>(R.id.ovPause).apply {
-            text = if (s.status == Status.PAUSED) "▶" else "⏸"
-            contentDescription = service.getString(if (s.status == Status.PAUSED) R.string.resume else R.string.pause)
+        v.findViewById<ImageView>(R.id.ovDotState).imageTintList = ColorStateList.valueOf(color)
+        val active = s.status == Status.LISTENING || s.status == Status.TRANSLATING
+        v.findViewById<TextView>(R.id.ovLang).text = when {
+            s.notice.isNotEmpty() -> s.notice
+            active -> if (s.lang.isEmpty() || s.lang == "und") service.getString(R.string.lang_unknown) else Langs.name(s.lang, prefs.uiLang == "km")
+            else -> TranslateService.statusText(service, s.status)
         }
+        val paused = s.status == Status.PAUSED
+        v.findViewById<ImageView>(R.id.ovPause).apply {
+            setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
+            contentDescription = service.getString(if (paused) R.string.resume else R.string.pause)
+        }
+        v.findViewById<View>(R.id.ovReplay).isEnabled = !paused && s.lastKhmer.isNotEmpty()
+        v.findViewById<View>(R.id.ovSkip).isEnabled = !paused
+        v.findViewById<ImageView>(R.id.ovSubToggle).alpha = if (prefs.overlaySubtitle) 1f else 0.45f
         val sub = v.findViewById<TextView>(R.id.ovSubtitle)
-        val last = s.lines.lastOrNull { it.khmer != null }?.khmer
-        sub.visibility = if (prefs.overlaySubtitle && !last.isNullOrEmpty()) View.VISIBLE else View.GONE
-        sub.text = last ?: ""
+        val last = s.lastKhmer
+        sub.visibility = if (prefs.overlaySubtitle && last.isNotEmpty() && !mini) View.VISIBLE else View.GONE
+        sub.text = last
     }
 
     fun remove() {
         val v = view ?: return
         view = null
         AppState.unobserve(observer)
+        try { service.unregisterComponentCallbacks(configCallbacks) } catch (_: Exception) { }
         try { wm.removeView(v) } catch (_: Exception) { }
     }
+
+    private companion object { const val TOUCH_SLOP = 10 }
 }

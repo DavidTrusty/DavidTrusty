@@ -143,6 +143,12 @@ export interface BodyContext {
 }
 const DEFAULT_CTX: BodyContext = { ids: Object.fromEntries(STYLE_KEYS.map((k) => [k, k])) as Record<StyleKey, string>, textWidth: TEXT_WIDTH };
 
+export const FOUR_COLUMNS = [0.32, 0.2, 0.18, 0.3];
+function fourColumns(total: number): number[] {
+  const w = FOUR_COLUMNS.slice(0, 3).map((f) => Math.round(total * f));
+  return [...w, total - w.reduce((a, b) => a + b, 0)];
+}
+
 function columnWidths(n: number, firstWide: number, total: number): number[] {
   if (n <= 1) return [total];
   const first = Math.round(total * firstWide);
@@ -198,7 +204,8 @@ function blockXml(b: Block, lang: 'km' | 'en', c: BodyContext): string {
     }
     case 'table': {
       const n = Math.max(1, b.head.length);
-      const w = columnWidths(n, n === 2 ? 0.5 : n === 3 ? 0.5 : n === 4 ? 0.34 : 1 / n, c.textWidth);
+      // 4 columns = task, owner, deadline, source (reports): the source needs room too
+      const w = n === 4 ? fourColumns(c.textWidth) : columnWidths(n, n === 2 ? 0.5 : n === 3 ? 0.5 : 1 / n, c.textWidth);
       const head = row(fit(b.head, n).map((h, i) => cell(c, w[i], h, { bold: true, shade: true, center: true })).join(''), true);
       return table(c, w, [head, ...b.rows.map((r) => row(fit(r, n).map((x, i) => cell(c, w[i], x)).join('')))]);
     }

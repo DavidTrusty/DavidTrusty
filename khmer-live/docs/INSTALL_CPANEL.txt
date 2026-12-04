@@ -1,30 +1,49 @@
-KHMER LIVE — INSTALLATION ON cPANEL (GoDaddy Linux hosting, PHP 8.x, HTTPS)
-===========================================================================
+KHMER LIVE 3.0 — INSTALLATION ON cPANEL (GoDaddy Linux hosting, PHP 8.x, HTTPS)
+===============================================================================
 
-Everything stays inside ONE new folder called "khmerlive". Nothing else on your
-hosting is read, changed or deleted. No database is used, no cookies are set.
+Planned address:  https://translate.chandyhack.com/
 
-Planned address:  https://chandyhack.com/khmerlive/
-(Other applications on the same domain, such as your PDF Meeting Assistant,
-are not touched. See SECURITY.md about sharing one domain.)
+Everything stays inside ONE new folder. Nothing else on your hosting is read,
+changed or deleted. No cookies are set. A database is OPTIONAL (only for
+accounts, device list, encrypted sync between devices) — the app works fully
+without one. Other applications on chandyhack.com (PDF Meeting Assistant,
+Dneth Apartment, KH GoPay, …) are not touched; a subdomain also gives Khmer
+Live its own browser storage (see SECURITY.md).
 
-Time needed: about 10 minutes.
+Do not do any of this until you have decided to publish. Nothing has been
+uploaded for you.
+
+Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
+
+
+0. CREATE THE SUBDOMAIN (free in cPanel)
+----------------------------------------
+ a. cPanel > "Domains" (or "Subdomains") > Create a new domain/subdomain.
+ b. Subdomain:  translate      Domain:  chandyhack.com
+ c. Document root:  translate.chandyhack.com   (cPanel suggests a NEW folder,
+    e.g. /home/<you>/translate.chandyhack.com — keep it separate from
+    public_html so nothing mixes with your main site).
+ d. cPanel > "SSL/TLS Status" > select translate.chandyhack.com > "Run AutoSSL".
+    Wait until it shows a valid certificate (minutes to a few hours).
+    The app needs HTTPS for the microphone.
 
 
 1. UPLOAD
 ---------
- a. Log in to cPanel and open "File Manager".
- b. Open the folder  public_html  (the folder of your website).
- c. Click "Upload" and choose  khmer-live-cpanel.zip .
- d. Back in File Manager, right-click the zip and choose "Extract".
-    A new folder  public_html/khmerlive  appears. You may delete the zip now.
+ a. cPanel > "File Manager" > open the subdomain's folder from step 0c.
+ b. "Upload" > choose  khmer-live-cpanel.zip .
+ c. Right-click the zip > "Extract". A folder  khmerlive  appears inside.
+ d. Open  khmerlive , select everything inside it (turn on Settings >
+    "Show Hidden Files" first, so .htaccess is included), "Move" it one level
+    up into the subdomain folder, then delete the empty  khmerlive  folder and
+    the zip.  (Alternative: leave it in  khmerlive  and use
+    https://translate.chandyhack.com/khmerlive/ — the app works from any
+    folder name.)
+ e. Check that  .htaccess  and  data/.htaccess  exist. They protect your
+    configuration. If they are missing, extract again.
 
-    IMPORTANT: turn on "Show Hidden Files (dotfiles)" in File Manager > Settings
-    and check that  khmerlive/.htaccess  and  khmerlive/data/.htaccess  exist.
-    They protect your configuration. If they are missing, extract again.
-
-    (You can rename the folder, or point a subdomain such as
-    live.your-site.com at it. The app works from any folder name.)
+ Below, YOUR-SITE means  translate.chandyhack.com  (add /khmerlive if you
+ kept the folder).
 
 
 2. FIRST LOOK (no keys yet)
@@ -40,8 +59,8 @@ Time needed: about 10 minutes.
 
 3. CONFIGURE
 ------------
- a. In  khmerlive , copy  config.sample.php  to  config.php
-    (right-click > Copy, new name  /public_html/khmerlive/config.php ).
+ a. In the app folder, copy  config.sample.php  to  config.php
+    (right-click > Copy, new name  config.php  in the same folder).
  b. Right-click  config.php  > Edit. The file explains every setting.
     The minimum:
 
@@ -71,6 +90,30 @@ Time needed: about 10 minutes.
  call to each service and shows the Khmer translation of a test sentence.
 
 
+4b. OPTIONAL: DATABASE FOR ACCOUNTS AND SYNC
+---------------------------------------------
+ Only if you want the device list and encrypted sync between phones/tablets.
+ a. cPanel > "MySQL Databases": create a NEW database (e.g. <you>_khmerlive)
+    and a NEW user with a strong password; add the user to THAT database only
+    ("All privileges" on it). Never reuse another application's database.
+ b. In config.php fill the 'database' section (host 'localhost', name, user,
+    password, prefix 'kl_') and set an 'install_key' of 16+ random characters.
+ c. Open  https://YOUR-SITE/install.php , type the install key, press Install.
+    It creates only tables starting with kl_ . Running it again is safe.
+ d. BACK UP the file  data/secret.json  (download it once and keep it safe).
+ Details: DATABASE.md and ACCOUNTS_SYNC.md.
+
+
+4c. OPTIONAL: PUBLISH AN ANDROID APP UPDATE
+-------------------------------------------
+ a. Build a release-signed APK on your computer (ANDROID_APP.md, "Release
+    signing"). Upload it to the folder  updates/ .
+ b. Copy  updates/android.json.sample  to  updates/android.json  and fill in
+    versionCode, versionName, apkUrl (the file name), sha256, size,
+    certSha256 and the notes. The phones then offer the update; Android
+    itself asks before installing.
+
+
 5. PUT IT ON THE PHONE
 ----------------------
  iPhone / iPad (must be Safari):
@@ -83,7 +126,7 @@ Time needed: about 10 minutes.
    3. Open "Khmer Live" from the home screen.
 
  First start, once per phone:
-   ការកំណត់ (Settings) > scroll to the bottom > type the access code > ភ្ជាប់.
+   Profile (គណនី) > ការកំណត់ > scroll to the bottom > type the access code > ភ្ជាប់.
    Then allow the microphone when the phone asks.
 
  After that:  open the app > press the big button > listen in Khmer.
@@ -99,15 +142,17 @@ ANDROID APP (Samsung phones and tablets)
 
 UPDATING
 --------
- Upload the new zip into public_html and extract it again, choosing to
- overwrite. Your  config.php  and the  data  folder are never part of the
+ Upload the new zip into the subdomain folder and extract it again, choosing
+ to overwrite (move the files up as in step 1d). Your  config.php  and the  data  folder are never part of the
  zip, so they are kept. Phones pick up the new version the next time the
  app is opened with an internet connection (open it twice).
 
 
 REMOVING
 --------
- Delete the folder  public_html/khmerlive . Nothing else was installed.
+ Delete the subdomain's folder (and the subdomain in cPanel). If you created
+ the optional database, delete that database and its user in "MySQL Databases".
+ Nothing else was installed.
 
 
 IF SOMETHING DOES NOT WORK
@@ -115,7 +160,7 @@ IF SOMETHING DOES NOT WORK
  "SIMULATED" banner in the app  -> a key is missing in config.php; run check.php
  App asks for the code again     -> the code was removed/changed in config.php
  "Free allowance used up"        -> today's free quota is spent; the message
-                                    shows when it returns. Settings > Usage
+                                    shows when it returns. Profile > Usage
                                     shows every provider. Add another free
                                     provider in config.php to get more hours.
  Meeting mode refuses to start   -> meeting mode is confidential by default

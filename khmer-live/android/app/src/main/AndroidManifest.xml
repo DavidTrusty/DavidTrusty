@@ -2,25 +2,40 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Talks only to the owner's PHP backend and, with a 10-minute token from it, to Azure's voice. -->
+    <!-- The hosted web app, the owner's PHP backend and (with a 10-minute token from it) Azure's voice. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Needed for the microphone source AND for capturing other apps' playback (Android requires it for both). -->
+    <!-- Needed for the microphone source, for capturing other apps' playback, and for the web app's microphone (meetings, conversation). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only for the web app's camera translation and for taking a photo in a file picker; asked when first used. -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only for the optional floating controller; asked for when the user switches it on. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Fingerprint / face / screen lock for the web app's protected documents. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- In-app updates: Android still shows its own confirmation for every install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Keeps the processor awake during a meeting recorded with the screen off (released when the meeting stops; at most 6 h). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
-    <!-- Lets the app find the phone's own text-to-speech engine (its Khmer voice, if it has one). -->
     <queries>
+        <!-- the phone's own text-to-speech engine (its Khmer voice, if it has one) -->
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <!-- camera app for <input type=file> photos, file pickers, browsers for outside links -->
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.intent.action.GET_CONTENT" /><data android:mimeType="*/*" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" /></intent>
     </queries>
 
     <application
+        android:name=".KhmerLiveApp"
         android:allowAudioPlaybackCapture="false"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -30,23 +45,72 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="true"
         tools:targetApi="36">
 
+        <!-- Main screen: the web app. singleTask so a share from Telegram brings THIS screen forward instead of a second copy. -->
         <activity
-            android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:name=".web.WebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|density|uiMode|layoutDirection|fontScale|locale"
             android:exported="true"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="stateHidden|adjustResize">
+            android:launchMode="singleTask"
+            android:theme="@style/SplashTheme"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- shared INTO the app: screenshots, voice messages (Telegram: audio/ogg, opus, m4a, mpeg, aac, wav), text -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
         </activity>
+
+        <!-- Live media translation (other apps' audio) -->
+        <activity
+            android:name=".MediaActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
+            android:name=".AdvancedActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <service
             android:name=".TranslateService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
+
+        <service
+            android:name=".meeting.MeetingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <receiver
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

@@ -1,10 +1,10 @@
 # Khmer Live — project handover
 
-Version 2.0.0 · 3 December 2026
+Version 3.0.0 "Hybrid Glass Edition" · 4 December 2026
 
 ## What it is
 
-A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (planned address `https://chandyhack.com/khmerlive/`), plus a native Android companion app for translating other apps' audio in the background. Guiding rule: **open → choose one of four sections → press Start.**
+A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (intended address **`https://translate.chandyhack.com/`**, not deployed), plus a native Android app (system-wide media dubbing, share intake, verified updates) and an uncompiled native iOS project. Guiding rule since 3.0: **open → press the one big Start button (or tap one of six features).**
 
 ## Owner's standing requirements (do not lose these)
 
@@ -28,30 +28,36 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 15. **Saved-document library:** search, date filter, rename, favourite, delete, reopen, regenerate, export; private local storage by default, optional authenticated sync, secure backup. Media history optional, not automatic.
 16. **Speed:** target the Khmer voice starting about 1–2 seconds after enough speech under good conditions (a goal, not a promise), without sacrificing meaning. Measure before optimising. In media mode outdated translations may be cancelled at a reliable video change; in meetings and conversations nothing is dropped.
 17. **Security:** confidential government meetings — encryption of saved documents, clear recording indicators, consent, raw audio recording off by default, no confidential material to unapproved providers, no silent provider switch for confidential sessions, investigate local-only processing, say plainly when safe processing is not available.
-18. **Hosting and money:** keep PHP 8.3 / cPanel; deploy address `https://chandyhack.com/khmerlive/`; do not interfere with the owner's PDF Meeting Assistant, other sites, databases, sessions or files; keep folders, cookies, service workers, caches and credentials isolated; buy nothing (hosting, domain, VPS, API credit) without approval; do not deploy without approval.
+18. **Hosting and money:** keep PHP 8.3 / cPanel; deploy address (since 3.0) `https://translate.chandyhack.com/`; do not interfere with the owner's PDF Meeting Assistant, other sites, databases, sessions or files; keep folders, cookies, service workers, caches and credentials isolated; buy nothing (hosting, domain, VPS, API credit) without approval; do not deploy without approval.
 19. **Testing honesty:** distinguish automated, simulated, emulator, real-API and physical-device tests; never claim a phone, AirPods or a live media app was tested unless it was.
 
-## Current state
+**Added with 3.0 (4 December 2026) — permanent:**
+
+20. **Hybrid Glass design** with only the approved palette (#EDF1F6, #F5F7FA, #FFFFFF, #D5DDE7, #171D26, #728094, #1C2533, #1B2430, #8EAAD3, #E0EAF9, #111317, #22262B, #DDE3EB); no turquoise, no neon. Appearances Hybrid (default), Glacier, Titanium, System; glass always has a solid fallback; the orb shows only real states and the real microphone level.
+21. **Layout:** home = branding, heading, orb, language indicators, one big Start, headphone status, six primary features (Conversation, Live Media, Meetings, AI Assistant, Camera, Documents) + More (Calendar, audio/voice messages, Text, Screenshot, Travel, Briefing). Floating navigation Home / Activity / Library / Profile.
+22. **Hosting:** `https://translate.chandyhack.com/` (own subdomain = own browser origin). Deploying needs the owner's go-ahead. Optional isolated MySQL (`kl_` tables) only for accounts, devices, encrypted sync and update metadata; the core works without it.
+23. **Never interfere** with the PDF Meeting Assistant, Dneth Apartment, KH GoPay, other sites or databases. The PDF Meeting Assistant integration is a proposal only.
+24. **Native apps:** no permanent key in an APK or iOS app; never commit signing keys; APK updates verified (SHA-256 + certificate) and installed only through the system installer with the user's confirmation; never bypass DRM; "Khmer only" is labelled as ducking.
+25. **Privacy defaults:** no hidden microphone (voice commands only after a tap); clipboard only on Paste; other apps' content only via the user's Share; no access to notifications/messages/screen contents; confidential documents synced only with per-document approval; raw audio off.
+26. **Honesty:** never claim a real-device, emulator or real-API test that did not happen; simulated passes are not production readiness.
+
+## Current state (3.0)
 
 | Part | State |
 |---|---|
-| App UI: four-section home, conversation with bubbles, meeting assistant, media screen, saved documents, document viewer, settings, usage, device test | Complete; exercised in headless Chromium |
-| Two-way conversation engine (auto direction, remembered partner language, manual override, Cantonese) | Complete; tested with scripted recognisers |
-| Meeting assistant, minutes (`api/summarize.php`), encrypted library, backup | Complete; tested with a stand-in model |
-| Word / PDF / text export | Complete; .docx validated against the Office schema, python-docx and LibreOffice; never opened in Microsoft Word |
-| Android companion app (`android/`) | Builds (debug APK in `release/`); 73 JVM tests of its logic pass, 5 against the real PHP backend; **never run on a device or emulator** — capture, service, audio focus, Bluetooth, overlay are compiled only |
-| iOS | Feasibility report + uncompiled proof of concept (`docs/IOS_FEASIBILITY.md`, `ios-poc/`) |
-| Translation engine (`app/src/core`) | Complete; 45 tests with scripted providers |
-| Free-tier operation: PHP provider router, spending modes, usage dashboard, confidential handling | Complete; tested against fake providers only |
-| Free recognition (Whisper-style) and voice fallback chain | Complete; never run against Groq, never run on a phone with a Khmer voice |
-| Device test page | Complete; exercised in headless Chromium only |
-| PHP backend (`server-php`) | Complete; 23 tests against real PHP with fake upstreams |
-| PWA install (manifest, icons, launch images, service worker, wake lock) | Complete; checked in Chromium only |
-| Azure recognition / voice in the browser | Written; verified only up to "opens the right WebSocket with a server-issued token" |
-| Real services, real phones, real headphones | **Never tested.** No API keys or devices were available |
-| Native app (`AudioIO.native.ts`, `server-node` relay) | Written, type-checks, never built |
+| Hybrid Glass UI: home, Activity, Library, Profile, all feature screens, onboarding, lock screen | Complete; 108 e2e checks in headless Chromium; screenshots in `docs/screenshots/` |
+| Conversation (auto direction, push-to-talk, face-to-face), Travel | Complete; scripted recognisers |
+| Meeting assistant, minutes, speaker names, moments/bookmarks | Complete; stand-in model |
+| Camera / image / screenshot / audio / text translators (`src/tools`, `vision.php`, `text.php`) | Complete; fake providers |
+| AI assistant, briefings, calendar/tasks (`src/intel`, `src/calendar`, `assistant.php`) | Complete; fake providers |
+| Documents: Word, real PDF (HarfBuzz), TXT, owner's templates, read-aloud; library with folders/tags/bin/versions | Complete; .docx validated, PDF generated in Node; never opened on a phone or in Microsoft Word |
+| Accounts, devices, E2E sync (`src/sync`, `sync.php`, `devices.php`, `install.php`) | Complete; real PHP against a throwaway local MariaDB |
+| App lock (WebAuthn / BiometricPrompt) | Written; never used with a real fingerprint or face |
+| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30000); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
+| iOS (`ios/`, `.github/workflows/khmer-live-ios.yml`) | Source + XcodeGen project; core logic tests run on Linux Swift (39); **never compiled by Xcode, never run** |
+| Real services, real phones, real headphones | **Never tested.** No API keys, no devices, no emulator, no Mac |
 
-See `docs/TESTING_REPORT.md` for the detail and the first real-test checklist.
+Test totals and detail: `docs/TESTING_REPORT.md`; all release reports: `docs/RELEASE_REPORT_3.0.md`.
 
 ## Architecture
 
@@ -78,14 +84,19 @@ app/src/
   web.ts               browser helpers: pick a file, save or share, print
     sdkLoader.ts         loads vendor/speech-sdk.js on demand
   audio/               AudioIO.web.ts (PWA), AudioIO.native.ts (future), pcm.ts (gate, resampler)
-  screens/, ui/        Hub (home), Conversation, Meeting, Home (media), LibraryScreen, DocView, Settings, Usage,
-                       DeviceTest, Transcript, Fullscreen; kit, BigButton, Waveform, Subtitles
+  screens/             tab roots Hub (home), Activity, LibraryScreen, Profile; Conversation, Meeting, Home (media),
+                       Travel, CameraTranslate, ImageTranslate, AudioTranslate, TextTranslate, Assistant, Briefing,
+                       Calendar, SyncSettings, DocView, Transcript, Settings, Usage, DeviceTest, Gate (lock/onboarding)
+  ui/                  kit (Glass, Backdrop, Row, Section…), Orb, Nav (floating navigation)
+  tools/ intel/ calendar/ sync/ security/ voice/ travel/ native/   3.0 modules
+  docs/                library (encrypted IndexedDB), model, docx, pdf + shaper (HarfBuzz), template, reports
   store.ts, i18n.ts, theme.ts, wakeLock.ts, exporter.ts
 app/pwa/             manifest, service worker template, head/body snippets, icons, launch images
-server-php/api/      auth, session, token, translate, transcribe, summarize, usage, dashboard, ping, health, check,
-                     _lib, _router, _prompt, _minutes
-android/             native Kotlin companion app (internal audio capture, background translation)
-ios-poc/             uncompiled Swift proof of concept
+server-php/api/      auth, session, token, translate, transcribe, summarize, vision, text, assistant, devices, sync,
+                     update, usage, dashboard, ping, health, check, _lib, _router, _prompt, _minutes, _db
+server-php/install.php  optional isolated database installer (HTTPS + install key)
+android/             native Kotlin app (WebView shell, MediaProjection dubbing, share intake, verified updates)
+ios/                 native iOS project (XcodeGen, WKWebView, ScreenCaptureKit 27.2+), never compiled
 docs/examples/       sample generated documents (fictional meeting)
 server-node/         optional relay (Fastify + ws) running core/session.ts; all engine + PHP tests
 tools/               build-pwa.mjs, e2e.mjs, make-icons.mjs
@@ -168,20 +179,18 @@ Premium path (`azure.recognition` + mode `premium`, or no Whisper provider): the
 - Uplink audio is uncompressed.
 - `.htaccess` behaviour on the real host is assumed, not verified.
 
-## Not built in 2.0 (decided or deferred — do not assume they exist)
+## Not built in 3.0 (decided or deferred — do not assume they exist)
 
-Device-to-device sync and user accounts · raw audio recording · automatic speaker identification · the owner's own Word templates · a screen for the "custom" template · translating existing captions / embedded media · an iOS app (report and uncompiled proof of concept only) · any measurement with real providers · anything verified on a physical device.
+Raw audio recording (deliberately off) · voice-biometric speaker identification (names are typed) · translating existing captions / embedded media · camera overlay of the translation on the picture · server-verified WebAuthn · the PDF Meeting Assistant integration (proposal only) · any measurement with real providers · anything verified on a physical device, emulator or iPhone · a compiled iOS build.
 
 ## Next steps, in order
 
-1. Owner: Groq + Gemini keys (no card), optional Azure F0; upload the ZIP to `chandyhack.com/khmerlive/`; `check.php`.
-2. Install the Android APK on a Samsung phone; run the test table in `docs/ANDROID_APP.md` (which apps allow capture, background running, audio modes, Bluetooth). Fix what the first real run shows — expect fixes.
-3. Device test page on each phone/headphone combination; first real conversation, meeting and document export; open the Word file in Microsoft Word.
-4. Measure delay as described in `docs/PERFORMANCE.md`; native-speaker review of translations and minutes; order providers by Khmer quality.
-5. Decide: Azure paid voice or not; which provider (if any) is approved for confidential meetings; own subdomain or shared domain; whether documents may be synchronised.
-6. iPhone: decide whether to build from `ios-poc/` (needs a Mac; a free Apple account installs for 7 days at a time, a paid account is US$99/year).
-7. Candidates: Gemini Live Translate prototype, streaming free recognition if one appears, on-device Khmer voice, custom template screen.
+1. Owner: create the subdomain `translate.chandyhack.com` (+ AutoSSL); Groq + Gemini keys (no card), optional Azure F0; upload `release/khmer-live-cpanel.zip` per `docs/INSTALL_CPANEL.txt`; open `api/check.php`. Optional: `install.php` for accounts and sync.
+2. Install the Android APK on a Samsung phone; run the device checklist in `docs/RELEASE_REPORT_3.0.md` §5 and the tables in `docs/ANDROID_APP.md`. Expect fixes after the first real run. Create a release keystore locally (`docs/ANDROID_RELEASE.md`), never commit it.
+3. iPhone: run the GitHub Actions iOS workflow manually, sideload from Windows (`docs/IOS_BUILD_WINDOWS.md`); free Apple Account = 7-day installs.
+4. Measure delay (`docs/PERFORMANCE.md`); native-speaker review of translations, minutes and the travel phrases.
+5. Decide: which provider (if any) is approved for confidential meetings; Azure paid voice or not; whether to pursue PDF Meeting Assistant option B or C.
 
 ## Commands
 
-See `README.md`. In short: `npm run setup`, `npm run build`, `npm run build:preview`, `npm run preview`, `npm test`, `npm run e2e`.
+See `README.md` and `CLAUDE.md`. In short: `npm run setup`, `npm test`, `npm run typecheck`, `npm run build:preview`, `npm run build`, `npm run e2e`, `cd android && ./gradlew test assembleDebug`.

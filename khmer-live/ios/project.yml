@@ -1,0 +1,156 @@
+# UNCOMPILED BY XCODE — written on Linux (4 Dec 2026) without a Mac, Xcode or an iPhone.
+# XcodeGen spec (https://github.com/yonaskolb/XcodeGen, Docs/ProjectSpec.md, checked against the
+# master branch on 4 Dec 2026). Generate the Xcode project on a Mac (or on GitHub's macOS runner):
+#     brew install xcodegen && cd khmer-live/ios && xcodegen generate
+# KhmerLive.xcodeproj and Generated/ are produced by that command and are not committed.
+#
+# Targets
+#   KhmerLive           the app: SwiftUI shell + WKWebView hosting the web app + native modules
+#   KhmerLiveShare      share extension: images, audio files, text → App Group inbox
+#   KhmerLiveCoreTests  unit tests of the Foundation-only code in Core/ (no UIKit, no host app)
+#
+# Build settings meant to be changed without touching code:
+#   KL_BASE_URL   address of the web app (default https://translate.chandyhack.com/)
+#   KL_APP_GROUP  App Group shared by app and extension
+#   KL_SCREEN_CAPTURE in SWIFT_ACTIVE_COMPILATION_CONDITIONS: compiles the ScreenCaptureKit media
+#                 route; needs the iOS 27 SDK (Xcode 27). Remove it to build with an older Xcode.
+
+name: KhmerLive
+
+options:
+  minimumXcodeGenVersion: 2.40.0
+  bundleIdPrefix: com.chandyhack
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: km
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    MARKETING_VERSION: "3.0.0"
+    CURRENT_PROJECT_VERSION: "30000"
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    KL_BASE_URL: "https://translate.chandyhack.com/"
+    KL_APP_GROUP: group.com.chandyhack.khmerlive
+    TARGETED_DEVICE_FAMILY: "1,2"
+
+targets:
+  KhmerLive:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Core
+      - path: Shared
+    dependencies:
+      - target: KhmerLiveShare
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chandyhack.khmerlive
+        PRODUCT_NAME: KhmerLive
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) KL_SCREEN_CAPTURE"
+    info:
+      path: Generated/KhmerLive-Info.plist
+      properties:
+        CFBundleDisplayName: Khmer Live
+        CFBundleDevelopmentRegion: km
+        CFBundleLocalizations: [km, en]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        KLDefaultBaseURL: $(KL_BASE_URL)
+        KLAppGroup: $(KL_APP_GROUP)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes:
+          - audio            # Khmer voice over another app's video; meeting keep-alive (limits: README)
+          - screen-capture   # iOS 27 ScreenCaptureKit: keep capturing while YouTube/TikTok is in front
+        CFBundleURLTypes:
+          - CFBundleURLName: com.chandyhack.khmerlive
+            CFBundleURLSchemes: [khmerlive]
+        # Default (Khmer) permission texts; English in App/Resources/en.lproj/InfoPlist.strings.
+        NSMicrophoneUsageDescription: "Khmer Live ស្តាប់សំឡេងរបស់អ្នក និងអ្នកដទៃ ពេលអ្នកចុច «ចាប់ផ្តើម» ក្នុងការសន្ទនា ឬការប្រជុំ ដើម្បីបកប្រែ។ សំឡេងមិនត្រូវបានរក្សាទុកទេ។"
+        NSCameraUsageDescription: "Khmer Live ប្រើកាមេរ៉ា ដើម្បីថតរូបអក្សរ ឬឯកសារ ដែលអ្នកចង់បកប្រែ។ រូបភាពមិនត្រូវបានរក្សាទុកដោយកម្មវិធីទេ។"
+        NSFaceIDUsageDescription: "Khmer Live ប្រើ Face ID ដើម្បីចាក់សោឯកសាររក្សាទុករបស់អ្នក។"
+        NSPhotoLibraryAddUsageDescription: "Khmer Live រក្សាទុករូបភាពទៅក្នុងរូបថត តែពេលអ្នកជ្រើស «រក្សាទុករូបភាព» ប៉ុណ្ណោះ។"
+        NSScreenCaptureUsageDescription: "Khmer Live ស្តាប់សំឡេងវីដេអូដែលអ្នកកំពុងមើល ដើម្បីបកប្រែជាភាសាខ្មែរ។ វាមិនថត ឬរក្សាទុកអេក្រង់ ឬសំឡេងទេ។"
+    entitlements:
+      path: Generated/KhmerLive.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(KL_APP_GROUP)
+
+  KhmerLiveShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+      - path: Core/ShareInbox.swift
+      - path: Core/Bridge.swift          # SharedItem lives here
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chandyhack.khmerlive.share
+        PRODUCT_NAME: KhmerLiveShare
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/KhmerLiveShare-Info.plist
+      properties:
+        CFBundleDisplayName: Khmer Live
+        CFBundleDevelopmentRegion: km
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        KLAppGroup: $(KL_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 5
+              NSExtensionActivationSupportsFileWithMaxCount: 5
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 5
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: Generated/KhmerLiveShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(KL_APP_GROUP)
+
+  KhmerLiveCoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Core
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chandyhack.khmerlive.coretests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+
+schemes:
+  KhmerLive:
+    build:
+      targets:
+        KhmerLive: all
+        KhmerLiveShare: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  KhmerLiveCoreTests:
+    build:
+      targets:
+        KhmerLiveCoreTests: [test]
+    test:
+      config: Debug
+      targets:
+        - KhmerLiveCoreTests

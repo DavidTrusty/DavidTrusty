@@ -97,3 +97,31 @@ export function sampleDoc(): SavedDoc {
     },
   };
 }
+
+/** A FICTIONAL weekly briefing over the sample meeting and an invented follow-up (examples only). */
+export function sampleBriefing(): import('../intel/types').Briefing {
+  const doc = sampleDoc();
+  const a = { docId: doc.id, docTitle: doc.title, meetingAt: doc.startedAt };
+  const second = { docId: 'example-2', docTitle: 'ឧទាហរណ៍ / EXAMPLE — កិច្ចប្រជុំតាមដានថវិកា', meetingAt: at(2 * 24 * 60) };
+  const m = doc.minutes!;
+  return {
+    kind: 'weekly',
+    title: 'ឧទាហរណ៍ / EXAMPLE — សេចក្តីសង្ខេបប្រចាំសប្តាហ៍ ០៩/១១/២០២៦ – ១៥/១១/២០២៦',
+    from: Date.UTC(2026, 10, 8, 17, 0),
+    to: Date.UTC(2026, 10, 15, 17, 0),
+    generatedAt: at(3 * 24 * 60 + 6 * 60),
+    meetings: [
+      { id: doc.id, title: doc.title, startedAt: doc.startedAt, location: doc.location, confidential: false },
+      { id: second.docId, title: second.docTitle, startedAt: second.meetingAt, location: '', confidential: false },
+    ],
+    decisions: [...m.decisions.map((text) => ({ ...a, text })), { ...second, text: 'ថវិកាត្រូវដាក់ជូនពិនិត្យមុនថ្ងៃទី ២០ (ឧទាហរណ៍)' }],
+    agreements: [],
+    actions: [
+      ...m.actions.map((x) => ({ ...a, text: x.task, ...(x.owner ? { owner: x.owner } : {}), ...(x.deadline ? { deadline: x.deadline } : {}) })),
+      { ...second, text: 'ផ្ញើតារាងថវិកាលម្អិត', owner: 'លោកស្រី ខ', deadline: '២០/១១/២០២៦', deadlineAt: Date.UTC(2026, 10, 20) },
+    ],
+    upcoming: [{ ...second, text: 'ផ្ញើតារាងថវិកាលម្អិត', owner: 'លោកស្រី ខ', deadline: '២០/១១/២០២៦', deadlineAt: Date.UTC(2026, 10, 20) }],
+    unresolved: m.unresolved.map((text) => ({ ...a, text })),
+    followUps: m.followUps.map((text) => ({ ...a, text })),
+  };
+}

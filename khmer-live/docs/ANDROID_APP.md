@@ -1,255 +1,265 @@
-# Khmer Live for Android (native companion app)
+# Khmer Live for Android (3.0 "Hybrid Glass")
 
-Version 0.1.0 · 3 December 2026 · source in `android/` · debug build in `release/khmer-live-android-debug.apk`
+Version 3.0.0 (versionCode 30000) · 4 December 2026 · source in `android/` · test build in
+`release/khmer-live-android-debug.apk` · related: `docs/NATIVE_BRIDGE.md` (web ⇄ native contract),
+`docs/ANDROID_RELEASE.md` (release key, publishing updates, moving from the test build)
 
-> **Status in one sentence: the app compiles, its logic is unit-tested on a computer, and it has
-> NEVER been run on a phone, a tablet or an emulator.** No device and no emulator were available.
+> **Status in one sentence: the app compiles, passes Android lint with 0 errors, its logic is tested
+> on a computer (JVM and Robolectric), and it has NEVER been run on a phone, a tablet or an emulator.**
+> The build machine has no hardware virtualisation (`ls /dev/kvm` → "No such file or directory";
+> `grep -cE 'vmx|svm' /proc/cpuinfo` → `0`), so no emulator could be started.
 > Every statement below carries one of these labels:
 >
-> - **[unit-tested]** — proven by an automated test on the JVM (`./gradlew test`), with scripted or fake services.
-> - **[php-tested]** — proven against the real PHP backend (`server-php`, run with `php -S`) with *fake* upstream providers.
-> - **[compiled-only]** — written against the Android SDK, compiles, passes Android lint with 0 errors; never executed.
-> - **[untested-on-device]** — an expectation about how Android, Samsung's One UI or another app behaves; taken from Android's documentation and general knowledge, not observed.
+> - **[unit-tested]** — proven by an automated JVM test with scripted or fake services.
+> - **[php-tested]** — proven against the real PHP backend (`server-php`, started with `php -S` by the test) with *fake* upstream providers.
+> - **[Robolectric-tested]** — an Android component (activity, notification, intent, content resolver) run on the JVM under Robolectric 4.18.1 (Android 16 framework classes). This is closer than a plain unit test but it is **not** a device: no real WebView engine, no Keystore, no audio, no One UI.
+> - **[compiled-only]** — written against the Android SDK, compiles, passes lint; never executed.
+> - **[untested-on-device]** — an expectation about Android, Samsung's One UI or another app, from documentation and general knowledge, not observed.
 >
-> No real provider (Groq, Gemini, Azure …) was contacted at any point.
+> No real provider (Groq, Gemini, Azure …) was contacted.
 
-## What it does
+## What is in the app
 
-The PWA can only listen through the microphone. The Android app can listen to **what the phone itself is playing**:
+The main screen is the **Khmer Live web app** (`https://translate.chandyhack.com/` by default) in a
+WebView — the same Home, six features, glass navigation, documents and meetings as the website.
+The native part adds what a website cannot do (CLAUDE.md rule 16): translating **other apps' audio**
+(YouTube, TikTok …), receiving files shared from Telegram and other apps, fingerprint/face lock,
+meetings that keep running with the screen off, saving/sharing/printing files, and verified updates.
 
-1. Open Khmer Live, press **ចាប់ផ្តើមបកប្រែ**, accept Android's capture dialog, leave the app.
-2. Play anything — YouTube, Shorts, TikTok, Facebook, Instagram, a browser, a podcast.
-3. A Khmer voice interprets what is being said, through the Bluetooth headphones or the speaker, until **បញ្ឈប់ការបកប្រែ** (in the app, in the notification, or on the floating controller).
-
-It uses the same PHP backend as the PWA, unchanged: `auth.php`, `session.php`, `transcribe.php`, `translate.php`, `token.php`, `usage.php`, `ping.php`. The backend still decides engines and spending; the app holds no provider key, only the device token from `auth.php` (encrypted with an Android Keystore key) and, for the natural voice, a 10-minute Azure token from `token.php`.
-
-| Part | Where | State |
+| Part | Where (`android/app/src/main/java/com/chandyhack/khmerlive/…`) | State |
 |---|---|---|
-| Recording chunker (port of `WhisperHttpStt`: pause cut, quietest-point cut at the pace limit, long-pause flush, stretch) | `core/RecordingChunker.kt` | [unit-tested] |
-| WAV writer, level meter, gain | `core/Pcm.kt` | [unit-tested] |
-| Digits → Khmer words for the voice (port of `khmerNumbers.ts`, same test vectors) | `core/KhmerNumbers.kt` | [unit-tested] |
-| API client, error mapping (`free_exhausted`, `resetAt`, 401…), streamed translation split at `0x1E` | `core/Api.kt` | [unit-tested] + [php-tested] |
-| Pipeline: ≤ 2 recognitions at once, results in order, context + language hint with re-check, one translator, ordered exactly-once speech, epochs for clip changes, back-off when offline, stop on refusal | `core/Pipeline.kt`, `core/SpeechQueue.kt` | [unit-tested] |
-| Backlog policy (speed-up ≤ +30 %, drop oldest audio beyond 14 s) | `core/BacklogPolicy.kt`, `core/SpeechQueue.kt` | [unit-tested] |
-| Voice fallback chain (Azure → phone's voice → subtitles; 402 retires an engine) | `core/Voice.kt` | [unit-tested] + [php-tested] |
-| Clip-change detector | `core/TransitionDetector.kt` | [unit-tested] on synthetic signals only |
-| "Nothing heard / app blocks capture" hint | `core/SilenceWatch.kt` | [unit-tested] |
-| Usage reports, Azure token cache, SSML | `core/UsageMeter.kt`, `core/Api.kt`, `core/Ssml.kt` | [unit-tested] |
-| Foreground service, MediaProjection audio capture, microphone capture, notification | `TranslateService.kt` | [compiled-only] |
-| Azure Speech SDK voice, phone text-to-speech voice, AudioTrack player, audio focus | `VoiceEngines.kt` | [compiled-only] |
-| Screen, settings, access-code dialog, permissions flow | `MainActivity.kt` | [compiled-only] |
-| Floating controller | `Overlay.kt` | [compiled-only] |
-| Token storage (AES-GCM, Android Keystore) | `Prefs.kt` (`TokenStore`) | [compiled-only] |
+| Web shell: WebView, origin routing (other sites → browser), permissions for the page's microphone/camera, file chooser with camera photo, back button/gesture, Khmer offline page (no internet / bad certificate / page crashed), edge-to-edge, splash | `web/WebActivity.kt`, `EdgeToEdge.kt`, `res/layout/activity_web.xml` | [Robolectric-tested] load, routing, offline page; the rest [compiled-only] |
+| Bridge `window.KhmerLiveNative` v1, origin check on every call, events | `web/NativeBridge.kt`, `web/BridgeJson.kt`, `web/OriginGuard.kt` | [unit-tested] + [Robolectric-tested] |
+| Share targets: images, audio (Telegram voice: ogg/opus, m4a, mp3, aac, wav), text; ≤ 50 MB; up to 10 per share | `web/ShareIntake.kt`, `web/ShareStore.kt` | [unit-tested] + [Robolectric-tested] |
+| Save to Downloads/Khmer Live, share sheet, print | `web/FileOps.kt`, `web/FileNames.kt` | names [unit-tested]; [compiled-only] |
+| Fingerprint / face / screen lock | `web/Biometrics.kt` | [compiled-only] |
+| Meeting foreground service (screen off) | `meeting/MeetingService.kt` | notification [Robolectric-tested]; service [compiled-only]; background recording [untested-on-device] |
+| Verified in-app updates | `update/*` | checks [unit-tested]; download/install [compiled-only] |
+| Live media screen, settings, advanced screen (long-press the logo on the splash or offline page) | `MediaActivity.kt`, `AdvancedActivity.kt` | [compiled-only] |
+| Media notification (Pause/Resume, Say again, Skip, Stop) | `Notifications.kt`, `core/NotificationPlan.kt` | [unit-tested] plan + [Robolectric-tested] notification |
+| Floating glass controller | `Overlay.kt`, `WaveformView.kt`, `core/OverlayGeometry.kt` | geometry [unit-tested]; view [compiled-only] |
+| Capture service (MediaProjection / microphone) | `TranslateService.kt` | [compiled-only] |
+| Recording chunker, pipeline (ordered exactly-once, ≤ 2 recognitions, epochs), backlog speed-up, manual skip/replay, clip-change detector, music/silence gate, voice fallback chain, usage, API client | `core/*` | [unit-tested] (API + voice chain also [php-tested]) |
+| Voices: Azure Speech SDK with a 10-min token, phone's own TTS, PCM player | `VoiceEngines.kt` | [compiled-only] |
 
-What the app does **not** do: no analytics, no notification/accessibility/screen-content access, no history, no audio or text written to storage, no provider key, no attempt to capture apps or content that Android protects.
+What the app does **not** do: no analytics, no notification/accessibility/screen-content access, no
+audio stored anywhere, no provider key, no attempt to capture apps or content that Android protects,
+no silent installs.
 
 ## Installing on a Samsung phone or tablet
 
-Requirements: Android 10 or newer (One UI 2+). The APK contains ARM libraries only (arm64-v8a, armeabi-v7a) — every Samsung Galaxy phone/tablet of that age is ARM. Size ≈ 30 MB (most of it Microsoft's Speech SDK).
+Requirements: Android 10 or newer (One UI 2+), ARM (every Samsung Galaxy is). APK size 34.3 MB
+(mostly Microsoft's Speech SDK).
 
-1. Copy `khmer-live-android-debug.apk` to the phone (USB, Google Drive, a message to yourself) and tap it in **My Files**.
-2. Samsung asks to allow installing from that app: **Settings → allow from this source**, go back, **Install**. Play Protect may ask to scan an unknown app — allow the scan, then install. (You can switch "install unknown apps" off again afterwards.)
-3. This is a **debug build**, signed with a throw-away debug key. It is fine for testing; a later build made on another computer will have a different key, and Android will then ask you to uninstall the old one first (settings are lost, the access code must be typed again).
-4. Open **Khmer Live**. First run, in this order:
-   1. Press **ចាប់ផ្តើមបកប្រែ**. → **Access code** dialog: type the code from `config.php` (once; it is exchanged for a device token).
-   2. Android asks **"Allow Khmer Live to record audio?"** → *While using the app*. This permission is required by Android even for capturing other apps' playback; the microphone itself is only opened when the source is set to "Microphone".
-   3. Android 13+: **"Allow notifications?"** → Allow (the notification carries Pause and Stop; if refused, translation still works and the controls are in the app).
-   4. A one-time explanation in Khmer, then Android's own dialog **"Start recording or casting with Khmer Live?"** → *Start now* / *Start*. On Android 14+ the app asks for the whole display, so there should be no "single app" choice; if there is, choose **entire screen**. This dialog appears **every time** Start is pressed — Android does not allow remembering it.
-5. Leave the app (Home button) and play a video.
-6. Optional: Settings → **ប៊ូតុងអណ្តែតលើអេក្រង់** (floating controller) → Android opens "Appear on top" → allow Khmer Live → come back.
+1. Copy `khmer-live-android-debug.apk` to the phone (USB, Google Drive, Telegram "Saved messages")
+   and tap it in **My Files**.
+2. Samsung asks to allow installing from that app: **Settings → Allow from this source**, back,
+   **Install**. Play Protect may offer to scan — allow it, then install.
+3. Open **Khmer Live**. The splash (Khmer Live logo, «អ្នកបកប្រែផ្ទាល់ខ្លួនរបស់អ្នក») is replaced by the web app.
+4. **This is a test build** (debug key). The app says so once a week («នេះជាកំណែសាកល្បង»). A
+   later release build cannot update it: you must back up documents, uninstall, install the release
+   (`docs/ANDROID_RELEASE.md` §5). For the father's everyday phone, wait for the release build.
 
-All of section 4 is [untested-on-device]: the dialogs' exact wording and order on One UI were not seen.
+All of this is [untested-on-device].
 
-The server address is in **កម្រិតខ្ពស់** (Advanced), default `https://chandyhack.com/khmerlive`. Plain `http://` is refused.
+### Permissions — in the order they appear, with the app's Khmer wording
 
-## What happens after Start
+Nothing is asked at install. Each permission appears only when its feature is first used:
 
-1. `GET api/session.php?mode=free&confidential=0`. The answer decides recognition, translation and the voice engines in order. If the server says `simulated` (no real providers configured) the app **refuses to start** and says so — it has no mock engines and never invents a translation. [php-tested]
-2. Audio is read as 16 kHz mono PCM in 100 ms frames, cut into recordings, wrapped as WAV and posted to `transcribe.php` with `X-KL-Spend`, `X-KL-Confidential: 0`, and — when available — `X-KL-Lang` and `X-KL-Prompt`. [unit-tested]
-3. Each recording's words go to `translate.php` (`mode: "tv"`, `spend`, `confidential: false`, the last ≤ 6 pairs as context). [unit-tested]
-4. The Khmer sentence is shown, and spoken by the first voice engine that works: Azure neural voice (Speech SDK, token from `token.php`, voices and region from `session.php`, SSML prosody rate) → the phone's own Khmer text-to-speech if it has one → subtitles only. Digits are spoken as Khmer words; subtitles keep digits. [unit-tested] for the chain and number conversion, [compiled-only] for the two real engines.
-5. Every 20 s: `usage.php` with `{listenSeconds, azureSttSeconds: 0, azureTtsChars}`; a failed report is added to the next. [unit-tested]
-
-### Spending (CLAUDE.md rule 9)
-
-- The app sends spending mode **`free`** everywhere unless someone deliberately changes "ការចំណាយ" in the Advanced area; the server caps whatever is asked at its own `spending_mode`. [unit-tested]
-- `402 free_exhausted` / `limit_reached` from `session`, `transcribe` or `translate`: the session **stops**, shows the Khmer message with the `resetAt` time, posts a notification, and sends nothing more. [unit-tested] + [php-tested: a paid provider configured next to the exhausted free one was never called]
-- `402` from `token.php` (Azure's free characters used up): the Azure voice is retired for the session and the phone's voice takes over, announced in Khmer; if the phone has no Khmer voice, subtitles only. There is nothing paid after it. [unit-tested] + [php-tested]
-- `401`: the stored token is deleted and the access code is asked for at the next Start. [unit-tested] for the error path, [compiled-only] for the dialog.
-
-## The three audio modes — what is and is not verified
-
-Android gives an app exactly one official tool to make *another* app quieter: holding **audio focus of the type "transient, may duck"**. A well-behaved player then lowers its own volume, or Android lowers it for the player. **No official API lets an app mute another app**, and a player may ignore the request or pause instead of ducking.
-
-| Mode (label in the app) | What the app does | State |
-|---|---|---|
-| **សំឡេងខ្មែរជាចម្បង** — Khmer priority (default) | Requests "may duck" focus when the Khmer voice starts speaking; gives it back when the queue is empty (kept across consecutive sentences, so the video does not pump up and down between them). | Focus request/abandon logic: [compiled-only]. Whether YouTube / TikTok / … actually get quieter, by how much, and whether any of them pauses instead: [untested-on-device]. |
-| **លាយគ្នា** — Mixed | No focus request at all. Video and Khmer voice at their own volumes. | [compiled-only]; nothing app-specific to go wrong. |
-| **ខ្មែរខ្លាំងបំផុត** — "Khmer strongest" | The same "may duck" focus, held for the **whole session** instead of only while speaking — the video stays ducked all the time. | [compiled-only] / [untested-on-device]. **This is not "Khmer only".** A true Khmer-only mode is not possible with official APIs; the app says so on screen and never claims the video is muted. |
-
-Why not something stronger for "Khmer only": requesting full or transient (non-duck) focus makes media apps **pause** — then there is nothing left to translate. Setting the media volume to zero would silence the Khmer voice as well, because (in stock Android) it shares the media volume. Both were rejected.
-
-Other audio facts:
-
-- **Khmer voice volume** is a gain (20–200 %) applied by the app to its own audio before it reaches Android, so it is independent of the video's volume. Above 100 % loud passages are clipped. [unit-tested] for the gain, [compiled-only] for playback. The phone's own text-to-speech only accepts 0–100 %.
-- **Speed** 70–150 %, plus up to +30 % automatically when the voice is behind.
-- **Bluetooth stays in the music profile (A2DP)**: the app never enters communication mode and never opens a Bluetooth microphone. In microphone mode it uses the `VOICE_RECOGNITION` source of the built-in microphone. [compiled-only]; which microphone One UI really picks with a headset connected is [untested-on-device].
-- **The Khmer voice is played with usage `ASSISTANT`, content type speech.** Reasoning (from Android's documentation): playback capture can only match `MEDIA`, `GAME` and `UNKNOWN`, so the voice cannot come back in — which matters for the phone's text-to-speech, whose audio is played by *another app* (the TTS engine) and therefore is not covered by the `excludeUid(own uid)` rule that protects the app's own player. In stock Android `ASSISTANT` follows the media route and media volume. **Risk:** Samsung has its own assistant plumbing; if the Khmer voice turns out silent, very quiet, or controlled by a different volume slider, switch **Advanced → ឆានែលសំឡេងខ្មែរ → មេឌៀ**. In that setting, while the *phone's* voice is speaking, captured audio is discarded (half-duplex) to avoid a feedback loop. All [untested-on-device].
-- **Ducking is also captured.** When the video is ducked, the audio Android hands to the app is very probably ducked too (≈ 14 dB quieter). The chunker therefore uses a much lower "this is sound" threshold for phone audio (0.002) than for the microphone (0.008), and the clip-change detector ignores loudness changes after a pause. [unit-tested] for both rules; whether captured audio really is ducked is [untested-on-device].
-- A phone call (or ringing) pauses the session until the call ends. [compiled-only]
-
-## Which apps can be captured
-
-**This section is from Android's documentation and general knowledge. Not one app was tested.**
-
-Android's rule (`AudioPlaybackCaptureConfiguration`, Android 10+): another app's audio can be captured only if **all** of these hold —
-
-1. the playing app allows it: `android:allowAudioPlaybackCapture` is `true`, which is the **default for apps targeting Android 10 (API 29) or newer** and `false` for older targets; an app can opt out in its manifest or at run time (`setAllowedCapturePolicy`);
-2. the audio's usage is `MEDIA`, `GAME` or `UNKNOWN` (calls, alarms, notifications, assistants are never capturable);
-3. the content is not protected (DRM video usually plays through a secure path that capture cannot see).
-
-When capture is not allowed the app receives **silence** — no error. Khmer Live cannot tell "nothing is playing" from "this app forbids capture" by the audio; its only extra signal is Android's "is media playing" flag. If media is reported playing and 20 s of pure silence arrive, it shows: *"មិនឮសំឡេងពីកម្មវិធីដែលកំពុងចាក់ទេ … អាចប្តូរទៅ «មីក្រូហ្វូន»"*. [unit-tested] for the rule; whether the flag is reliable on One UI is [untested-on-device]. The app does not and must not try to get around an opt-out. The fallback is the **Microphone** source with the sound on the loudspeaker.
-
-Expectation per app (guesses to be replaced by the test results):
-
-| App | Expected | Why (not verified) | Result on your device (fill in) |
+| # | When | Android's dialog | App's own text around it |
 |---|---|---|---|
-| YouTube | probably yes | modern target SDK, no known opt-out for ordinary videos; purchased/rented films are protected | |
-| YouTube Shorts | probably yes | same app as YouTube | |
-| TikTok | unknown, likely yes | no public statement; screen recorders are commonly used with it | |
-| Facebook (videos, Reels) | unknown, likely yes | same reasoning | |
-| Instagram (Reels, Stories) | unknown, likely yes | same reasoning | |
-| Chrome (web video) | probably yes for ordinary sites | DRM sites (Netflix etc. in the browser) → silence | |
-| Samsung Internet | probably yes for ordinary sites | Chromium-based, same reasoning | |
-| Spotify | **likely no** | music services commonly opt out of capture | |
-| Podcast apps (Google/YouTube Music, Pocket Casts, …) | varies per app | each app decides | |
-| Netflix, Disney+, Prime Video | **no** | protected content | |
-| Phone calls, WhatsApp/Messenger calls | **no, by design** | call audio is never capturable | |
+| 1 | The web app first uses the microphone (Start, Conversation, Meeting) | "Allow Khmer Live to record audio?" → *While using the app* | if refused: «មិនបានអនុញ្ញាត។ អាចបើកវិញក្នុង ការកំណត់ → កម្មវិធី → Khmer Live → ការអនុញ្ញាត។» |
+| 2 | Camera feature, or "take photo" in a file picker | "Allow Khmer Live to take pictures and record video?" | same refusal text |
+| 3 | First meeting, or first live media (Android 13+) | "Allow Khmer Live to send you notifications?" | (no text; asked once; refusing still lets it work, controls stay in the app) |
+| 4 | Live Media → Start | record audio (if not yet given), then the explanation «ការអនុញ្ញាតឱ្យស្តាប់សំឡេង — បន្ទាប់ពីនេះ ទូរសព្ទនឹងសួរថា តើអនុញ្ញាតឱ្យ Khmer Live ចាប់យកអ្វីដែលកំពុងចាក់ឬទេ។ សូមចុចយល់ព្រម។», then Android's "Start recording or casting with Khmer Live?" → *Start now*. **Every time**: Android does not allow remembering it. If refused: «មិនបានអនុញ្ញាតឱ្យចាប់យកសំឡេងទេ។ ចុច «ចាប់ផ្តើមបកប្រែ» ម្តងទៀត បើចង់សាកឡើងវិញ។» |
+| 5 | Floating controller switched on | Android's "Appear on top" settings page | «សូមអនុញ្ញាត «បង្ហាញលើកម្មវិធីផ្សេង» សម្រាប់ Khmer Live រួចត្រឡប់មកវិញ។» |
+| 6 | Protected documents (app lock) | fingerprint / face / PIN prompt «បញ្ជាក់ថាជាអ្នក» | — |
+| 7 | First in-app update | "Allow from this source" for Khmer Live, then Android's "Do you want to update this app?" | «ដំបូង Android ត្រូវការការអនុញ្ញាត៖ សូមបើក «អនុញ្ញាតពីប្រភពនេះ» សម្រាប់ Khmer Live រួចត្រឡប់មកវិញ។» |
 
-For each row, note: Khmer voice heard (yes/no), delay in seconds, whether the video got quieter in "Khmer priority", whether the hint appeared.
+Dialog wording on One UI and the exact order: [untested-on-device].
 
-## Scrolling between clips (Shorts / TikTok / Reels): the transition detector
+## Live media translation
 
-Goal: when the listener swipes to the next clip, the Khmer voice must not keep talking about the previous one. **Only the captured audio is used** — no notification listener, no accessibility service, no screen content.
+1. In the web app: **Live Media** (calls `startMedia`) — or the native screen «បកប្រែវីដេអូផ្ទាល់».
+2. Permissions (above), then leave the app and play a video.
+3. The Khmer voice interprets until **បញ្ឈប់ការបកប្រែ** (app, notification, floating controller).
 
-Every 100 ms frame is reduced to its level and a coarse spectral shape (8 bands from 94 Hz to 8 kHz, each in dB relative to the frame's average, floored 40 dB under its strongest band so that loudness does not matter). A clip change is declared in three cases:
+Server side unchanged: `session.php?mode=free&confidential=0&kind=tv`, `transcribe.php`,
+`translate.php` (`mode: "tv"`), `token.php`, `usage.php`. The app holds no provider key — only the
+device token handed over by the web app (`setSession`, stored with an Android-Keystore key) and a
+10-minute Azure token. [unit-tested] + [php-tested]
 
-| Rule | Condition | Rationale |
+### Free first (rule 9)
+
+- Spending mode `free` unless changed; the server caps whatever is asked. [unit-tested]
+- `402 free_exhausted` / `limit_reached`: the session **stops**, the Khmer message
+  «ចំនួនប្រើឥតគិតថ្លៃអស់ហើយ។ កម្មវិធីមិនប្តូរទៅសេវាបង់ប្រាក់ដោយខ្លួនឯងទេ។» with «អាចប្រើវិញនៅ …»,
+  a notification, nothing more is sent. [unit-tested] + [php-tested: a paid provider configured next
+  to the exhausted free one was never called]
+- Azure voice allowance used up → phone's voice → subtitles only, announced in Khmer. [unit-tested] + [php-tested]
+- The server says `simulated` → the app refuses to start and says so; it never shows invented translations. [php-tested]
+
+### New in 3.0
+
+| Feature | Behaviour | State |
 |---|---|---|
-| **GAP** | ≥ 250 ms of digital silence, and the first second after it differs from the up-to-3 s before it by ≥ 6 dB (RMS over the bands) in spectral shape | A player that stops and another that starts leave a short hole; a pause inside one video continues with the same voice or music |
-| **LONG** | ≥ 2.5 s of digital silence | Whatever comes next, the old context is stale and nothing is queued any more |
-| **ABRUPT** | no silence, but the last 0.6 s differs from the 2.4 s before by ≥ 10 dB in shape **and** ≥ 6 dB in level, three frames in a row | A hard cut between two clips |
+| **Music / silence gate** («មិនបកប្រែតន្ត្រី និងភាពស្ងាត់», on by default, phone-audio source only) | A recording is not sent when it is ≥ 2 s of steady sound without the level dips of speech (25 ms slices: level spread < 3 dB, < 2 % of slices 15 dB under the loud ones) and with a tonal spectrum (flatness < 0.3 in 312 Hz–4 kHz). Deliberately conservative: when in doubt it sends. Shown as «♪ តន្ត្រី — មិនបកប្រែ». Saves free requests during songs/intros. | [unit-tested] on synthetic tones, chords, noise, speech-like signals; never on real music — expect misses with sung vocals, and possibly speech over steady music being skipped [untested-on-device] |
+| **Skip** («រំលង») | Stops the sentence being spoken at once and drops everything queued (recordings, the translation in flight, the Khmer queue), clears the context; reported «⏭ បានរំលងការបកប្រែនេះ» | [unit-tested] |
+| **Say again** («និយាយម្តងទៀត») | Speaks the last Khmer sentence once more, before anything queued | [unit-tested] |
+| **Remember this moment** («ចងចាំពេលនេះ») | Keeps time + Khmer + source text in memory (max 200) for the web app (`mediaBookmarks()`); nothing written to storage | [unit-tested] |
+| `kind=tv` | tells `session.php` this is media translation | [unit-tested] |
+| Adaptive speed | Speech waiting > 2.5 s → next sentences up to +30 % faster; > 14 s → oldest waiting audio dropped (phone-audio source only, subtitles kept, «⏭» shown); never in microphone/meeting use | [unit-tested] |
 
-Never twice within 2.5 s; a clip younger than 1.5 s cannot be judged.
+### Scrolling between clips (Shorts / TikTok / Reels) — limits
 
-On a clip change the app: discards the buffered audio from before the boundary; abandons recordings of the old clip that are waiting or being recognised; cancels the translation in flight and drops queued ones; drops every Khmer sentence that has not started speaking (the one being spoken finishes); empties the translation context, the "previous words" and the language hint. A short "⏭ វីដេអូថ្មី" notice is shown. [unit-tested] for the pipeline side, with scripted services.
+Only the captured audio is used (no notification, accessibility or screen reading). A clip change
+is declared after ≥ 250 ms of digital silence followed by a different spectral shape, after ≥ 2.5 s
+of silence, or on an abrupt change of shape and level without silence. Then the old clip's queued
+speech, translation and context are dropped («⏭ វីដេអូថ្មី»). [unit-tested] on **synthetic signals only**.
+Expect: false alarms that lose a sentence (clean pauses before a speaker change), misses on
+cross-fades or similar voices (the tail of the old clip is spoken into the new one). Whether these
+apps leave 250 ms of silence when swiping: [untested-on-device]. Switch: Advanced/settings «ដឹងពេលប្តូរវីដេអូ».
 
-**Limits — read this before trusting it:**
+### Floating glass controller
 
-- The thresholds were chosen on **synthetic signals** (tones, a crude artificial voice, noise). They have never seen real app audio. Expect to retune them (`TransitionDetector.Config`).
-- **False positives** lose one or two sentences: e.g. a video with studio-clean silences where the speaker changes after a pause, or a narrator followed by a music sting after a silent gap. This is by design the rarer error, but it will happen.
-- **Misses**: two clips with similar voices and no gap; clips that cross-fade; apps that pre-buffer so there is no silence. A miss costs the tail of the previous clip being spoken into the next (bounded by the backlog rule below) and one translation with stale context.
-- Whether TikTok / Shorts / Reels leave ≥ 250 ms of silence when swiping is [untested-on-device].
-- It can be switched off: Advanced → **ដឹងពេលប្តូរវីដេអូ**.
+A pill on top of other apps: live dot, language, a **waveform of the Khmer voice level** (real level
+from the app's own player; a calm pattern while the phone's TTS speaks because its level is not
+visible to the app), subtitle toggle, minimise. Tap to expand: Pause/Resume, Say again, Skip, Remember,
+Stop, Hide. Hidden → the notification says «ប៊ូតុងអណ្តែតត្រូវបានលាក់» and the media screen offers «បង្ហាញប៊ូតុងអណ្តែតវិញ».
+Minimised → a small dot. Drag anywhere; on release it snaps to the nearer left/right edge, never into
+the bottom-centre 22 % band (where video apps put their own controls and swiping happens), never under
+the status bar/cutout. Position is stored as fractions, so it survives rotation and fits tablets.
+Light/dark follows the system; animations off when the system's animations are off.
+Geometry [unit-tested]; the view itself [compiled-only]; how it looks on One UI [untested-on-device].
 
-### Backlog
+### Audio modes — "Khmer only" is ducking
 
-Estimated speech waiting (65 ms per character ÷ speed) above 2.5 s → the next sentences are synthesised faster, up to +30 %. Above 14 s → with the **phone-audio** source, the audio of the oldest waiting sentences is dropped (their subtitles stay, a "⏭" notice is shown); with the **microphone** source nothing is ever dropped. If the connection is so slow that more than three recordings wait to be sent, the oldest waiting one is dropped, with the same notice. [unit-tested]
+Android has **no** official way for one app to mute another. The only tool is audio focus
+"transient, may duck", which asks the playing app to lower its volume (it may ignore it or pause).
 
-## Robustness
-
-| Situation | Behaviour | State |
+| Mode | What it does | State |
 |---|---|---|
-| No connection at Start | "កំពុងភ្ជាប់ឡើងវិញ…", `session.php` retried after 1, 2, 4 … 30 s | [compiled-only] |
-| Connection lost while running | The recording that hit the outage is retried once; then recordings are **not queued** (they would be spoken minutes late) and one recording per back-off interval (1 → 30 s) probes the connection; the session keeps running | [unit-tested] |
-| Server error (5xx, 429) | Treated like an outage, not a stop | [unit-tested] |
-| Translation fails twice for a sentence | The original words are shown with "(បកប្រែមិនបាន)"; the next sentence goes on | [unit-tested] |
-| Android ends the capture (another app starts capturing, the user taps the system "stop sharing" control, and — on recent Android versions — possibly when the screen locks) | The session stops, the app says so and posts a notification; Start must be pressed again (Android does not allow re-using the permission) | [compiled-only] / [untested-on-device] |
-| Android kills and restarts the service | Not restarted (`START_NOT_STICKY`): the capture permission died with the process | [compiled-only] |
-| Pause | Recorder stopped (the microphone is really closed), queue emptied, voice silenced at once; Resume starts fresh | [compiled-only]; pipeline part [unit-tested] |
+| **សំឡេងខ្មែរជាចម្បង** — Khmer priority (default) | "may duck" focus while Khmer speaks | logic [compiled-only]; effect per app [untested-on-device] |
+| **លាយគ្នា** — Mixed | no focus request | [compiled-only] |
+| **ខ្មែរខ្លាំងបំផុត** — Khmer strongest | "may duck" focus for the whole session: the video stays **lowered (ducked), not muted**; the screen says «Android មិនអនុញ្ញាតឱ្យកម្មវិធីមួយបិទសំឡេងកម្មវិធីផ្សេងទេ …» | [compiled-only] / [untested-on-device] |
 
-## Battery and mobile data
+The Khmer voice is played with usage `ASSISTANT` (cannot be re-captured); if it is silent or on the
+wrong volume slider on Samsung, Advanced → «ឆានែលសំឡេងខ្មែរ» → មេឌៀ. [untested-on-device]
 
-Estimates from the design, not measurements:
+### Media compatibility
 
-- **Uplink:** one WAV per recording, 32 kB per second of sound → about **115 MB per hour** of continuous speech (same as the PWA). Silence is not sent. Downlink: text, plus Azure voice audio as raw 24 kHz PCM (≈ 170 MB per hour *of Khmer speech*; MP3 output would cut that by ~10× — not implemented).
-- **Requests:** with the default pace about 10–20 recognition requests and as many translation requests per minute of continuous speech; when the server reports few requests left, recordings get longer (up to 3×).
-- **Battery:** continuous audio capture, one FFT per 100 ms (negligible), network every few seconds, audio playback. Expect consumption similar to a voice call over Wi-Fi/4G. Not measured.
-- Samsung's battery optimiser can stop background apps. If translation stops by itself after some minutes with the screen off: Settings → Apps → Khmer Live → Battery → **Unrestricted**. [untested-on-device]
-- The app takes no wake lock; it relies on the foreground service plus active audio recording keeping the processor awake. [untested-on-device]
+**Not one app was tested.** Android lets an app's audio be captured only if the app allows it
+(default for modern apps), the usage is media/game/unknown, and the content is not DRM-protected.
+Blocked apps deliver silence; after ~20 s the app shows «មិនឮសំឡេងពីកម្មវិធីដែលកំពុងចាក់ទេ … អាចប្តូរទៅ «មីក្រូហ្វូន»».
+
+| App | Expectation (not verified) | Tested |
+|---|---|---|
+| YouTube | probably capturable; bought/rented films protected | **not tested** |
+| YouTube Shorts | as YouTube | **not tested** |
+| TikTok | unknown, likely capturable | **not tested** |
+| Facebook videos | unknown, likely capturable | **not tested** |
+| Facebook Reels | unknown, likely capturable | **not tested** |
+| Instagram Reels | unknown, likely capturable | **not tested** |
+| Chrome (web video) | ordinary sites probably; DRM sites silent | **not tested** |
+| Samsung Internet | as Chrome | **not tested** |
+| Podcast apps | each app decides | **not tested** |
+| Spotify | likely blocks capture | **not tested** |
+
+## Meetings with the screen off
+
+When the web app starts a meeting it calls `startMeetingService`: a foreground service of type
+*microphone* with the notification «កំពុងកត់ត្រាកិច្ចប្រជុំ» (timer + «បញ្ឈប់»), a partial wake lock
+(max 6 h, released at stop), and the WebView is **not** paused while the activity is in the background.
+**Verified:** the notification's content and that its Stop button sends the stop action to the web
+screen [Robolectric-tested]. **Assumed, not verified:** that Chromium keeps the page's microphone,
+timers and network running with the screen off and the app in the background, and that One UI's
+battery manager leaves it alone [untested-on-device]. If a meeting stops recording when the screen
+turns off: Settings → Apps → Khmer Live → Battery → **Unrestricted**, and report it.
+
+## Updates
+
+Every 6 h (and on «ពិនិត្យឥឡូវ») the app reads `<web address>/api/update.php?platform=android`,
+verifies size, SHA-256, package name, version and signing certificate (= manifest = installed app),
+then lets Android's installer ask the user. Never silent. [unit-tested] checks, [compiled-only] install.
+Details and publishing: `docs/ANDROID_RELEASE.md`.
+
+## Battery and mobile data (estimates, not measurements)
+
+- Live media uplink: one WAV per recording, 32 kB per second of sound ≈ **115 MB per hour** of continuous speech; silence and (with the gate) music are not sent. Azure voice downlink ≈ 170 MB per hour *of Khmer speech* (raw PCM).
+- The WebView itself: the web app's own traffic (text, small); the page is cached by the browser engine.
+- Battery: similar to a voice call over Wi-Fi/4G during live media or a meeting. A meeting holds a partial wake lock (max 6 h).
+- Samsung's battery optimiser may stop background work: Settings → Apps → Khmer Live → Battery → Unrestricted. [untested-on-device]
 
 ## Device test checklist
 
-Do these in order; stop at the first failure and note what you saw. A computer with `adb logcat -s KhmerLive AudioRecord AudioTrack AndroidRuntime` attached helps a lot.
+Attach `adb logcat -s KhmerLive chromium AndroidRuntime` if possible. Stop at the first failure.
 
-**Install and start**
-- [ ] APK installs; app opens; everything is in Khmer and readable.
-- [ ] Wrong access code → "លេខកូដមិនត្រឹមត្រូវ"; right code → continues.
-- [ ] Permission dialogs appear in the order described; after accepting, the notification "កំពុងស្តាប់" appears.
-- [ ] The app does not crash at Start (most likely first failure — see risks 1 and 2).
+**Shell**
+- [ ] Installs, opens, splash then web app; Khmer readable; status bar not covering content (edge-to-edge), light and dark.
+- [ ] Airplane mode at start → Khmer offline page, «ព្យាយាមម្តងទៀត» works afterwards.
+- [ ] A link to another site opens Chrome; back gesture goes back in the web app, then leaves.
+- [ ] Long-press the logo on the offline page → advanced screen.
+- [ ] Sign in; the web app's microphone works (permission 1); camera translation (permission 2); file picker with "take photo".
 
-**Phone audio**
-- [ ] YouTube video in a foreign language, phone speaker: Khmer subtitles appear in the app; Khmer voice is heard.
-- [ ] Same with Bluetooth headphones: voice in the headphones, music quality unchanged (no "phone call" sound).
-- [ ] The Khmer voice is **not** translated again (no echo loop) — with Azure voice and with the phone's voice.
-- [ ] Fill in the app table above.
-- [ ] An app that blocks capture (try Spotify or Netflix): the Khmer hint appears after about 20 s.
+**Share / files**
+- [ ] Telegram: share a voice message → Khmer Live → the web app receives it. Also a screenshot and a text. A 60 MB video file → «ឯកសារធំពេក».
+- [ ] Export a document: Save → Downloads/Khmer Live; Share → Telegram; Print → Save as PDF.
+- [ ] App lock with fingerprint.
 
-**Audio modes**
-- [ ] Khmer priority: video gets quieter while Khmer speaks and comes back afterwards. Note any app that pauses instead.
-- [ ] Mixed: video volume never changes.
-- [ ] Khmer strongest: video stays quiet all the time; still faintly audible.
-- [ ] Volume slider and speed slider change the Khmer voice; phone volume keys change both.
+**Live media**
+- [ ] Start from the web app; capture consent; YouTube in a foreign language: Khmer voice + subtitles; no echo loop.
+- [ ] Fill in the compatibility table (voice heard? delay? video quieter in "Khmer priority"? hint shown?).
+- [ ] Notification: Pause/Resume, Say again, Skip, Stop. Floating controller: drag, snap, bottom band avoided, minimise, hide/show, rotate, tablet.
+- [ ] Music video: «♪ តន្ត្រី» shown during songs, speech still translated.
+- [ ] Shorts/TikTok: swipe mid-sentence; count false «⏭ វីដេអូថ្មី» in one long video.
+- [ ] Free allowance exhausted (set a provider's `rpd` to 2): Khmer stop message with reset time; nothing paid used.
 
-**Scrolling**
-- [ ] Shorts / TikTok: swipe in mid-sentence. Does the Khmer voice stop after its current sentence? Does "⏭ វីដេអូថ្មី" appear? Count false alarms during one long normal video.
-
-**Controls and endurance**
-- [ ] Pause / Resume / Stop from the notification, from the app, from the floating controller.
-- [ ] Floating controller: drag it, hide it (translation continues).
-- [ ] Screen off for 10 minutes while a podcast plays: still translating? (see risk 3)
-- [ ] Incoming call: translation pauses and resumes.
-- [ ] Airplane mode for 30 s: "កំពុងភ្ជាប់ឡើងវិញ…", then it recovers.
-- [ ] Microphone source in front of a TV, with headphones and with the loudspeaker.
-- [ ] 30 minutes continuous: delay does not grow; the Usage page of the PWA shows the listening time and Azure characters.
-- [ ] Free allowance exhausted (set a provider's `rpd` to 2 in `config.php`): the Khmer message with the reset time; nothing paid is used.
+**Meetings and updates**
+- [ ] Meeting, screen off 10 min: still recording? Stop from the notification: does the web app stop?
+- [ ] Publish a higher test version signed with the same key → update card → Android's installer → data kept.
 
 ## Known risks — most likely to need fixing on the first real run
 
-1. **Foreground-service start on Android 14–16.** The service is declared `mediaProjection|microphone` and started with both types after the capture dialog. If One UI rejects the combination (a `SecurityException` at `startForeground`), the app shows "មិនអាចចាប់ផ្តើមបានទេ". Fix would be starting with `mediaProjection` only. Conversely, if recording were silent with `mediaProjection` only, the `microphone` type is what fixes it — which is why both are requested.
-2. **Azure Speech SDK on device.** Token authorisation, region, SSML and PCM output were only compiled. A failure does not crash the app: after three failed sentences the voice falls back to the phone's voice / subtitles and says so. The SDK also brings a 12 MB native library per ABI.
-3. **Capture ending when the screen locks.** Newer Android versions stop screen sharing on lock; whether audio-only use is affected on the target device is unknown. If it is, listening with the screen off is not possible with the phone-audio source — only with the microphone source.
-4. **`ASSISTANT` usage on Samsung** (volume or routing surprise) — see "Other audio facts"; remedy is the Advanced switch.
-5. **Ducked capture / thresholds.** If recordings are never produced in "Khmer priority" mode, the level threshold (0.002) is still too high for ducked audio, or the opposite: constant background music keeps every recording at the maximum length. Both are one-line changes.
-6. **Transition detector thresholds** — untuned, see above.
-7. **The phone's Khmer voice.** Whether Samsung's or Google's text-to-speech on the device has `km-KH` installed is unknown; without it and without Azure characters there are subtitles only.
-8. **`AudioManager.isMusicActive()`** as the "something is playing" signal for the capture hint may be true while the Khmer voice itself plays, or unreliable on One UI → a missing or spurious hint (harmless).
-9. **Whisper on music and sound effects.** Phone audio contains music; the server already filters hallucinated segments, but short clips with songs will cost requests and may produce odd sentences.
-10. **Edge-to-edge layout on Android 15/16** (status-bar overlap) and the look of the notification/overlay were never seen.
-11. **Target SDK.** Built against API 36 (Android 16). API 37 exists; it was not used because the build machine's Gradle 8.14.3 limits the Android Gradle Plugin to 8.13, which is validated up to API 36, and API-37 behaviour changes could not be checked without a device.
+1. Foreground service types (`mediaProjection|microphone`, meeting `microphone`) on Android 14–16 / One UI.
+2. WebView in the background during meetings (Chromium throttling, microphone in a hidden page).
+3. Media notification without a MediaSession: One UI may show it as a plain notification with buttons.
+4. Azure Speech SDK on a real device (token auth, region, SSML).
+5. Thresholds tuned only on synthetic signals: ducked-capture level, clip-change detector, music gate.
+6. `ASSISTANT` usage routing on Samsung.
+7. Capture may end when the screen locks on newer Android versions.
+8. Edge-to-edge insets and the glass look on One UI were never seen.
 
-## Building
+## Building and tests
 
 ```bash
 cd khmer-live/android
-# once: Android SDK (command-line tools, platforms;android-36, build-tools;36.0.0) and
-#       echo "sdk.dir=/path/to/android-sdk" > local.properties     (not committed)
-./gradlew test assembleDebug      # 73 JVM tests (5 of them start the real PHP backend; skipped without php)
-./gradlew lintDebug
+# once: Android SDK with platforms;android-36 and build-tools;36.0.0; local.properties with sdk.dir=…
+ANDROID_HOME=/opt/android-sdk ./gradlew clean test assembleDebug lintDebug
 # → app/build/outputs/apk/debug/app-debug.apk
 ```
 
-JDK 17+ (built with 21), Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.2, Kotlin 2.2.21, compileSdk/targetSdk 36, minSdk 29. Dependencies: OkHttp 4.12.0, Microsoft Speech SDK `client-sdk` 1.53.1; tests: JUnit 4.13.2, MockWebServer, org.json. No AndroidX, no Google Play services.
+Behind a rate-limited network (Maven Central answered HTTP 429 for Robolectric's large jars on the
+build machine) point Robolectric and Gradle at Google's Maven Central mirror:
+`ROBOLECTRIC_REPO_URL=https://maven-central.storage-download.googleapis.com/maven2` (read by
+`app/build.gradle.kts`) plus a local Gradle init script that adds the same URL as the first repository.
 
-A release build for regular use needs its own signing key (kept outside the repository) and `minifyEnabled` — not set up.
+Result on 4 December 2026 (build machine, Linux, JDK 21):
+- `test`: **128 tests, 0 failures, 0 skipped** per variant (debug and release unit tests both run):
+  110 plain JVM tests (5 of them [php-tested] with PHP 8.3 starting `server-php`; among them PipelineTest 21,
+  ApiClientTest 12, TransitionDetectorTest 11, UpdateLogicTest 6, MusicGateTest 6, OriginGuardTest 6,
+  OverlayGeometryTest 5, ShareStoreTest 5) and 18 Robolectric tests (`NativeBridgeRobolectricTest` 7,
+  `NotificationsRobolectricTest` 4, `ShareIntakeRobolectricTest` 4, `WebActivityRobolectricTest` 3).
+- `lintDebug`: **0 errors**, 21 warnings (11 unused resources, 3 overdraw, 2 SetTextI18n, and single
+  InlinedApi, RtlSymmetry, PluralsCandidate, ChromeOsAbiSupport, AppBundleLocaleChanges, KtxExtensionAvailable), 1 hint.
+- `release/khmer-live-android-debug.apk`: 34,263,933 bytes, SHA-256
+  `a2ed8e584fb9b15b0fb576e7620b84969420bae4d57a9394280eb9c9bed83a54`, signed (APK Signature Scheme v2)
+  with the build machine's **debug** certificate, SHA-256
+  `05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c` (`CN=Android Debug`).
 
-### Repository note
+Versions: Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.2, Kotlin 2.2.21, compileSdk/targetSdk 36
+(Android 16), minSdk 29, build-tools 36.0.0, JDK 17 bytecode. Dependencies: OkHttp 4.12.0, Microsoft
+Speech SDK `client-sdk` 1.53.1, AndroidX Core 1.18.0 (FileProvider only; 1.19 needs compileSdk 37).
+Tests: JUnit 4.13.2, MockWebServer 4.12.0, org.json 20260814, Robolectric 4.18.1.
 
-The repository's root `.gitignore` ignores every `android/` folder and every `*.apk` (rules written for the other project in this repository). To commit this app and the APK, `khmer-live/.gitignore` needs:
-
-```
-!/android/
-!/release/khmer-live-android-debug.apk
-```
-
-`android/.gitignore` then keeps build outputs and `local.properties` out.
+Release builds: `docs/ANDROID_RELEASE.md` (key from `keystore.properties` or `KL_*` environment
+variables; `assembleRelease` refuses to run without one).
