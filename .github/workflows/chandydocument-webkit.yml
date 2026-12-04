@@ -12,13 +12,22 @@ on:
         description: 'Only suites whose name matches this pattern (empty = all WebKit suites)'
         required: false
         default: ''
+      php:
+        description: 'PHP version for the test server (empty = both 8.2 and 8.3)'
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: chandydocument-webkit-${{ github.ref }}
+  group: chandydocument-webkit-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false   # a newer push waits for the running job instead of cancelling it
 jobs:
   webkit:
+    name: webkit (PHP ${{ matrix.php }})
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(github.event.inputs.php && format('["{0}"]', github.event.inputs.php) || '["8.2","8.3"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     defaults:
@@ -31,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php }}
           extensions: curl, mbstring, sodium, pdo_sqlite, sqlite3, gd, zip, intl, fileinfo
           tools: composer:v2
           coverage: none
@@ -42,7 +51,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q fonts-khmeros poppler-utils imagemagick unzip python3-pypdf python3-docx \
-            python3-pil python3-reportlab python3-fonttools python3-brotli libreoffice-writer-nogui
+            python3-pil python3-reportlab python3-fonttools python3-brotli libreoffice-writer-nogui gdb
       - name: PHP libraries
         run: composer install --no-dev --no-interaction --prefer-dist --working-dir=app
       - name: Playwright WebKit (same version as development)
@@ -59,6 +68,8 @@ jobs:
         env:
           SUITE: ${{ github.event.inputs.suite }}
         run: |
+          # a crashing test server leaves a core file for the backtrace below
+          sudo sysctl -q -w kernel.core_pattern=/tmp/core.%e.%p; ulimit -c unlimited
           if [ -n "$SUITE" ]; then node tests/run.mjs --suite "$SUITE" --webkit --lanes 3 --out "$RUNNER_TEMP/webkit-run" --no-snapshot
           else node tests/run.mjs --full --webkit --lanes 3 --out "$RUNNER_TEMP/webkit-run" --no-snapshot; fi
       - name: Details of failed suites
@@ -73,10 +84,11 @@ jobs:
             fi
           done
           echo "----- kernel messages (crashed processes)"; sudo dmesg 2>/dev/null | grep -iE "segfault|killed process|oom" | tail -20 || true
+          for c in /tmp/core.php*; do [ -f "$c" ] || continue; echo "----- backtrace $c"; sudo gdb -batch -q -ex bt -ex 'info sharedlibrary' "$(command -v php)" "$c" 2>&1 | head -80; done
       - name: Logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: webkit-logs
+          name: webkit-logs-php${{ matrix.php }}
           path: ${{ runner.temp }}/webkit-run
           retention-days: 14

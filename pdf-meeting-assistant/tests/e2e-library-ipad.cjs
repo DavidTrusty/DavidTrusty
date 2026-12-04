@@ -55,6 +55,9 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
       await page.fill('#lock-password', 'wrong-pass-1'); await page.click('#lock-submit');
       await page.waitForFunction(() => document.getElementById('lock-msg').textContent.length > 0);
       await login();
+      // v3.1: the wrong password above is reported after signing in (security alert, tested in e2e-sechistory); acknowledge it
+      await page.waitForFunction(() => !document.getElementById('dialog').hidden, null, { timeout: 5000 });
+      await page.click('#dialog-cancel');
       const s = await M(() => ({ ann: window.__mas.annotations.count, active: window.__mas.library.active }));
       assert(s.ann === 1 && s.active, JSON.stringify(s));
       return 'ok';
