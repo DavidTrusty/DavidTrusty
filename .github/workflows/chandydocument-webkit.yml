@@ -16,7 +16,7 @@ permissions:
   contents: read
 concurrency:
   group: chandydocument-webkit-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false   # a newer push waits for the running job instead of cancelling it
 jobs:
   webkit:
     runs-on: ubuntu-24.04
