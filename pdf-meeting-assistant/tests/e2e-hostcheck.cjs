@@ -25,6 +25,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(r.sqlite.pdo_sqlite && r.sqlite.write_read === true && r.sqlite.wal === true && /^3\./.test(r.sqlite.version), JSON.stringify(r.sqlite));
     assert(Object.values(r.ready).every(Boolean), JSON.stringify(r.ready));
     assert(typeof r.app_files.count === 'number', 'file count');
+    assert(r.opcache && typeof r.opcache.jit === 'boolean' && typeof r.opcache.enabled === 'boolean', JSON.stringify(r.opcache));
     assert(!raw.includes('/tmp/') && !/sk-test|setupkey|meeting-pass/.test(raw), 'a path or secret in the answer');
     return `SQLite ${r.sqlite.version}, ${r.app_files.count} app files`;
   });
@@ -36,7 +37,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
   await step('4. Settings shows the new rows', async () => {
     await p.click('#btn-settings'); await p.click('#btn-hosting'); await p.waitForSelector('#dialog:not([hidden]) .host-t');
     const t = await p.textContent('.host-t');
-    assert(t.includes('SQLite') && t.includes('Ready for sync'), t.slice(-200)); return 'shown';
+    assert(t.includes('SQLite') && t.includes('Ready for sync') && /PHP JIT(✓ off|⚠ on)/.test(t), t.slice(-300)); return 'shown';
   });
   await step('5. No JavaScript errors', async () => { assert(!errors.length, errors.join(' | ')); });
   await b.close();

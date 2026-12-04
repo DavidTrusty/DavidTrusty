@@ -21,7 +21,7 @@ Time: about 2½ hours in total, in 7 short sessions. Sessions 1–2 first; the r
 | 1.1 | Open the staging address in Chrome (T, W) / Safari (P, I) | sign-in screen in Khmer; padlock in the address bar | | | | |
 | 1.2 | Add to Home Screen / Install | opens full-screen with the ChandyDocument icon | | | | |
 | 1.3 | Sign in with the **staging** password | home screen; the live site's library is **not** visible (separate copy) | | | | |
-| 1.4 | ⚙ → *Check the server* | PHP ≥ 8.2, SQLite ✓, *Ready for sync ✓* | | — | — | |
+| 1.4 | ⚙ → *Check the server* | PHP ≥ 8.2, SQLite ✓, *Ready for sync ✓*, *PHP JIT ✓ off* | | — | — | |
 | 1.5 | Wrong password once, then the right one | after signing in, a warning names 1 wrong attempt | | | | |
 | 1.6 | ⚙ → *Access history* | lists this device with browser name; the wrong attempt is marked | | | | |
 

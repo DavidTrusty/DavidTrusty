@@ -47,6 +47,15 @@ try {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($storeReal, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) { if (++$own > 200000) { $capped = true; break; } $ownBytes += (int) $f->getSize(); }
 } catch (Throwable $e) { $own = null; }
+// v3.2: PHP's opcache JIT. In the test laboratory PHP 8.2 with JIT switched on crashed while streaming AI answers
+// (a resumed generator); shared hosting normally has JIT off. Reported only — nothing is changed.
+$opc = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
+$jitMode = strtolower(trim($ini('opcache.jit')));
+$opcache = [
+    'enabled' => is_array($opc) ? !empty($opc['opcache_enabled']) : (extension_loaded('Zend OPcache') && (bool) $ini('opcache.enable')),
+    'jit' => is_array($opc) && isset($opc['jit']['on']) ? (bool) $opc['jit']['on']
+        : (extension_loaded('Zend OPcache') && (bool) $ini('opcache.enable') && $bytes($ini('opcache.jit_buffer_size')) > 0 && !in_array($jitMode, ['', '0', 'off', 'disable'], true)),
+];
 $limitsB = ['upload' => $bytes($ini('upload_max_filesize')), 'post' => $bytes($ini('post_max_size'))];
 $ready = [
     'sync_index' => $sqlite['pdo_sqlite'] && $sqlite['write_read'] === true,
@@ -80,6 +89,7 @@ json_out([
         'outside_public_folder' => $pub !== '' && !str_starts_with($storeReal, $pub . DIRECTORY_SEPARATOR),
     ],
     'sqlite' => $sqlite,
+    'opcache' => $opcache,
     'app_files' => ['count' => $own, 'bytes' => $ownBytes, 'capped' => $capped],
     'ready' => $ready,
     'open_basedir' => $ini('open_basedir') !== '',

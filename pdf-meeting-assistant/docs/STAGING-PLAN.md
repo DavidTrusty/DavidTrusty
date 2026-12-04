@@ -85,6 +85,7 @@ billed to the existing Anthropic account as usual — the staging copy has its o
 | PHP extensions | ⚙ *Check the server* (lists them) | ___ | pdo_sqlite, sodium, curl, mbstring, openssl, json |
 | Upload / post limits | ⚙ *Check the server* | ___ / ___ | ≥ 1 MB (sync sends 1 MB pieces) |
 | SQLite write/read + WAL | ⚙ *Check the server* | ✓ / ✗ | ✓ |
+| PHP JIT | ⚙ *Check the server* → *PHP JIT* | off / on | **off** (the usual hosting default). In testing, PHP 8.2 with JIT on crashed while streaming AI answers. If it shows *on*: in cPanel → *MultiPHP INI Editor* choose **staging.chandyhack.com only** and set `opcache.jit = disable` — never the whole account |
 | Cron jobs available | *Cron Jobs* (look only; nothing is added) | yes / no | only for the future "reminders when closed" feature |
 
 If disk or inodes are close to the limit, stop and tell the developer before turning sync on.

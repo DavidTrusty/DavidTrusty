@@ -1821,6 +1821,7 @@ $('btn-hosting')?.addEventListener('click', async () => {
     ['max_execution_time', h.limits.max_execution_time + ' s'], [t('hostingDisk'), `${mb(h.disk.free_bytes)} / ${mb(h.disk.total_bytes)}`],
     [t('hostingStorage'), `${yes(h.storage.writable)} · ${h.storage.outside_public_folder ? t('hostingOutside') : t('hostingInside')}`],
     ...(h.sqlite ? [['SQLite (pdo_sqlite · version · WAL · write/read)', `${yes(h.sqlite.pdo_sqlite)} · ${h.sqlite.version || '?'} · ${yes(h.sqlite.wal)} · ${yes(h.sqlite.write_read)}`]] : []),
+    ...(h.opcache ? [['PHP JIT', h.opcache.jit ? '⚠ ' + t('hostingJitOn') : '✓ ' + t('hostingJitOff')]] : []),
     ...(h.app_files ? [[t('hostingFiles'), `${h.app_files.count == null ? '?' : h.app_files.count + (h.app_files.capped ? '+' : '')} · ${mb(h.app_files.bytes)}`]] : []),
     ...(h.ready ? [[t('hostingReady'), Object.values(h.ready).every(Boolean) ? '✓ ' + t('hostingReadyYes') : '✗ ' + Object.entries(h.ready).filter(([, v]) => !v).map(([k]) => k).join(', ')]] : []),
   ];
