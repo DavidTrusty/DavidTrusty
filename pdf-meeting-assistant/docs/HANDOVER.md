@@ -76,6 +76,7 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Recycle bin | `binnedAt` field (syncs); permanent delete = the existing `vault.deleteDoc` (sync tombstone) and the text entry | restore works on every device; deletion is always a separate confirmed step |
 | Bulk import | `bulkimport.js` ImportQueue: one file at a time, hash before saving, errors per file, pause/cancel; re-choosing the same files continues (recognised by hash) | no import state to persist or migrate; an interruption loses at most one file |
 | Text reading queue | `bulkimport.js` TextQueue, runs only on the library screen while unlocked, `text:<id>` with `source:'none'` marks documents needing OCR; documents that fail to read are skipped for the session | no background work while reading or in a meeting; the app's auto-lock is never kept open by it |
+| On-device OCR | Tesseract.js 7 vendored unmodified (`public/assets/vendor/tesseract/`, `tools/vendor-tesseract.md`), `ocr.js` loads it lazily with local paths and `workerBlobURL:false`; per-device setting `mas.ocr` (off by default); results in the same `text:<id>` entry with `source:'ocr'`, `ocrAt`, `ocrPages`, `uncertain`, `unreadable`, `ocrConf` | approved by the owner (on-device, self-hosted, ~10–20 MB). Nothing leaves the device, so allowed for every classification; not in the shell precache (devices download it only when switched on); SW cache `mas-ocr-tesseract-7.0.0` survives app updates |
 | AI rules by classification | one check in `ai.js` (`setAiGuard`) before any request that carries the open document; restricted → refused locally, confidential → confirmation naming the document (15 min) | cannot be bypassed by a new button that forgets the rule; the label changes processing only, it is not presented as security |
 
 ## 6. Status, open items and known limitations
@@ -87,8 +88,11 @@ authenticator app. **Not deployed**; `sync_enabled` stays false until the owner 
 
 v2.2 step 1 (this session): organisation fields, nested folders, bin, versions, on-device suggestions, related
 documents and AI rules by classification are wired into the library and tested (`tests/e2e-docmgmt.cjs`, Chromium
-tablet and WebKit iPad emulation, mock AI). Step 2 (bulk import and on-device text reading) is also tested (`tests/e2e-bulk.cjs`). Next for v2.2: timelines / recent screen, *Keep on this device*, one-tap version compare. On-device
-OCR (Tesseract.js, ≈ 10–20 MB, self-hosted) **waits for the owner's approval**. Known gaps: Compare checks the
+tablet and WebKit iPad emulation, mock AI). Step 2 (bulk import and on-device text reading) is also tested (`tests/e2e-bulk.cjs`). Step 3, on-device
+Khmer/English OCR (approved by the owner) and search inside the documents' text, is tested on synthetic scans
+(`tests/e2e-ocr.cjs`, Chromium tablet and WebKit iPad emulation; accuracy figures in ROADMAP-TRACKER item 15).
+**Requires physical-device testing:** OCR speed and memory on the real tablet/phone, and real photographed letters.
+Next for v2.2: timelines / recent screen, *Keep on this device*, one-tap version compare. Known gaps: Compare checks the
 classification of the open document only; related-document search reads the stored text of every document each
 time (fine for hundreds, to be cached before thousands). Encrypted backup files include the stored text. Playwright 1.63 cannot upload files from paths with Khmer characters (hangs / 0-byte files) — tests use ASCII paths on disk.
 

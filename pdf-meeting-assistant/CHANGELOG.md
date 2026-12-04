@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.2.0 (in development) — step 3: on-device Khmer/English OCR
+
+- **Read scans and photos on this device (OCR)** — Settings, off by default. Tesseract.js 7 with Khmer + English
+  data, served from this site only (no CDN), about 8 MB downloaded once per device and kept for offline use.
+  Scanned PDF pages and photos in the library are read in the background on the library screen.
+- Honest results: each page's confidence is kept; unclear pages (< 70 %) are listed in *Details* to check against
+  the original; unreadable pages (< 45 %) keep **no** text. The original document is never changed.
+- Sideways and upside-down photos are turned automatically; table borders are removed on a copy before reading.
+- Library search also finds words **inside** documents' text (text layer, Word, or OCR) — "found in the text".
+- *Details* shows how the text was read and offers *Read the text again*.
+- Fixed: Safari/WebKit drew some scanned (JPEG) PDF pages blank — PDF.js's own JPEG decoder is now used everywhere.
+
 ## v2.2.0 (in development) — document management (steps 1–2)
 
 Not deployed. **No storage migration**: new optional fields in the encrypted document details; documents saved by
