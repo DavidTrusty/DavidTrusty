@@ -1,5 +1,25 @@
 # Changelog
 
+## v3.3.0 — sign in and everything syncs (not deployed; update prompt in docs/PRODUCTION-V3.3-UPDATE-HANDOVER.md)
+
+- **Automatic sync with the sign-in password** (owner decision of 4 December 2026, trade-off in
+  `docs/V3.3-ACCOUNT-SYNC.md`): signing in switches on the library and connects the device to the one encrypted cloud
+  library; no sync button, recovery code, pairing or extra password in normal use. The library key is sealed on the
+  device with the password (PBKDF2-SHA-256 600,000 + HKDF + AES-GCM); the server never holds it in plaintext.
+  Changing the password re-seals it. Libraries set up with v3.2 gain the sealed key at the next sign-in on a device
+  that already syncs.
+- **More is synced:** Knowledge Centre history and preferences, in addition to documents, folders, annotations,
+  notes, Ask AI conversations, calendar, projects, tasks, meeting records and drafts.
+- **Protection:** first sync on a device only adds and merges; a *"Remove many documents?"* question before many
+  documents are removed at once (in either direction; *Keep* restores them); documents classified confidential or
+  restricted are not uploaded.
+- **Indicator:** always visible while sync is on — *Syncing…* / *Saved* / *Offline* / *Sync problem*.
+- Recovery codes, pairing, turning off and key change moved to Settings → *Sync between devices* → **Advanced**.
+- v3.3 ignores synced item kinds from newer versions. **Rollback package v3.2.1** (v3.2.0 + the same tolerance)
+  in `dist/archive/`.
+- Fixed during development: a stray closing tag in the new Settings markup collapsed the Settings sheet on phones
+  (found by the targeted tests, never released).
+
 ## v3.2.0 (release candidate for staging — not deployed)
 
 Nothing that was off is switched on. Live site: still v1.8.2.

@@ -1,5 +1,25 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.3.0: targeted sync / authentication / encryption / data-preservation runs (Chromium, emulated devices)
+
+As instructed, no full regression and no WebKit run. Synthetic documents only, mock AI, local lanes with sync on.
+
+| Run | Suites | Result |
+|---|---|---|
+| New `e2e-autosync` (12 steps) | sign-in creates the library (0 dialogs); A's document, notes, meeting, KC history synced; server files contain no title / notes / meeting / question / password; envelope `p1…600000…`; phone joins by signing in (0 dialogs); rename travels back; device with its own library merges (2 documents each, no duplicates); wrong password refused, nothing changed; password change re-seals (old refused, new works, same key); 6 of 7 documents vanishing → asked once, *Keep* → all 7 back on both devices; restricted document not uploaded; Settings shows no set-up buttons, recovery code under Advanced; no JS errors | 12/12 |
+| Existing sync suites, adapted (open *Advanced*; indicator now says *Saved* instead of hiding) | e2e-sync 12/12, e2e-syncchip 7/7, e2e-syncwork 4/4, e2e-backupcheck 7/7, e2e-workday 11/11, sync-api 50/50, sync-engine 47/47, unit 140/140, security 81/81 | all pass |
+| Guard suites picked by the runner for the changed files | e2e-docmgmt, e2e-knowledge, e2e-calendar-backup, e2e-vault-chromium, e2e-hostcheck, e2e-meeting, e2e-bio (password change) | all pass |
+
+Test changes and why: debug/test builds keep the old manual sync flow unless a test sets `mas.autoSync`, so the 80+
+suites written for it still test what they were written for; the manual-flow suites open the *Advanced* section where
+those buttons now live; `e2e-syncchip` expects the new always-visible *Saved* indicator (new requirement).
+
+Found and fixed by these runs: an extra closing tag in the new Settings markup made the Settings sheet 34 px wide on
+phones (Advanced buttons unreachable).
+
+Not tested here: real iPhone / iPad Safari (WebKit), real network loss on a phone, production hosting. The v3.2.1
+rollback package differs from v3.2.0 by one line and was only syntax-checked and packaged.
+
 ## v3.2.0 release candidate: targeted runs, staging rehearsal, first WebKit (iPhone / iPad) runs
 
 Mock AI (no API key here), emulated devices, **synthetic** documents only. No physical device, no real Claude API, no

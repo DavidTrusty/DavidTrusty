@@ -1,5 +1,9 @@
 # ChandyDocument v3.0 — deployment and rollback plan
 
+> **v3.3.0 update (v3.2.0 is live):** use `docs/PRODUCTION-V3.3-UPDATE-HANDOVER.md` and `docs/V3.3-ACCOUNT-SYNC.md` §6.
+> Package `dist/archive/pdf-meeting-assistant-v3.3.0.zip`; rollback package `dist/archive/pdf-meeting-assistant-v3.2.1.zip`
+> (not v3.2.0 — see §5 of that document). The plan below is kept for reference.
+
 **Status: prepared, not executed.** Production deployment to chandyhack.com happens only after the owner's explicit
 approval. Nothing in this plan touches dnethmanagement.com, live.chandyhack.com, vb.chandyhack.com or any other site,
 database or account-wide PHP/hosting setting.

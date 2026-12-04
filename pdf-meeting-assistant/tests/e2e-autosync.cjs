@@ -166,6 +166,24 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     return `asked once; kept; B back to 7 (listed from the cloud), A still has 7`;
   });
 
+  await step('9b. A document classified "restricted" is not uploaded: it stays on this device only', async () => {
+    await A.route('**/api/sync.php**', (r) => r.abort());            // no sync while it is imported and classified
+    const before = await A.evaluate(() => window.__mas.library.docs.map((d) => d.id));
+    await A.setInputFiles('#file-input', path.join(FIX, 'khmer-textlayer-long.pdf'));   // not in the library yet
+    await A.waitForFunction((b) => window.__mas.state.doc && window.__mas.state.doc.libId && !b.includes(window.__mas.state.doc.libId), before, { timeout: 60000 });
+    const id = await A.evaluate(() => window.__mas.state.doc.libId);
+    await A.evaluate(async (i) => { await window.__mas.library._patch(i, { classification: 'restricted', title: 'SYNTHETIC-RESTRICTED' }); }, id);
+    await A.evaluate(() => document.getElementById('btn-new').click());
+    await saved(A);
+    await A.unroute('**/api/sync.php**');
+    assert(await syncNow(A) === 'ok', 'sync');
+    const r = await A.evaluate((i) => ({ inIdx: !!window.__mas.syncui.engine.idx['doc:' + i], here: window.__mas.library.docs.some((d) => d.id === i) }), id);
+    await syncNow(B);
+    const tb = await titles(B);
+    assert(r.here && !r.inIdx && !tb.includes('SYNTHETIC-RESTRICTED'), JSON.stringify({ r, tb }));
+    return `kept on A only; B has ${tb.length} documents; not in the sync index`;
+  });
+
   await step('10. Settings: no set-up buttons in normal view; recovery options only under "Advanced"', async () => {
     await A.click('#btn-settings');
     await A.waitForSelector('#set-sync:not([hidden])');
