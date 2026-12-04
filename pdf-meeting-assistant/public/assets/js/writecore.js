@@ -51,8 +51,29 @@ export function normDraft(x, now = Date.now()) {
     base: typeof x.base === 'string' ? str(x.base, TEXT_MAX) : null,
     ai: !!x.ai,           // contains wording written by the AI that is still to be checked by the author
     versions: (Array.isArray(x.versions) ? x.versions : []).filter((v) => v && typeof v.text === 'string').slice(-VERSIONS_MAX).map((v) => ({ at: typeof v.at === 'number' ? v.at : now, why: str(v.why, 40), text: str(v.text, TEXT_MAX) })),
+    // v3.1: minutes keep the meeting record they were drafted from (typed notes or a pasted transcript), so it can be searched
+    record: typeof x.record === 'string' ? str(x.record, 14000) : '',
     tr, createdAt: typeof x.createdAt === 'number' ? x.createdAt : now, updatedAt: typeof x.updatedAt === 'number' ? x.updatedAt : now,
   };
+}
+/** v3.1 search across drafts, minutes and their meeting records. Spaces are ignored (Khmer has none between words). */
+export const normQ = (s) => String(s || '').toLowerCase().replace(/[\s\u200b\u200c\u200d]+/g, '');
+export function snippet(text, q, n = 90) {
+  const t = String(text || '').replace(/\s+/g, ' ');
+  const i = t.toLowerCase().indexOf(String(q || '').toLowerCase().trim());
+  if (i < 0) return t.slice(0, n) + (t.length > n ? '…' : '');
+  const a = Math.max(0, i - 30);
+  return (a ? '…' : '') + t.slice(a, a + n) + (a + n < t.length ? '…' : '');
+}
+export function searchDrafts(drafts, q) {
+  const k = normQ(q);
+  if (k.length < 2) return [];
+  const out = [];
+  for (const d of drafts || []) {
+    const where = normQ(d.title).includes(k) ? 'title' : normQ(d.text).includes(k) ? 'text' : normQ(d.record).includes(k) ? 'record' : '';
+    if (where) out.push({ id: d.id, title: d.title, kind: d.kind, where, snippet: snippet(where === 'record' ? d.record : d.text, q), at: d.updatedAt });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 30);
 }
 export function normWrite(v) {
   v = v && typeof v === 'object' ? v : {};

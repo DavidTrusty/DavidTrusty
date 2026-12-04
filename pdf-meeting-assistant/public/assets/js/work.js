@@ -348,6 +348,7 @@ export class Work {
     const r = await this.c.dialog({ title: t('wEditTask'), ok: t('save'), html: `<div class="w-form">
       <label>${esc(t('wTaskTitle'))}<input type="text" id="wt-title" maxlength="400" value="${esc(k.title)}"></label>
       <div class="w-two"><label>${esc(t('wDue'))}<input type="date" id="wt-due" value="${esc(k.due)}"></label><label>${esc(t('wTime'))}<input type="time" id="wt-time" value="${esc(k.time)}"></label></div>
+      <label>${esc(t('wRemind'))}<select id="wt-rem">${[['', 'wRem_none'], ['0', 'wRem_0'], ['30', 'wRem_30'], ['60', 'wRem_60'], ['1440', 'wRem_1440'], ['2880', 'wRem_2880'], ['10080', 'wRem_10080']].map(([v, l]) => `<option value="${v}"${String(k.remind[0] ?? '') === v ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select><small class="muted">${esc(t('wRemindNote'))}</small></label>
       <div class="w-two"><label>${esc(t('wPrio'))}<select id="wt-prio">${W.PRIO.map((v) => `<option value="${v}"${k.prio === v ? ' selected' : ''}>${esc(t('wPrio_' + v))}</option>`).join('')}</select></label>
         <label>${esc(t('wRepeat'))}<select id="wt-rep">${W.REPEAT.map((v) => `<option value="${v}"${k.repeat === v ? ' selected' : ''}>${esc(t('wRep_' + (v || 'none')))}</option>`).join('')}</select></label></div>
       <label>${esc(t('wProject'))}<select id="wt-proj"><option value="">${esc(t('wNoProject'))}</option>${this.projects.map((p) => `<option value="${esc(p.id)}"${k.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -366,7 +367,8 @@ export class Work {
     const ticked = new Map([...document.querySelectorAll('.wt-subdone')].map((x) => [x.dataset.id, x.checked]));
     const old = new Map(k.sub.map((s) => [s.title, s]));
     const sub = $('wt-sub').value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 50).map((title) => { const o = old.get(title); return o ? { ...o, done: ticked.has(o.id) ? ticked.get(o.id) : o.done } : { id: W.newId('s'), title, done: false }; });
-    await this.saveTask({ ...k, title: $('wt-title').value.trim() || k.title, due: $('wt-due').value, time: $('wt-time').value, prio: +$('wt-prio').value, repeat: $('wt-rep').value, project: $('wt-proj').value, note: $('wt-note').value, sub });
+    await this.saveTask({ ...k, title: $('wt-title').value.trim() || k.title, due: $('wt-due').value, time: $('wt-time').value, prio: +$('wt-prio').value, repeat: $('wt-rep').value, project: $('wt-proj').value, note: $('wt-note').value, sub,
+      remind: $('wt-rem').value === '' ? [] : [+$('wt-rem').value, ...k.remind.slice(1)] });
     this.render();
   }
 

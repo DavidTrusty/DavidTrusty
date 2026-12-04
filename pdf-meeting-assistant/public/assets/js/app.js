@@ -23,10 +23,12 @@ import { Calendar } from './calendar.js';
 import { Knowledge } from './knowledge.js';
 import { Work } from './work.js';
 import { Writer } from './write.js';
+import { searchDrafts } from './writecore.js';
 import { Redactor } from './redact.js';
 import { MeetingRecorder } from './recorder.js';
 import { RefPane } from './refpane.js';
-import { strictest } from './workcore.js';
+import { strictest, dueTaskReminders } from './workcore.js';
+import { zonedEpoch } from './calcore.js';
 import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
 import { TotpUI } from './totpui.js';
@@ -1659,6 +1661,13 @@ library = new Library({
   online: () => navigator.onLine && !state.offline,
   verifyPassword: async (pw) => { try { await postJson('api/verify-password.php', { password: pw }); return true; } catch (_) { return false; } },
   currentDoc: () => state.doc,
+  // v3.1 transcript search: drafts / minutes / meeting records and recording notes appear under the document results
+  extraSearch: (q) => [...(writer && writer.loaded ? searchDrafts(writer.w.drafts, q).map((x) => ({ ...x, k: 'd' })) : (writer && library && library.active && !writer._loading ? ((writer._loading = writer.load().finally(() => { writer._loading = null; if (writer.loaded) library.render(); })), []) : [])), ...(recorder && recorder.loaded ? recorder.search(q).map((x) => ({ ...x, k: 'r' })) : (recorder && library && library.active && !recorder._loading ? ((recorder._loading = recorder.load().finally(() => { recorder._loading = null; if (recorder.loaded) library.render(); })), []) : []))],
+  openExtra: (key, q) => {
+    const i = key.indexOf(':'), k = key.slice(0, i), id = key.slice(i + 1);
+    if (k === 'd' && writer) writer.open({ draft: id });
+    else if (k === 'r' && recorder) { const hit = recorder.search(q).find((x) => x.id === id); recorder.play(id, hit ? hit.ms : 0); }
+  },
   collectState, openStored, saveCurrent,
   showDoc: () => { /* already open */ },
   goHome: (skip) => goHome(skip),
@@ -1694,7 +1703,8 @@ calendar = new Calendar({
   prep: (id) => work.showPrep(id),
   openDoc: (id, page) => openLinkedDoc(id, page),
   scanSchedule: () => startScheduleFlow('scan'),
-  showEventFromAlert: (id, date) => { if (state.doc) return toast(t('calSeeHome')); calendar.open({ date, eventId: id }); setNav('calendar'); },
+  taskReminders: (fired, from, now) => (work && work.w ? dueTaskReminders(work.w.tasks, fired, from, now, (d, hm) => zonedEpoch(d, hm)) : []),
+  showEventFromAlert: (id, date) => { if (state.doc) return toast(t('calSeeHome')); if (String(id).startsWith('task:')) { const k = work.w.tasks.find((x) => x.id === id.slice(5)); calendar.close(); work.open({ tab: 'tasks' }); setNav('work'); if (k) work.editTask(k); return; } calendar.open({ date, eventId: id }); setNav('calendar'); },
   onChange: () => renderHomeSched(),
 });
 calendar.start();

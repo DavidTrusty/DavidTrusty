@@ -87,3 +87,17 @@ print(d.getElementsByTagName('w:jc')[0].getAttribute('w:val'), d.getElementsByTa
   assert.equal(W.crc32(new TextEncoder().encode('123456789')), 0xCBF43926);
   assert.equal(W.fileName('លិខិត: a/b*c?', 'docx'), 'លិខិត a b c.docx');
 });
+
+test('v3.1 transcript search: drafts by title, text and kept meeting record; spaces ignored; snippet around the hit', () => {
+  const drafts = [
+    W.normDraft({ id: 'a', title: 'SYNTHETIC minutes', text: 'Decisions only', kind: 'minutes', record: 'ឯកឧត្តម A ស្នើ ឱ្យ ពិនិត្យ ថវិកា SYNTHETIC-BUDGET ឡើងវិញ', updatedAt: 2 }),
+    W.normDraft({ id: 'b', title: 'Letter', text: 'Contains SYNTHETIC-BUDGET in the text', updatedAt: 3 }),
+    W.normDraft({ id: 'c', title: 'Other', text: 'nothing', updatedAt: 1 }),
+  ];
+  const r = W.searchDrafts(drafts, 'synthetic-budget');
+  assert.deepEqual(r.map((x) => [x.id, x.where]), [['b', 'text'], ['a', 'record']]);
+  assert.ok(r[1].snippet.includes('SYNTHETIC-BUDGET'));
+  assert.equal(W.searchDrafts(drafts, 'ពិនិត្យថវិកា').length, 1, 'Khmer words match with or without spaces');
+  assert.equal(W.searchDrafts(drafts, 'x').length, 0, 'one character is not searched');
+  assert.equal(W.normDraft({ record: 5 }).record, '', 'record must be text');
+});

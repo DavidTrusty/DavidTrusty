@@ -88,3 +88,19 @@ test('two devices editing different projects and tasks merge without loss', () =
   assert.equal(w.tasks.find((k) => k.id === 't1').done, true);
   assert.equal(conflicts.length, 0);
 });
+
+test('v3.1 task reminders: fire once at due time minus the chosen minutes (08:00 without a time), not for done tasks', async () => {
+  const { zonedEpoch } = await import('../../public/assets/js/calcore.js');
+  const ep = (d, hm) => zonedEpoch(d, hm);
+  const k = W.normTask({ id: 'k1', title: 'SYNTHETIC report', due: '2026-12-10', time: '14:00', remind: [60] });
+  const at = ep('2026-12-10', '13:00');
+  assert.equal(W.dueTaskReminders([k], {}, at - 60000, at - 1000, ep).length, 0);
+  const due = W.dueTaskReminders([k], {}, at - 60000, at + 1000, ep);
+  assert.equal(due.length, 1); assert.equal(due[0].minutesBefore, 60); assert.ok(due[0].key.startsWith('t:k1@2026-12-10#60'));
+  assert.equal(W.dueTaskReminders([k], { [due[0].key]: 1 }, at - 60000, at + 1000, ep).length, 0, 'fires once');
+  assert.equal(W.dueTaskReminders([{ ...k, done: true }], {}, at - 60000, at + 1000, ep).length, 0, 'done tasks are quiet');
+  const noTime = W.normTask({ id: 'k2', title: 'x', due: '2026-12-10', remind: [1440] });
+  const at2 = ep('2026-12-09', '08:00');
+  assert.equal(W.dueTaskReminders([noTime], {}, at2 - 1000, at2 + 1000, ep).length, 1, '1 day before at 08:00');
+  assert.equal(W.dueTaskReminders([noTime], {}, at2 - 1000, at2 + 7 * 3600000, ep).length, 0, 'more than 6 hours late: not shown');
+});

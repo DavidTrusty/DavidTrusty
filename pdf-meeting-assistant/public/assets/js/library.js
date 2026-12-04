@@ -454,7 +454,12 @@ export class Library {
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
         <button type="button" class="lib-star${d.fav ? ' on' : ''}" data-a="fav" aria-label="${esc(t('libFav'))}" aria-pressed="${d.fav ? 'true' : 'false'}"><svg><use href="#i-star"/></svg></button>
         <button type="button" class="lib-more" data-a="more" aria-label="${esc(t('libMore'))}"><svg><use href="#i-more"/></svg></button></li>`;
-    }).join('') || (this.docs.length ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
+    }).join('') || (this.docs.length && !(q && !inBinView && this.c.extraSearch && this.c.extraSearch(q).length) ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
+    // v3.1: the same words in drafts, minutes and their meeting records, and recording notes (all on this device)
+    const extra = q && !inBinView && this.c.extraSearch ? this.c.extraSearch(q) : [];
+    if (extra.length) {
+      $('lib-list').insertAdjacentHTML('beforeend', `<li class="lib-month" id="lib-x-head">${esc(t('libInDrafts'))}</li>` + extra.map((x) => `<li class="lib-item lib-x" data-x="${esc(x.k + ':' + x.id)}"><button type="button" class="lib-open" data-a="x"><span class="lib-main"><b>${esc(x.title || '—')}</b><small>${esc(t('libWhere_' + x.where))}${x.snippet ? ' · ' + esc(x.snippet) : ''}</small></span></button></li>`).join(''));
+    }
   }
 
   /** v1.9 home: the most recently used document, ready to continue (no AI, nothing loaded until tapped). */
@@ -1008,6 +1013,7 @@ export class Library {
     $('lib-list').addEventListener('click', (e) => {
       if (e.target.closest('#lib-keep-all')) { this.keepOnDevice(this.docs.filter((d) => d.remote).map((d) => d.id)); return; }
       const b = e.target.closest('button[data-a]'); if (!b) return;
+      if (b.dataset.a === 'x') { if (this.c.openExtra) this.c.openExtra(b.closest('.lib-item').dataset.x, this.filter.q.trim()); return; }
       const id = b.closest('.lib-item').dataset.id;
       if (this.filter.chip === 'bin') this._menu(id);          // items in the recycle bin: restore or delete
       else if (b.dataset.a === 'open') this.open(id);

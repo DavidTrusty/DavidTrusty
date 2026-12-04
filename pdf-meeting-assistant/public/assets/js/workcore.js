@@ -61,6 +61,25 @@ export function normTask(k = {}, now = Date.now()) {
   return o;
 }
 
+/**
+ * v3.1 reminders on tasks themselves: for each open task with a due date, each reminder (minutes before the due time,
+ * 08:00 when the task has no time) fires once — also when the app was closed, up to 6 hours late, never after the due
+ * time has passed by more than a day. epoch(date, 'HH:MM') turns a local date/time into ms (calcore.zonedEpoch).
+ */
+export function dueTaskReminders(tasks, fired, lastCheck, now, epoch) {
+  const out = [];
+  for (const k of tasks || []) {
+    if (k.done || !k.due || !k.remind || !k.remind.length) continue;
+    const dueAt = epoch(k.due, k.time || '08:00');
+    if (now > dueAt + 86400000) continue;
+    for (const r of k.remind) {
+      const at = dueAt - r * 60000, key = `t:${k.id}@${k.due}#${r}`;
+      if (at <= now && at > Math.max(lastCheck, now - 6 * 3600000) && !fired[key]) out.push({ key, at, task: k, minutesBefore: r, late: now - at > 120000 });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 export function normWork(w) {
   const now = Date.now();
   const seen = new Set();

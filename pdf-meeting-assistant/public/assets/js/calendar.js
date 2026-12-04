@@ -14,7 +14,7 @@ const S = {
     hol: 'ថ្ងៃឈប់សម្រាក', holMenu: 'ថ្ងៃឈប់សម្រាកសាធារណៈ…', holAdd: 'បញ្ចូល', holFile: 'ឬជ្រើសឯកសារ .ics / .txt', holNone: 'មិនទាន់មានបញ្ជីទេ។', holHave: 'មានរួចហើយ៖ {y}',
     holIntro: 'បញ្ចូលបញ្ជីផ្លូវការប្រចាំឆ្នាំ (ពីសេចក្តីជូនដំណឹងរបស់រាជរដ្ឋាភិបាល)។ មួយបន្ទាត់មួយថ្ងៃ ឧ. «2027-01-01 ទិវាចូលឆ្នាំសកល» ឬ «2027-04-14..2027-04-16 ពិធីបុណ្យចូលឆ្នាំខ្មែរ»។ កម្មវិធីមិនទាយកាលបរិច្ឆេទតាមចន្ទគតិទេ។',
     holReplace: 'បញ្ជីឆ្នាំ {y} ({n}) នឹងត្រូវជំនួសដោយបញ្ជីថ្មី ({m})។', holDone: 'បានបញ្ចូលថ្ងៃឈប់សម្រាក {n}', holBad: 'បន្ទាត់ {n} មិនអាចអានបាន ហើយត្រូវបានរំលង៖', holEmpty: 'រកមិនឃើញថ្ងៃឈប់សម្រាកទេ។',
-    holRemove: 'លុបបញ្ជីឆ្នាំ {y}', holRemoved: 'បានលុបបញ្ជីឆ្នាំ {y}', holWarn: '{d} ជាថ្ងៃឈប់សម្រាក ({h})។ ចុច «រក្សាទុក» ម្តងទៀត ដើម្បីរក្សាទុកដដែល។',
+    taskDue: 'កិច្ចការ', privateTask: 'អ្នកមានកិច្ចការដល់ពេលកំណត់', holRemove: 'លុបបញ្ជីឆ្នាំ {y}', holRemoved: 'បានលុបបញ្ជីឆ្នាំ {y}', holWarn: '{d} ជាថ្ងៃឈប់សម្រាក ({h})។ ចុច «រក្សាទុក» ម្តងទៀត ដើម្បីរក្សាទុកដដែល។',
     travel: 'រយៈពេលធ្វើដំណើរ (នាទី)', leaveBy: 'ចេញដំណើរនៅម៉ោង {t} (ធ្វើដំណើរ {n} នាទី)', leaveNow: 'ដល់ពេលចេញដំណើរ', outcome: 'លទ្ធផលការប្រជុំ',
     mapOpen: 'បើកផែនទី', mapNotice: 'អាសយដ្ឋាន «{a}» នឹងត្រូវផ្ញើទៅសេវាផែនទី ({s})។ ចំណងជើង និងព័ត៌មានផ្សេងទៀតនៃការប្រជុំមិនត្រូវផ្ញើទេ។',
     calendar: 'ប្រតិទិន', month: 'ខែ', week: 'សប្តាហ៍', day: 'ថ្ងៃ', upcoming: 'ខាងមុខ', today: 'ថ្ងៃនេះ', add: 'បន្ថែម', scan: 'ស្កេនកាលវិភាគ',
@@ -46,7 +46,7 @@ const S = {
     hol: 'Public holiday', holMenu: 'Public holidays…', holAdd: 'Add', holFile: 'or choose an .ics / .txt file', holNone: 'No list entered yet.', holHave: 'Already entered: {y}',
     holIntro: 'Paste the official list for a year (from the government announcement). One line per holiday, e.g. "2027-01-01 International New Year" or "2027-04-14..2027-04-16 Khmer New Year". The app never guesses lunar-calendar dates.',
     holReplace: 'The {y} list ({n}) will be replaced by the new list ({m}).', holDone: '{n} holidays added', holBad: '{n} lines could not be read and were skipped:', holEmpty: 'No holidays found.',
-    holRemove: 'Remove the {y} list', holRemoved: 'The {y} list was removed', holWarn: '{d} is a public holiday ({h}). Tap Save again to keep this date.',
+    taskDue: 'Task', privateTask: 'You have a task due', holRemove: 'Remove the {y} list', holRemoved: 'The {y} list was removed', holWarn: '{d} is a public holiday ({h}). Tap Save again to keep this date.',
     travel: 'Travel time (minutes)', leaveBy: 'Leave by {t} ({n} min travel)', leaveNow: 'time to leave', outcome: 'Meeting outcome',
     mapOpen: 'Open in maps', mapNotice: 'The address "{a}" will be sent to the maps service ({s}). The meeting title and other details are not sent.',
     calendar: 'Calendar', month: 'Month', week: 'Week', day: 'Day', upcoming: 'Upcoming', today: 'Today', add: 'Add', scan: 'Scan a schedule',
@@ -601,7 +601,14 @@ export class Calendar {
   checkReminders(now = Date.now()) {
     if (!this.loaded || !this.ready) { this.lastCheck = now; return; }
     const due = C.dueReminders(this.events, this.fired, this.lastCheck - 1, now);
+    // v3.1 task reminders share the banner, the notifications and the "fired once" record (synced with the calendar)
+    const tasks = this.c.taskReminders ? this.c.taskReminders(this.fired, this.lastCheck - 1, now) : [];
     this.lastCheck = now;
+    if (tasks.length) {
+      for (const d of tasks) this.fired[d.key] = now;
+      if (this.c.library) this.c.library.markCalDirty();
+      for (const d of tasks) this._notifyTask(d);
+    }
     if (!due.length) return;
     for (const d of due) this.fired[d.key] = now;
     // forget fired keys older than 10 days
@@ -618,6 +625,20 @@ export class Calendar {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         const body = this.prefs.notifTitles ? `${e.title} — ${when}` : T('privateNotif', { t: fmtTime(e.start) || fmtDate(d.occ.date, { year: false }) });
         const opts = { body, tag: d.key, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { eventId: e.id, date: d.occ.date } };
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification('ChandyDocument', opts)).catch(() => {});
+        else new Notification('ChandyDocument', opts);
+      }
+    } catch (_) { /* the in-app banner is enough */ }
+  }
+  _notifyTask(d) {
+    const k = d.task;
+    const when = (k.time ? fmtTime(k.time) + ' · ' : '') + fmtDate(k.due, { year: false }) + (d.late ? ' ' + T('late') : '');
+    this.alerts.push({ id: 'task:' + k.id, date: k.due, title: T('taskDue') + ': ' + k.title, when });
+    this._showAlert();
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const body = this.prefs.notifTitles ? `${k.title} — ${when}` : T('privateTask');
+        const opts = { body, tag: d.key, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { taskId: k.id } };
         if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification('ChandyDocument', opts)).catch(() => {});
         else new Notification('ChandyDocument', opts);
       }

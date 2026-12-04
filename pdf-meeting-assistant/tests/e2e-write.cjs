@@ -206,6 +206,7 @@ const RECORD = 'កិច្ចប្រជុំបានពិភាក្ស�
     assert(tx.includes('សម្រេចពន្យារពេល') && !tx.includes('គ្មានក្នុងកំណត់ត្រា'), 'only confirmed items in the minutes');
     assert(tx.includes('មិនទាន់អនុម័ត') || tx.includes('not approved'), 'headed as an AI draft, not approved');
     const d = await cur(); assert(d.kind === 'minutes' && d.ai, 'minutes draft');
+    assert(d.record === RECORD, 'v3.1: the meeting record is kept with the minutes (for transcript search)');
     const tasks = await M(() => window.__mas.work.tasks);
     assert(tasks.length === tasksBefore + 1 && tasks[tasks.length - 1].due === '2026-12-20' && tasks[tasks.length - 1].src.quote.includes('ទទួលបន្ទុក'), 'task added from the confirmed responsibility');
     return '1 decision, 1 proposal, 1 responsibility → 1 task';

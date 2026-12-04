@@ -239,7 +239,7 @@ export class Writer {
     const text = [t('dMinHead'), info, '', ...L(t('dMinTopics'), (data.topics || []).map((x) => `${x.title} — ${x.summary}`)), ...L(t('wDecisions'), D.map((x) => x.text)), ...L(t('dMinProposals'), P.map((x) => x.text)),
       ...L(t('dMinResp'), R.map((x) => `${x.who ? x.who + ' — ' : ''}${x.what}${x.due ? ' (' + x.due + ')' : ''}`)), ...L(t('dMinQuestions'), data.questions || [])].join('\n').trim();
     if (asTasks && this.c.addTask) for (const x of R) await this.c.addTask({ title: `${x.who ? x.who + ' — ' : ''}${x.what}`, due: x.due || '', src: { quote: x.quote } });
-    return this.newDraft({ title: info || t('dMinHead'), text, kind: 'minutes', ai: true, base: text });
+    return this.newDraft({ title: info || t('dMinHead'), text, kind: 'minutes', ai: true, base: text, record });
   }
 
   // ------------------------------------------------------------------ side panel: suggestions, translation, changes, consistency

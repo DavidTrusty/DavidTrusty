@@ -77,6 +77,31 @@ export class MeetingRecorder {
     cur.timer = setInterval(() => { this._tick(); if (this.c.activity) this.c.activity(); if (this._elapsed() > MAX_MS) this.stop(); }, 1000);
     this._tick(); this._render();
   }
+  /** v3.1 audio time marks: tap "Mark" while recording; an optional note can be typed; playback jumps to each mark. */
+  mark() {
+    const c = this.cur; if (!c) return null;
+    const ms = this._elapsed();
+    const m = { ms, note: '' };
+    c.meta.marks = [...(c.meta.marks || []), m].slice(-200);
+    this._saveIndex().catch(() => {});
+    this.c.toast(t('rcMarked', { t: clock(ms) }), 2500);
+    // the note is optional and the recording keeps running while it is typed
+    this.c.dialog({ title: t('rcMark') + ' ' + clock(ms), html: `<p class="muted">${esc(t('rcMarkNote'))}</p>`, input: { type: 'text' }, ok: t('save') }).then((r) => {
+      if (r.ok && r.value) { m.note = String(r.value).trim().slice(0, 300); this._saveIndex().catch(() => {}); this._render(); }
+    });
+    return m;
+  }
+  /** v3.1: recordings whose name or mark notes contain the words (spaces ignored). */
+  search(q) {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[\s\u200b\u200c\u200d]+/g, '');
+    const k = norm(q); if (k.length < 2) return [];
+    const out = [];
+    for (const r of this.list) {
+      const hit = norm(r.title).includes(k) ? null : (r.marks || []).find((m) => norm(m.note).includes(k));
+      if (norm(r.title).includes(k) || hit) out.push({ id: r.id, title: r.title, where: hit ? 'mark' : 'title', snippet: hit ? clock(hit.ms) + ' — ' + hit.note : '', ms: hit ? hit.ms : 0 });
+    }
+    return out.slice(0, 20);
+  }
   _elapsed() { const c = this.cur; if (!c) return 0; return (c.pausedAt || Date.now()) - c.t0 - c.paused; }
   pause() { const c = this.cur; if (!c || c.pausedAt) return; try { c.rec.pause(); } catch (_) { return; } c.pausedAt = Date.now(); this._tick(); }
   resume() { const c = this.cur; if (!c || !c.pausedAt) return; try { c.rec.resume(); } catch (_) { return; } c.paused += Date.now() - c.pausedAt; c.pausedAt = 0; this._tick(); }
@@ -99,9 +124,9 @@ export class MeetingRecorder {
     let bar = $('rec-bar'); if (bar) bar.remove();
     bar = document.createElement('div'); bar.id = 'rec-bar'; bar.className = 'rec-bar'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'off');
     bar.innerHTML = `<span class="rec-dot" aria-hidden="true"></span><b id="rec-state"></b><span id="rec-time">00:00</span>
-      <button type="button" class="btn-secondary" id="rec-pause"></button><button type="button" class="btn-danger" id="rec-stop">■ ${esc(t('rcStop'))}</button>`;
+      <button type="button" class="btn-secondary" id="rec-mark">◆ ${esc(t('rcMark'))}</button><button type="button" class="btn-secondary" id="rec-pause"></button><button type="button" class="btn-danger" id="rec-stop">■ ${esc(t('rcStop'))}</button>`;
     document.body.appendChild(bar);
-    bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'rec-stop') this.stop(); else if (b.id === 'rec-pause') { if (this.cur && this.cur.pausedAt) this.resume(); else this.pause(); } });
+    bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'rec-stop') this.stop(); else if (b.id === 'rec-mark') this.mark(); else if (b.id === 'rec-pause') { if (this.cur && this.cur.pausedAt) this.resume(); else this.pause(); } });
   }
   _tick() {
     const c = this.cur, bar = $('rec-bar'); if (!c || !bar) return;
@@ -122,7 +147,7 @@ export class MeetingRecorder {
   _render() {
     const h = this.host; if (!h || !h.isConnected) return;
     const rows = this.list.map((r) => `<li class="w-row" data-rec="${esc(r.id)}"><span><b>${esc(r.title)}</b>${this.cur && this.cur.id === r.id ? ` <span class="lib-badge cl-restricted">${esc(t('rcRecording'))}</span>` : ''}</span>
-      <small class="muted">${esc(when(r.at))} · ${esc(clock(r.ms))} · ${num(Math.max(1, Math.round(r.size / 1024)))} KB${r.keepDays ? ' · ' + esc(t('rcKeepN', { n: num(r.keepDays) })) : ''}</small>
+      <small class="muted">${esc(when(r.at))} · ${esc(clock(r.ms))} · ${num(Math.max(1, Math.round(r.size / 1024)))} KB${r.marks && r.marks.length ? ' · ◆ ' + num(r.marks.length) : ''}${r.keepDays ? ' · ' + esc(t('rcKeepN', { n: num(r.keepDays) })) : ''}</small>
       ${this.cur && this.cur.id === r.id ? '' : `<button type="button" class="btn-secondary" data-rplay="${esc(r.id)}">▶ ${esc(t('rcPlay'))}</button><button type="button" class="btn-secondary" data-rmore="${esc(r.id)}">${esc(t('dMore'))}</button>`}</li>`).join('');
     h.innerHTML = `<div class="w-bar"><h3 class="w-grow">${esc(t('rcList'))} (${num(this.list.length)})</h3><button type="button" class="btn-secondary" id="rc-new"${this.cur ? ' disabled' : ''}>● ${esc(t('rcNew'))}</button></div>
       <p class="muted w-note">${esc(t('rcNote'))}</p>${rows ? `<ul class="w-list" id="rc-list">${rows}</ul>` : ''}`;
@@ -138,11 +163,19 @@ export class MeetingRecorder {
       }
     };
   }
-  async play(id) {
+  async play(id, startMs = 0) {
     const r = this.list.find((x) => x.id === id), bl = await this.blob(id);
     if (!r || !bl) return this.c.toast(t('rcEmpty'), 5000);
     const url = URL.createObjectURL(bl);
-    await this.c.dialog({ title: r.title, cancel: null, ok: t('wClose'), html: `<p class="muted">${esc(when(r.at))} · ${esc(clock(r.ms))}</p><audio id="rc-audio" controls preload="metadata" src="${url}" style="width:100%"></audio>` });
+    const marks = (r.marks || []).map((m) => `<li><button type="button" class="link-btn" data-seek="${m.ms}">◆ ${esc(clock(m.ms))}</button> ${esc(m.note || '')}</li>`).join('');
+    const p = this.c.dialog({ title: r.title, cancel: null, ok: t('wClose'), html: `<p class="muted">${esc(when(r.at))} · ${esc(clock(r.ms))}</p><audio id="rc-audio" controls preload="metadata" src="${url}" style="width:100%"></audio>${marks ? `<h4>${esc(t('rcMarks'))}</h4><ol class="rc-marks" id="rc-marks">${marks}</ol>` : ''}` });
+    const body = $('dialog-body'), au = $('rc-audio');
+    const seek = (ms) => { if (!au) return; const go = () => { try { au.currentTime = ms / 1000; au.play().catch(() => {}); } catch (_) { /* ignore */ } }; if (au.readyState >= 1) go(); else au.addEventListener('loadedmetadata', go, { once: true }); };
+    if (body) body.onclick = (e) => { const b = e.target.closest('[data-seek]'); if (b) seek(+b.dataset.seek); };
+    if (startMs) seek(startMs);
+    await p;
+    if (body) body.onclick = null;
+    try { if (au) au.pause(); } catch (_) { /* ignore */ }
     URL.revokeObjectURL(url);
   }
 }
