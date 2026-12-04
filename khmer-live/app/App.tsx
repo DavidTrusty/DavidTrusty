@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { canShareTab } from './src/audio/AudioIO';
+import { canMiniPlayer, closeMiniPlayer, openMiniPlayer, updateMiniPlayer, type MiniState } from './src/miniPlayer';
 import type { SpendMode } from './src/core/protocol';
 import { newDoc } from './src/docs/library';
 import { setPdfResourceLoader } from './src/docs';
@@ -83,7 +84,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const [docId, setDocId] = useState<string | null>(null);
   const [autoMinutes, setAutoMinutes] = useState(false);
   const [unfinished, setUnfinished] = useState<{ id: string; title: string } | null>(null);
-  const [source, setSource] = useState<'mic' | 'file' | 'tab'>('mic');
+  const [source, setSource] = useState<'mic' | 'file' | 'tab' | 'system'>('mic');
   const [fileName, setFileName] = useState('');
   const [mediaVariant, setMediaVariant] = useState<'interpreter' | 'media'>('media');
   const [ceiling, setCeiling] = useState<SpendMode | null>(PREVIEW ? 'free' : null);
@@ -177,6 +178,15 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
     void app.library.unfinished().then((d) => setUnfinished(d ? { id: d.id, title: d.title } : null));
   }, [app.library, app.libVersion, app.recording]);
 
+  // 3.5: Gemini Live may only be used from the Live media section on a public source (never the interpreter's microphone)
+  const mediaLive = screen === 'media' && mediaVariant === 'media' && (PREVIEW || source !== 'mic');
+  useEffect(() => { app.setMediaLive(mediaLive); }, [app, mediaLive]);
+  const miniState = (): MiniState => ({
+    text: [...app.client.snapshot.lines].reverse().find((l) => l.text)?.text ?? '', running: app.client.snapshot.phase !== 'off', paused: app.client.snapshot.phase === 'paused', dark: theme.dark,
+    state: app.client.snapshot.phase === 'paused' ? i18n.t.paused : i18n.t.translating, labels: { pause: i18n.t.pause, resume: i18n.t.resume, stop: i18n.t.stop },
+  });
+  const openMini = () => { void openMiniPlayer({ pause: () => app.client.pause(), resume: () => app.client.resume(), stop: () => { if (app.client.snapshot.phase !== 'off') app.toggle(); } }, miniState()); };
+  useEffect(() => { if (Platform.OS === 'web') { if (app.snap.phase === 'off') closeMiniPlayer(); else updateMiniPlayer(miniState()); } });
   if (!fontsLoaded || !app.loaded) return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
 
   const home = () => { setScreen('tabs'); };
@@ -191,7 +201,11 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
     if (s === 'conversation') { app.update({ mode: 'conversation', direction: 'auto' }); setScreen('conversation'); }
     else if (s === 'meeting') { app.update({ mode: 'meeting' }); setScreen('meeting'); }
     else if (s === 'interpreter') { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); setMediaVariant('interpreter'); setScreen('media'); }
-    else if (s === 'media') { app.update({ mode: 'tv' }); setMediaVariant('media'); setScreen('media'); }
+    else if (s === 'media') {
+      app.update({ mode: 'tv' }); setMediaVariant('media'); setScreen('media');
+      // 3.5, desktop Chrome / Edge: Live media starts on the whole computer's sound (the browser asks, every time)
+      if (Platform.OS === 'web' && !PREVIEW && !native.available && canShareTab() && app.client.snapshot.phase === 'off' && source === 'mic') { setSource('system'); app.client.setSource({ kind: 'system' }); }
+    }
     else if (s === 'library') { setTab('library'); setScreen('tabs'); }
     else if (s === 'history') { setTab('activity'); setScreen('tabs'); }
     else if (s === 'settings') { setProfilePage('root'); setTab('profile'); setScreen('tabs'); }
@@ -230,7 +244,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       setDocId(d.id); setAutoMinutes(false); setBack('tabs'); setTab('library'); setScreen('doc');
     });
   };
-  const chooseSource = (s: 'mic' | 'file' | 'tab') => {
+  const chooseSource = (s: 'mic' | 'file' | 'tab' | 'system') => {
     if (s === 'file') {
       void pickFile('audio/*,video/*').then((f) => { if (!f) return; setSource('file'); setFileName(f.name); app.client.setSource({ kind: 'file', file: f }); });
       return;
@@ -340,6 +354,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
           onReplay={() => app.client.replay()} onSkip={() => app.client.skipAhead()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
           setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
           source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName}
+          engine={st.liveEngine} onEngine={Platform.OS === 'web' ? (liveEngine) => app.update({ liveEngine }) : undefined}
+          capture={app.client.captureInfo()} onMini={canMiniPlayer() && mediaVariant === 'media' ? openMini : undefined}
           variant={mediaVariant}
           />
       )}
@@ -354,7 +370,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
       {screen === 'devicetest' && <DeviceTest onClose={home} />}
       {screen === 'diagnostics' && (
-        <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW} problem={app.snap.problem} lastMicFailure={app.client.lastMicFailure}
+        <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW} problem={app.snap.problem} lastMicFailure={app.client.lastMicFailure} volume={st.volume}
           route={app.snap.route ? `${app.snap.route.output}${app.snap.route.outputName ? ` (${app.snap.route.outputName})` : ''}` : ''} onBack={home}
           live={{ stats: app.client.stats(), lagMs: app.snap.lagMs, input: app.snap.route ? (app.snap.route.inputs.find((d) => d.id === app.snap.route!.inputId)?.name || (app.snap.route.inputs.length ? app.snap.route.inputs[0]!.name : '—')) : '—',
             capture: native.available && native.mediaStatus()?.running ? i18n.t.dg_captureMedia : i18n.t.dg_captureMic }} />

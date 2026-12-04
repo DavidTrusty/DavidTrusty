@@ -294,7 +294,7 @@ try {
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.4.0', versionCode: 30400, sdk: 35, bridge: 3 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.5.0', versionCode: 30500, sdk: 35, bridge: 4 }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
           captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'samsung SM-X710', sdk: 35, multiWindow: false, lastWebRequest: '' }),
         openAppSettings: () => {}, requestPermission: () => {},

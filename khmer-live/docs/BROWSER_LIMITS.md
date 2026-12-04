@@ -65,3 +65,15 @@ Nothing below has been run on a device.
 | 8 | iPhone / iPad / Samsung tablet, wired or USB-C earphones without microphone | microphone "Default", processing off | the expected best case for a web app |
 | 9 | Android | "Try the phone's Khmer voice" | is a Khmer voice listed (`khmerVoices` in the report)? how does it sound? |
 | 10 | every device | Start in the app with the headphones on, 10 minutes of television | subtitles, voice, delay; then Settings → Usage |
+
+## 3.5: computer and tab sound on desktop Chrome / Edge
+
+A desktop browser can hand a page the sound of the whole computer or of one tab, but only through its own sharing dialog, every time, with the user's choice. Khmer Live uses exactly that (Live Media → Computer / One tab) and keeps the audio only.
+
+| | Windows Chrome / Edge | macOS Chrome | Firefox, Safari | Phones and tablets |
+|---|---|---|---|---|
+| Whole-system sound | offered by the dialog ("Also share system audio") — **expected, not tested** | system audio generally not offered; use One tab | not available | not available (use the Android app) |
+| One tab's sound | expected | expected | not available | not available |
+| Leaving this page's own sound out of a system capture | requested (`restrictOwnAudio`); the app shows what the browser confirmed | — | — | — |
+
+Limits that no website can remove: the dialog cannot be skipped or pre-answered; a page cannot capture sound without it; DRM-protected players may share silence; when the browser cannot exclude the page's own sound, the app pauses listening while the Khmer voice speaks and says so. Nothing in this section has been run on Windows.

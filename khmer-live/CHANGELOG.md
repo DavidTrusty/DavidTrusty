@@ -1,5 +1,20 @@
 # Changelog — Khmer Live
 
+## 3.5.0 — 2026-12-04 (two engines + Windows computer sound; NOT yet tested with a real key, phone or Windows PC)
+
+**New APK 3.5.0 / 30500 (same signature, updates in place) and new website ZIP; install both.** Reports, setup, checklist and rollback: `docs/RELEASE_3.5.md`, `docs/GEMINI_LIVE_SETUP.md`.
+
+- **Two engines in Live Media**: *Standard (Reliable)* = the 3.4 engine, unchanged and still the default; *Gemini Live (Experimental)* = Google's speech-to-speech model `gemini-4-live-translate`, streamed directly from the phone/browser with a single-use short-lived token minted by the server (`api/live_token.php`). The permanent key never leaves `config.php`.
+- **Strictly free**: Gemini Live is OFF unless `gemini_live.enabled`, a key, AND the owner's confirmation `billing_disabled => true` (the server cannot see Google's billing state and never assumes it). Own daily cap (120 min), Google's quota refusal → 15-minute cool-down → visible notice → Standard. Nothing paid is ever selected.
+- **Public media only**: refused by the server and the app for meetings, conversations and confidential sessions.
+- **Fallback without duplicates**: three failed connections, a quota refusal or "not set up" → notice, Standard continues; subtitle numbers never collide, sound is never sent twice, late messages from the stopped engine are dropped. Reconnection every ~10 minutes at a quiet moment with buffered sound; session resumption requested and dropped by itself if Google rejects it.
+- **Windows / desktop Chrome and Edge, nothing to install**: Live Media → *Computer* (whole-system sound through the browser's sharing dialog) or *One tab*. Audio only (the video track is stopped at once), never a silent microphone fallback, clear messages for cancelled / no sound shared / unsupported / sharing stopped. The page asks the browser to leave its own sound out and reports what the browser confirmed; otherwise it warns, guards half-duplex and recommends One tab. Optional always-on-top mini player (Document Picture-in-Picture) where the browser has it.
+- **Android**: `GeminiRunner` feeds the existing internal capture to Gemini Live and plays its voice through the existing player (own app excluded from capture, leveler/boost/limiter and ducking apply). Standard pipeline untouched; bridge version 4 (`setMediaOptions({engine})`, engine facts in `mediaDiagnostics()`).
+- **Diagnostics → Translation engine**: selected/running engine, model, providers, voice, connection, reconnections, resumption, engine changes with reasons, sound source, feedback protection, first-sound time, delay, A/B comparison; this server's estimate of Gemini minutes (labelled as an estimate; Google exposes no remaining-quota figure).
+- Layout: the Live Media screen scrolls inside itself (side column on wide screens), so the added controls never push the page below the window.
+- No provider added from the FreeLLMAPI review (none testable here; see the release report). Protocol version 4.
+- Tests: app 292 (18 new), server/PHP 129 (7 new), Android 210 (11 new), `tools/e2e-35.mjs` 27 (new), `tools/e2e-33.mjs` 69, `tools/e2e.mjs` 114, `tools/e2e-lang.mjs` 20. **All simulated.** Never run: any call to Google's Live API, Khmer speech from the model, Windows capture, the APK on a device.
+
 ## 3.4.0 — 2026-12-04 (real-world performance: faster, more natural, louder; NOT yet measured on a device)
 
 After the owner's first successful physical test of Live Media (capture, consent, ducking, accuracy and voice worked; delay 2–4 s, robotic voice, voice too quiet). **New APK 3.4.0 / 30400 (same signature) and new website ZIP; install both.** Report, voice comparison and test: `docs/PERFORMANCE_3.4.md`.

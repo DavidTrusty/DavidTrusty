@@ -10,6 +10,8 @@ import { useT, type Strings } from '../i18n';
 import { native } from '../native/bridge';
 import { permissionReportLines, webPermission, type MediaFailure, type NativePermissions } from '../native/permissions';
 import { mediaDiagLines, ms, sec, type MediaDiagnostics } from '../native/mediaDiag';
+import { abLine, abRows, nativeEngineRows, rowsToLines, webEngineRows, type LiveQuota } from '../engine/engineDiag';
+import { strings } from '../i18n';
 import { transcribeWav } from '../tools/client';
 import { useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
@@ -23,12 +25,14 @@ import type { Speaker } from '../voice/speaker';
  * plus an optional voice test and microphone test, and a report to copy. It shows what happened;
  * it never declares the phone or headphones "compatible".
  */
-export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack, live, problem = null, lastMicFailure = null }: {
+export function Diagnostics({ api, spend, glossary, speaker, simulated, route, onBack, live, problem = null, lastMicFailure = null, volume }: {
   api: Api; spend: SpendMode; glossary: string; speaker: Speaker; simulated: boolean; route: string; onBack: () => void;
   /** 3.3: real timings and state of the current or last live session */
   live?: { stats: Stats; lagMs: number; input: string; capture: string };
   /** 3.3.2: why the last start failed (Problem code), and why the page could not open the microphone */
   problem?: string | null; lastMicFailure?: MediaFailure | null;
+  /** 3.5: the Khmer voice volume setting (1 = 100 %) */
+  volume?: number;
 }) {
   const th = useTheme();
   const { t } = useT();
@@ -93,10 +97,16 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   };
 
   const info = native.available ? native.info() : null;
+  // 3.5: the engine (Standard / Gemini Live): what is selected, what really runs, the connection, the allowance
+  const [quota, setQuota] = useState<LiveQuota | null>(null);
+  const [engineTick, setEngineTick] = useState(0);
+  useEffect(() => { if (simulated) return; api.json<{ geminiLive?: LiveQuota }>('dashboard.php', 'GET').then((d) => setQuota(d.geminiLive ?? null)).catch(() => undefined); }, [api, simulated, engineTick]);
+  const engineRows = native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' });
   const media = native.available ? native.mediaStatus() : null;
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
     native: info, media, route, providers, permissions: permLines, liveMedia: native.available ? mediaDiagLines(mdiag) : undefined,
+    engine: [...rowsToLines(engineRows, strings.en), ...(native.available ? [] : abRows().map((r) => `A/B ${r.engine}: ${abLine(r.run)}`))],
     live: live ? { recognition: live.stats.recognition.median, translation: live.stats.translation.median, voice: live.stats.voice.median, total: live.stats.total.median, n: live.stats.total.n, lagMs: live.lagMs, input: live.input, capture: live.capture } : null,
     voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
   });
@@ -174,6 +184,29 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
               ));
             })()}
             <Button testID="dg-live-refresh" kind="ghost" icon="refresh" label={t.dg_lRefresh} onPress={() => setMdiag(native.mediaDiagnostics())} />
+          </Section>
+        )}
+        {engineRows.length > 0 && (
+          <Section title={t.dg_engine} testID="dg-engine">
+            {engineRows.map((r) => (
+              <View key={r.id} style={{ gap: 2 }}>
+                <Txt size={14} color={th.textDim}>{t[r.label]}</Txt>
+                <Txt testID={`dg-engine-${r.id}`} size={15} weight="semibold" color={r.warn ? th.danger : th.text} selectable>{r.value}</Txt>
+              </View>
+            ))}
+            {!native.available && (
+              <View testID="dg-ab" style={{ gap: 4, marginTop: 6 }}>
+                <Txt size={14} weight="semibold">{t.dg_ab}</Txt>
+                <Txt size={13} color={th.textDim}>{t.dg_abHow}</Txt>
+                {abRows().map((r) => (
+                  <View key={r.engine} style={{ gap: 2 }}>
+                    <Txt size={14} color={th.textDim}>{r.engine === 'gemini' ? t.eg_gemini : t.eg_standard}</Txt>
+                    <Txt testID={`dg-ab-${r.engine}`} size={15} weight="semibold">{r.run ? abLine(r.run) : t.dg_abNoRun}</Txt>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Button testID="dg-engine-refresh" kind="ghost" icon="refresh" label={t.dg_lRefresh} onPress={() => { setMdiag(native.mediaDiagnostics()); setEngineTick((n) => n + 1); }} />
           </Section>
         )}
         <Button testID="dg-run" icon="pulse-outline" label={busy === 'run' ? t.dg_running : t.dg_run} disabled={!!busy || simulated} onPress={() => void run()} />

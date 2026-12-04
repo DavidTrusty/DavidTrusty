@@ -160,6 +160,7 @@ class NativeBridge(private val host: Host) {
         s.skipMusic?.let { p.skipMusic = it }
         s.pauseOnUnplug?.let { p.pauseOnUnplug = it }
         s.voiceBoost?.let { p.voiceBoost = it }
+        if (!AppState.snapshot.running) s.engine?.let { p.engine = it } // the engine cannot change while a session runs
         s.uiLang?.let { p.uiLang = it }
         if (AppState.snapshot.running) host.send(TranslateService.ACTION_REFRESH)
     }

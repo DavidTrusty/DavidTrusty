@@ -1,0 +1,220 @@
+// End-to-end checks of Khmer Live 3.5 on a DESKTOP browser: computer-sound capture and the two engines.
+// AUTOMATED + SIMULATED: headless Chromium on Linux with a FAKE screen-sharing dialog (getDisplayMedia is
+// replaced in the page) and the simulated server (no config.php, so Gemini Live is "not set up").
+//   node tools/build-pwa.mjs && node tools/e2e-35.mjs
+// Proves: what the page asks the browser for, that only sound is kept, that the microphone is never used
+// instead, the warnings, the engine choice and the fallback to Standard. Does NOT prove: Windows or Edge,
+// the real sharing dialog, that Chrome really leaves this tab's sound out, Gemini Live itself, real latency.
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const site = join(root, 'release', 'khmerlive');
+const shots = join(root, 'docs', 'screenshots', '3.5');
+mkdirSync(shots, { recursive: true });
+const tmp = mkdtempSync(join(tmpdir(), 'kl-35-'));
+const id = (t) => `[data-testid="${t}"]`;
+
+let failed = 0;
+function check(name, ok, detail = '') {
+  if (!ok) failed++;
+  console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${detail ? '  — ' + detail : ''}`);
+}
+async function startPhp() {
+  const port = 21000 + Math.floor(Math.random() * 20000);
+  const proc = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', site], { env: { ...process.env, KHMERLIVE_DATA: join(tmp, 'd'), KHMERLIVE_CONFIG: join(tmp, 'none.php') }, stdio: 'ignore' });
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(url + '/api/ping.php')).ok) return { proc, url }; } catch { /* wait */ }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('php did not start');
+}
+async function layoutProblems(page) {
+  return page.evaluate(() => {
+    const bad = [];
+    for (const el of document.querySelectorAll('[dir="auto"]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !el.textContent.trim()) continue;
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) bad.push(`clipped: "${el.textContent.trim().slice(0, 40)}"`);
+      if (r.right > innerWidth + 0.5) bad.push(`off-screen: "${el.textContent.trim().slice(0, 40)}"`);
+    }
+    return bad;
+  });
+}
+
+/** The fake sharing dialog. window.__share decides the answer; window.__calls records what the page did. */
+function fakeShare() {
+  window.__calls = { display: [], mic: 0, videoStopped: 0, audioStopped: 0 };
+  window.__share = { mode: 'ok', surface: 'monitor', restrict: true };
+  const md = navigator.mediaDevices;
+  const realSupported = md.getSupportedConstraints.bind(md);
+  md.getSupportedConstraints = () => ({ ...realSupported(), restrictOwnAudio: window.__share.restrict });
+  const realMic = md.getUserMedia.bind(md);
+  md.getUserMedia = (c) => { window.__calls.mic++; return realMic(c); };
+  md.getDisplayMedia = async (opts) => {
+    window.__calls.display.push(JSON.parse(JSON.stringify(opts ?? {})));
+    const s = window.__share;
+    if (s.mode === 'cancel') throw new DOMException('Permission denied', 'NotAllowedError');
+    const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16; canvas.getContext('2d').fillRect(0, 0, 16, 16);
+    const video = canvas.captureStream(1).getVideoTracks()[0];
+    const vs = video.getSettings.bind(video);
+    video.getSettings = () => ({ ...vs(), displaySurface: s.surface });
+    const vstop = video.stop.bind(video); video.stop = () => { window.__calls.videoStopped++; vstop(); };
+    const tracks = [video];
+    if (s.mode !== 'noaudio') {
+      const ac = new AudioContext(); const osc = ac.createOscillator(); const gain = ac.createGain(); const dest = ac.createMediaStreamDestination();
+      // bursts of sound with pauses, like speech
+      osc.frequency.value = 220; gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
+      setInterval(() => { gain.gain.value = gain.gain.value ? 0 : 0.5; }, 1500);
+      const audio = dest.stream.getAudioTracks()[0];
+      const as = audio.getSettings.bind(audio);
+      audio.getSettings = () => ({ ...as(), ...(s.restrict && s.surface === 'monitor' ? { restrictOwnAudio: true } : {}) });
+      const astop = audio.stop.bind(audio); audio.stop = () => { window.__calls.audioStopped++; astop(); };
+      tracks.push(audio);
+    }
+    return new MediaStream(tracks);
+  };
+}
+
+const php = await startPhp();
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const settings = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khmerlive.settings.v1') || '{}'));
+const visible = (page, t) => page.locator(id(t)).first().isVisible().catch(() => false);
+const text = async (page, t) => (await page.locator(id(t)).first().textContent().catch(() => '')) ?? '';
+const calls = (page) => page.evaluate(() => window.__calls);
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'] });
+  await ctx.addInitScript(fakeShare);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(php.url + '/', { waitUntil: 'networkidle' });
+  await page.click(id('onboarding-start'));
+  await page.waitForSelector(id('hub-meeting'));
+  await page.click(id('nav-profile')); await page.click(id('profile-general'));
+  await page.fill(id('access-code'), '000000'); await page.click(id('connect'));
+  await page.waitForFunction((sel) => /បានភ្ជាប់|Connected/.test(document.querySelector(sel)?.textContent ?? ''), id('conn-status'), { timeout: 8000 });
+  await page.click(id('settings-close')); await page.click(id('nav-home'));
+
+  // ---- 1. the Live media screen on a desktop browser
+  await page.click(id('hub-media'));
+  await page.waitForSelector(id('source-system'));
+  check('desktop browser: Live media offers Computer (its sound), One tab, File and Microphone', await visible(page, 'source-system') && await visible(page, 'source-tab') && await visible(page, 'source-file') && await visible(page, 'source-mic'));
+  check('Computer sound is chosen by default and explained', /[ក-៿]/.test(await text(page, 'source-how')));
+  check('two engines are offered; Standard (Reliable) is the default', await visible(page, 'engine-standard') && await visible(page, 'engine-gemini') && ((await settings(page)).liveEngine ?? 'standard') === 'standard');
+  let pr = await layoutProblems(page);
+  check('Live media screen at 1280×800: nothing clipped', pr.length === 0, pr.join('; '));
+  await page.locator(id('engine-picker')).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(shots, 'media-desktop-km.png') });
+
+  // ---- 2. Start with Computer sound (Standard engine)
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('capture-status'), { timeout: 10000 });
+  let c = await calls(page);
+  const o = c.display[0] ?? {};
+  check('Start opens the sharing dialog asking for the whole screen WITH system sound, this tab left out',
+    c.display.length === 1 && o.systemAudio === 'include' && o.video?.displaySurface === 'monitor' && o.selfBrowserSurface === 'exclude' && o.audio?.restrictOwnAudio === true && o.audio?.echoCancellation === false, JSON.stringify(o));
+  check('the picture is dropped at once: only sound is kept', c.videoStopped === 1, JSON.stringify(c));
+  check('the microphone is NOT opened', c.mic === 0);
+  check('the screen says that the translated voice is left out of the capture (as the browser reported)', /មិនត្រូវបានចាប់យក/.test(await text(page, 'capture-status')), await text(page, 'capture-status'));
+  await page.waitForFunction(() => /[ក-៿]/.test(document.querySelector('[data-testid="subtitles"]')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => undefined);
+  check('the simulated Standard engine translates the captured sound (Khmer subtitle)', /[ក-៿]/.test(await text(page, 'subtitles')));
+  check('the running engine is shown', await visible(page, 'engine-active'), await text(page, 'engine-active'));
+  await page.screenshot({ path: join(shots, 'media-desktop-live-km.png') });
+  await page.click(id('main-button'));
+  await page.waitForTimeout(600);
+  c = await calls(page);
+  check('Stop releases the capture', c.audioStopped >= 1, JSON.stringify(c));
+
+  // ---- 3. the browser cannot leave this tab's sound out: warning + half-duplex guard
+  await page.evaluate(() => { window.__share.restrict = false; });
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('capture-status'), { timeout: 10000 });
+  const warn = await text(page, 'capture-status');
+  check('without own-audio exclusion the screen warns and points to "One tab"', warn.length > 20 && warn !== '' && (await calls(page)).display[1]?.audio?.restrictOwnAudio === undefined, warn);
+  await page.click(id('main-button')); await page.waitForTimeout(500);
+
+  // ---- 4. One tab
+  await page.click(id('source-tab'));
+  await page.evaluate(() => { window.__share.surface = 'browser'; });
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('capture-status'), { timeout: 10000 });
+  c = await calls(page);
+  const ot = c.display[2] ?? {};
+  check('One tab asks for a browser tab only (no screens, no system sound)', ot.video?.displaySurface === 'browser' && ot.systemAudio === 'exclude' && ot.monitorTypeSurfaces === 'exclude' && c.mic === 0, JSON.stringify(ot));
+  await page.click(id('main-button')); await page.waitForTimeout(500);
+
+  // ---- 5. no sound shared / cancelled: explained, never the microphone
+  await page.click(id('source-system'));
+  await page.evaluate(() => { window.__share = { mode: 'noaudio', surface: 'monitor', restrict: true }; });
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('problem'), { timeout: 10000 });
+  const noAudio = await text(page, 'problem');
+  c = await calls(page);
+  check('shared without sound: a clear message, the capture is released, and NO microphone fallback', /[ក-៿]/.test(noAudio) && c.mic === 0 && c.videoStopped >= 4, noAudio.slice(0, 120));
+  await page.screenshot({ path: join(shots, 'media-desktop-no-audio-km.png') });
+  await page.click(id('problem-ok'));
+  await page.evaluate(() => { window.__share.mode = 'cancel'; });
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('problem'), { timeout: 10000 });
+  check('sharing cancelled: explained, not translating, no microphone', (await text(page, 'problem')) !== noAudio && (await calls(page)).mic === 0 && !(await visible(page, 'capture-status')));
+  await page.click(id('problem-ok'));
+
+  // ---- 6. Gemini Live chosen on a server where it is not set up: visible notice, Standard continues
+  await page.evaluate(() => { window.__share = { mode: 'ok', surface: 'monitor', restrict: true }; });
+  await page.click(id('engine-gemini'));
+  check('the engine choice is saved', (await settings(page)).liveEngine === 'gemini');
+  check('choosing Gemini Live explains that it is experimental and for public media only', (await text(page, 'engine-note')).length > 20, await text(page, 'engine-note'));
+  const tokenCalls = []; const sockets = [];
+  page.on('websocket', (w) => sockets.push(w.url()));
+  page.on('response', (r) => { if (r.url().includes('live_token.php')) tokenCalls.push(r.status()); });
+  await page.click(id('main-button'));
+  await page.waitForSelector(id('notice'), { timeout: 15000 }).catch(() => undefined);
+  const fb = await text(page, 'notice');
+  check('Gemini Live not available: the server refuses the token (503) and a visible notice says Standard is used', tokenCalls.includes(503) && /[ក-៿]/.test(fb), `${tokenCalls} ${fb}`);
+  await page.waitForFunction(() => /[ក-៿]/.test(document.querySelector('[data-testid="subtitles"]')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => undefined);
+  check('translation continues on Standard after the fallback', /[ក-៿]/.test(await text(page, 'subtitles')));
+  check('no socket to Google was opened and nothing paid was selected', !sockets.some((u) => /google/.test(u)) && (await settings(page)).spend === 'free', sockets.join(' '));
+  await page.screenshot({ path: join(shots, 'media-desktop-fallback-km.png') });
+  await page.click(id('main-button')); await page.waitForTimeout(500);
+
+  // ---- 7. Diagnostics
+  await page.goto(php.url + '/', { waitUntil: 'networkidle' });
+  await page.waitForSelector(id('home'));
+  await page.click(id('nav-profile')); await page.click(id('profile-diagnostics'));
+  await page.waitForSelector(id('dg-engine'));
+  check('Diagnostics has the engine section', await visible(page, 'dg-engine'));
+  const report = await text(page, 'dg-report');
+  check('the report has the engine facts and no access code, key or token', /engine/i.test(report) && !/000000|api[_-]?key|token|Bearer/i.test(report));
+  pr = await layoutProblems(page);
+  check('Diagnostics at 1280×800: nothing clipped', pr.length === 0, pr.join('; '));
+  await page.screenshot({ path: join(shots, 'diagnostics-engine-km.png'), fullPage: true });
+
+  // ---- 8. English + dark, and a phone browser (no computer-sound source there)
+  check('no page errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36', permissions: ['microphone'] });
+  const pp = await phone.newPage();
+  await pp.addInitScript(() => { delete navigator.mediaDevices.getDisplayMedia; try { Object.defineProperty(MediaDevices.prototype, 'getDisplayMedia', { value: undefined, configurable: true }); } catch { /* */ } });
+  await pp.goto(php.url + '/', { waitUntil: 'networkidle' });
+  await pp.click(id('onboarding-start')); await pp.waitForSelector(id('hub-meeting'));
+  await pp.click(id('hub-media')); await pp.waitForSelector(id('source-mic'));
+  check('phone browser: no Computer sound / tab source is offered (it cannot work there)', !(await visible(pp, 'source-system')) && !(await visible(pp, 'source-tab')) && await visible(pp, 'android-note'));
+  pr = await layoutProblems(pp);
+  check('Live media screen at 390×844: nothing clipped', pr.length === 0, pr.join('; '));
+  const noSpill = await pp.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1);
+  check('phone browser: the screen scrolls inside itself, the page does not spill below the window', noSpill);
+  await pp.screenshot({ path: join(shots, 'media-phone-km.png') });
+  await phone.close();
+} finally {
+  await browser.close();
+  php.proc.kill();
+}
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.5 checks passed (simulated: fake sharing dialog, simulated server)');
+process.exit(failed ? 1 : 0);

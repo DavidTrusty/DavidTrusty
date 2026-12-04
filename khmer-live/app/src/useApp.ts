@@ -7,6 +7,9 @@ import { createAudioIO } from './audio/AudioIO';
 import { TranslatorClient, type Snapshot } from './engine/TranslatorClient';
 import { wsLink } from './engine/link';
 import { localLink, previewLink } from './engine/localLink';
+import { engineLink } from './engine/engineLink';
+import { geminiLink } from './engine/geminiLink';
+import type { LinkFactory } from './engine/link';
 import { Api } from './engine/phpProviders';
 import { isConfidential } from './core/protocol';
 import { loadSpeechSdk } from './engine/sdkLoader';
@@ -21,19 +24,30 @@ export function useApp() {
   const ref = useRef(settings);
   ref.current = settings;
 
+  /** 3.5: true only while the Live media section is open on a public source (never the interpreter, a meeting or a conversation) */
+  const mediaLive = useRef(false);
   const client = useMemo(
-    () =>
-      new TranslatorClient({
+    () => {
+      const standard: LinkFactory = PREVIEW ? previewLink()
+        : BACKEND === 'php'
+        ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace })
+        : wsLink(() => ref.current.serverUrl);
+      return new TranslatorClient({
         audio: createAudioIO({ synthetic: PREVIEW }),
-        link: PREVIEW ? previewLink()
-          : BACKEND === 'php'
-          ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace })
-          : wsLink(() => ref.current.serverUrl),
+        // Gemini Live exists only with the PHP backend; elsewhere (the preview) it reports "not available" and Standard continues
+        link: engineLink({
+          standard,
+          gemini: (onStop) => BACKEND === 'php' && !PREVIEW
+            ? geminiLink({ base: () => ref.current.serverUrl, getToken, onStop })
+            : (h) => { const l = standard(h); setTimeout(() => onStop('unavailable', 0, 'preview'), 0); return l; },
+          want: () => (mediaLive.current && ref.current.liveEngine === 'gemini' ? 'gemini' : 'standard'),
+        }),
         getToken,
         clearToken,
         texts: { title: 'Khmer Live', text: strings.km.notifText },
         nativeMic: () => native.permissions()?.microphone ?? null,
-      }),
+      });
+    },
     [],
   );
   const [snap, setSnap] = useState<Snapshot>(client.snapshot);
@@ -145,5 +159,7 @@ export function useApp() {
 
   const onLevel = useCallback((fn: (l: number) => void) => client.onLevel(fn), [client]);
 
-  return { settings, update, snap, client, toggle, onLevel, loaded, setOutputHint, api, library, libVersion, bumpLibrary: () => setLibVersion((v) => v + 1), recording, beginRecording, endRecording, patchRecording };
+  const setMediaLive = useCallback((on: boolean) => { mediaLive.current = on; }, []);
+
+  return { settings, update, snap, client, setMediaLive, toggle, onLevel, loaded, setOutputHint, api, library, libVersion, bumpLibrary: () => setLibVersion((v) => v + 1), recording, beginRecording, endRecording, patchRecording };
 }

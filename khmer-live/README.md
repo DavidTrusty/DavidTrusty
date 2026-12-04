@@ -56,6 +56,7 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 - Reconnects by itself after a network interruption; keeps the screen awake; clear internet and headphone indicators.
 - Monochrome Glass design (3.2; Hybrid Glass kept as a legacy appearance), solid-surface fallback, reduced motion, large text; Khmer (default) and English interface; phone and tablet layouts.
 - **3.1:** streamlined to translation only: calendar, tasks, reminders, briefings, meeting Q&A and the general assistant archived (code kept, off); AI language assistant; Send to PDF Meeting Assistant (manual share); which keys a real voice pipeline needs (`docs/VOICE_PIPELINE_KEYS.md`). Deployment prep: Profile → Diagnostics, `/download/` APK page, `docs/GO_LIVE.md`.
+- **3.5.0:** two engines in Live Media — Standard (Reliable, default) and Gemini Live (Experimental, free-only, public media only, off until configured) — and computer-sound translation on Windows in Chrome/Edge through the browser's sharing dialog; engine diagnostics and A/B comparison. Simulated tests only: see [`docs/RELEASE_3.5.md`](docs/RELEASE_3.5.md).
 - **3.4.0:** performance update after the first successful physical test: louder Khmer voice (media channel, normalisation, limiter, boost), the active voice shown and previews, streamed natural voice, live-media speed diagnostics. Not yet measured on a device. See `docs/PERFORMANCE_3.4.md`.
 - **3.3.3:** Live Media in the Android app captures the device's internal sound (YouTube, TikTok, Facebook, browsers, where the app permits) instead of the microphone. Not yet confirmed on a device. See `docs/LIVE_MEDIA_INTERNAL_AUDIO.md`.
 - **3.3.2:** Android permission hotfix after the first physical test (Galaxy Z Fold): real Android permission state, one dialog at a time, exact messages, auto-continue after Settings, permission panel in Diagnostics. Not yet confirmed on the phone. See `docs/ANDROID_PERMISSIONS_HOTFIX.md`.
@@ -83,7 +84,8 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 | `server-node/` | Optional WebSocket relay running the same engine on a server (for a future native app or non-PHP hosting). Also holds the test suites for the engine and for the PHP backend. |
 | `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `e2e-lang.mjs` (interface-language and layout checks), `e2e-33.mjs` (3.3 checks), `make-icons.mjs`. |
 | `release/khmer-live-cpanel.zip` | The package to upload. |
-| `release/khmer-live-android-debug.apk` | The Android app 3.3.0, versionCode 30300 (debug-signed, for testing on your own phone only, not for your father's phone; release signing in `docs/ANDROID_RELEASE.md`). |
+| `release/khmer-live-android-debug.apk` | The Android app 3.5.0, versionCode 30500 (debug-signed, for testing on your own phone only, not for your father's phone; release signing in `docs/ANDROID_RELEASE.md`). |
+| `release/rollback-3.4.0/` | The previous version (APK, cPanel ZIP, update manifest) for going back: `docs/RELEASE_3.5.md` section 9. |
 | `release/preview/` | (not committed) the interface preview built by `npm run build:preview`: simulated engines, no server. |
 | `docs/` | Installation, API setup, browser limits, research, testing report, native-app notes. |
 
@@ -108,6 +110,7 @@ For interface work, edit files under `app/src`, then `npm run build && npm run p
 
 ## Documents
 
+- [`docs/RELEASE_3.5.md`](docs/RELEASE_3.5.md) — **3.5: what is new, comparison procedure, device checklist, privacy audit, rollback** · [`docs/GEMINI_LIVE_SETUP.md`](docs/GEMINI_LIVE_SETUP.md) — **Gemini Live key without billing, free-tier verification**
 - [`docs/FEATURES.md`](docs/FEATURES.md) — **what works, what is limited, what needs a real device**
 - [`docs/GO_LIVE.md`](docs/GO_LIVE.md) — **owner's step-by-step go-live guide: subdomain, HTTPS, Groq/Gemini/Azure keys, upload, config, APK download page**
 - [`docs/REAL_WORLD_TEST_PLAN.md`](docs/REAL_WORLD_TEST_PLAN.md) — the 11 real-device tests with a results table

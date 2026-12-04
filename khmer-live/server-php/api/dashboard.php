@@ -7,6 +7,7 @@
  * No keys, no text, no audio.
  */
 require __DIR__ . '/_lib.php';
+require __DIR__ . '/_live.php';
 [$cfg] = kl_begin('GET');
 $mode = kl_mode($cfg, isset($_GET['mode']) ? (string) $_GET['mode'] : null);
 $now = time();
@@ -99,4 +100,6 @@ $out = kl_store('router', function (array &$d) use ($cfg, $mode, $now) {
         'resets' => ['dailyAt' => kl_next_day('UTC'), 'monthlyAt' => kl_next_month()],
     ];
 });
+// 3.5: the experimental direct engine. Minutes are THIS SERVER'S estimate; Google does not report a remaining allowance.
+$out['geminiLive'] = kl_live_status($cfg, 'tv', false);
 kl_json($out);

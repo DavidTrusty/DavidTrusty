@@ -5,6 +5,7 @@
  * for confidential sessions, only with approved providers. Called when the user presses Start.
  */
 require __DIR__ . '/_lib.php';
+require __DIR__ . '/_live.php';
 [$cfg] = kl_begin('GET');
 kl_guard_minutes($cfg);
 $ctx = kl_ctx($cfg, $_GET);
@@ -55,5 +56,7 @@ kl_json([
     'azure' => ['region' => $cfg['azure']['region'], 'voiceFemale' => $cfg['azure']['voice_female'], 'voiceMale' => $cfg['azure']['voice_male']],
     'spellNumbers' => (bool) $cfg['spell_numbers'],
     // can the recogniser chosen for this session understand spoken Khmer well?
+    // 3.5: may this session use the experimental direct engine (public media only, free only)? Facts only, never a key.
+    'geminiLive' => kl_live_status($cfg, $kind, $conf),
     'khmerRecognition' => $stt === 'azure' ? 'good' : ($stt === 'demo' ? 'simulated' : 'weak'),
 ]);

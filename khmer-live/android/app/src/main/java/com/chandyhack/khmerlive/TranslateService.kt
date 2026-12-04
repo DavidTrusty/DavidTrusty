@@ -36,6 +36,7 @@ import com.chandyhack.khmerlive.core.ErrorMessages
 import com.chandyhack.khmerlive.core.FocusPolicy
 import com.chandyhack.khmerlive.core.IdlePolicy
 import com.chandyhack.khmerlive.core.LiveMetrics
+import com.chandyhack.khmerlive.core.LiveStop
 import com.chandyhack.khmerlive.core.VoiceBoost
 import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.MusicGate
@@ -89,6 +90,9 @@ class TranslateService : Service() {
     @Volatile private var source = "media"
     private var projection: MediaProjection? = null
     @Volatile private var pipeline: Pipeline? = null
+    /** 3.5: the experimental direct engine; null = the Standard pipeline receives the sound */
+    @Volatile private var gemini: GeminiRunner? = null
+    private var standardVoice: () -> String? = { null }
     private var chunker: RecordingChunker? = null
     private var player: PcmPlayer? = null
     private var azure: AzureVoiceEngine? = null
@@ -232,6 +236,17 @@ class TranslateService : Service() {
         // A server without real services answers "simulated": this app has no mock engines and never invents a translation.
         if (info.simulated || info.stt == "demo" || info.translate == "demo") { end(getString(R.string.m_simulated)); return }
 
+        // 3.5: which engine. Gemini Live only when the user chose it, for internal media sound, and the server allows it
+        // (set up, free only, under its daily cap). Otherwise Standard, with the reason shown.
+        LiveMetrics.engineSelected = prefs.engine
+        val wantGemini = prefs.engine == "gemini" && source == "media"
+        val useGemini = wantGemini && info.liveAvailable
+        if (wantGemini && !useGemini) {
+            LiveMetrics.engineFallback = "gemini not available: ${info.liveReason}"
+            val text = getString(when (info.liveReason) { "daily_cap", "cooling" -> R.string.eg_quota; "off", "no_key", "billing_unconfirmed", "old_server" -> R.string.eg_not_set_up; else -> R.string.eg_unavailable })
+            AppState.update { it.copy(message = text) }
+        }
+
         // 2. voice engines, in the order the server gave; the phone drops what it cannot do
         val engines = ArrayList<VoiceEngine>()
         val p = PcmPlayer(voiceAttrs, { prefs.volume }, { VoiceBoost.of(prefs.voiceBoost) }, { focus.headphones() }).also { player = it }
@@ -240,7 +255,7 @@ class TranslateService : Service() {
             "device" -> DeviceVoiceEngine(this, p) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
         }
         // open the connection to the natural voice now, not with the first sentence (no characters are used)
-        azure?.let { a -> Thread({ a.warmUp() }, "kl-voice-warm").apply { isDaemon = true; start() } }
+        if (!useGemini) azure?.let { a -> Thread({ a.warmUp() }, "kl-voice-warm").apply { isDaemon = true; start() } }
         LiveMetrics.serverVoices = info.tts.joinToString(",")
         LiveMetrics.deviceTts = device?.description ?: ""
         noteVoice(engines.firstOrNull()?.name, when {
@@ -254,6 +269,8 @@ class TranslateService : Service() {
             AppState.update { it.copy(voiceEngine = to, voiceKnown = true, message = msg) }
         }
         AppState.update { it.copy(voiceEngine = chain.current(), voiceKnown = true, message = if (engines.isEmpty()) getString(R.string.v_none) else it.message) }
+
+        standardVoice = { chain.current() }
 
         // 3. the pipeline
         val pipe = Pipeline(api, chain, events, Pipeline.Options(
@@ -274,6 +291,10 @@ class TranslateService : Service() {
             }
         }
         chunker = ch
+        // 3b. Gemini Live, when chosen: it takes the sound instead of the chunker; the Standard pipeline above stays ready as the fallback
+        val runner = if (useGemini) GeminiRunner(api, p, geminiEvents) else null
+        LiveMetrics.engineActive = if (runner != null) "gemini" else "standard"
+        if (runner != null) { LiveMetrics.live = runner.stats; LiveMetrics.sttProvider = "gemini-live"; LiveMetrics.translateProvider = info.liveModel; noteVoice("gemini", "") }
         timer = Executors.newScheduledThreadPool(2).also {
             it.scheduleWithFixedDelay({ reportUsage() }, 20, 20, TimeUnit.SECONDS)
             // how far the voice is behind, for the badge and "catch up" (published only when the badge changes)
@@ -282,11 +303,13 @@ class TranslateService : Service() {
         main.post {
             // back on the main thread, where stop is handled: if Stop came in meanwhile, undo what was just built
             if (!running || pipeline !== pipe) {
+                runner?.close()
                 pipe.close(); timer?.shutdownNow(); timer = null
                 azure?.close(); device?.close(); player?.release()
                 azure = null; device = null; player = null; chunker = null; pipeline = null
                 return@post
             }
+            gemini = runner; runner?.start()
             captureThread = Thread({ capture(pipe, ch) }, "kl-capture").also { it.start() }
             publish()
         }
@@ -374,7 +397,7 @@ class TranslateService : Service() {
                         main.post { if (running) end(getString(R.string.m_idle_stopped), notify = true) }
                         break
                     }
-                    if (prefs.detectTransitions) detector.feed(frame)?.let { t ->
+                    if (gemini == null && prefs.detectTransitions) detector.feed(frame)?.let { t ->
                         // a new clip began: forget the audio, the queued speech and the context of the previous one
                         ch.keepTail(t.boundaryAgoMs * Pcm.BYTES_PER_SEC / 1000)
                         drops.newVideo()
@@ -386,7 +409,9 @@ class TranslateService : Service() {
                     }
                 }
                 if (rms >= 0.0008) meter.addListen(0.1)
-                ch.write(frame)
+                // 3.5: one engine at a time receives the sound, so nothing is ever translated twice
+                val g = gemini
+                if (g != null) g.feed(frame, rms) else ch.write(frame)
             }
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
@@ -412,6 +437,45 @@ class TranslateService : Service() {
         override fun onRemaining(requests: Int, source: String?) = AppState.update { it.copy(remainingRequests = requests, remainingSource = source) }
         override fun onStretch(stretch: Double) { chunker?.stretch = stretch; AppState.update { it.copy(paceSeconds = minOf(25.0, Pace.of(prefs.pace).max * stretch)) } }
         override fun onFatal(e: ApiException) = fatal(e)
+    }
+
+    // ---- Gemini Live events (3.5) ------------------------------------------------------------------
+
+    private val geminiEvents = object : GeminiRunner.Callbacks {
+        override fun onLine(id: Int, source: String, khmer: String, lang: String, done: Boolean) {
+            AppState.heard(id, source, lang.substringBefore('-'))
+            if (khmer.isNotEmpty()) AppState.translated(id, khmer)
+            publish()
+        }
+        override fun onSpeaking(speaking: Boolean) { this@TranslateService.speaking = speaking; applyFocus(); publish() }
+        override fun onState(state: String) {
+            gemini?.let { LiveMetrics.voiceName = it.stats.voice; if (it.stats.model.isNotEmpty()) LiveMetrics.translateProvider = it.stats.model }
+            offline = state == "reconnecting"
+            if (state == "reconnecting") flashNotice(getString(R.string.eg_reconnecting))
+            publish()
+        }
+        override fun onStop(why: LiveStop, resetAt: Long, detail: String) { main.post { geminiStopped(why, detail) } }
+    }
+
+    /**
+     * Gemini Live cannot continue (allowance used up, refused, unreachable): say so and carry on with the Standard
+     * pipeline, which was built at the start and only ever receives sound heard from now on. Nothing paid is tried.
+     */
+    private fun geminiStopped(why: LiveStop, detail: String) {
+        val g = gemini ?: return
+        gemini = null
+        g.close()
+        if (!running) return
+        if (why == LiveStop.UNAUTHORIZED) { tokens.clear(); end(errorText(ErrorMessages.Key.UNAUTHORIZED), notify = true); return }
+        offline = false; speaking = false; resetChunker = true
+        LiveMetrics.engineActive = "standard"
+        LiveMetrics.engineFallback = "${why.name.lowercase()}${if (detail.isNotEmpty()) ": " + detail.take(80) else ""}"
+        LiveMetrics.sttProvider = ""; LiveMetrics.translateProvider = ""
+        noteVoice(standardVoice(), "")
+        val text = getString(if (why == LiveStop.QUOTA) R.string.eg_quota else R.string.eg_unavailable)
+        AppState.update { it.copy(message = text) }
+        flashNotice(text)
+        applyFocus(); publish()
     }
 
     private fun fatal(e: ApiException) {
@@ -523,7 +587,7 @@ class TranslateService : Service() {
 
     private fun reportUsage() {
         if (tokens.get() == null) return
-        meter.flush { listen, chars -> api.usage(listen, chars) }
+        meter.flush { listen, chars -> api.usage(listen, chars, gemini?.takeSeconds() ?: 0.0) }
     }
 
     // ---- pause / settings / stop --------------------------------------------------------------------
@@ -533,6 +597,7 @@ class TranslateService : Service() {
         if (!running) return
         skipRequested = true
         drops.manualSkip()
+        gemini?.flushVoice()
         pipeline?.skip()
         synchronized(pending) { pending.clear() }
         flushDrops()
@@ -543,6 +608,7 @@ class TranslateService : Service() {
     private fun catchUp() {
         if (!running || paused) return
         drops.manualSkip()
+        gemini?.flushVoice()
         pipeline?.catchUp()
         flushDrops()
         publishLag()
@@ -574,6 +640,7 @@ class TranslateService : Service() {
     private fun setPaused(p: Boolean, reason: String = "") {
         if (!running || paused == p) return
         paused = p
+        gemini?.setPaused(p)
         if (p) { pipeline?.silence(); synchronized(pending) { pending.clear() } } else resetChunker = true
         // a reason belongs to the automatic pause it explains; a pause by hand or a resume clears it
         AppState.update { it.copy(pauseReason = if (p) reason else "") }
@@ -621,6 +688,7 @@ class TranslateService : Service() {
         sessionThread?.interrupt(); captureThread?.interrupt()
         timer?.shutdownNow(); timer = null
         val pipe = pipeline; pipeline = null
+        val gem = gemini; gemini = null
         val cap = captureThread; captureThread = null; sessionThread = null
         focus.release() // always given back (FocusController.release abandons unconditionally)
         overlay?.remove(); overlay = null
@@ -635,9 +703,11 @@ class TranslateService : Service() {
                 // a read that never returns would keep the capture open: stopping the recorder releases it
                 if (cap?.isAlive == true) { try { rec?.stop() } catch (_: Exception) { }; cap.join(1500) }
             } catch (_: InterruptedException) { }
+            val gemSeconds = gem?.takeSeconds() ?: 0.0
+            gem?.close()
             pipe?.close()
             az?.close(); dev?.close(); pl?.release()
-            if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars) }
+            if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars, gemSeconds) }
         }, "kl-teardown").start()
         lastNotified = null
         AppState.sessionEnded(message)

@@ -66,6 +66,8 @@ data class SessionInfo(
     /** voice engines the server permits, best first: "azure", "device" (others are ignored) */
     val tts: List<String>,
     val azureRegion: String, val voiceFemale: String, val voiceMale: String, val spellNumbers: Boolean,
+    /** 3.5: may this session use Gemini Live (public media, free only)? [liveReason] says why not ('' when it may, or with an older server) */
+    val liveAvailable: Boolean = false, val liveReason: String = "old_server", val liveModel: String = "", val liveResetAt: Long = 0,
 )
 
 data class Transcript(val text: String, val language: String, val remainingRequests: Int?, val remainingSource: String?,
@@ -191,6 +193,10 @@ class ApiClient(
             tts = (0 until tts.length()).map { tts.optString(it, "") }.filter { it.isNotEmpty() },
             azureRegion = az.optString("region", ""), voiceFemale = az.optString("voiceFemale", "km-KH-SreymomNeural"),
             voiceMale = az.optString("voiceMale", "km-KH-PisethNeural"), spellNumbers = j.optBoolean("spellNumbers", true),
+            liveAvailable = j.optJSONObject("geminiLive")?.optBoolean("available", false) ?: false,
+            liveReason = j.optJSONObject("geminiLive")?.optString("reason", "") ?: "old_server",
+            liveModel = j.optJSONObject("geminiLive")?.optString("model", "") ?: "",
+            liveResetAt = j.optJSONObject("geminiLive")?.optLong("resetAt", 0) ?: 0,
         )
     }
 
@@ -243,8 +249,22 @@ class ApiClient(
         return AzureToken(t, j.optString("region", ""), j.optInt("expiresIn", 600))
     }
 
-    fun usage(listenSeconds: Double, azureTtsChars: Int) {
-        json(post("usage.php", JSONObject().put("listenSeconds", listenSeconds).put("azureSttSeconds", 0).put("azureTtsChars", azureTtsChars)))
+    fun usage(listenSeconds: Double, azureTtsChars: Int, geminiSeconds: Double = 0.0) {
+        json(post("usage.php", JSONObject().put("listenSeconds", listenSeconds).put("azureSttSeconds", 0).put("azureTtsChars", azureTtsChars).put("geminiSeconds", geminiSeconds)))
+    }
+
+    /**
+     * 3.5: a single-use, short-lived Gemini Live token (public media only; the server refuses anything else and
+     * never selects a paid service). The permanent key stays on the server.
+     */
+    fun liveToken(handle: String, resumption: Boolean): LiveGrant {
+        val j = json(post("live_token.php", JSONObject().put("kind", "tv").put("confidential", false).put("mode", "free").put("handle", handle).put("resumption", resumption)))
+        val t = j.optString("token", "")
+        val urls = j.optJSONArray("wsUrls") ?: JSONArray()
+        val setup = j.optJSONObject("setup")
+        if (t.isEmpty() || setup == null) throw IOException("no token in the answer")
+        return LiveGrant(t, (0 until urls.length()).map { urls.optString(it, "") }.filter { it.startsWith("wss://") || it.startsWith("ws://127.0.0.1") },
+            setup.toString(), j.optString("model", ""), j.optString("voice", ""), j.optInt("expiresIn", 1800), j.optBoolean("resumption", false))
     }
 
     fun ping(): Boolean = try { json(request("ping.php", auth = false).get().build()).optBoolean("ok", false) } catch (e: Exception) { false }

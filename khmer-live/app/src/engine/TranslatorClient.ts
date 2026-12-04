@@ -6,6 +6,7 @@ import {
   type AudioHeader, type ClientMsg, type ErrorCode, type Latency, type ServerMsg, type SessionSettings,
 } from '../core/protocol';
 import type { LinkFactory, Link } from './link';
+import { DelayMeter, liveStats } from './liveStats';
 
 export type Phase = 'off' | 'connecting' | 'listening' | 'translating' | 'paused' | 'reconnecting';
 
@@ -28,7 +29,7 @@ export interface Line {
 }
 
 /** Things the app shows to the user; each maps to one Khmer sentence in i18n. */
-export type Problem = 'mic_denied' | 'mic_blocked' | 'mic_system' | 'mic_busy' | 'mic_missing' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | 'offline_paused' | null;
+export type Problem = 'mic_denied' | 'mic_blocked' | 'mic_system' | 'mic_busy' | 'mic_missing' | 'share_cancelled' | 'share_no_audio' | 'share_unsupported' | 'share_ended' | 'need_code' | 'no_server' | 'limit' | 'free_exhausted' | 'not_approved' | 'server_busy' | 'provider' | 'update' | 'audio' | 'offline_paused' | null;
 
 export interface Snapshot {
   phase: Phase;
@@ -39,7 +40,7 @@ export interface Snapshot {
   liveSrc: string;
   problem: Problem;
   /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
-  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | null;
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | 'engine_quota' | 'engine_unavailable' | null;
   /** estimated delay of the Khmer voice behind the original speech, ms (0 = live) */
   lagMs: number;
   /** unix seconds at which a used-up allowance comes back (with problem 'free_exhausted' / 'limit') */
@@ -48,6 +49,8 @@ export interface Snapshot {
   pingMs: number | null;
   sessionUsd: number;
   canReplay: boolean;
+  /** which services really run this session (from the engine's own `ready`) */
+  providers: { stt: string; translate: string; tts: string } | null;
 }
 
 export interface StatRow { median: number | null; p95: number | null; n: number }
@@ -76,7 +79,7 @@ export const LAG_BEHIND_MS = 8000;
 export class TranslatorClient {
   private snap: Snapshot = {
     phase: 'off', simulated: false, lang: '', route: null, lines: [], liveSrc: '', problem: null, notice: null,
-    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null, lagMs: 0,
+    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null, lagMs: 0, providers: null,
   };
   private listeners = new Set<(s: Snapshot) => void>();
   private levelListeners = new Set<(level: number) => void>();
@@ -104,6 +107,7 @@ export class TranslatorClient {
   private pauseOnUnplug = true;
   /** paused by an interruption (phone call…), not by the user: resume when it ends */
   private autoPaused = false;
+  private delay = new DelayMeter(() => liveStats.run);
 
   constructor(private deps: ClientDeps) {
     this.now = deps.now ?? Date.now;
@@ -138,7 +142,9 @@ export class TranslatorClient {
     if (!(await this.deps.getToken())) { this.set({ phase: 'off', problem: 'need_code' }); return; }
     if (!(await this.deps.audio.requestPermission())) {
       // say what is really wrong: a refusal, a permission only Settings can change, a busy or missing microphone
-      this.set({ phase: 'off', problem: micProblem(this.deps.audio.lastMicFailure ?? 'denied', this.deps.nativeMic?.() ?? null) });
+      // 3.5: a shared tab / computer sound that did not start is never replaced by the microphone
+      const share = this.deps.audio.lastShareFailure;
+      this.set({ phase: 'off', problem: share ? (`share_${share}` as Problem) : micProblem(this.deps.audio.lastMicFailure ?? 'denied', this.deps.nativeMic?.() ?? null) });
       return;
     }
     this.active = true; this.paused = false; this.autoPaused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset(); this.skipThroughId = 0;
@@ -147,13 +153,14 @@ export class TranslatorClient {
         onFrame: (f) => this.onFrame(f),
         onRoute: (route) => this.onRoute(route),
         onInterruption: (began) => this.onInterruption(began),
-        onError: () => this.set({ problem: 'audio' }),
+        onError: (m) => { if (m === 'sharing stopped') void this.fatal('share_ended'); else this.set({ problem: 'audio' }); },
       }, this.deps.texts ?? { title: 'Khmer Live', text: '' });
     } catch {
       this.active = false;
       this.set({ phase: 'off', problem: 'audio' });
       return;
     }
+    liveStats.capture = this.deps.audio.captureInfo?.() ?? null;
     void this.connect();
   }
 
@@ -294,6 +301,8 @@ export class TranslatorClient {
 
   /** Browser: translate from the microphone, a media file the user chose, or (desktop) a browser tab. */
   setSource(src: import('../audio/types').AudioSource): void { this.deps.audio.setSource?.(src); }
+  /** 3.5: what the browser's sharing dialog really gave (null = the source is not a shared one) */
+  captureInfo(): import('../audio/types').CaptureInfo | null { return this.deps.audio.captureInfo?.() ?? null; }
 
   /**
    * How fast this session has been, from the timings the engine attaches to every sentence:
@@ -317,15 +326,21 @@ export class TranslatorClient {
     const out = this.snap.route?.output;
     // (When the output is unknown — a browser cannot tell — this is applied only to conversations:
     // there Khmer is a language to translate, so our own voice must never be heard as speech.)
-    if ((out === 'speaker' || (out === 'unknown' && this.settings.mode === 'conversation')) && this.settings.speak) {
+    // 3.5, shared sound: a shared tab never contains this page's voice, and the whole computer's sound does not
+    // either when the browser reports that it leaves this tab out. Otherwise the voice WOULD be captured and
+    // translated again, so the same guard applies whatever the output is.
+    const cap = this.deps.audio.captureInfo?.() ?? null;
+    const guard = cap ? cap.ownAudio === 'not_excluded' : (out === 'speaker' || (out === 'unknown' && this.settings.mode === 'conversation'));
+    if (guard && this.settings.speak) {
       if (this.deps.audio.queuedMs() > 0) this.guardUntil = this.now() + 350;
       if (this.now() < this.guardUntil) { this.emitLevel(0); this.gate.reset(); return; }
     }
     const { send, closed, level } = this.gate.push(frame);
     this.emitLevel(level);
     if (this.paused) return;
+    if (send.length) this.delay.speech(this.now());
     for (const f of send) this.sendAudio(f);
-    if (closed) this.sendJson({ t: 'silence' });
+    if (closed) { this.delay.silence(); this.sendJson({ t: 'silence' }); }
   }
 
   private sendAudio(f: Int16Array): void {
@@ -376,7 +391,7 @@ export class TranslatorClient {
         this.sessionId = m.sessionId;
         this.retry = 0;
         this.lastPong = this.now();
-        this.set({ simulated: m.simulated, online: true, phase: this.paused ? 'paused' : 'listening' });
+        this.set({ simulated: m.simulated, online: true, phase: this.paused ? 'paused' : 'listening', providers: m.providers });
         if (this.paused) this.sendJson({ t: 'pause' });
         for (const f of this.backlog.splice(0)) this.sendAudio(f);
         clearInterval(this.pingTimer);
@@ -428,6 +443,7 @@ export class TranslatorClient {
     }
     if (header.lat) this.patchLine(header.id, { lat: { ...this.snap.lines.find((l) => l.id === header.id)?.lat, ...header.lat } });
     if (!payload.length) return;
+    this.delay.audio(this.now());
     if (header.format === 'pcm') {
       const bytes = payload.byteLength - (payload.byteLength % 2);
       const pcm = new Int16Array(payload.buffer.slice(payload.byteOffset, payload.byteOffset + bytes));
@@ -443,6 +459,7 @@ export class TranslatorClient {
 
   private onError(code: ErrorCode, fatal: boolean, message = '', resetAt?: number): void {
     if (!fatal) {
+      if (code === 'engine_fallback') { this.notify(message === 'quota' ? 'engine_quota' : 'engine_unavailable', 15000); return; }
       if (code === 'weak_khmer_recognition') { this.notify('weak_khmer', 12000); return; }
       if (code === 'voice_fallback') { this.deps.audio.flush(); this.notify(message === 'device' ? 'voice_device' : 'voice_none', 9000); return; }
       if (code === 'translate_failed') this.notify('translate_failed');

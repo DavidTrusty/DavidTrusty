@@ -37,9 +37,19 @@ object LiveMetrics {
     @Volatile var route = ""
     @Volatile var mediaVolume = ""
 
+    // ---- 3.5: the engine (Standard / Gemini Live) --------------------------------------------------
+    /** what the user chose, and what really runs ("" = no session yet) */
+    @Volatile var engineSelected = "standard"
+    @Volatile var engineActive = ""
+    /** why the session is not (or no longer) on the chosen engine ("" = it is) */
+    @Volatile var engineFallback = ""
+    @Volatile var live: LiveSession.Stats? = null
+    val liveDelay = LiveDelay()
+
     fun newSession(now: Long) {
         latency.reset(); startedAt = now
         sttProvider = ""; translateProvider = ""; voiceEngine = ""; voiceName = ""; fallback = ""; lastVoiceError = ""; serverVoices = ""
         deviceDirect = false; normDb = 0.0; limiterDb = 0.0
+        engineActive = ""; engineFallback = ""; live = null; liveDelay.start(now)
     }
 }

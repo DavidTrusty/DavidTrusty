@@ -1,6 +1,7 @@
 import { classifyMediaError, type MediaFailure } from '../native/permissions';
 import { AutoGain, Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
-import type { AudioCallbacks, AudioDevice, AudioIO, AudioSource, OutputKind, RouteInfo } from './types';
+import type { AudioCallbacks, AudioDevice, AudioIO, AudioSource, CaptureInfo, OutputKind, RouteInfo, ShareFailure } from './types';
+import { classifyCapture, displayMediaOptions } from './share';
 
 /**
  * Browser implementation (the PWA). Standard Web Audio + getUserMedia.
@@ -39,6 +40,8 @@ class WebAudioIO implements AudioIO {
   private mediaUrl = '';
   private onEnded: (() => void) | null = null;
   lastMicFailure: MediaFailure | null = null;
+  lastShareFailure: ShareFailure | null = null;
+  private capture: CaptureInfo | null = null;
 
   constructor(private synthetic = false) {}
 
@@ -68,15 +71,25 @@ class WebAudioIO implements AudioIO {
 
   async requestPermission(): Promise<boolean> {
     if (this.synthetic || this.src.kind === 'file') return true;
-    if (this.src.kind === 'tab') {
+    this.lastShareFailure = null;
+    if (this.src.kind === 'tab' || this.src.kind === 'system') {
+      // 3.5: the browser's own sharing dialog. The user ticks "Also share system audio" / "Also share tab audio".
+      // Never the microphone: when no sound track comes back the start fails and says so.
+      if (!navigator.mediaDevices?.getDisplayMedia) { this.lastShareFailure = 'unsupported'; return false; }
+      const supported = (navigator.mediaDevices.getSupportedConstraints?.() ?? {}) as Record<string, boolean>;
       try {
-        // the browser shows its own picker; the user must tick "share tab audio"
-        const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        const s = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(this.src.kind, !!supported.restrictOwnAudio) as DisplayMediaStreamOptions);
+        const video = s.getVideoTracks()[0];
+        const audio = s.getAudioTracks()[0];
+        const surface = String((video?.getSettings() as { displaySurface?: string } | undefined)?.displaySurface ?? '');
+        const restricted = (audio?.getSettings() as { restrictOwnAudio?: boolean } | undefined)?.restrictOwnAudio;
+        // audio only: the picture is never read, drawn or sent anywhere, and its track is closed at once
         s.getVideoTracks().forEach((t) => t.stop());
-        if (!s.getAudioTracks().length) { s.getTracks().forEach((t) => t.stop()); return false; }
-        this.stream = new MediaStream(s.getAudioTracks());
+        if (!audio) { s.getTracks().forEach((t) => t.stop()); this.lastShareFailure = 'no_audio'; return false; }
+        this.stream = new MediaStream([audio]);
+        this.capture = classifyCapture(this.src.kind, surface, restricted, !!supported.restrictOwnAudio);
         return true;
-      } catch { return false; }
+      } catch { this.lastShareFailure = 'cancelled'; return false; }
     }
     this.lastMicFailure = null;
     if (!navigator.mediaDevices?.getUserMedia) { this.lastMicFailure = 'missing'; return false; }
@@ -127,8 +140,8 @@ class WebAudioIO implements AudioIO {
     this.gain.connect(ctx.destination);
     if (this.synthetic) this.startSynthetic();
     else if (this.src.kind === 'file') this.startFile(this.src.file);
-    else if (this.src.kind === 'tab') {
-      if (!this.stream) throw new Error('no shared tab');
+    else if (this.src.kind === 'tab' || this.src.kind === 'system') {
+      if (!this.stream) throw new Error('no shared sound');
       this.wire();
       // the shared tab stays audible in its own tab; when the user stops sharing, we stop listening
       for (const t of this.stream.getAudioTracks()) t.onended = () => this.cb?.onError('sharing stopped');
@@ -242,6 +255,8 @@ class WebAudioIO implements AudioIO {
     else void this.ctx?.resume();
   };
 
+  captureInfo(): CaptureInfo | null { return this.src.kind === 'tab' || this.src.kind === 'system' ? this.capture : null; }
+
   private onDevices = () => { void this.getRoute().then((r) => this.cb?.onRoute(r)); };
 
   playPcm(pcm: Int16Array, sampleRate: number): void {
@@ -333,7 +348,7 @@ class WebAudioIO implements AudioIO {
     this.node?.disconnect(); this.node = null;
     this.source?.disconnect(); this.source = null;
     this.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
-    this.stream = null;
+    this.stream = null; this.capture = null;
     this.gain?.disconnect(); this.gain = null;
     await this.ctx?.suspend().catch(() => undefined);
     try {

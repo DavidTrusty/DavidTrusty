@@ -6,6 +6,7 @@
  */
 require __DIR__ . '/_lib.php';
 require __DIR__ . '/_prompt.php';
+require __DIR__ . '/_live.php';
 $cfg = kl_config();
 kl_guard_https($cfg);
 header('Content-Type: text/html; charset=utf-8');
@@ -37,6 +38,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             [$st, $out, $err] = kl_curl($cfg['azure']['token_url'] ?? "https://{$region}.api.cognitive.microsoft.com/sts/v1.0/issueToken", ['Ocp-Apim-Subscription-Key: ' . $cfg['azure']['key'], 'Content-Length: 0'], '', 10);
             $rows[] = ["Azure Speech key ({$region}, plan " . strtoupper((string) $cfg['azure']['plan']) . ')', $st === 200 && $out !== '', $st === 200 ? round((microtime(true) - $t0) * 1000) . ' ms' : "HTTP {$st} {$err} — check the key and the region"];
         } else $rows[] = ['Azure Speech key', true, 'not set (optional): the Khmer voice will be the phone\'s own voice, or subtitles only'];
+        $ls = kl_live_status($cfg, 'tv', false);
+        $rows[] = ['Gemini Live (experimental engine)', true, $ls['available'] ? 'on — ' . $ls['model'] . ', used today about ' . $ls['usedMinutes'] . ' of ' . $ls['capMinutes'] . ' min (this server\'s own estimate; never tested from here)' : ['off' => 'off (optional): the Standard engine is used', 'no_key' => 'enabled but no key is set', 'billing_unconfirmed' => 'NOT used: set billing_disabled => true only after checking that the key\'s Google project has no billing account', 'daily_cap' => 'paused: this server\'s daily cap is reached', 'cooling' => 'paused: Google reported that the free allowance is used up'][$ls['reason']] ?? $ls['reason']];
         $rows[] = ['Spending mode: ' . strtoupper((string) $cfg['spending_mode']), true, $cfg['spending_mode'] === 'free' ? 'paid services are never used' : 'paid services may be used within the budget'];
         // one tiny real request to every provider, whatever its tier: this page is run by the owner on purpose
         $silence = 'RIFF' . pack('V', 36 + 32000) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16) . 'data' . pack('V', 32000) . str_repeat("\0", 32000);

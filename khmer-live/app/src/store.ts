@@ -59,6 +59,8 @@ export interface AppSettings extends SessionSettings {
   meetingKind: 'live' | 'silent' | 'minutes';
   /** optional organisation line printed at the top of exported documents (never invented) */
   docHeader: string;
+  /** 3.5, Live media only: 'standard' (recognise → translate → voice) or 'gemini' (Gemini Live, experimental) */
+  liveEngine: 'standard' | 'gemini';
 }
 
 /** 'php' = the engine runs in the app with the PHP backend (the PWA). 'relay' = Node WebSocket relay. */
@@ -109,6 +111,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pace: 'balanced',
   meetingKind: 'silent',
   docHeader: '',
+  liveEngine: 'standard', // stays the default until real-device tests say otherwise
   partnerLang: 'auto', // conversation: recognise the other person's language by itself
 };
 

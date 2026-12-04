@@ -1,4 +1,17 @@
-# Regression and test report — Khmer Live 3.4.0 (4 December 2026)
+# Regression and test report — Khmer Live 3.5.0 (4 December 2026)
+
+## 3.5.0 — two engines, Windows computer sound (4 Dec 2026)
+
+**Automated and simulated only. No Google Live API call, no phone, no Windows PC.** Full table, what was never run, and the owner's checklist: `docs/RELEASE_3.5.md` sections 7–8.
+
+| Suite | Result |
+|---|---|
+| App unit tests (18 new: `live/live.test.ts`, `engine/engineLink.test.ts`, `audio/share.test.ts`) | **292 / 292** |
+| Server + PHP (7 new: `php-live.test.ts`, fake token service) | **129 / 129** |
+| Android JVM/Robolectric (new `GeminiLiveTest`, engine setting), lint 0 errors | **210 / 210** |
+| `tools/e2e-35.mjs` (new; fake sharing dialog in headless Linux Chromium) | **27 / 27** |
+| `tools/e2e-33.mjs`, `tools/e2e.mjs`, `tools/e2e-lang.mjs` | **69 / 69, 114 / 114, 20 / 20** |
+| APK 3.5.0 / 30500, same debug certificate (apksigner) | built, **not installed on any device** |
 
 ## 3.4.0 — performance update (4 Dec 2026)
 

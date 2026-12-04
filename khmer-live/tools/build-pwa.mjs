@@ -92,7 +92,7 @@ cpSync(join(php, 'install.php'), join(out, 'install.php'));
 cpSync(join(php, 'download'), join(out, 'download'), { recursive: true }); // 3.1 public APK download page
 cpSync(join(php, 'updates'), join(out, 'updates'), { recursive: true, filter: (s) => statSync(s).isDirectory() || /(\.htaccess|\.sample)$/.test(s) });
 cpSync(join(root, 'docs', 'INSTALL_CPANEL.txt'), join(out, 'INSTALL.txt'));
-for (const d of ['API_SETUP.md', 'BROWSER_LIMITS.md', 'SECURITY.md', 'DATABASE.md', 'ACCOUNTS_SYNC.md']) cpSync(join(root, 'docs', d), join(out, d)); // not served: .htaccess blocks *.md
+for (const d of ['API_SETUP.md', 'GEMINI_LIVE_SETUP.md', 'BROWSER_LIMITS.md', 'SECURITY.md', 'DATABASE.md', 'ACCOUNTS_SYNC.md']) cpSync(join(root, 'docs', d), join(out, d)); // not served: .htaccess blocks *.md
 
 // 5. service worker: list of files to keep on the phone, and a version that changes with them
 const files = [];

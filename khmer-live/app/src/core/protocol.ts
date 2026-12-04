@@ -9,7 +9,7 @@
  *                server -> client = [u32 BE header length][UTF-8 JSON AudioHeader][audio payload].
  */
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
@@ -119,6 +119,7 @@ export type ErrorCode =
   | 'free_exhausted' // the free allowance is used up; nothing switches to a paid service by itself
   | 'not_approved' // confidential session and no approved provider
   | 'weak_khmer_recognition' // conversation without a recogniser that handles Khmer speech well
+  | 'engine_fallback' // 3.5: Gemini Live cannot continue (message = quota | unavailable | not_approved); the session goes on with Standard
   | 'voice_fallback' // the cloud voice is unavailable; the device's own voice (or subtitles only) is used
   | 'stt_failed'
   | 'translate_failed'

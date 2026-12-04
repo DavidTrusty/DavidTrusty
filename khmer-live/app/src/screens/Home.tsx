@@ -1,6 +1,6 @@
 import { native } from '../native/bridge';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { LAG_BEHIND_MS, type Snapshot } from '../engine/TranslatorClient';
 import { langLabel, useT } from '../i18n';
 import type { Mode } from '../core/protocol';
@@ -16,6 +16,8 @@ import { Subtitles } from '../ui/Subtitles';
 import { isConfidential } from '../core/protocol';
 import { when } from './Usage';
 import { Waveform } from '../ui/Waveform';
+import type { CaptureInfo } from '../audio/types';
+import { EnginePicker, engineName, type LiveEngine } from './EnginePicker';
 
 export interface HomeProps {
   snap: Snapshot;
@@ -38,13 +40,22 @@ export interface HomeProps {
   /** shown as one section of the app: a back button instead of the app header, no mode tabs */
   onBack?: () => void;
   /** browser: where the sound comes from */
-  source?: 'mic' | 'file' | 'tab';
-  onSource?: (s: 'mic' | 'file' | 'tab') => void;
+  source?: MediaSource;
+  onSource?: (s: MediaSource) => void;
   canTab?: boolean;
+  /** 3.5, Live media: Standard or Gemini Live (absent = no choice on this screen) */
+  engine?: LiveEngine;
+  onEngine?: (e: LiveEngine) => void;
+  /** 3.5: what the browser's sharing dialog really gave (null = nothing shared) */
+  capture?: CaptureInfo | null;
+  /** 3.5: open the small always-on-top window (desktop Chrome / Edge only) */
+  onMini?: () => void;
   fileName?: string;
   /** 3.2: which home section opened this screen (the live interpreter, or live media translation) */
   variant?: 'interpreter' | 'media';
 }
+
+export type MediaSource = 'mic' | 'file' | 'tab' | 'system';
 
 export function Home(p: HomeProps) {
   const th = useTheme();
@@ -83,12 +94,13 @@ export function Home(p: HomeProps) {
 
   const sources = p.onSource && !on ? (
     <View style={{ gap: 6 }}>
-      <Segmented<'mic' | 'file' | 'tab'>
+      <Segmented<MediaSource>
         testID="source"
         value={p.source ?? 'mic'}
         onChange={p.onSource}
-        options={[{ value: 'mic', label: t.m_mic, icon: 'mic-outline' }, { value: 'file', label: t.m_file, icon: 'film-outline' }, ...(p.canTab ? [{ value: 'tab' as const, label: t.m_tab, icon: 'browsers-outline' as const }] : [])]}
+        options={[...(p.canTab ? [{ value: 'system' as const, label: t.m_system, icon: 'desktop-outline' as const }, { value: 'tab' as const, label: t.m_tab, icon: 'browsers-outline' as const }] : []), { value: 'file', label: p.canTab ? t.m_fileShort : t.m_file, icon: 'film-outline' }, { value: 'mic', label: p.canTab ? t.m_micShort : t.m_mic, icon: 'mic-outline' }]}
       />
+      {(p.source === 'system' || p.source === 'tab') && <Txt testID="source-how" size={12} color={th.textFaint} center>{p.source === 'system' ? t.m_systemHow : t.m_tabHow}</Txt>}
       {p.source === 'file' && p.fileName ? <Txt testID="source-file-name" size={13} color={th.textDim} center numberOfLines={1}>{p.fileName}</Txt> : null}
       {(p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
     </View>
@@ -251,6 +263,20 @@ export function Home(p: HomeProps) {
   );
   const controls = variant === 'interpreter' && p.onBack ? interpreterControls : mediaControls;
 
+  // 3.5: the engine choice (before Start) / the engine really in use (while running), and what is captured
+  const cap = on ? p.capture ?? null : null;
+  const engineCard = variant === 'media' && p.onBack && p.onEngine && (on || p.source !== 'mic') ? (
+    <View style={[glassStyle(th), { borderRadius: RADIUS.lg, padding: 12, gap: 8 }]}>
+      <EnginePicker value={p.engine ?? 'standard'} onChange={p.onEngine} disabled={on} active={on ? engineName(snap.providers, t) : null} />
+      {cap && (
+        <Txt testID="capture-status" size={12} weight={cap.ownAudio === 'not_excluded' ? 'semibold' : 'regular'} color={cap.ownAudio === 'not_excluded' ? th.warn : th.textDim}>
+          {cap.ownAudio === 'excluded' ? t.eg_capProtected : cap.ownAudio === 'not_captured' ? t.eg_capTab : t.n_echo_guard}
+        </Txt>
+      )}
+      {on && p.onMini && <Button testID="mini-player" kind="ghost" icon="albums-outline" label={t.eg_mini} onPress={p.onMini} />}
+    </View>
+  ) : null;
+
   const modes = p.onBack ? (variant === 'interpreter' ? null : sources) : (
     <Segmented<Mode>
       testID="mode"
@@ -285,25 +311,27 @@ export function Home(p: HomeProps) {
   if (wide) {
     return (
       <View style={{ flex: 1, flexDirection: 'row', gap: 20, padding: 20 }}>
-        <View style={{ width: 400, gap: 14, justifyContent: 'space-between' }}>
+        <ScrollView testID="side-column" style={{ width: 400, flexGrow: 0 }} contentContainerStyle={{ gap: 14, flexGrow: 1, justifyContent: 'space-between' }} showsVerticalScrollIndicator={false}>
           {header}
           {status}
           {problem}
           {controls}
+          {engineCard}
           {modes}
-        </View>
+        </ScrollView>
         {subtitles}
       </View>
     );
   }
   return (
-    <View style={{ flex: 1, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 12, gap: compact ? 8 : 12, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+    <ScrollView testID="home-scroll" style={{ flex: 1, maxWidth: 640, width: '100%', alignSelf: 'center' }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 12, gap: compact ? 8 : 12 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {header}
       {status}
       {problem}
       {subtitles}
       {controls}
+      {engineCard}
       {modes}
-    </View>
+    </ScrollView>
   );
 }

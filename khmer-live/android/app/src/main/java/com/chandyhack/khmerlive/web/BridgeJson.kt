@@ -10,7 +10,8 @@ import org.json.JSONObject
 object BridgeJson {
     // 2 (3.3.2): permissions(), requestPermission(), openAppSettings(), event "permissions"
     // 3 (3.4): mediaDiagnostics(), setMediaOptions(), openMediaSettings()
-    const val BRIDGE_VERSION = 3
+    // 4 (3.5): setMediaOptions({engine}), engine and Gemini Live facts in mediaDiagnostics()
+    const val BRIDGE_VERSION = 4
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -69,6 +70,8 @@ object BridgeJson {
         val volume: Int? = null, val audioMode: String? = null, val pace: String? = null, val source: String? = null,
         val overlay: Boolean? = null, val overlaySubtitle: Boolean? = null, val detectTransitions: Boolean? = null,
         val skipMusic: Boolean? = null, val pauseOnUnplug: Boolean? = null, val voiceBoost: String? = null,
+        /** 3.5: "standard" | "gemini" (Live media only; Standard is the default) */
+        val engine: String? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -99,6 +102,7 @@ object BridgeJson {
             skipMusic = bool("skipMusic"),
             pauseOnUnplug = bool("pauseOnUnplug"),
             voiceBoost = pick("voiceBoost", setOf("normal", "enhanced", "strong", "maximum")),
+            engine = pick("engine", setOf("standard", "gemini")),
         )
     }
 
@@ -124,6 +128,15 @@ object BridgeJson {
             .put("totalMs", n(l.totalMs)).put("totalWorstMs", n(l.totalWorstMs)).put("lastTotalMs", n(l.lastTotalMs))
             .put("volumePercent", volumeSetting).put("boost", boostSetting).put("boostDb", r(m.boostDb)).put("normDb", r(m.normDb)).put("limiterDb", r(m.limiterDb))
             .put("channel", channelSetting).put("route", m.route).put("mediaVolume", m.mediaVolume)
+            // 3.5: engine facts. Tokens are Google's own number when it sends one; nothing here is a key, a token or text.
+            .put("engine", m.engineSelected).put("engineActive", m.engineActive).put("engineFallback", m.engineFallback)
+            .put("liveModel", m.live?.model ?: "").put("liveVoice", m.live?.voice ?: "").put("liveState", m.live?.state ?: "")
+            .put("liveConnects", m.live?.connects ?: 0).put("liveReconnections", m.live?.reconnections ?: 0)
+            .put("liveResumption", m.live?.resumption ?: "").put("liveLastClose", m.live?.lastClose ?: "")
+            .put("liveDroppedMs", m.live?.droppedMs ?: 0).put("liveUsageCount", m.live?.reportedTokens?.takeIf { it >= 0 } ?: JSONObject.NULL)
+            .put("liveSentSeconds", Math.round(m.live?.sentSeconds ?: 0.0))
+            .put("liveFirstAudioMs", n(m.liveDelay.firstAudioMs.takeIf { it >= 0 })).put("liveDelayMs", n(m.liveDelay.median())).put("liveDelaySamples", m.liveDelay.samples())
+            .put("capture", "internal audio (MediaProjection)").put("feedback", "own playback excluded from the capture (uid)")
             .toString()
     }
 

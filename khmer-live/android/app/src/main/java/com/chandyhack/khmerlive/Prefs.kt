@@ -42,6 +42,8 @@ class Prefs(ctx: Context) {
      */
     var voiceChannel: String get() = str("voiceChannel34", "media", setOf("assistant", "media")); set(v) = put("voiceChannel34", v)
     /** Khmer voice boost: "normal" | "enhanced" (+3 dB) | "strong" (+6 dB) | "maximum" (+9 dB) */
+    /** 3.5: Live media engine. Standard stays the default until real-device tests say otherwise. */
+    var engine: String get() = str("engine35", "standard", setOf("standard", "gemini")); set(v) = put("engine35", v)
     var voiceBoost: String get() = str("voiceBoost", "normal", setOf("normal", "enhanced", "strong", "maximum")); set(v) = put("voiceBoost", v)
     /** speaking speed in percent, 70…150 */
     var speed: Int get() = sp.getInt("speed", 100).coerceIn(70, 150); set(v) = sp.edit().putInt("speed", v).apply()

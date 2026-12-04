@@ -180,6 +180,10 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="debug_notice_title">This is a test build</string>
     <string name="debug_notice">This version is for testing. Installing the full version later requires uninstalling this one first, and that deletes the documents saved on the phone. So before switching, make a backup: Saved documents → Backup (a file protected by a passphrase).</string>
     <!-- 3.3 -->
+    <string name="eg_quota">Gemini Live’s free allowance is used up — continuing with the Standard engine (free).</string>
+    <string name="eg_unavailable">Gemini Live is not available right now — continuing with the Standard engine.</string>
+    <string name="eg_not_set_up">Gemini Live is not set up on the server — using the Standard engine.</string>
+    <string name="eg_reconnecting">Gemini Live is reconnecting…</string>
     <string name="m_service_retrying">The translation service had a problem — trying again…</string>
     <string name="m_service_stopped">The translation service had a problem and the translation stopped. Please press Start again in a moment.</string>
     <string name="m_offline_gave_up">No internet connection for 5 minutes, so the translation stopped. Press Start again when you are back online.</string>

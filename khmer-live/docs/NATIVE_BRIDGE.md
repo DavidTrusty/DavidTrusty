@@ -120,3 +120,9 @@ bottom of the screen.
 2. Add `| { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } }` to `NativeEvent`, and stop the page's recording on `notification_stop`.
 3. Add `'migration' | 'certificate' | …` as documented `UpdateInfo.error` codes (today `error: string`).
 4. Optional: `openNativeSettings(): void` to open the native Advanced screen from Profile (today: long-press the logo on the splash/offline screen).
+
+## Bridge version 4 (3.5)
+
+- `setMediaOptions({engine: "standard" | "gemini"})` and the same key in `startMedia` settings. Applied only while no session is running; unknown values are ignored (the stored choice stays). Web side: `native.canEngine()` (bridge ≥ 4).
+- `mediaDiagnostics()` adds: `engine`, `engineActive`, `engineFallback`, `liveModel`, `liveVoice`, `liveState`, `liveConnects`, `liveReconnections`, `liveResumption`, `liveLastClose`, `liveDroppedMs`, `liveUsageCount`, `liveSentSeconds`, `liveFirstAudioMs`, `liveDelayMs`, `liveDelaySamples`, `capture`, `feedback`. Names and numbers only: no key, token or spoken text (enforced by `BridgeJsonTest`).
+- The single-use Gemini token is fetched by the Android service itself (`Api.liveToken`) and never crosses the bridge.

@@ -18,6 +18,13 @@ export interface MediaDiagnostics {
   totalMs: number | null; totalWorstMs: number | null; lastTotalMs: number | null;
   volumePercent: number; boost: string; boostDb: number; normDb: number; limiterDb: number;
   channel: string; route: string; mediaVolume: string;
+  // 3.5 (bridge 4; absent with an older Android app): the engine and Gemini Live's connection. liveUsageCount is
+  // Google's own usage figure for the connection when it sends one — not a remaining allowance.
+  engine?: string; engineActive?: string; engineFallback?: string;
+  liveModel?: string; liveVoice?: string; liveState?: string; liveConnects?: number; liveReconnections?: number;
+  liveResumption?: string; liveLastClose?: string; liveDroppedMs?: number; liveUsageCount?: number | null; liveSentSeconds?: number;
+  liveFirstAudioMs?: number | null; liveDelayMs?: number | null; liveDelaySamples?: number;
+  capture?: string; feedback?: string;
 }
 
 export const ms = (v: number | null | undefined): string => (v == null ? '–' : `${Math.round(v)} ms`);
@@ -37,7 +44,7 @@ export const boostDb = (b: string): number => ({ normal: 0, enhanced: 3, strong:
 /** Lines for the copyable report (English, like the rest of the report). */
 export function mediaDiagLines(d: MediaDiagnostics | null): string[] {
   if (!d) return ['Live media (Android): no data (browser, or Android app older than 3.4)'];
-  const voice = d.voiceEngine === 'azure' ? `Azure neural voice ${d.voiceName}` : d.voiceEngine === 'device'
+  const voice = d.voiceEngine === 'gemini' ? `Gemini Live voice ${d.voiceName || d.liveVoice || ''}`.trim() : d.voiceEngine === 'azure' ? `Azure neural voice ${d.voiceName}` : d.voiceEngine === 'device'
     ? `phone text-to-speech ${d.voiceName || d.deviceTts}${d.deviceDirect ? ' (played by the engine itself: no normalisation or boost)' : ''}` : 'none (subtitles only)';
   return [
     `Live media session: ${d.running ? 'running' : d.startedAt ? 'last session' : 'none yet'}; sentences spoken ${d.sentences}, measured ${d.samples}`,

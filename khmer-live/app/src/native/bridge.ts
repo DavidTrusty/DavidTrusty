@@ -143,6 +143,8 @@ export const native = {
   /** null in a browser and in an Android app older than 3.4 */
   mediaDiagnostics: (): MediaDiagnostics | null => parse<MediaDiagnostics>(raw()?.mediaDiagnostics?.()),
   canMediaOptions: (): boolean => !!raw()?.setMediaOptions,
+  /** 3.5: this Android app knows the two engines (bridge 4) */
+  canEngine: (): boolean => { try { return (JSON.parse(raw()?.info?.() ?? '{}') as { bridge?: number }).bridge! >= 4; } catch { return false; } },
   setMediaOptions: (o: object) => raw()?.setMediaOptions?.(JSON.stringify(o)),
   openMediaSettings: () => raw()?.openMediaSettings?.(),
   canPrint: (): boolean => !!raw()?.printHtml,

@@ -6,6 +6,7 @@ import { native, type MediaStatus } from '../native/bridge';
 import { BOOSTS, type Boost } from '../native/mediaDiag';
 import { RADIUS, useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
+import { EnginePicker, type LiveEngine } from './EnginePicker';
 
 /** The options handed to the Android capture service: Live Media is ALWAYS the device's own sound, never the microphone. */
 export function nativeMediaOptions(base: object): object & { source: 'playback' } {
@@ -36,12 +37,15 @@ export function NativeMedia({ options, onBack, stopWeb }: {
   const [diag, setDiag] = useState(() => native.mediaDiagnostics());
   const [boost, setBoost] = useState<Boost>(() => (BOOSTS as readonly string[]).includes(native.mediaDiagnostics()?.boost ?? '') ? (native.mediaDiagnostics()!.boost as Boost) : 'normal');
   useEffect(() => { setDiag(native.mediaDiagnostics()); }, [st?.running, st?.lastKhmer, st?.error]);
+  // 3.5: Standard (default) or Gemini Live; the Android service stores it and refuses to change it mid-session
+  const [engine, setEngine] = useState<LiveEngine>(() => (native.mediaDiagnostics()?.engine === 'gemini' ? 'gemini' : 'standard'));
+  const chooseEngine = (e: LiveEngine) => { setEngine(e); native.setMediaOptions({ engine: e }); };
   const chooseBoost = (b: Boost) => { setBoost(b); native.setMediaOptions({ voiceBoost: b }); };
   const running = !!st?.running;
   const paused = running && !!st?.paused;
   // a session of the native microphone source (older versions offered one) is not Live Media
   const wrongSource = running && st?.source === 'microphone';
-  const start = () => { stopWeb(); if (wrongSource) native.stopMedia(); native.startMedia(nativeMediaOptions(options)); };
+  const start = () => { stopWeb(); if (wrongSource) native.stopMedia(); native.startMedia(nativeMediaOptions({ ...options, engine })); };
   const toggle = () => { if (running && !wrongSource) native.stopMedia(); else start(); };
   const state = !running ? t.nm_ready : paused ? t.paused : t.nm_listening;
   const lang = st?.lang && st.lang !== 'km' ? langLabel(st.lang, ui) : t.auto;
@@ -71,13 +75,20 @@ export function NativeMedia({ options, onBack, stopWeb }: {
           )}
           {running && <Button testID="nm-open" kind="ghost" icon="options-outline" label={t.nm_open} onPress={() => native.startMedia(nativeMediaOptions(options))} />}
         </Glass>
+        {native.canEngine() && (
+          <Glass style={{ padding: 16, gap: 8 }}>
+            <EnginePicker value={engine} onChange={chooseEngine} disabled={running}
+              active={running && diag?.engineActive ? (diag.engineActive === 'gemini' ? `${t.eg_gemini} · ${diag.liveModel ?? ''}` : t.eg_standard) : null} />
+            {running && !!diag?.engineFallback && <Txt testID="nm-engine-fallback" size={13} weight="semibold" color={th.warn}>{diag.engineFallback.startsWith('quota') || diag.engineFallback.includes('daily_cap') || diag.engineFallback.includes('cooling') ? t.n_engine_quota : t.n_engine_unavailable}</Txt>}
+          </Glass>
+        )}
         {native.canMediaOptions() && (
           <Glass style={{ padding: 16, gap: 10 }}>
             {running && !!diag && (
               <View style={{ gap: 2 }}>
                 <Txt size={13} color={th.textDim}>{t.nm_voice}</Txt>
-                <Txt testID="nm-voice" size={15} weight="semibold" color={diag.voiceEngine === 'azure' ? th.text : th.danger}>
-                  {diag.voiceEngine === 'azure' ? `${t.nm_voiceAzure} · ${diag.voiceName}` : diag.voiceEngine === 'device' ? t.nm_voiceDevice : t.nm_voiceNone}
+                <Txt testID="nm-voice" size={15} weight="semibold" color={diag.voiceEngine === 'azure' || diag.voiceEngine === 'gemini' ? th.text : th.danger}>
+                  {diag.voiceEngine === 'gemini' ? `Gemini Live · ${diag.voiceName || diag.liveVoice || ''}` : diag.voiceEngine === 'azure' ? `${t.nm_voiceAzure} · ${diag.voiceName}` : diag.voiceEngine === 'device' ? t.nm_voiceDevice : t.nm_voiceNone}
                 </Txt>
               </View>
             )}

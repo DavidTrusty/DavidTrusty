@@ -11,11 +11,13 @@ $b = kl_body(1024);
 $listen = min(900.0, max(0.0, (float) ($b['listenSeconds'] ?? 0)));
 $stt = min(900.0, max(0.0, (float) ($b['azureSttSeconds'] ?? 0)));
 $chars = min(100000, max(0, (int) ($b['azureTtsChars'] ?? 0)));
-kl_store('router', function (array &$d) use ($cfg, $listen, $stt, $chars) {
+$gem = min(900.0, max(0.0, (float) ($b['geminiSeconds'] ?? 0))); // 3.5: seconds streamed to Gemini Live (for this server's daily safety cap)
+kl_store('router', function (array &$d) use ($cfg, $listen, $stt, $chars, $gem) {
     kl_day_state($d); kl_month_state($d);
     $day = gmdate('Y-m-d'); $month = gmdate('Y-m');
     $d['days'][$day]['listenSeconds'] += $listen;
     $d['days'][$day]['ttsChars'] += $chars;
+    $d['days'][$day]['geminiSeconds'] = (float) ($d['days'][$day]['geminiSeconds'] ?? 0) + $gem;
     $d['months'][$month]['listenSeconds'] += $listen;
     $d['months'][$month]['azureSttSeconds'] += $stt;
     $d['months'][$month]['azureTtsChars'] += $chars;

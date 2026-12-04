@@ -8,7 +8,7 @@ import org.junit.Test
 class BridgeJsonTest {
     @Test fun infoHasTheBridgeVersion() {
         val j = JSONObject(BridgeJson.info("3.0.0", 300, 35))
-        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(3, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
+        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(4, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
     }
 
     @Test fun mediaStatusUsesTheBridgeNames() {
@@ -41,6 +41,15 @@ class BridgeJsonTest {
         assertNull(BridgeJson.settings("""{"pauseOnUnplug":0}""").pauseOnUnplug)
     }
 
+    @Test fun engineChoiceIsStandardOrGeminiOnly() {
+        assertEquals("gemini", BridgeJson.settings("""{"engine":"gemini"}""").engine)
+        assertEquals("standard", BridgeJson.settings("""{"engine":"standard"}""").engine)
+        assertNull(BridgeJson.settings("""{"engine":"paid"}""").engine)   // unknown: the stored choice stays
+        assertNull(BridgeJson.settings("""{"uiLang":"km"}""").engine)
+        val j = JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced"))
+        for (k in listOf("engine", "engineActive", "engineFallback", "liveModel", "liveState", "liveReconnections", "capture", "feedback")) assert(j.has(k)) { k }
+    }
+
     @Test fun liveMediaDiagnosticsHoldProvidersTimingsAndVoiceButNoTextOrKeys() {
         val m = com.chandyhack.khmerlive.core.LiveMetrics
         m.newSession(1000)
@@ -49,7 +58,7 @@ class BridgeJsonTest {
         m.latency.cut(1, 3000); m.latency.stt(1, 400, 250); m.latency.translateStart(1); m.latency.translated(1, 600, 350, 500); m.latency.voiceReady(1, 200); m.latency.voiceStart(1)
         val raw = BridgeJson.diagnostics(true, 120, "strong", "media", "balanced")
         val j = JSONObject(raw)
-        assertEquals(3, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
+        assertEquals(4, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
         assertEquals(400, j.getInt("sttMs")); assertEquals(250, j.getInt("sttProviderMs")); assertEquals(600, j.getInt("translateMs")); assertEquals(200, j.getInt("voiceFirstAudioMs"))
         assertEquals(120, j.getInt("volumePercent")); assertEquals("strong", j.getString("boost")); assertEquals(6.0, j.getDouble("boostDb"), 0.01)
         assertEquals("bluetooth", j.getString("route")); assertEquals("media", j.getString("channel")); assertEquals(1, j.getInt("samples"))

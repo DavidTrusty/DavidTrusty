@@ -136,6 +136,28 @@ return [
         'stt_per_hour_usd' => 1.00, 'tts_per_million_chars_usd' => 15.00,
     ],
 
+    // ---- Gemini Live Translate (3.5, EXPERIMENTAL): direct speech-to-speech, Google's own Khmer voice ------
+    // Sound goes from the phone / browser straight to Google with a 30-minute token made here; this key
+    // never leaves the server. Used ONLY for public media (Live media translation), never for meetings,
+    // conversations or confidential sessions: on the free tier Google may use the content to improve its
+    // products. Read docs/GEMINI_LIVE_SETUP.md first.
+    //   1. Create a NEW project and key at https://aistudio.google.com/apikey and do NOT link a billing
+    //      account to that project ("Free tier" must be shown for it in AI Studio).
+    //   2. Paste the key, set 'enabled' => true, and set 'billing_disabled' => true ONLY after you have
+    //      checked step 1 yourself: this server cannot see Google's billing state. With billing linked,
+    //      Google charges this model per minute.
+    // Model name and limits were read on 4 Dec 2026 (free tier: 20,000 tokens a minute, no daily limit
+    // published; 25 tokens per second of sound). Never run against the real service by the developers.
+    'gemini_live' => [
+        'enabled' => false,
+        'api_key' => '',
+        'billing_disabled' => false,
+        'model' => 'gemini-4-live-translate',
+        'voice' => 'Kore',           // preset voice (the one name Google's guide shows). '' = imitate each speaker
+        'voices' => [],              // other preset names to offer in the app, e.g. ['Kore', '...'] from Google's voice list
+        'daily_minutes_cap' => 120,  // this server's own safety cap per day, all devices together (0 = none)
+    ],
+
     // Allow the phone's own Khmer voice (free, unlimited) when Azure's voice is not available.
     // Most Android phones have one; iPhones and iPads do not.
     'device_voice' => true,

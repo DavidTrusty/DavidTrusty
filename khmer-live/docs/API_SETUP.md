@@ -124,7 +124,7 @@ Free tiers are not private: Google's free Gemini tier may use text to improve it
 | Option | Finding |
 |---|---|
 | OpenAI realtime translation | Khmer is not an output language [R] |
-| Gemini Live Translate (speech-to-speech, preview) | Lists Khmer; would replace all three stages; preview, limits unknown — a future experiment |
+| Gemini Live Translate (`gemini-4-live-translate`) | 3.5: built in as the optional *Gemini Live (Experimental)* engine for Live Media; off until configured with a no-billing key — `docs/GEMINI_LIVE_SETUP.md`. Never tested against Google |
 | Cloudflare Whisper | Free, but not an OpenAI-compatible endpoint; would need its own adapter |
 | Browser speech recognition | No language detection, cannot share the microphone, stops every minute on Android |
 | Whisper for *Khmer* speech (conversation mode) | Whisper recognises Khmer poorly [S]; two-way conversation needs Azure recognition |
