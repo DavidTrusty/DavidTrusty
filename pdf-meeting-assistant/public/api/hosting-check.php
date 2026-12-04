@@ -52,7 +52,7 @@ $ready = [
     'sync_index' => $sqlite['pdo_sqlite'] && $sqlite['write_read'] === true,
     'pieces_fit' => ($limitsB['post'] ?: PHP_INT_MAX) >= (1 << 20),   // sync shrinks its pieces to fit post_max_size (smallest 512 KB + base64)
     'storage_private' => $pub !== '' && !str_starts_with($storeReal, $pub . DIRECTORY_SEPARATOR) && is_writable($storeReal),
-    'php_ok' => version_compare(PHP_VERSION, '8.1', '>='),
+    'php_ok' => version_compare(PHP_VERSION, '8.2', '>='),
     'crypto_ok' => extension_loaded('sodium') || extension_loaded('openssl'),
 ];
 

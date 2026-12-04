@@ -1,0 +1,111 @@
+# ChandyDocument v3.1 — secure staging plan
+
+**Status: prepared, not executed.** This is a step-by-step plan for the owner (or a helper with cPanel access) to test the
+full application on real devices with the existing Claude API key, **before** any production change. Nothing here is
+done automatically, nothing is bought, and the live site (chandyhack.com, v1.8.2) is not touched.
+
+**Never touched by any step:** chandyhack.com's live folder and data, live.chandyhack.com, vb.chandyhack.com,
+dnethmanagement.com, any other site, database or account-wide PHP / hosting setting.
+
+Cost: **US$0** extra for hosting (a subdomain and its free AutoSSL certificate are included in cPanel plans). AI use is
+billed to the existing Anthropic account as usual — the staging copy has its own, lower budget cap (step 3).
+
+---
+
+## 1. Why a staging copy is safe on the same account
+
+| Concern | How it is kept apart |
+|---|---|
+| Live data | staging has its **own folder** and its **own empty `storage/`**; it never reads the live `storage/` |
+| Devices' saved documents | a different address (`staging.chandyhack.com`) is a different *origin*: browsers keep a completely separate encrypted library, separate sign-in and separate service worker. Using staging on the owner's tablet cannot change or erase the live library on the same tablet |
+| PHP settings | the app's `.user.ini` / `.htaccess` live **inside its own folder** and apply only there; no account-wide change is needed |
+| Disk space shared with the other sites | `sync_quota_mb` caps staging's encrypted sync storage (step 3: 2 GB) |
+| AI cost | separate `usage.json` in staging's storage → its own daily / monthly cap |
+| Search engines / strangers | password sign-in on every page; `X-Robots-Tag: noindex` and `robots.txt` already shipped; optional cPanel *Directory Privacy* (step 2.4) |
+| Confidential documents | **synthetic documents only** on staging (self-made test letters, or the synthetic test set in the repository's `tests/fixtures/` — it is not in the release ZIP) |
+
+## 2. Create the subdomain (≈ 15 min, cPanel)
+
+1. cPanel → **Domains** → *Create a new domain* → `staging.chandyhack.com`; untick "share document root"; document root
+   e.g. `staging.chandyhack.com/public` (its own new folder). Confirm the name is **not** one of the subdomains listed
+   above.
+2. cPanel → **SSL/TLS Status** → *Run AutoSSL* and wait until the new subdomain shows a valid certificate (HTTPS is
+   required for install, camera, microphone and the encrypted storage).
+3. cPanel → **MultiPHP Manager** → set **only** `staging.chandyhack.com` to PHP 8.2 or newer (this setting is
+   per domain; do not change the account default or other domains).
+4. *(Optional)* cPanel → **Directory Privacy** on the staging folder → a second username/password in front of the
+   app. Note: an installed iPhone app may ask for it again after a restart; skip this if it gets in the way.
+
+## 3. Install the release (≈ 15 min)
+
+1. Check the package: `sha256sum -c dist/archive/pdf-meeting-assistant-v3.1.0.zip.sha256`.
+2. File Manager → upload the ZIP into the **staging** folder only → *Extract*.
+3. Copy `app/config.sample.php` to `app/config.php` **in the staging folder** and set:
+
+   | Setting | Staging value | Why |
+   |---|---|---|
+   | `anthropic_api_key` | the existing key (copy from the live `config.php`, never into chat or email) | real AI answers |
+   | `storage_dir` | the staging folder's own `storage` (default is fine) | never the live one |
+   | `daily_budget_usd` / `monthly_budget_usd` | `1.00` / `10.00` | cost cap for testing |
+   | `sync_enabled` | `true` | test cloud sync with synthetic data |
+   | `sync_quota_mb` | `2048` | protects the shared disk |
+   | `allow_recording` | `true` **only if** the owner approves recording tests | consent; see DECISIONS #3 |
+   | `setup_key` | a new random value | one-time setup |
+   | `google_*` | leave empty unless DECISIONS #9 is approved | — |
+
+   Then `chmod 600 app/config.php`, `chmod 700 storage`.
+4. Open `https://staging.chandyhack.com/setup.php`, enter the setup key, set a **different** password from the live
+   site.
+5. Sign in → ⚙ → **Check the server**. Expected: PHP ≥ 8.2, SQLite ✓ with write/read ✓ and WAL ✓, private data folder
+   outside the public folder, **Ready for sync ✓**. Note the disk and file figures, then compare with cPanel →
+   *Statistics* (Disk usage, **File usage / inodes**) — PHP cannot see the inode limit. Send these numbers to the
+   developer (they contain no secrets).
+6. From any computer: `tools/verify-live.sh https://staging.chandyhack.com` (public checks, no AI request), then
+   `MAS_PASSWORD='…' tools/verify-live.sh https://staging.chandyhack.com` (one real ≈ US$0.01 AI request and the
+   streaming check). The password is read from the environment and not stored.
+
+## 4. Real-device test script (synthetic documents only, ≈ 2 h)
+
+Devices: the Android tablet with stylus, an iPad, an iPhone, and a Windows/ChromeOS computer if available. Tick each line
+in `docs/DEVICE-CHECKLIST.md`; the items below are the ones that could **not** be tested in the development browsers.
+
+| Area | What to do | Expected |
+|---|---|---|
+| Install | add to home screen on each device | opens full-screen; works offline after first use |
+| Real AI | circle a paragraph; Compare; Ask AI; handwriting question | real answers in Khmer; cost visible in ⚙ → usage |
+| Whole-library AI | import 10–20 synthetic letters → Knowledge Centre question; a project question | citations open the right page; "not found" when the answer is not there |
+| OCR | scan a printed synthetic page with the camera; import a photo | Khmer + English text found by search; note seconds per page and device warmth |
+| Recording *(if approved)* | record 2 minutes with two people; add marks | the browser asks for the microphone first; the red bar is always visible; playback from a mark |
+| Cloud sync | tablet: ⚙ → Turn on sync, save the recovery code on paper; iPad: join with the code | documents, notes, meetings, drafts and holidays appear on both; edit on both offline, then online → no loss, conflicts listed |
+| Sync recovery | on a third browser, join using only the recovery code | everything restores; ⚙ → *Check backup / recovery code* passes |
+| Remove device | from the tablet remove the iPad | iPad stops syncing and keeps its copy |
+| Backup | ⚙ → Backup → the file is verified before saving; restore on a spare browser profile | counts match |
+| Calendar | reminders 1 h / 30 min before; "time to leave"; holidays list | notifications while the app is open; iPhone: only when open (the app says so) |
+| Writing | draft with header/footer/logo → Word export; open in **Microsoft Word** | header, footer, page numbers and logo appear (first check in real Word) |
+| Print | draft → Print → Save as PDF on tablet and iPad | Khmer correct; Safari prints without margin header/footer (known limit) |
+| Windows | install from Edge/Chrome → right-click a PDF → *Open with ChandyDocument* | opens in the existing window |
+| Updates | after a small re-upload, open the app during reading | "new version ready" shown; no forced reload |
+| Security | wrong password 5×; ⚙ → access history; sign out everywhere | lockout; history lists devices; other devices signed out |
+
+Record results in a copy of the checklist; failures go back to the developer with the device, browser and steps.
+
+## 5. Monitoring during the test
+
+- ⚙ → usage line (AI cost so far): compare against the 1 US$ daily cap.
+- ⚙ → **Security events / access history**: only your own devices should appear.
+- cPanel → *Disk usage* of the staging folder (sync storage is encrypted pieces in `storage/sync/`).
+- `storage/logs/usage-YYYY-MM.log` holds metadata only (time, model, tokens, cost) and no document text by design; open one to confirm.
+
+## 6. Finish or keep
+
+- **Keep** (recommended): staging stays for testing future updates; it holds only synthetic data. Set
+  `sync_enabled => false` and `allow_recording => false` between tests if preferred.
+- **Remove**: on each device, sign out and remove the staging app from the home screen; then cPanel → Domains → remove
+  `staging.chandyhack.com` and delete its folder. The live site is unaffected either way.
+
+## 7. After staging passes
+
+Production deployment follows `docs/DEPLOYMENT-ROLLBACK-PLAN.md`, **only with the owner's explicit approval**. Turning
+on sync for the live library and migrating real documents are separate approvals (DECISIONS #1 and #2); real
+documents stay on the devices until a sync and recovery check has passed with them, and local copies are never deleted
+before that.

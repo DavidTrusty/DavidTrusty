@@ -51,3 +51,21 @@ With the facts from 1–3 I will write the v2.1 storage plan (files vs. MySQL, c
 version clean-up, backup). If the hosting is not suitable, the alternatives (a separate small storage
 service, or sync only between his own devices) will be priced and presented to you **before** anything is
 bought. Nothing is purchased without your approval.
+
+## 5. v3.1 additions (sync readiness)
+
+⚙ → *Check the server* now also shows:
+
+| Shown | Meaning |
+|---|---|
+| SQLite: `pdo_sqlite` · version · WAL · write/read | the sync index is a SQLite file; the check creates a throw-away database **inside this app's own storage folder**, writes and reads 64 KB, and deletes it again |
+| This app's own files (count · size) | how many files ChandyDocument itself keeps (encrypted sync pieces count against the account's inode limit) |
+| Ready for sync | ✓ when SQLite works, `post_max_size` allows at least 1 MB pieces, storage is private and writable, PHP ≥ 8.2 and crypto is present; otherwise it names what is missing |
+
+`php app/bin/check-env.php` also reports `pdo_sqlite` (informational: only sync needs it). Tested on the local test
+server (`tests/e2e-hostcheck.cjs`); the **real GoDaddy figures are not known yet** because the developer has no
+cPanel access — they come from step 3.5 of `docs/STAGING-PLAN.md`. The app's per-folder `.user.ini` sets
+`post_max_size = 8M` for this app only; no account-wide PHP setting is needed.
+
+Public read-only check of the live site on 4 Dec 2026 (`tools/verify-live.sh`, no sign-in): 38 OK, 0 failed,
+1 warning that could not be confirmed from the development network (see `docs/DECISIONS.md` §D).
