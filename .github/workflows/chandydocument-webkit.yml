@@ -16,6 +16,10 @@ on:
         description: 'PHP version for the test server (empty = both 8.2 and 8.3)'
         required: false
         default: ''
+      jit:
+        description: 'PHP JIT: off (as on typical shared hosting) or on'
+        required: false
+        default: 'off'
 permissions:
   contents: read
 concurrency:
@@ -44,6 +48,9 @@ jobs:
           extensions: curl, mbstring, sodium, pdo_sqlite, sqlite3, gd, zip, intl, fileinfo
           tools: composer:v2
           coverage: none
+          # setup-php switches the opcache JIT on; shared hosting normally has it off. PHP 8.2's JIT crashed the test
+          # server while streaming AI answers (segfault in a resumed generator), so the hosting default is used.
+          ini-values: ${{ github.event.inputs.jit == 'on' && 'opcache.enable_cli=1, opcache.jit=tracing, opcache.jit_buffer_size=64M' || 'opcache.jit=disable, opcache.jit_buffer_size=0' }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
