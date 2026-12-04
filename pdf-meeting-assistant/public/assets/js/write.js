@@ -420,7 +420,15 @@ export class Writer {
     el.style.cssText = `font-family:'${f.font.replace(/'/g, '')}','Noto Sans Khmer',serif;font-size:${f.size}pt;line-height:${f.line * 1.25};padding:0`;
     el.innerHTML = d.text.split('\n').map((line, i) => `<p style="margin:0 0 4pt;text-align:${i < f.centerTop ? 'center' : f.align === 'both' ? 'justify' : f.align};${i >= f.centerTop && f.indent && f.align !== 'center' ? 'text-indent:1.25cm' : ''}">${esc(line) || '&nbsp;'}</p>`).join('');
     let st = $('print-style'); if (!st) { st = document.createElement('style'); st.id = 'print-style'; document.head.appendChild(st); }
-    st.textContent = `@page{size:A4;margin:${f.margin}cm}`;
+    // v3.1: header text, footer and page numbers in the page margins (repeated on every page where the browser supports
+    // page-margin boxes: Chromium-based browsers; Safari prints the text without them). The logo is printed at the top of
+    // the first page.
+    const cssStr = (x) => '"' + String(x).replace(/[\\"]/g, (c) => '\\' + c).replace(/[\r\n]+/g, ' ') + '"';
+    const box = (where, content) => `@${where}{content:${content};font-family:'Noto Sans Khmer',sans-serif;font-size:9pt;color:#333}`;
+    const pn = f.pageNum === 'center' ? 'bottom-center' : f.pageNum === 'right' ? 'bottom-right' : '';
+    const boxes = (f.header ? box('top-center', cssStr(f.header)) : '') + (f.footer ? box(pn === 'bottom-center' ? 'bottom-left' : 'bottom-center', cssStr(f.footer)) : '') + (pn ? box(pn, 'counter(page)') : '');
+    if (f.logo) el.insertAdjacentHTML('afterbegin', `<p style="margin:0 0 8pt;text-align:center"><img alt="" src="data:image/${f.logo.type};base64,${f.logo.b64}" style="max-height:2.2cm;max-width:6cm"></p>`);
+    st.textContent = `@page{size:A4;margin:${f.margin}cm;${boxes}}`;
     document.body.classList.add('printing-draft');
     const done = () => { document.body.classList.remove('printing-draft'); el.innerHTML = ''; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);

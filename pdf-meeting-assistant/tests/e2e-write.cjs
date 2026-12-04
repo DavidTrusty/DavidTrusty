@@ -308,6 +308,30 @@ const RECORD = 'កិច្ចប្រជុំបានពិភាក្ស�
     return kinds.join(', ') + ' → both fixed';
   });
 
+  await step('Print / Save as PDF: the draft is laid out on A4 with its header, footer, page numbers and logo (Chromium PDF engine)', async () => {
+    if (ENGINE !== 'chromium') return 'skipped: PDF output is checked with the Chromium engine only';
+    await M(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });   // keep the print layout instead of a dialog
+    const long = await M(() => { const w = window.__mas.writer, d = w.draft(); return { ...d, text: Array.from({ length: 70 }, (_, i) => `SYNTHETICLINE${i + 1} ` + 'កិច្ចប្រជុំពិនិត្យសេចក្តីព្រាង').join('\n') }; });
+    await M((d) => window.__mas.writer._print(d), long);
+    assert((await M(() => window.__printed)) === 1, 'print not called');
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    const f = path.join(TMP, 'print.pdf'); fs.writeFileSync(f, pdf);
+    const txt = execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' });
+    const pages = txt.split('\f').filter((p) => p.trim());
+    const info = execFileSync('pdfinfo', [f], { encoding: 'utf8' });
+    assert(/Page size:.*\(A4\)/.test(info), 'not A4: ' + (info.match(/Page size:.*/) || [''])[0]);
+    assert(pages.length >= 2, 'pages ' + pages.length);
+    assert(txt.includes('SYNTHETICLINE1 ') && txt.includes('SYNTHETICLINE70'), 'all lines printed');
+    assert(/កិច្ចប្រជុំ/.test(txt), 'Khmer text not extractable from the PDF');
+    const every = pages.every((p) => p.includes('SYNTHETIC MINISTRY HEADER') && p.includes('SYNTHETIC footer line'));
+    const numbered = /(^|\s)2(\s|$)/m.test(pages[1].replace(/SYNTHETICLINE\d+/g, ''));
+    const imgs = execFileSync('pdfimages', ['-list', f], { encoding: 'utf8' }).trim().split('\n').length - 2;
+    assert(every && numbered, `header/footer on every page: ${every}, page number on page 2: ${numbered}`);
+    assert(imgs >= 1, 'logo not in the PDF');
+    await M(() => window.dispatchEvent(new Event('afterprint')));
+    return `${pages.length} A4 pages, header + footer on each, numbered, logo, Khmer text extractable`;
+  });
+
   await step('Status is a label of this app (not an approval); locking clears drafts from memory and signing in brings them back', async () => {
     await page.selectOption('#d-status', 'approved');
     await page.waitForFunction(() => window.__mas.writer.draft().status === 'approved');
