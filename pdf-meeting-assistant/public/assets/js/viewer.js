@@ -9,6 +9,18 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.js';
 
 export { pdfjsLib };
 
+// One PDF.js worker for the whole session, shared by every document (reader, Compare, import, OCR). PDF.js would
+// otherwise start — and fetch — a new worker script for each document and stop it on close; keeping one means
+// opening the next document needs nothing from the network (so it also works where the worker script cannot be
+// re-read offline) and starts faster. Recreated if it has been destroyed.
+let _pdfWorker = null;
+export function pdfWorker() {
+  if (!_pdfWorker || _pdfWorker.destroyed) {
+    try { _pdfWorker = new pdfjsLib.PDFWorker({ name: 'mas-pdf' }); } catch (_) { _pdfWorker = null; }
+  }
+  return _pdfWorker || undefined;        // undefined → PDF.js makes its own, as before
+}
+
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 6;
 // iOS Safari has a hard total canvas-memory budget; use tighter limits there.
@@ -123,6 +135,7 @@ export class Viewer extends EventTarget {
     const myDoc = ++this.docId;
     this.fontNames = new Map(); this._fontLookups = 0;
     const task = pdfjsLib.getDocument({
+      worker: pdfWorker(),
       data,
       password,
       cMapUrl: PDFJS_BASE + 'cmaps/',

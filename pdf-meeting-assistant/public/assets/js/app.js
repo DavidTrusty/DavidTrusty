@@ -1,7 +1,7 @@
 // Application controller: authentication & lock, document lifecycle,
 // gesture → selection → Claude answer pipeline, settings, offline handling.
 
-import { Viewer, pdfjsLib } from './viewer.js';
+import { Viewer, pdfjsLib, pdfWorker } from './viewer.js';
 import { InputController, isIOS } from './input.js';
 import { classifyGroup, selectFromGesture, selectLines } from './gestures.js';
 import { PenUI } from './penui.js';
@@ -67,7 +67,7 @@ const fmtMB = (b) => (b / 1048576 >= 10 ? Math.round(b / 1048576) : Math.round(b
 let importQ = null, textQ = null, textTimer = 0;
 const textFailed = new Set();   // documents whose text could not be read: not retried until «Try again» or the next session
 async function pdfPageCount(file) {
-  try { const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, isImageDecoderSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
+  try { const pdf = await pdfjsLib.getDocument({ worker: pdfWorker(), data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, isImageDecoderSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
 }
 async function startImport(fileList, fromFolder) {
   const files = [...(fileList || [])].filter((f) => !/^\./.test(f.name));   // hidden system files (.DS_Store …)
@@ -183,7 +183,7 @@ async function ocrImageFile(blob, info, stop, name) {
 async function extractText(doc, file, stop) {
   const blob = file.blob || file.data;            // vault.loadFiles gives {blob}
   if (doc.kind === 'pdf') {
-    const r = { ...(await pdfText(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), { shouldStop: stop })), source: 'pdf' };
+    const r = { ...(await pdfText(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), { shouldStop: stop, worker: pdfWorker() })), source: 'pdf' };
     if (!ocrOn() || !r.empty.length || stop()) return r;
     const ocr = await loadOcr();
     const todo = r.empty.slice(0, OCR_MAX_PAGES);
@@ -192,7 +192,7 @@ async function extractText(doc, file, stop) {
     await ocr.ready((f) => textLine(t('ocrPreparing') + ` ${Math.round(f * 100)}%`));
     textLine(t('ocrReading', { name, n: num(0), total: num(todo.length) }), 'pause');
     let k = 0;
-    const o = await ocr.ocrPdfPages(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), todo, {   // a fresh copy: PDF.js takes the first
+    const o = await ocr.ocrPdfPages(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), todo, { worker: pdfWorker(),   // a fresh copy: PDF.js takes the first
       shouldStop: stop,
       onPage: async () => {
         k++; textLine(t('ocrReading', { name, n: num(k), total: num(todo.length) }), 'pause');

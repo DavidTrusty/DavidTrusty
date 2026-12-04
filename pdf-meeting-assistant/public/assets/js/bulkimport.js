@@ -99,8 +99,8 @@ export class ImportQueue extends EventTarget {
 }
 
 /** Plain text of a PDF (text layer only), page by page; pages with (almost) no text are reported. */
-export async function pdfText(pdfjsLib, data, { maxPages = MAX_TEXT_PAGES, shouldStop = () => false } = {}) {
-  const task = pdfjsLib.getDocument({ data, isEvalSupported: false, isImageDecoderSupported: false });
+export async function pdfText(pdfjsLib, data, { maxPages = MAX_TEXT_PAGES, shouldStop = () => false, worker } = {}) {
+  const task = pdfjsLib.getDocument({ worker, data, isEvalSupported: false, isImageDecoderSupported: false });
   const pdf = await task.promise;
   const out = [], empty = [];
   try {

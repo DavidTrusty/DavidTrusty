@@ -2,7 +2,9 @@
 // with the code, a third device joining by pairing (comparison number), edits travelling both ways, a document
 // downloaded on open, removing a device. EMULATED devices (three browser contexts on one local server), synthetic
 // documents only, no AI requests. Needs a lane with sync_enabled (tests/run-local-port.sh sets it).
-const { chromium, devices } = require('playwright');
+const pw = require('playwright');
+const { devices } = pw;
+const ENGINE = process.env.ENGINE || 'chromium';   // ENGINE=webkit: the same three devices in WebKit (Safari's engine)
 const fs = require('fs');
 const path = require('path');
 const BASE = process.env.BASE || 'http://127.0.0.1:8370/';
@@ -14,7 +16,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 async function step(name, fn) { try { const r = await fn(); console.log(`PASS  ${name}${r ? '  — ' + r : ''}`); passed++; } catch (e) { console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 4).join(' / ')}`); failed++; } }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await pw[ENGINE].launch();
   const errors = [];
   const device = async (preset) => {
     const ctx = await browser.newContext({ ...devices[preset], acceptDownloads: true });
@@ -120,7 +122,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await B.evaluate(() => { document.getElementById('toast').hidden = true; });
     // online: checked on the server, then this device's copy is removed
     await B.click('#lib-list .lib-more'); await sheet('free'); await B.click('#dialog-ok');
-    await B.waitForFunction(() => window.__mas.library.docs[0] && window.__mas.library.docs[0].remote === true, null, { timeout: 30000 });
+    await B.waitForFunction(() => window.__mas.library.docs[0] && window.__mas.library.docs[0].remote === true, null, { timeout: 30000 }).catch(async () => { throw new Error('not freed; toast: ' + await B.textContent('#toast') + ' onLine ' + await B.evaluate(() => navigator.onLine)); });
     const freed = await info();
     assert(freed.remote && freed.chunks === 0 && freed.files === before.files && freed.size === before.size && freed.title === before.title, JSON.stringify(freed));
     assert((await B.textContent('#lib-list')).includes(await tr(B, 'syncCloud')), 'cloud marker shown again');
@@ -134,15 +136,18 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     const kept = await info();
     assert(!kept.remote && kept.chunks === before.chunks, JSON.stringify(kept));
     await B.click('[data-chip="all"]').catch(() => {});
-    // it opens without a connection now
-    await B.context().setOffline(true);
+    // it opens without a connection now. Playwright's WebKit cannot show this: with its offline switch on, reading
+    // ANY in-memory Blob fails (NotReadableError) and the service worker cache is not consulted — also for a document
+    // that never synced — so there the document is opened online and the offline part needs a real iPad / iPhone.
+    const offlineOpen = ENGINE !== 'webkit';
+    if (offlineOpen) await B.context().setOffline(true);
     await B.click('#lib-list .lib-open');
-    await B.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length > 0, null, { timeout: 30000 });
+    await B.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length > 0, null, { timeout: 30000 }).catch(async (e) => { await B.context().setOffline(false); throw new Error('did not open offline; toast: ' + await B.textContent('#toast')); });
     const pages = await B.evaluate(() => window.__mas.viewer.pages.length);
     await B.context().setOffline(false);
     await B.evaluate(() => document.getElementById('btn-new').click());
     await B.waitForFunction(() => !window.__mas.state.doc);
-    return `freed ${before.chunks} pieces → 0 → kept ${kept.chunks}; opened offline (${pages} pages)`;
+    return `freed ${before.chunks} pieces → 0 → kept ${kept.chunks}; opened ${offlineOpen ? 'offline' : 'ONLINE (offline opening not checkable in this WebKit emulator)'} (${pages} pages)`;
   });
 
   await step('6. A meeting added on B and a rename on A reach the other device; nothing overwritten', async () => {
@@ -156,6 +161,30 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     const b = await B.evaluate(() => ({ cal: window.__mas.calendar.events.map((e) => e.title).sort(), title: window.__mas.library.docs[0].title }));
     assert(a.length === 2 && JSON.stringify(a) === JSON.stringify(b.cal), JSON.stringify([a, b.cal]));
     assert(b.title === 'Renamed on tablet', b.title);
+  });
+
+  await step('6b. Notes changed on both devices before syncing: nothing is lost — the losing text is shown in Settings → conflicts', async () => {
+    const write = async (p, txt) => { await p.evaluate((h) => { window.__mas.notes.setHtml(h); window.__mas.library.markNotesDirty(); }, `<p>${txt}</p>`); await saved(p); };
+    await write(A, 'SYNTHETIC written on the tablet');
+    await write(B, 'SYNTHETIC written on the phone');
+    await syncNow(A); await syncNow(B); await syncNow(A);
+    const notes = async (p) => p.evaluate(async () => (await window.__mas.library.vault.kvGet('notes')).html);
+    const [na, nb] = [await notes(A), await notes(B)];
+    assert(na === nb, 'both devices end with the same notes: ' + JSON.stringify([na, nb]));
+    // the device whose text was replaced lists it
+    let P = null;
+    for (const p of [B, A]) { if ((await p.evaluate(async () => (await window.__mas.syncui.engine.conflicts()).length)) > 0) { P = p; break; } }
+    assert(P, 'a conflict is listed on one device');
+    const lost = na.includes('tablet') ? 'SYNTHETIC written on the phone' : 'SYNTHETIC written on the tablet';
+    await openSettings(P, '#btn-sync-conflicts');
+    await P.click('#btn-sync-conflicts');
+    await P.waitForSelector('#dialog:not([hidden]) .sync-conf');
+    const body = await P.textContent('#dialog-body');
+    assert(body.includes(lost), 'the replaced text is shown so it can be copied back: ' + body.slice(0, 200));
+    await P.click('#dialog-cancel');                       // closing without "clear" keeps the list
+    assert((await P.evaluate(async () => (await window.__mas.syncui.engine.conflicts()).length)) > 0, 'still listed after closing');
+    await P.click('#settings-close').catch(() => {});
+    return `kept "${na.replace(/<[^>]+>/g, '')}"; the other text listed on ${P === B ? 'the phone' : 'the tablet'}`;
   });
 
   await step('7. Device C joins by pairing: both screens show the same comparison number before the key is sent', async () => {

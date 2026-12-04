@@ -57,6 +57,7 @@ lane3() {
   suite 3 sync-api              node tests/sync-api.mjs
   suite 3 sync-engine           node tests/sync-engine.mjs
   suite 3 e2e-sync              node tests/e2e-sync.cjs
+  suite 3 e2e-sync-webkit       env ENGINE=webkit PLAYWRIGHT_BROWSERS_PATH=$WK node tests/e2e-sync.cjs
   suite 3 e2e-totp              node tests/e2e-totp.cjs
   suite 3 e2e-bio               node tests/e2e-bio.cjs
   suite 3 e2e-docmgmt           node tests/e2e-docmgmt.cjs

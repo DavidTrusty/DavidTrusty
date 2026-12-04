@@ -221,8 +221,8 @@ export async function recognize(image, { tryRotations = true, shouldStop = () =>
  * Read the pages of a PDF that have no text layer (or all pages if `pages` is omitted).
  * @returns {{texts: Map<page, string>, conf: Map<page, number>, uncertain: number[], unreadable: number[], angles: Map<page, number>}}
  */
-export async function ocrPdfPages(pdfjsLib, data, pages, { scale = 2.2, shouldStop = () => false, onPage } = {}) {
-  const pdf = await pdfjsLib.getDocument({ data, isEvalSupported: false, isImageDecoderSupported: false /* see viewer.js */ }).promise;
+export async function ocrPdfPages(pdfjsLib, data, pages, { scale = 2.2, shouldStop = () => false, onPage, worker } = {}) {
+  const pdf = await pdfjsLib.getDocument({ worker, data, isEvalSupported: false, isImageDecoderSupported: false /* see viewer.js */ }).promise;
   const texts = new Map(), conf = new Map(), angles = new Map(), uncertain = [], unreadable = [];
   try {
     const list = pages && pages.length ? pages : Array.from({ length: pdf.numPages }, (_, i) => i + 1);
