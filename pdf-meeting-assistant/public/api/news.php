@@ -64,7 +64,8 @@ switch ($action) {
                 }
             }
             $out[] = ['date' => $d, 'status' => $e['status'], 'count' => count($e['stories']), 'generated_at' => $e['generated_at'],
-                'lead' => $lead ? (($lead['km']['headline'] ?? '') ?: $lead['title']) : ''];
+                'lead' => $lead ? (($lead['km']['headline'] ?? '') ?: $lead['title']) : '',
+                'img' => (string) ($lead['image']['id'] ?? ''), 'cat' => (string) ($lead['cat'] ?? '')];   // v3.4.1 visual archive
         }
         json_out(['dates' => $out]);
     }

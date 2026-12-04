@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/NewsFeeds.php';
 require_once __DIR__ . '/NewsRank.php';
 require_once __DIR__ . '/NewsAi.php';
+require_once __DIR__ . '/NewsImages.php';
 
 /**
  * v3.4 Global Intelligence Centre (មជ្ឈមណ្ឌលព័ត៌មានពិភពលោក) — orchestration.
@@ -505,6 +506,9 @@ final class News
             $err = $err ?: $ovErr;
         }
 
+        // 4. v3.4.1 photographs: the publishers' feed pictures (free; checked, resized and cached on this server)
+        $stories = NewsImages::attach($stories);
+
         $status = !$c['ai'] ? 'headlines' : (($done === count($stories) && $overview) ? 'ok' : 'partial');
         $edition = [
             'v' => self::VERSION,
@@ -584,6 +588,9 @@ final class News
             'last_ts' => (int) $cl['last_ts'],
             'km' => null,
             'model' => '',
+            // v3.4.1: the publishers' own feed pictures for this story (resolved by NewsImages::attach, never stored)
+            '_img' => array_values(array_map(static fn ($it) => ['url' => $it['img'], 'name' => $it['source'], 'link' => $it['link']],
+                array_filter(array_slice($cl['items'], 0, 6), static fn ($it) => !empty($it['img'])))),
         ];
     }
 
@@ -809,6 +816,10 @@ final class News
                     $s['first_seen'] = $have[$cl['key']]['first_seen'];
                     $s['updated_at'] = $now;
                     $s['state'] = 'updated';
+                    if (!empty($have[$cl['key']]['image'])) {
+                        $s['image'] = $have[$cl['key']]['image'];
+                    }
+                    [$s] = NewsImages::attach([$s], 15);
                     $have[$cl['key']] = $s;
                     $updated++;
                 }
@@ -856,6 +867,7 @@ final class News
             if ($stories && $c['ai']) {
                 [$stories] = self::summarise($stories, $pick, $now);
             }
+            $stories = NewsImages::attach($stories, 20);
             foreach ($stories as $s) {
                 $have[$s['id']] = $s;
                 $added++;
@@ -918,7 +930,7 @@ final class News
                 }
                 if ($ok) {
                     $out[] = ['date' => $d, 'id' => $s['id'], 'cat' => $s['cat'], 'title' => $s['title'], 'headline' => $s['km']['headline'] ?? '',
-                        'quick' => mb_substr((string) ($s['km']['quick'] ?? ''), 0, 300), 'outlets' => $s['outlets'], 'last_ts' => $s['last_ts'], 'tags' => $s['km']['tags'] ?? []];
+                        'quick' => mb_substr((string) ($s['km']['quick'] ?? ''), 0, 300), 'outlets' => $s['outlets'], 'last_ts' => $s['last_ts'], 'tags' => $s['km']['tags'] ?? [], 'img' => (string) ($s['image']['id'] ?? '')];
                     if (count($out) >= $limit) {
                         return $out;
                     }
@@ -944,6 +956,16 @@ final class News
                 @unlink($f);
             }
         }
+        // v3.4.1: pictures only as long as an edition kept in the archive uses them
+        $ids = [];
+        foreach (self::dates() as $d) {
+            foreach ((self::edition($d)['stories'] ?? []) as $st) {
+                if (!empty($st['image']['id'])) {
+                    $ids[] = (string) $st['image']['id'];
+                }
+            }
+        }
+        NewsImages::prune($ids, $now);
         return $n;
     }
 
@@ -1008,6 +1030,11 @@ final class News
             }
         }
         return mb_substr(implode("\n", $paras), 0, 12000);
+    }
+
+    public static function baseDomainOf(string $host): string
+    {
+        return self::baseDomain($host);
     }
 
     private static function baseDomain(string $host): string

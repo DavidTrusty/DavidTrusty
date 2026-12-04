@@ -12,11 +12,12 @@ const clean = (s) => String(s || '').replace(/[​-‍⁠﻿­]/g, '').replace(/
 export const CATEGORIES = ['letter', 'invitation', 'report', 'law', 'draftLaw', 'subDecree', 'prakas', 'memo', 'policy', 'minutes', 'presentation', 'personal', 'correspondence', 'other'];
 
 // [category, pattern, weight]. Longer, more specific forms first so "សេចក្តីព្រាងច្បាប់" wins over "ច្បាប់".
+// v3.4.1: "ច្បាប់ / ស្តីពី…" and "ប្រកាស / ស្តីពី…" are usually printed on two lines — whitespace allowed between them.
 const CAT_RULES = [
   ['draftLaw', /សេចក្[តដ]ីព្រាងច្បាប់|draft\s+law/i, 6],
   ['subDecree', /អនុក្រឹត្យ|sub-?decree/i, 6],
-  ['law', /ព្រះរាជក្រម|ច្បាប់ស្[តដ]ីពី|\blaw\s+on\b/i, 5],
-  ['prakas', /ប្រកាសស្[តដ]ីពី|ប្រកាសលេខ|\bprakas\b|regulation/i, 5],
+  ['law', /ព្រះរាជក្រម|ច្បាប់\s*ស្[តដ]ីពី|\blaw\s+on\b/i, 5],
+  ['prakas', /ប្រកាស\s*ស្[តដ]ីពី|ប្រកាសលេខ|\bprakas\b|regulation/i, 5],
   ['invitation', /លិខិតអញ្ជើញ|សូមគោរពអញ្ជើញ|អញ្ជើញ.{0,40}(ចូលរួម|អញ្ជើញមក)|invitation|you are (cordially )?invited/i, 5],
   ['minutes', /កំណត់ហេតុ(នៃ)?កិច្ចប្រជុំ|minutes of (the )?meeting/i, 5],
   ['memo', /អនុស្សរណៈ|memorandum|\bmemo\b/i, 4],

@@ -8,6 +8,8 @@ import * as M from './docmeta.js';
 import * as DI from './docintel.js';
 import * as W from './workcore.js';
 import * as AB from './autobackup.js';
+import * as F from './foldercore.js';
+import { Explorer } from './libexplorer.js';
 
 const $ = (id) => document.getElementById(id);
 /** File-type badge for a stored document (from what was saved; nothing is opened). */
@@ -53,7 +55,13 @@ export class Library {
     this.saving = null;          // promise of the running save
     this.timer = 0; this.retry = 0;
     this.failReason = '';
+    // v3.4.1 folders: records (colour, icon, favourite, pin; empty folders) — synced and device-only; open folder
+    this.fdata = F.normData(null); this.flocal = F.normData(null);
+    this.cwd = '';
+    this.pendingFolder = null;   // {path, at}: "upload here" — the next document added goes into this folder
+    this._newIds = new Set();    // documents added in this session, waiting for their text (folder suggestion)
     this._bind();
+    this.x = new Explorer(this, c);
   }
 
   // ------------------------------------------------------------------ lifecycle
@@ -93,6 +101,7 @@ export class Library {
   async _afterUnlock(cache = true) {
     if (cache) await this.vault.cacheKey().catch(() => {});
     await this._loadNotes();
+    await this.loadFolders();
     await this.refresh();
     if (this.c.onUnlocked) this.c.onUnlocked();
     this.renderBackupUI();
@@ -106,6 +115,7 @@ export class Library {
     if (this.c.onLocked) this.c.onLocked();
     if (this.vault) { this.vault.lock(); await this.vault.clearCache(); }
     this.prepared = null;
+    this.fdata = F.normData(null); this.flocal = F.normData(null); this.cwd = '';
     this.render();
   }
 
@@ -179,9 +189,17 @@ export class Library {
       let sha = '';
       try { if (files[0] && files[0].data) sha = await DI.blobSha256(files[0].data); } catch (_) { /* optional */ }
       const dup = sha ? this.all.find((x) => x.sha256 === sha && !M.inBin(x)) : null;
+      const pf = this.pendingFolder;
+      if (pf && Date.now() - pf.at < 10 * 60000 && !opts.quiet && !meta.folder) {
+        meta = { ...meta, folder: pf.path };
+        const node = F.buildTree(this.docs, this.fdata, this.flocal).get(pf.path);
+        if (node && node.local && !['confidential', 'restricted'].includes(meta.classification || 'normal')) meta.classification = 'confidential';
+      }
+      this.pendingFolder = null;
       const d = await this.vault.addDoc({ ...meta, origName: meta.origName || meta.name || '', ...(sha ? { sha256: sha } : {}) }, files);
       if (dup && !opts.quiet) setTimeout(() => this.c.toast(t('libDuplicate', { name: dup.title || dup.name }), 6000), 600);
       this._replace(d);
+      if (!opts.quiet && !d.folder) this._newIds.add(d.id);
       ls.set('lib.count', this.docs.length);
       this._setStatus('saved');
       if (!opts.quiet) this.render();
@@ -364,6 +382,36 @@ export class Library {
 
   folders() { return M.allFolders(this.docs); }
 
+  // ------------------------------------------------------------------ v3.4.1 folder records
+  /** 'folders' syncs with the account (names, places, colours, favourites); 'folders:local' never leaves this device. */
+  async loadFolders() {
+    try { this.fdata = F.normData(await this.vault.kvGet('folders')); } catch (_) { this.fdata = F.normData(null); }
+    try { this.flocal = F.normData(await this.vault.kvGet('folders:local')); } catch (_) { this.flocal = F.normData(null); }
+  }
+  async saveFolders(which = 'synced') {
+    if (!this.active) return;
+    try {
+      if (which === 'local') await this.vault.kvSet('folders:local', this.flocal);
+      else { await this.vault.kvSet('folders', this.fdata); if (this.c.saved) this.c.saved(); }
+    } catch (e) { this.c.toast(`${t('saveFailed')} — ${this._why(e)}`, 6000); }
+    this.render();
+  }
+  /** Folder records arrived from another device (sync). */
+  setFolders(v) { this.fdata = F.normData(v); this.render(); }
+  /** Several document changes, one refresh: [[id, patch], …]. */
+  async patchMany(list) {
+    let failed = 0;
+    for (const [id, patch] of list) {
+      try { this._replace(await this.vault.updateDoc(id, { ...patch, updatedAt: false })); } catch (_) { failed++; }
+    }
+    this.render();
+    if (list.length && this.c.saved) this.c.saved();
+    if (failed) this.c.toast(`${t('saveFailed')} (${num(failed)})`, 6000);
+    return list.length - failed;
+  }
+  /** Ask the explorer to open a folder (Knowledge Centre, calendar). */
+  openFolder(path) { const el = $('lib'); this.x.go(M.normFolder(path)); if (el) el.scrollIntoView({ block: 'start' }); }
+
   render() {
     const on = this.active;
     $('lib').hidden = !on;
@@ -380,17 +428,10 @@ export class Library {
       warn.innerHTML = `<b>${esc(t('libLockedTitle'))}</b><br>${esc(t('libLockedBody'))} <button type="button" class="link-btn" id="lib-relock">${esc(t('libLockedBtn'))}</button>`;
     }
     this._renderStatus();
-    if (!on) return;
+    if (!on) { if (this.x) this.x.render(); return; }
     // v2.2: nested folders — top-level chips, then the open folder's path and its sub-folders; recycle bin
-    const folders = this.folders();
-    const sel = this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '';
-    const last = (f) => f.slice(f.lastIndexOf('/') + 1);
-    const chips = [['all', t('libAll')], ['fav', '★ ' + t('libFav')], ...folders.filter((f) => !f.includes('/')).map((f) => ['f:' + f, f])];
-    if (sel) {
-      const parts = sel.split('/');
-      for (let i = 1; i < parts.length; i++) { const pth = parts.slice(0, i + 1).join('/'); chips.push(['f:' + pth, '› ' + last(pth)]); }
-      for (const f of folders.filter((x) => M.parentOf(x) === sel)) chips.push(['f:' + f, '↳ ' + last(f)]);
-    }
+    // v3.4.1: folders are browsed in the explorer above the list (libexplorer.js), no longer as chips
+    const chips = [['all', t('libAll')], ['fav', '★ ' + t('libFav')]];
     // v2.2: recently viewed and timeline views
     if (this.docs.some((d) => (d.openedAt || d.lastOpenedAt || 0) > 0)) chips.splice(2, 0, ['recent', '🕘 ' + t('libRecent')]);
     if (this.docs.length >= 2) chips.splice(this.docs.some((d) => (d.openedAt || d.lastOpenedAt || 0) > 0) ? 3 : 2, 0, ['time', '📅 ' + t('libTimeline')]);
@@ -402,10 +443,19 @@ export class Library {
     $('lib-chips').innerHTML = chips.length > 2 || binned.length || this.docs.some((d) => d.fav) ? chips.map(([k, label]) => `<button type="button" class="chip${this.filter.chip === k ? ' on' : ''}" data-chip="${esc(k)}">${esc(label)}</button>`).join('') : '';
     const q = this.filter.q.trim();
     const inBinView = this.filter.chip === 'bin';
-    const fq = { fav: this.filter.chip === 'fav', folder: this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '' };
+    const fq = { fav: this.filter.chip === 'fav' };
     const hits = this._textHits && this._textHits.q === q ? this._textHits.hits : null;   // v2.2: found in the document's text
     let list = inBinView ? binned.filter((d) => M.matches(d, { q })).sort((a, b) => b.binnedAt - a.binnedAt)
       : this.docs.filter((d) => M.matches(d, { q, ...fq }) || (hits && hits.has(d.id) && M.matches(d, fq)));
+    // v3.4.1: browsing (no search, "all"): the open folder's own documents — the top level shows documents in no folder
+    const browsing = this.filter.chip === 'all' && !q && !this.adv;
+    if (browsing) {
+      list = list.filter((d) => M.normFolder(d.folder) === this.cwd);
+      const so = ls.get('lib.fsort', 'name');
+      if (so === 'name') { const col = new Intl.Collator(['km', 'en'], { numeric: true, sensitivity: 'base' }); list.sort((a, b) => col.compare(a.title || a.name || '', b.title || b.name || '')); }
+      else if (so === 'created') list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      else if (so === 'modified') list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
     // v2.4: advanced search (several fields combined) narrows whatever is shown
     const adv = this.adv && !inBinView ? this.adv.hits : null;
     if (adv) list = list.filter((d) => adv.has(d.id));
@@ -457,12 +507,13 @@ export class Library {
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
         <button type="button" class="lib-star${d.fav ? ' on' : ''}" data-a="fav" aria-label="${esc(t('libFav'))}" aria-pressed="${d.fav ? 'true' : 'false'}"><svg><use href="#i-star"/></svg></button>
         <button type="button" class="lib-more" data-a="more" aria-label="${esc(t('libMore'))}"><svg><use href="#i-more"/></svg></button></li>`;
-    }).join('') || (this.docs.length && !(q && !inBinView && this.c.extraSearch && this.c.extraSearch(q).length) ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
+    }).join('') || (this.docs.length && !browsing && !(q && !inBinView && this.c.extraSearch && this.c.extraSearch(q).length) ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
     // v3.1: the same words in drafts, minutes and their meeting records, and recording notes (all on this device)
     const extra = q && !inBinView && this.c.extraSearch ? this.c.extraSearch(q) : [];
     if (extra.length) {
       $('lib-list').insertAdjacentHTML('beforeend', `<li class="lib-month" id="lib-x-head">${esc(t('libInDrafts'))}</li>` + extra.map((x) => `<li class="lib-item lib-x" data-x="${esc(x.k + ':' + x.id)}"><button type="button" class="lib-open" data-a="x"><span class="lib-main"><b>${esc(x.title || '—')}</b><small>${esc(t('libWhere_' + x.where))}${x.snippet ? ' · ' + esc(x.snippet) : ''}</small></span></button></li>`).join(''));
     }
+    if (this.x) this.x.render();
   }
 
   /** v1.9 home: the most recently used document, ready to continue (no AI, nothing loaded until tapped). */
@@ -544,7 +595,7 @@ export class Library {
       ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['details', t('libDetails')], ['suggest', t('libSuggest')], ['related', t('libRelated')], ...(this.c.fileDoc ? [['project', t('wAddToProject')], ['followup', t('wFollowUp')], ['sugtasks', t('wSugMenu')]] : []),
       ...(this.c.editCopy ? [['editcopy', t('dFromDocMenu')]] : []),
       ...(this.c.redact ? [['redact', t('rdMenu')]] : []),
-      ...(d.versions > 1 ? [['versions', t('libVersions')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
+      ...(d.versions > 1 ? [['versions', t('libVersions')]] : []), ['rename', t('libRename')], ['folder', t('libMove')], ['copy', t('lxCopy')], ['select', t('lxSelectMany')],
       ...(d.remote && this.c.download ? [['keep', t('libKeep')]] : []), ...(!d.remote && this.c.release && this.c.syncEnabled && this.c.syncEnabled() ? [['free', t('libFree')]] : []),
       ['fav', t(d.fav ? 'libUnfav' : 'libFavAdd')], ['export', t('libExport')], ['delete', t('libDelete'), 'danger'],
     ], `${t('libCreated')} ${fmtDate(d.createdAt || 0)} · ${t('libModified')} ${fmtDate(d.updatedAt || 0)} · ${fmtSize(d.size || 0)}`);
@@ -567,12 +618,17 @@ export class Library {
       const v = r.ok ? r.value.trim().slice(0, 120) : '';
       if (v) { await this._patch(id, { title: v }); const cur = this.c.currentDoc(); if (cur && cur.libId === id) cur.title = v; }
     }
-    if (a === 'folder') {
-      const fs = this.folders(), sug = await this.suggestFolders(id).catch(() => []);
-      const sugHtml = sug.length ? `<p class="muted lib-fsug-h">${esc(t('libFolderSuggest'))}</p><p class="chips lib-fsug">${sug.map((x) => `<button type="button" class="chip on" data-fill="${esc(x.folder)}" title="${esc(t('libFolderLike', { name: x.from }))}">${esc(x.folder)}</button> <small class="muted">${esc(t('libFolderLike', { name: x.from }))}</small>`).join(' ')}</p>` : '';
-      const r = await this.c.dialog({ title: t('libMove'), html: `<p>${esc(t('libFolderHelp'))}</p>${sugHtml}${fs.length ? `<p class="chips">${fs.map((f) => `<button type="button" class="chip" data-fill="${esc(f)}">${esc(f)}</button>`).join('')}</p>` : ''}`, ok: t('save'), input: { type: 'text', value: d.folder || '', placeholder: t('libFolderName') } });
-      if (r.ok) await this._patch(id, { folder: M.normFolder(r.value) });
+    if (a === 'folder' || a === 'copy') {
+      // v3.4.1: choose from the folder tree (suggestions first: a folder of that kind, folders of similar documents)
+      const cur = M.normFolder(d.folder);
+      const sim = await this.suggestFolders(id).catch(() => []);
+      const cat = DI.categorize(await this._text(id), d.title || d.name).category;
+      const sug = F.suggest(F.buildTree(this.docs, this.fdata, this.flocal), cat, sim, cur);
+      const to = await this.x.pickFolder(t(a === 'copy' ? 'lxCopyTo' : 'lxMoveTo', { name: d.title || d.name }), { allowRoot: true, current: cur, suggest: sug });
+      if (to == null) return;
+      if (a === 'copy') await this.x.copyDocs([id], to); else await this.x.moveDocs([id], to);
     }
+    if (a === 'select') { this.x.sel.add(id); this.x.setSelecting(true); }
     if (a === 'export') return this.exportDoc(id);
     if (a === 'delete') {
       // v2.2: to the recycle bin (on every synced device); permanent deletion is a separate, confirmed step
@@ -734,6 +790,7 @@ export class Library {
     if (full.length > TEXT_MAX) rec.cut = true;          // the Knowledge Centre says when a document is only partly searchable
     try {
       await this.vault.kvSet('text:' + id, rec); this._grams.delete(id); this._textHits = null;
+      if (this._newIds.delete(id) && v) this.x.suggestFor(id).catch(() => {});   // v3.4.1: on-device folder suggestion
       if (this._ocrNeed) { if (Library.needsOcr(rec)) this._ocrNeed.add(id); else this._ocrNeed.delete(id); }
     } catch (_) { /* not fatal */ }
   }

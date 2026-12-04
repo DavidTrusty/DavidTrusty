@@ -5,10 +5,10 @@
 export const STATUSES = ['draft', 'review', 'awaiting', 'approved', 'final', 'archived'];
 export const CLASSES = ['normal', 'internal', 'confidential', 'restricted'];
 export const BIN_DAYS = 30;
-const MAX_LEVELS = 4, MAX_SEG = 60, MAX_TAGS = 30, MAX_TAG = 40;
+const MAX_LEVELS = 8, MAX_SEG = 60, MAX_TAGS = 30, MAX_TAG = 40;
 
 // ------------------------------------------------------------------ folders ("A/B/C")
-/** Clean a folder path typed by the user: trimmed parts, no empty parts, ≤ 4 levels, ≤ 60 characters each. */
+/** Clean a folder path typed by the user: trimmed parts, no empty parts, ≤ 8 levels (v3.4.1; was 4), ≤ 60 characters each. */
 export function normFolder(path) {
   return String(path || '').split('/').map((s) => s.replace(/\s+/g, ' ').trim().slice(0, MAX_SEG)).filter(Boolean).slice(0, MAX_LEVELS).join('/');
 }

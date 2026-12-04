@@ -5,6 +5,7 @@
 // events to the device's own calendar (.ics).
 import { getLang, num } from './i18n.js';
 import * as C from './calcore.js';
+import * as F from './foldercore.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,6 +23,7 @@ const S = {
     title: 'ចំណងជើង', date: 'កាលបរិច្ឆេទ', endDate: 'ដល់ថ្ងៃ (បើច្រើនថ្ងៃ)', start: 'ម៉ោងចាប់ផ្តើម', end: 'ម៉ោងបញ្ចប់', location: 'ទីកន្លែង', room: 'បន្ទប់ប្រជុំ',
     organizer: 'អង្គភាពរៀបចំ', chair: 'អធិបតីភាព', chairName: 'ឈ្មោះ', chairTitle: 'តួនាទី និងមុខតំណែង', chairHint: 'ដូចមានក្នុងលិខិត៖ ងារ ឈ្មោះ និងមុខតំណែង', participants: 'អ្នកចូលរួម (មួយបន្ទាត់ម្នាក់)', agenda: 'របៀបវារៈ (មួយបន្ទាត់មួយចំណុច)', instructions: 'ការណែនាំសំខាន់ៗ',
     refNo: 'លេខលិខិត', notes: 'កំណត់សម្គាល់', category: 'ប្រភេទ', recur: 'ធ្វើម្តងទៀត', until: 'រហូតដល់', reminders: 'រំលឹក', doc: 'ឯកសារដើម',
+    relDocs: 'ឯកសារពាក់ព័ន្ធ', mFolder: 'ថតកិច្ចប្រជុំ', mFolderOpen: 'បើកថតកិច្ចប្រជុំ', mFolderMake: 'បង្កើតថតសម្រាប់កិច្ចប្រជុំនេះ', mFolderMakeBody: 'បង្កើតថត «{f}» ហើយដាក់លិខិតអញ្ជើញ និងឯកសារពាក់ព័ន្ធទៅក្នុងនោះ?', mFolderMade: 'បានបង្កើតថតកិច្ចប្រជុំ «{f}»។', mFolderHint: 'រក្សាលិខិតអញ្ជើញ កំណត់ត្រា របាយការណ៍ និងកំណត់ហេតុ នៅកន្លែងតែមួយ។', mAddDoc: 'ភ្ជាប់ឯកសារពីបណ្ណាល័យ', mAddNotes: 'បញ្ចូលកំណត់ត្រា ឬកំណត់ហេតុ', mPickDocs: 'ជ្រើសឯកសារដែលពាក់ព័ន្ធនឹងកិច្ចប្រជុំនេះ', mLinked: 'បានភ្ជាប់ឯកសារ {n}។', mUnlink: 'ដកការភ្ជាប់', mInFolder: 'ក្នុងថត', mNoLib: 'សូមបើកការរក្សាទុកឯកសារក្នុងឧបករណ៍ជាមុនសិន។', mGone: 'ឯកសារនេះមិនមានក្នុងបណ្ណាល័យទៀតទេ',
     cat_meeting: 'ការប្រជុំ', cat_event: 'ព្រឹត្តិការណ៍', cat_personal: 'ផ្ទាល់ខ្លួន', cat_deadline: 'ផុតកំណត់',
     r_none: 'មិនធ្វើម្តងទៀត', r_daily: 'រៀងរាល់ថ្ងៃ', r_weekly: 'រៀងរាល់សប្តាហ៍', r_monthly: 'រៀងរាល់ខែ', r_yearly: 'រៀងរាល់ឆ្នាំ',
     m0: 'ពេលចាប់ផ្តើម', m15: '១៥ នាទីមុន', m30: '៣០ នាទីមុន', m60: '១ ម៉ោងមុន', m120: '២ ម៉ោងមុន', m1440: '១ ថ្ងៃមុន (ម៉ោងដដែល)', m2880: '២ ថ្ងៃមុន', m10080: '១ សប្តាហ៍មុន',
@@ -54,6 +56,7 @@ const S = {
     title: 'Title', date: 'Date', endDate: 'Until (multi-day)', start: 'Start time', end: 'End time', location: 'Location', room: 'Meeting room',
     organizer: 'Organiser', chair: 'Presiding (អធិបតីភាព)', chairName: 'Name', chairTitle: 'Position and title', chairHint: 'As printed in the letter: honorific, name and position', participants: 'Participants (one per line)', agenda: 'Agenda (one item per line)', instructions: 'Important instructions',
     refNo: 'Reference number', notes: 'Notes', category: 'Category', recur: 'Repeat', until: 'Until', reminders: 'Remind me', doc: 'Original document',
+    relDocs: 'Related documents', mFolder: 'Meeting folder', mFolderOpen: 'Open meeting folder', mFolderMake: 'Create a folder for this meeting', mFolderMakeBody: 'Create the folder “{f}” and put the invitation and linked documents in it?', mFolderMade: 'Meeting folder “{f}” created.', mFolderHint: 'Keep the invitation, notes, reports and minutes in one place.', mAddDoc: 'Link documents from the library', mAddNotes: 'Add notes or minutes', mPickDocs: 'Choose the documents related to this meeting', mLinked: '{n} document(s) linked.', mUnlink: 'Unlink', mInFolder: 'in the folder', mNoLib: 'Turn on saving documents on this device first.', mGone: 'This document is no longer in the library',
     cat_meeting: 'Meeting', cat_event: 'Event', cat_personal: 'Personal', cat_deadline: 'Deadline',
     r_none: 'Does not repeat', r_daily: 'Every day', r_weekly: 'Every week', r_monthly: 'Every month', r_yearly: 'Every year',
     m0: 'At start', m15: '15 minutes before', m30: '30 minutes before', m60: '1 hour before', m120: '2 hours before', m1440: '1 day before (same time)', m2880: '2 days before', m10080: '1 week before',
@@ -421,6 +424,74 @@ export class Calendar {
   }
 
   // ------------------------------------------------------------------ event details
+  // ------------------------------------------------------------------ v3.4.1 meeting folders and linked documents
+  /** Library documents of a meeting: the invitation, linked documents and everything in its folder (and below). */
+  relatedDocs(ev) {
+    const lib = this.c.library;
+    const all = lib && lib.active ? lib.docs : [];
+    const out = new Map();
+    const add = (id, name, why) => { if (!id || out.has(id)) return; const d = all.find((x) => x.id === id); out.set(id, { id, name: d ? (d.title || d.name) : name, why, gone: !d }); };
+    if (ev.doc) add(ev.doc.id, ev.doc.name, 'doc');
+    for (const x of ev.docs || []) add(x.id, x.name, 'link');
+    if (ev.folder) for (const d of all) { const f = d.folder || ''; if (f === ev.folder || f.startsWith(ev.folder + '/')) add(d.id, d.title || d.name, 'folder'); }
+    return [...out.values()];
+  }
+  _relatedHtml(ev) {
+    const lib = this.c.library;
+    if (!lib || !lib.active) return '';
+    const rel = this.relatedDocs(ev);
+    const folderExists = ev.folder && lib.x && lib.x.tree().has(ev.folder);
+    return `<section class="cal-rel"><h4>${esc(T('relDocs'))}</h4>
+      ${rel.length ? `<ul class="cal-rel-list">${rel.map((r) => `<li>${r.gone ? `<span class="muted">▤ ${esc(r.name || '—')} · ${esc(T('mGone'))}</span>` : `<button type="button" class="link-btn" data-a="rdoc:${esc(r.id)}">▤ ${esc(r.name || '—')}</button>`}
+        <small class="muted">${esc(r.why === 'doc' ? T('doc') : r.why === 'folder' ? T('mInFolder') : '')}</small>${r.why === 'link' ? ` <button type="button" class="link-btn small" data-a="unlink:${esc(r.id)}">${esc(T('mUnlink'))}</button>` : ''}</li>`).join('')}</ul>` : ''}
+      <p class="cal-rel-acts">${folderExists ? `<button type="button" class="btn-secondary" data-a="mfolder">📁 ${esc(T('mFolderOpen'))}</button>` : `<button type="button" class="btn-secondary" data-a="mfolder-make">📁 ${esc(T('mFolderMake'))}</button>`}
+        <button type="button" class="btn-secondary" data-a="madd">${esc(T('mAddDoc'))}</button>
+        <button type="button" class="btn-secondary" data-a="mnotes">${esc(T('mAddNotes'))}</button></p>
+      ${folderExists ? `<p class="muted small">📁 ${esc(ev.folder)}</p>` : `<p class="muted small">${esc(T('mFolderHint'))}</p>`}</section>`;
+  }
+  /** Folder for a meeting, under the folder of meeting documents (a starter folder or one the owner marked so). */
+  meetingFolderPath(ev) {
+    const lib = this.c.library;
+    const tree = lib.x.tree();
+    let base = '';
+    for (const n of tree.values()) if (F.kindOf(n) === 'meetings' && (!base || n.depth < tree.get(base).depth)) base = n.path;
+    if (!base) { const st = F.STARTERS.find((x) => x.key === 'meetings'); base = getLang() === 'en' ? st.en : st.km; }
+    const name = F.cleanName(`${ev.date || ''} ${ev.title || T('mFolder')}`).slice(0, 60).trim();
+    return F.join(base, name);
+  }
+  /** Create (after confirmation) the meeting folder and put the invitation and linked documents in it. */
+  async makeMeetingFolder(ev) {
+    const lib = this.c.library;
+    if (!lib || !lib.active) { this.c.toast(T('mNoLib')); return null; }
+    const path = this.meetingFolderPath(ev);
+    const r = await this.c.dialog({ title: T('mFolderMake'), html: `<p>${esc(T('mFolderMakeBody', { f: path }))}</p>`, ok: T('save') });
+    if (!r.ok) return null;
+    const tree = lib.x.tree();
+    const base = path.slice(0, path.lastIndexOf('/'));
+    if (base && !tree.has(base)) { const st = F.STARTERS.find((x) => x.key === 'meetings'); await lib.x._setRec(base, { icon: st.icon, color: st.color, key: 'meetings' }, 'synced'); }
+    if (!lib.x.tree().has(path)) await lib.x._setRec(path, { icon: 'meeting' }, 'synced');
+    const ids = this.relatedDocs(ev).filter((x) => !x.gone && x.why !== 'folder').map((x) => x.id);
+    if (ids.length) await lib.x.moveDocs(ids, path);
+    const n = this.upsert({ ...ev, folder: path });
+    this.c.toast(T('mFolderMade', { f: path }));
+    return n;
+  }
+  /** Link library documents to the meeting (they stay where they are). */
+  async linkDocs(ev) {
+    const lib = this.c.library;
+    if (!lib || !lib.active) { this.c.toast(T('mNoLib')); return null; }
+    const have = new Set(this.relatedDocs(ev).map((x) => x.id));
+    const cands = lib.docs.filter((d) => !have.has(d.id)).slice(0, 200);
+    const r = await this.c.dialog({ title: T('mAddDoc'), ok: T('save'),
+      html: `<p class="muted">${esc(T('mPickDocs'))}</p><div class="cal-pick">${cands.map((d) => `<label class="dm-row"><input type="checkbox" data-ln="${esc(d.id)}"> <span dir="auto">${esc(d.title || d.name)}${d.folder ? ` <small class="muted">📁 ${esc(d.folder)}</small>` : ''}</span></label>`).join('')}</div>` });
+    if (!r.ok) return null;
+    const pick = cands.filter((d) => document.querySelector(`#dialog-body [data-ln="${d.id}"]:checked`)).map((d) => ({ id: d.id, name: d.title || d.name }));
+    if (!pick.length) return null;
+    const n = this.upsert({ ...ev, docs: [...(ev.docs || []), ...pick] });
+    this.c.toast(T('mLinked', { n: L() === 'km' ? num(pick.length) : pick.length }));
+    return n;
+  }
+
   showEvent(ev, date) {
     const conflicts = C.conflictsFor(ev, this.events).slice(0, 3);
     const rows = [
@@ -448,6 +519,7 @@ export class Calendar {
       ${ev.notes ? `<h4>${esc(T('notes'))}</h4><p class="cal-pre">${esc(ev.notes)}</p>` : ''}
       ${ev.outcome ? `<h4>${esc(T('outcome'))}</h4><p class="cal-pre cal-outcome">${esc(ev.outcome)}</p>` : ''}
       ${ev.source && ev.source.quote ? `<h4>${esc(T('fromDoc'))}${ev.source.page ? ' · ' + (L() === 'km' ? 'ទំព័រ ' + num(ev.source.page) : 'page ' + ev.source.page) : ''}</h4><blockquote class="cal-quote">${esc(ev.source.quote)}</blockquote>` : ''}
+      ${this._relatedHtml(ev)}
       ${ev.history.length ? `<details class="cal-hist"><summary>${esc(T('history'))}</summary><ul>${ev.history.map((h) => `<li>${esc(new Date(h.at).toLocaleString(L() === 'km' ? 'km-KH' : 'en-GB'))} — ${esc(T(h.k, { d: h.a ? fmtDate(h.a.date, { weekday: false }) + (h.a.start ? ' ' + fmtTime(h.a.start) : '') : '' }))}</li>`).join('')}</ul></details>` : ''}
       <div class="cal-actions">
         ${ev.doc ? `<button type="button" class="btn-primary" data-a="doc">▤ ${esc(T('openDoc'))}</button>` : ''}
@@ -461,6 +533,12 @@ export class Calendar {
     this._openSheet(html, async (a) => {
       if (a === 'doc') { this._closeSheet(); this.close(); this.c.openDoc(ev.doc.id, ev.source && ev.source.page ? ev.source.page - 1 : ev.doc.page); }
       else if (a === 'prep') { this._closeSheet(); this.c.prep(ev.id); }
+      else if (a.startsWith('rdoc:')) { this._closeSheet(); this.close(); this.c.openDoc(a.slice(5), 0); }
+      else if (a.startsWith('unlink:')) { const id = a.slice(7); const n = this.upsert({ ...ev, docs: (ev.docs || []).filter((x) => x.id !== id) }); this.showEvent(n, date); }
+      else if (a === 'mfolder') { this._closeSheet(); this.close(); if (this.c.openFolder) this.c.openFolder(ev.folder); }
+      else if (a === 'mfolder-make') { const n = await this.makeMeetingFolder(ev); this.showEvent(n || ev, date); }
+      else if (a === 'madd') { const n = await this.linkDocs(ev); this.showEvent(n || ev, date); }
+      else if (a === 'mnotes') { let n = ev; if (!n.folder) n = (await this.makeMeetingFolder(ev)) || ev; if (n.folder && this.c.uploadTo) { this._closeSheet(); this.c.uploadTo(n.folder); } }
       else if (a === 'edit') this.edit(ev);
       else if (a === 'map') this.openMap(ev.location);
       else if (a === 'ics') this.exportICS([ev], ev.title);

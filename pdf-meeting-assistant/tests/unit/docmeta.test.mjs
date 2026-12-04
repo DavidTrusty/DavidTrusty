@@ -11,7 +11,8 @@ const docs = [
 ];
 
 test('folders: normalising, tree with counts, all paths, rename/move keeps sub-folders', () => {
-  assert.equal(M.normFolder('  Ministry / / 2026 /Letters/x/y '), 'Ministry/2026/Letters/x');
+  assert.equal(M.normFolder('  Ministry / / 2026 /Letters/x/y '), 'Ministry/2026/Letters/x/y');
+  assert.equal(M.normFolder('1/2/3/4/5/6/7/8/9/10'), '1/2/3/4/5/6/7/8', 'v3.4.1: at most 8 levels (was 4)');
   assert.equal(M.normFolder('Old single name'), 'Old single name', 'v2.1 single folder names stay as they are');
   const tree = M.folderTree(docs);
   assert.deepEqual(tree.map((n) => [n.name, n.count]), [['Ministry', 2], ['Personal', 1]]);

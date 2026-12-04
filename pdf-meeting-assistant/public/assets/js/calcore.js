@@ -134,6 +134,9 @@ export function normalizeEvent(e, now = Date.now()) {
     // v3.1: travel time typed by the user (minutes, 0 = none) → a "leave now" reminder; what came out of the meeting
     travelMin: Number.isInteger(+e.travelMin) && +e.travelMin > 0 ? Math.min(600, +e.travelMin) : 0,
     outcome: s(e.outcome, 5000),
+    // v3.4.1: the meeting's folder in the library (path) and other documents linked to the meeting (invitation is `doc`)
+    folder: s(e.folder, 600),
+    docs: Array.isArray(e.docs) ? e.docs.filter((x) => x && x.id).slice(0, 40).map((x) => ({ id: s(x.id, 80), name: s(x.name, 300) })) : [],
   };
 }
 

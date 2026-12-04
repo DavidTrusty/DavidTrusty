@@ -219,6 +219,8 @@ final class NewsFeeds
                 'snippet' => $snippet,
                 'link' => $link,
                 'ts' => $ts ?: 0,                       // publication time from the feed (0 = not given)
+                // v3.4.1: the picture the publisher attached to this item ('' for headline-only outlets)
+                'img' => NewsImages::fromFeedItem($n, $desc, $src),
             ];
         }
         return $out;

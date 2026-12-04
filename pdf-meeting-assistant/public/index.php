@@ -305,6 +305,39 @@ $v = rawurlencode(APP_VERSION);
               </div>
             </div>
             <p class="muted lib-text-line" id="lib-text-line" hidden><span id="lib-text-msg"></span> <button class="link-btn" id="lib-ocr-btn" type="button" hidden></button></p>
+            <!-- v3.4.1 folder explorer (libexplorer.js) -->
+            <div class="lib-x" id="lib-x" hidden>
+              <nav class="lx-crumbs" id="lx-crumbs" aria-label="ទីតាំងថត" data-i18n-aria="lxWhere"></nav>
+              <div class="lx-bar" id="lx-bar">
+                <button type="button" class="btn-secondary lx-btn" id="lx-newf"><svg aria-hidden="true"><use href="#i-folder"/></svg><span data-i18n="lxNew">ថតថ្មី</span></button>
+                <button type="button" class="btn-secondary lx-btn" id="lx-upload"><svg aria-hidden="true"><use href="#i-doc"/></svg><span data-i18n="lxUploadHereShort">បញ្ចូលឯកសារនៅទីនេះ</span></button>
+                <button type="button" class="btn-secondary lx-btn" id="lx-import"><svg aria-hidden="true"><use href="#i-library"/></svg><span data-i18n="lxImportHere">នាំចូលថត</span></button>
+                <button type="button" class="btn-secondary lx-btn" id="lx-select" aria-pressed="false"><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="lxSelect">ជ្រើសច្រើន</span></button>
+                <button type="button" class="btn-secondary lx-btn" id="lx-ask" hidden><svg aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="lxAskShort">សួរ AI អំពីថតនេះ</span></button>
+                <label class="lx-sortl"><span data-i18n="lxSort">តម្រៀប</span>
+                  <select id="lx-sort"><option value="name" data-i18n="lxSortName">តាមឈ្មោះ</option><option value="created" data-i18n="lxSortCreated">តាមថ្ងៃបង្កើត</option><option value="modified" data-i18n="lxSortModified">តាមថ្ងៃកែប្រែ</option></select></label>
+                <button type="button" class="lx-btn lx-icon" id="lx-here-menu" hidden aria-label="ជម្រើសថតនេះ" data-i18n-aria="lxFolderOptions"><svg aria-hidden="true"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="lx-local muted" id="lx-local" hidden>🔒 <span data-i18n="lxLocalBanner">ថតនេះរក្សាទុកតែក្នុងឧបករណ៍នេះ — ឯកសារខាងក្នុងមិនត្រូវបានធ្វើសមកាលកម្មទេ។</span></p>
+              <div class="lx-start" id="lx-start" hidden>
+                <p><b data-i18n="lxStartOffer">ចង់បង្កើតថតគំរូសម្រាប់រៀបចំឯកសារទេ?</b> <span class="muted" data-i18n="lxStartOfferNote">ថតទទេប៉ុណ្ណោះ — ឯកសារមិនត្រូវបានផ្លាស់ទីដោយស្វ័យប្រវត្តិទេ។ អាចប្តូរឈ្មោះ ឬលុបបានគ្រប់ពេល។</span></p>
+                <button type="button" class="btn-secondary" id="lx-start-yes" data-i18n="lxStartYes">បង្កើតថតគំរូ</button>
+                <button type="button" class="link-btn" id="lx-start-no" data-i18n="lxStartNo">ទេ អរគុណ</button>
+              </div>
+              <div class="lx-sugs" id="lx-sugs" hidden></div>
+              <div class="lx-quick" id="lx-quick" hidden></div>
+              <ul class="lx-folders grid" id="lx-folders" hidden></ul>
+              <input type="file" id="lx-files" multiple hidden>
+              <div class="lx-selbar" id="lx-selbar" hidden role="toolbar" aria-label="ឯកសារដែលបានជ្រើស" data-i18n-aria="lxSelBar">
+                <b id="lx-selcount"></b>
+                <button type="button" class="btn-secondary" id="lx-sel-move" data-i18n="lxMove">ផ្លាស់ទី</button>
+                <button type="button" class="btn-secondary" id="lx-sel-copy" data-i18n="lxCopy">ចម្លង</button>
+                <button type="button" class="btn-secondary danger" id="lx-sel-delete" data-i18n="libDelete">លុប</button>
+                <button type="button" class="link-btn" id="lx-sel-all" data-i18n="lxSelAll">ជ្រើសទាំងអស់</button>
+                <button type="button" class="link-btn" id="lx-sel-done" data-i18n="lxDone">រួចរាល់</button>
+              </div>
+              <p class="lx-empty muted" id="lx-empty" hidden data-i18n="lxEmpty">ថតនេះទទេ។ អូសឯកសារមកទីនេះ ឬចុច «បញ្ចូលឯកសារនៅទីនេះ»។</p>
+            </div>
             <ul class="lib-list" id="lib-list"></ul>
             <p class="lib-empty muted" id="lib-empty" hidden data-i18n="libEmpty">មិនទាន់មានឯកសារដែលបានរក្សាទុកទេ។ បញ្ចូល ឬស្កេនឯកសារ ដើម្បីចាប់ផ្តើម។</p>
             <p class="lib-foot muted" id="lib-foot"></p>

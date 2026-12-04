@@ -15,9 +15,10 @@ function deps(existing = {}, opts = {}) {
   };
 }
 
-test('folders from a chosen folder keep sub-folders (≤ 4 levels); titles drop the extension', () => {
+test('folders from a chosen folder keep sub-folders (≤ 8 levels since v3.4.1); titles drop the extension', () => {
   assert.equal(folderFor(file('a.pdf', 1, 'a', 'Ministry/Dept/2025/a.pdf')), 'Ministry/Dept/2025');
-  assert.equal(folderFor(file('a.pdf', 1, 'a', 'A/B/C/D/E/a.pdf'), 'Import'), 'Import/A/B/C');
+  assert.equal(folderFor(file('a.pdf', 1, 'a', 'A/B/C/D/E/a.pdf'), 'Import'), 'Import/A/B/C/D/E');
+  assert.equal(folderFor(file('a.pdf', 1, 'a', 'A/B/C/D/E/F/G/H/a.pdf'), 'Import'), 'Import/A/B/C/D/E/F/G', 'still capped at 8 levels');
   assert.equal(folderFor(file('a.pdf'), 'Import'), 'Import');
   assert.equal(folderFor(file('a.txt', 1, 'a', 'ឯកសារ/លិខិតចូល/២០២៥/a.txt'), 'នាំចូល  ២០២៦ '), 'នាំចូល ២០២៦/ឯកសារ/លិខិតចូល/២០២៥');
   assert.equal(titleOf('លិខិត ១២៣.pdf'), 'លិខិត ១២៣');

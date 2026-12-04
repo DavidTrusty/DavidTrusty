@@ -19,6 +19,8 @@ const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '#')
 const CACHE = 'mas.news.last';           // the last edition, for reading offline (public news only — never documents)
 const LOCAL = 'mas.news.data';           // bookmarks/preferences when the library is off (this device only)
 const POLL_MS = 10 * 60 * 1000;
+// v3.4.1: neutral category illustrations (clearly labelled — never presented as a photograph of the event)
+const CAT_ICON = { top: 'i-news', politics: 'i-chat', security: 'i-warn', economy: 'i-answers', cambodia: 'i-home', governance: 'i-library', law: 'i-doc', science: 'i-target', environment: 'i-sync' };
 
 export class NewsCentre {
   /** c: {library, postJson, dialog, toast, actionSheet, importFiles(files), online(), setNav, open()} */
@@ -26,7 +28,8 @@ export class NewsCentre {
     this.c = c;
     this.data = N.normData(null);
     this.ed = null; this.status = null; this.breaking = { items: [] }; this.isToday = false; this.now = Math.floor(Date.now() / 1000);
-    this.view = 'today';                  // today | archive
+    this.view = 'today';                  // today | archive | story (v3.4.1 full article page)
+    this.cur = null;                      // story shown on the article page
     this.f = { cat: 'all', q: '', country: '', followed: false };
     this.open1 = new Set();               // expanded stories
     this.asks = new Map();                // story id → [{q, a, refs, unc}]
@@ -136,6 +139,7 @@ export class NewsCentre {
     if (!$('nw-body')) this._shell();
     const L = this.lang;
     if (this.view === 'archive') return this._renderArchive();
+    if (this.view === 'story') return this._renderStory();
     const e = this.ed, st = this.status;
     const fr = N.freshness(e, st, this.now);
     let h = '';
@@ -148,6 +152,11 @@ export class NewsCentre {
     h += this._notices(fr);
     h += this._renderBreaking();
     if (!e) { $('nw-body').innerHTML = h + `<div class="nw-empty"><p>${esc(st && !st.enabled ? t('nwOffLong') : t('nwNoneYet'))}</p></div>`; return; }
+    // v3.4.1: the featured story (the overview's lead, else the first main story) with a large photograph
+    const hidden0 = new Set(this.data.prefs.cats);
+    const plain = this.f.cat === 'all' && !this.f.q && !this.f.followed;
+    const lead = plain ? (e.stories.find((s) => e.overview && s.id === e.overview.lead_id && !hidden0.has(s.cat)) || e.stories.find((s) => s.top && !hidden0.has(s.cat))) : null;
+    if (lead) h += `<div class="nw-featured">${this._card(lead, e, 'feature')}</div>`;
     if (e.overview) h += this._renderOverview(e);
     // tools: reading mode, categories, search, followed
     const counts = {}; for (const s of e.stories) counts[s.cat] = (counts[s.cat] || 0) + 1;
@@ -160,9 +169,16 @@ export class NewsCentre {
     <div class="nw-cats" role="tablist">${['all', ...N.CATS].filter((c) => c === 'all' || (counts[c] && !hidden.has(c))).map((c) => `<button type="button" role="tab" class="nw-chip cat-${c}${this.f.cat === c ? ' on' : ''}" data-cat="${c}">${esc(t('nwCat_' + c))}${c !== 'all' ? ` <b>${num(counts[c])}</b>` : ''}</button>`).join('')}</div>`;
     const visible = e.stories.filter((s) => !hidden.has(s.cat) || this.f.cat === s.cat);
     const list = N.filterStories(visible, this.f, this.data.follow);
-    const main = list.filter((s) => s.top), more = list.filter((s) => !s.top);
-    if (main.length) h += `<h3 class="nw-sec">${esc(t('nwTopStories'))}</h3><div class="nw-list">${main.map((s) => this._card(s, e)).join('')}</div>`;
-    if (more.length) h += `<h3 class="nw-sec">${esc(t('nwMoreStories'))}</h3><div class="nw-list">${more.map((s) => this._card(s, e)).join('')}</div>`;
+    const main = list.filter((s) => s.top && (!lead || s.id !== lead.id)), more = list.filter((s) => !s.top);
+    // v3.4.1: main stories as large photo cards; the others by category, as compact cards with a thumbnail
+    if (main.length) h += `<h3 class="nw-sec">${esc(t('nwTopStories'))}</h3><div class="nw-list nw-grid">${main.map((s) => this._card(s, e, 'large')).join('')}</div>`;
+    if (more.length) {
+      h += `<h3 class="nw-sec">${esc(t('nwMoreStories'))}</h3>`;
+      for (const c of N.CATS) {
+        const inCat = more.filter((s) => s.cat === c);
+        if (inCat.length) h += `<section class="nw-catsec cat-${c}"><h4 class="nw-cath"><span class="nw-cat cat-${c}">${esc(t('nwCat_' + c))}</span></h4><div class="nw-list nw-small">${inCat.map((s) => this._card(s, e, 'small')).join('')}</div></section>`;
+      }
+    }
     if (!list.length) h += `<p class="muted nw-none">${esc(t('nwNoMatch'))}</p>`;
     h += `<p class="nw-foot muted">${esc(t('nwFootNote', { n: num(e.sources_ok || 0), m: num(e.sources_total || 0) }))}</p>`;
     $('nw-body').innerHTML = h;
@@ -210,16 +226,41 @@ export class NewsCentre {
     </section>`;
   }
 
-  _card(s, e) {
+  // ------------------------------------------------------------------ v3.4.1 pictures
+  /** Address of a cached news picture (served only to signed-in users by this server). */
+  imgSrc(id, size) { return this.c.imgSrc ? this.c.imgSrc(id, size) : `api/news-img.php?id=${encodeURIComponent(id)}&s=${size}`; }
+  /** The story's photograph with its credit, or (when allowed) a labelled category illustration. */
+  _figure(s, variant) {
+    const im = s.image;
+    const size = variant === 'small' ? 't' : 'f';
+    if (im && /^[a-f0-9]{40}$/.test(im.id || '')) {
+      const ratio = im.w && im.h ? ` width="${+im.w}" height="${+im.h}"` : '';
+      return `<figure class="nw-fig ${variant}"><button type="button" class="nw-figbtn" data-story="${esc(s.id)}" aria-label="${esc(t('nwOpenStory'))}"><img class="nw-photo" src="${esc(this.imgSrc(im.id, size))}" alt=""${ratio} loading="${variant === 'feature' ? 'eager' : 'lazy'}" decoding="async" data-cat="${esc(s.cat)}"></button>
+        ${variant === 'small' ? '' : `<figcaption class="nw-credit">${esc(t('nwPhotoCredit', { s: im.credit || '' }))}${im.link ? ` · <a href="${esc(safeUrl(im.link))}" target="_blank" rel="noopener noreferrer">${esc(t('nwPhotoSource'))}</a>` : ''}</figcaption>`}</figure>`;
+    }
+    return variant === 'small' ? '' : this._illus(s.cat, variant);
+  }
+  /** Small archive picture: the cached thumbnail, or a small labelled illustration. */
+  _thumb(id, cat) {
+    if (/^[a-f0-9]{40}$/.test(id || '')) return `<span class="nw-thumb"><img class="nw-photo" src="${esc(this.imgSrc(id, 't'))}" alt="" loading="lazy" decoding="async" data-cat="${esc(cat || 'top')}"></span>`;
+    return `<span class="nw-thumb nw-illus cat-${esc(cat || 'top')}" role="img" aria-label="${esc(t('nwIllus'))}"><svg aria-hidden="true"><use href="#${CAT_ICON[cat] || 'i-news'}"/></svg></span>`;
+  }
+  _illus(cat, variant) {
+    return `<figure class="nw-fig ${variant} nw-illus cat-${esc(cat)}" role="img" aria-label="${esc(t('nwIllus'))}"><span class="nw-illus-art" aria-hidden="true"><svg><use href="#${CAT_ICON[cat] || 'i-news'}"/></svg></span><span class="nw-illus-label">${esc(t('nwIllusShort'))}</span></figure>`;
+  }
+
+  _card(s, e, variant = 'large') {
     const L = this.lang, km = s.km, open = this.open1.has(s.id) || this.data.prefs.mode === 'detail';
     const mark = !!this.data.marks[s.id], read = !!this.data.read[s.id], note = this.data.notes[s.id];
     const pub = s.last_ts ? N.whenOf(s.last_ts, this.now, L) : t('nwNotGiven');
     const showKm = km && L === 'km';
-    let h = `<article class="nw-card${read ? ' read' : ''}${s.top ? ' top' : ''}" data-id="${esc(s.id)}" id="nw-s-${esc(s.id)}">
+    let h = `<article class="nw-card v-${variant}${read ? ' read' : ''}${s.top ? ' top' : ''}${s.image ? ' has-photo' : ''}" data-id="${esc(s.id)}" id="nw-s-${esc(s.id)}">
+      ${this._figure(s, variant)}
+      <div class="nw-cbody">
       <div class="nw-meta"><span class="nw-cat cat-${esc(s.cat)}">${esc(t('nwCat_' + s.cat))}</span>
         <span>${esc(t('nwPublished'))} ${esc(pub)}</span>${km && km.event_date ? `<span>· ${esc(t('nwEventDate'))} ${esc(N.dateShort(km.event_date, L))}</span>` : ''}
         <span>· ${esc(t('nwOutlets', { n: num(s.outlets) }))}</span>${s.outlets < 2 ? `<span class="nw-single">${esc(t('nwSingle'))}</span>` : ''}</div>
-      <h3 class="nw-h">${esc(showKm ? km.headline : s.title)}</h3>
+      <h3 class="nw-h"><button type="button" class="nw-hlink" data-story="${esc(s.id)}">${esc(showKm ? km.headline : s.title)}</button></h3>
       ${showKm ? `<p class="nw-orig" lang="en">${esc(s.title)}</p>` : ''}
       ${showKm ? `<p class="nw-quick">${esc(km.quick)}</p>` : (km ? '' : `<p class="nw-nosum muted">${esc(t('nwNoSummary'))}</p>`)}
       ${!showKm && s.sources[0] && s.sources[0].snippet ? `<p class="nw-quick" lang="en">${esc(s.sources[0].snippet)}</p>` : ''}`;
@@ -232,8 +273,42 @@ export class NewsCentre {
         <button type="button" class="icon-btn" data-act="menu" aria-label="${esc(t('nwMore'))}"><svg><use href="#i-dots"/></svg></button>
       </div>
       ${note && note.text ? `<p class="nw-mynote"><b>${esc(t('nwMyNote'))}:</b> ${esc(note.text)}</p>` : ''}
-    </article>`;
+    </div></article>`;
     return h;
+  }
+
+  /** v3.4.1 full article page: photograph, Khmer headline, summary, facts, analysis, implications, sources, related. */
+  _renderStory() {
+    const e = this.ed, s = this.cur && this.story(this.cur);
+    if (!s) { this.view = 'today'; return this.render(); }
+    const L = this.lang, km = s.km, showKm = km && L === 'km';
+    const mark = !!this.data.marks[s.id];
+    const pub = s.last_ts ? N.whenOf(s.last_ts, this.now, L) : t('nwNotGiven');
+    $('nw-body').innerHTML = `<article class="nw-page" data-id="${esc(s.id)}">
+      <div class="nw-arch-head"><button type="button" class="btn-secondary" id="nw-sback">‹ ${esc(t('nwBackBrief'))}</button></div>
+      ${this._figure(s, 'page')}
+      <div class="nw-meta"><span class="nw-cat cat-${esc(s.cat)}">${esc(t('nwCat_' + s.cat))}</span><span>${esc(t('nwPublished'))} ${esc(pub)}</span>
+        ${e ? `<span>· ${esc(t('nwEdition'))} ${esc(N.dateShort(e.date, L))}</span>` : ''}<span>· ${esc(t('nwOutlets', { n: num(s.outlets) }))}</span></div>
+      <h2 class="nw-ph">${esc(showKm ? km.headline : s.title)}</h2>
+      ${showKm ? `<p class="nw-orig" lang="en">${esc(s.title)}</p>` : ''}
+      ${showKm ? `<p class="nw-lede">${esc(km.quick)}</p>` : (s.sources[0] && s.sources[0].snippet ? `<p class="nw-lede" lang="en">${esc(s.sources[0].snippet)}</p>` : `<p class="muted">${esc(t('nwNoSummary'))}</p>`)}
+      <div class="nw-acts">
+        <button type="button" class="btn-secondary" data-act="speak"><svg><use href="#i-speak"/></svg><span>${esc(t('nwListenStory'))}</span></button>
+        <button type="button" class="btn-secondary" data-act="ask"${km ? '' : ' disabled'}><svg><use href="#i-chat"/></svg><span>${esc(t('nwAsk'))}</span></button>
+        <button type="button" class="btn-secondary${mark ? ' on' : ''}" data-act="mark" aria-pressed="${mark}"><svg><use href="#i-bookmark"/></svg><span>${esc(t('nwBookmark'))}</span></button>
+        <button type="button" class="icon-btn" data-act="menu" aria-label="${esc(t('nwMore'))}"><svg><use href="#i-dots"/></svg></button>
+      </div>
+      ${this._detail(s, e || { stories: [] })}
+    </article>`;
+    this.markRead(s.id);
+  }
+  openStory(id) {
+    if (!this.story(id)) return;
+    this._backTo = this.view === 'story' ? this._backTo : id;
+    this.view = 'story'; this.cur = id;
+    this.render();
+    const v = $('nview'); if (v) v.scrollTop = 0;
+    window.scrollTo?.({ top: 0 });
   }
 
   _detail(s, e) {
@@ -295,7 +370,7 @@ export class NewsCentre {
     try {
       const r = await this.c.postJson('api/news.php', { action: 'dates' });
       if (!$('nw-dates')) return;   // the reader left the archive while the list was loading
-      $('nw-dates').innerHTML = (r.dates || []).map((d) => `<li><button type="button" class="link-btn" data-open="${esc(d.date)}"><b>${esc(N.dateLong(d.date, L))}</b></button> <span class="muted">${esc(t('nwStories', { n: num(d.count) }))}${d.status !== 'ok' ? ' · ' + esc(t('nwStatus_' + d.status)) : ''}</span><br><span class="nw-dlead">${esc(d.lead)}</span></li>`).join('') || `<li class="muted">${esc(t('nwNoneYet'))}</li>`;
+      $('nw-dates').innerHTML = (r.dates || []).map((d) => `<li class="nw-dli">${this._thumb(d.img, d.cat)}<div><button type="button" class="link-btn" data-open="${esc(d.date)}"><b>${esc(N.dateLong(d.date, L))}</b></button> <span class="muted">${esc(t('nwStories', { n: num(d.count) }))}${d.status !== 'ok' ? ' · ' + esc(t('nwStatus_' + d.status)) : ''}</span><br><span class="nw-dlead">${esc(d.lead)}</span></div></li>`).join('') || `<li class="muted">${esc(t('nwNoneYet'))}</li>`;
     } catch (_) { if ($('nw-dates')) $('nw-dates').innerHTML = `<li class="muted">${esc(t('nwLoadFail'))}</li>`; }
   }
   async _search(q, extra = {}) {
@@ -305,7 +380,7 @@ export class NewsCentre {
       const r = await this.c.postJson('api/news.php', body);
       const L = this.lang;
       if (!$('nw-sres')) return;
-      $('nw-sres').innerHTML = r.results.length ? `<p class="muted">${esc(t('nwFound', { n: num(r.results.length) }))}</p><ul class="nw-marks">${r.results.map((x) => `<li><button type="button" class="link-btn" data-open="${esc(x.date)}" data-sid="${esc(x.id)}">${esc((L === 'km' && x.headline) || x.title)}</button> <span class="muted">${esc(N.dateShort(x.date, L))} · ${esc(t('nwCat_' + x.cat))}</span>${x.quick && L === 'km' ? `<br><span class="nw-dlead">${esc(x.quick)}</span>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${esc(t('nwNoMatch'))}</p>`;
+      $('nw-sres').innerHTML = r.results.length ? `<p class="muted">${esc(t('nwFound', { n: num(r.results.length) }))}</p><ul class="nw-marks nw-visual">${r.results.map((x) => `<li class="nw-dli">${this._thumb(x.img, x.cat)}<div><button type="button" class="link-btn" data-open="${esc(x.date)}" data-sid="${esc(x.id)}">${esc((L === 'km' && x.headline) || x.title)}</button> <span class="muted">${esc(N.dateShort(x.date, L))} · ${esc(t('nwCat_' + x.cat))}</span>${x.quick && L === 'km' ? `<br><span class="nw-dlead">${esc(x.quick)}</span>` : ''}</div></li>`).join('')}</ul>` : `<p class="muted">${esc(t('nwNoMatch'))}</p>`;
     } catch (_) { if ($('nw-sres')) $('nw-sres').innerHTML = `<p class="muted">${esc(t('nwLoadFail'))}</p>`; }
   }
 
@@ -549,8 +624,11 @@ export class NewsCentre {
     el.hidden = false;
     el.innerHTML = `<h3><span>${esc(t('nwTitle'))}</span><button type="button" class="link-btn" data-news-open="1">${esc(t('nwOpen'))} ›</button></h3>
       <p class="hn-date">${esc(N.dateLong(e.date, L))} <span class="nw-fresh ${fr.kind === 'today' ? 'ok' : 'old'}">${esc(fr.kind === 'today' ? t('nwFreshToday') : t('nwFreshOld'))}</span>${brN ? ` <span class="nw-blabel new">${esc(t('nwBreakingN', { n: num(brN) }))}</span>` : ''}</p>
+      ${lead && lead.image && /^[a-f0-9]{40}$/.test(lead.image.id || '') ? `<button type="button" class="hn-photo" data-news-story="${esc(lead.id)}" aria-label="${esc(N.headline(lead, L))}"><img src="${esc(this.imgSrc(lead.image.id, 't'))}" alt="" loading="lazy" decoding="async"></button><p class="hn-credit muted">${esc(t('nwPhotoCredit', { s: lead.image.credit || '' }))}</p>` : ''}
       ${lead ? `<p class="hn-lead"><b>${esc(N.headline(lead, L))}</b></p>${e.overview.lead ? `<p class="hn-lead-t">${esc(e.overview.lead)}</p>` : ''}` : ''}
       <ul class="hn-list">${top.map((s) => `<li><button type="button" class="link-btn" data-news-story="${esc(s.id)}">${esc(N.headline(s, L))}</button></li>`).join('')}</ul>`;
+    const ph = el.querySelector('.hn-photo img');
+    if (ph) ph.addEventListener('error', () => { const b = ph.closest('.hn-photo'); if (b) { b.nextElementSibling?.remove(); b.remove(); } }, { once: true });
   }
 
   // ------------------------------------------------------------------ events
@@ -562,6 +640,8 @@ export class NewsCentre {
       if (b.id === 'nw-play') return this.playBriefing();
       if (b.id === 'nw-archive') { this.view = 'archive'; return this.render(); }
       if (b.id === 'nw-back') { this.view = 'today'; this.refresh(false); return this.render(); }
+      if (b.id === 'nw-sback') { const back = this._backTo; this.view = 'today'; this.cur = null; this.render(); if (back) this._scrollTo(back); return; }
+      if (b.dataset.story) return this.openStory(b.dataset.story);
       if (b.id === 'nw-menu') return this.editionMenu();
       if (b.id === 'nw-a-stop') return this.stopAudio();
       if (b.id === 'nw-a-next' && this.audio) return this._play(this.audio.queue, this.audio.i + 1);
@@ -569,6 +649,7 @@ export class NewsCentre {
       if (b.id === 'nw-a-pause' && this.audio) { if (this.audio.paused) { SP.resume(); this.audio.paused = false; } else { SP.pause(); this.audio.paused = true; } return this._audioBar(); }
       if (b.dataset.mode) { this.data.prefs.mode = b.dataset.mode; this.open1.clear(); this.save(); return this.render(); }
       if (b.dataset.cat) { this.f.cat = b.dataset.cat; return this.render(); }
+      if (b.dataset.goto && this.view === 'story') return this.openStory(b.dataset.goto);
       if (b.dataset.goto) { const id = b.dataset.goto; this.open1.add(id); this.f.cat = 'all'; this.f.q = ''; this.render(); return this._scrollTo(id); }
       if (b.dataset.topic) return this.toggleFollow(b.dataset.topic);
       if (b.dataset.tsearch) { $('nw-sq').value = b.dataset.tsearch; return this._search(b.dataset.tsearch); }
@@ -584,6 +665,17 @@ export class NewsCentre {
       if (act === 'mark') return this.toggleMark(s);
       if (act === 'menu') return this.storyMenu(s);
     });
+    // a picture that cannot be loaded (offline, removed from the cache) becomes the labelled illustration
+    root.addEventListener('error', (ev) => {
+      const img = ev.target;
+      if (!img || img.tagName !== 'IMG' || !img.classList.contains('nw-photo')) return;
+      const th = img.closest('.nw-thumb');
+      if (th) { th.outerHTML = this._thumb('', img.dataset.cat); return; }
+      const fig = img.closest('.nw-fig'); if (!fig) return;
+      const variant = ['feature', 'large', 'small', 'page'].find((v) => fig.classList.contains(v)) || 'large';
+      if (variant === 'small') { fig.remove(); return; }
+      fig.outerHTML = this._illus(img.dataset.cat || 'top', variant);
+    }, true);
     root.addEventListener('input', (ev) => {
       if (ev.target.id === 'nw-q') { this.f.q = ev.target.value; clearTimeout(this._qt); this._qt = setTimeout(() => { const pos = ev.target.selectionStart; this.render(); const q = $('nw-q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) { /* fine */ } } }, 250); }
     });

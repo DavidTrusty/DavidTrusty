@@ -145,6 +145,12 @@ return [
     'news_breaking_to'        => 22,
     'news_retention_days'     => 365,       // archive kept on the server
     'news_article_fetch'      => true,      // Ask AI may read the original free article (never paywalled outlets)
+    // v3.4.1 photographs (free): 'feed' = only the picture a publisher attaches to the item in its own RSS feed;
+    // 'feed+page' = also the preview picture (og:image) declared on the free article page — an owner decision, see
+    // docs/V3.4.1-NEWS-IMAGES.md (image rights stay with the publishers; credits and links are always shown);
+    // 'off' = labelled category illustrations / text cards only. Pictures are checked, re-encoded (GD) and cached
+    // in storage/news/img for as long as the archive keeps the edition (capped at 200 MB).
+    'news_images'             => 'feed',
     // 'news_sources' => [ [...], ... ],    // replace the default source list (see app/lib/NewsFeeds.php)
     // 'news_sources_off' => ['ft'],        // switch default sources off
 

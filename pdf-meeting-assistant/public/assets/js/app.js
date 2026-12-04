@@ -84,7 +84,7 @@ const textFailed = new Set();   // documents whose text could not be read: not r
 async function pdfPageCount(file) {
   try { const pdf = await pdfjsLib.getDocument({ worker: pdfWorker(), data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, isImageDecoderSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
 }
-async function startImport(fileList, fromFolder) {
+async function startImport(fileList, fromFolder, preset = '') {
   const files = [...(fileList || [])].filter((f) => !/^\./.test(f.name));   // hidden system files (.DS_Store …)
   if (!files.length || !library.active) return;
   if (importQ && importQ.state.running) { toast(t('bulkBusy')); return; }
@@ -95,7 +95,7 @@ async function startImport(fileList, fromFolder) {
       <label class="dm-row"><input type="checkbox" id="bulk-keepdup"> ${escHtml(t('bulkKeepDup'))}</label>
       <p class="muted">${escHtml(t(fromFolder ? 'bulkFolderNote' : 'bulkFolderAsk'))}</p>`,
     ok: t('bulkStart'),
-    input: { type: 'text', value: '', placeholder: t('libFolderName') },
+    input: { type: 'text', value: preset, placeholder: t('libFolderName') },
   });
   if (!r.ok) return;
   const keep = !!document.getElementById('bulk-keepdup') && document.getElementById('bulk-keepdup').checked;
@@ -133,15 +133,29 @@ async function startImport(fileList, fromFolder) {
   const items = files.map((f) => ({ file: f, folder: folderFor(f, base) }));
   await importQ.run(items, { duplicates: keep ? 'keep' : 'skip' });
 }
-$('lib-import').addEventListener('click', async () => {
+// v3.4.1: the import goes into the folder open in the library explorer (its sub-folders kept for a folder import)
+let importBase = '';
+async function chooseImport(base = '') {
+  importBase = base;
   const folderOk = 'webkitdirectory' in document.createElement('input') && !isIOS;
   const a = folderOk ? await actionSheet(t('bulkImport'), [['files', t('bulkChooseFiles')], ['dir', t('bulkChooseFolder')]], t('bulkNote')) : 'files';
   if (a === 'files') $('bulk-files').click();
   if (a === 'dir') $('bulk-dir').click();
-});
+}
+$('lib-import').addEventListener('click', () => chooseImport(library.cwd || ''));
 $('bulk-files').accept = ACCEPT;
-$('bulk-files').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; startImport(f, false); });
-$('bulk-dir').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; startImport(f, true); });
+$('bulk-files').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; startImport(f, false, importBase); });
+$('bulk-dir').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; startImport(f, true, importBase); });
+// "Add documents here": one document opens (and is saved into the folder), several are imported into it
+$('lx-files').accept = ACCEPT;
+$('lx-files').addEventListener('change', (e) => {
+  const f = [...e.target.files]; e.target.value = '';
+  const path = $('lx-files').dataset.folder || '';
+  if (!f.length) { library.pendingFolder = null; return; }
+  if (f.length === 1) { library.pendingFolder = { path, at: Date.now() }; openFiles(f); }
+  else { library.pendingFolder = null; startImport(f, false, path); }
+});
+$('lx-files').addEventListener('cancel', () => { library.pendingFolder = null; });
 $('bulk-pause').addEventListener('click', () => { if (!importQ) return; if (importQ.state.paused) importQ.resume(); else importQ.pause(); });
 $('bulk-cancel').addEventListener('click', () => importQ && importQ.cancel());
 $('bulk-close').addEventListener('click', () => { $('bulk-card').hidden = true; });
@@ -1718,6 +1732,11 @@ library = new Library({
   download: (id) => syncui.download(id),
   release: (id) => syncui.release(id),
   syncEnabled: () => !!(syncui && syncui.engine && syncui.engine.enabled),
+  // v3.4.1 folder explorer
+  uploadTo: (path) => { $('lx-files').dataset.folder = path || ''; $('lx-files').click(); },
+  importTo: (path) => chooseImport(path || ''),
+  askFolder: (path) => { if (state.locked) return; calendar.close(); work.close(); if (writer) writer.close(); if (news) news.close(); setNav('know'); knowledge.open({ folder: path || '' }); },
+  inCloud: (id) => !!(syncui && syncui.engine && syncui.engine.idx && syncui.engine.idx['doc:' + id]),
 });
 notes.onChange = () => library.markNotesDirty();
 
@@ -1730,6 +1749,9 @@ calendar = new Calendar({
   taskReminders: (fired, from, now) => (work && work.w ? dueTaskReminders(work.w.tasks, fired, from, now, (d, hm) => zonedEpoch(d, hm)) : []),
   showEventFromAlert: (id, date) => { if (state.doc) return toast(t('calSeeHome')); if (String(id).startsWith('task:')) { const k = work.w.tasks.find((x) => x.id === id.slice(5)); calendar.close(); work.open({ tab: 'tasks' }); setNav('work'); if (k) work.editTask(k); return; } calendar.open({ date, eventId: id }); setNav('calendar'); },
   onChange: () => renderHomeSched(),
+  // v3.4.1 meeting folders: open in the library explorer; add notes or minutes into the folder
+  openFolder: (path) => { if (writer) writer.close(); if (news) news.close(); work.close(); knowledge.close(); setNav('docs'); setTimeout(() => library.openFolder(path), 60); },
+  uploadTo: (path) => library.c.uploadTo(path),
 });
 calendar.start();
 
@@ -1882,6 +1904,7 @@ syncui = new SyncUI({
     if (k === 'kv:work') return !!(work && work.busy);
     if (k === 'kv:write') return !!(writer && writer.busy);
     if (k === 'kv:news') return !!document.getElementById('nw-note-t');
+    if (k === 'kv:folders') return !!(document.getElementById('dialog') && !document.getElementById('dialog').hidden && document.querySelector('#dialog-body .lx-pick, #dialog-body .lx-swatches'));
     return false;
   },
   applied: (k, v) => {
@@ -1892,6 +1915,7 @@ syncui = new SyncUI({
     else if (k === 'kv:work' && work) work.setData(v);
     else if (k === 'kv:write' && writer) writer.setData(v);
     else if (k === 'kv:news' && news) news.setData(v);
+    else if (k === 'kv:folders') library.setFolders(v);
   },
 });
 

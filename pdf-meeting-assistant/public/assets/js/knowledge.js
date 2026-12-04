@@ -35,9 +35,11 @@ export class Knowledge {
   async open(o = {}) {
     $('kview').hidden = false;
     document.getElementById('app').classList.add('view-know');
+    if (typeof o.folder === 'string') { o = { ...o, only: null }; this._wantFolder = o.folder; }
     if ('only' in o) { this.only = o.only && o.only.ids ? { ids: new Set(o.only.ids), name: o.only.name || '', pid: o.only.pid || '' } : null; this.res = null; this.answer = null; this._renderHistory(); }
     if (this.c.ready) await this.c.ready();
     this._renderShell();
+    if (this._wantFolder != null) { $('k-folder').value = this._wantFolder; this._wantFolder = null; }
     this._scopeLine();
     if (o.mode && MODES.includes(o.mode)) { this.mode = o.mode; $('k-mode').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === o.mode)); }
     if (typeof o.question === 'string') $('k-q').value = o.question;
@@ -266,7 +268,11 @@ export class Knowledge {
   }
   _filters() {
     const lib = this.c.library;
-    const folders = [...new Set(lib.all.filter((d) => !M.inBin(d) && d.folder).map((d) => d.folder))].sort();
+    // v3.4.1: every folder level (a question on "A" covers "A/B" too), not only the folders holding documents directly
+    const set = new Set();
+    for (const d of lib.all) { if (M.inBin(d) || !d.folder) continue; for (let f = M.normFolder(d.folder); f; f = M.parentOf(f)) set.add(f); }
+    if (this._wantFolder) set.add(this._wantFolder);
+    const folders = [...set].sort();
     const cur = $('k-folder').value, curC = $('k-cat').value;
     $('k-folder').innerHTML = `<option value="">${esc(t('kAllDocs'))}</option>` + folders.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
     $('k-cat').innerHTML = `<option value="">${esc(t('kAllCats'))}</option>` + DI.CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(t('cat_' + c))}</option>`).join('');
