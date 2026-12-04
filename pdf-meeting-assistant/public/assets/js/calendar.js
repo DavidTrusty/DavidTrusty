@@ -11,6 +11,12 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 
 const S = {
   km: {
+    hol: 'ថ្ងៃឈប់សម្រាក', holMenu: 'ថ្ងៃឈប់សម្រាកសាធារណៈ…', holAdd: 'បញ្ចូល', holFile: 'ឬជ្រើសឯកសារ .ics / .txt', holNone: 'មិនទាន់មានបញ្ជីទេ។', holHave: 'មានរួចហើយ៖ {y}',
+    holIntro: 'បញ្ចូលបញ្ជីផ្លូវការប្រចាំឆ្នាំ (ពីសេចក្តីជូនដំណឹងរបស់រាជរដ្ឋាភិបាល)។ មួយបន្ទាត់មួយថ្ងៃ ឧ. «2027-01-01 ទិវាចូលឆ្នាំសកល» ឬ «2027-04-14..2027-04-16 ពិធីបុណ្យចូលឆ្នាំខ្មែរ»។ កម្មវិធីមិនទាយកាលបរិច្ឆេទតាមចន្ទគតិទេ។',
+    holReplace: 'បញ្ជីឆ្នាំ {y} ({n}) នឹងត្រូវជំនួសដោយបញ្ជីថ្មី ({m})។', holDone: 'បានបញ្ចូលថ្ងៃឈប់សម្រាក {n}', holBad: 'បន្ទាត់ {n} មិនអាចអានបាន ហើយត្រូវបានរំលង៖', holEmpty: 'រកមិនឃើញថ្ងៃឈប់សម្រាកទេ។',
+    holRemove: 'លុបបញ្ជីឆ្នាំ {y}', holRemoved: 'បានលុបបញ្ជីឆ្នាំ {y}', holWarn: '{d} ជាថ្ងៃឈប់សម្រាក ({h})។ ចុច «រក្សាទុក» ម្តងទៀត ដើម្បីរក្សាទុកដដែល។',
+    travel: 'រយៈពេលធ្វើដំណើរ (នាទី)', leaveBy: 'ចេញដំណើរនៅម៉ោង {t} (ធ្វើដំណើរ {n} នាទី)', leaveNow: 'ដល់ពេលចេញដំណើរ', outcome: 'លទ្ធផលការប្រជុំ',
+    mapOpen: 'បើកផែនទី', mapNotice: 'អាសយដ្ឋាន «{a}» នឹងត្រូវផ្ញើទៅសេវាផែនទី ({s})។ ចំណងជើង និងព័ត៌មានផ្សេងទៀតនៃការប្រជុំមិនត្រូវផ្ញើទេ។',
     calendar: 'ប្រតិទិន', month: 'ខែ', week: 'សប្តាហ៍', day: 'ថ្ងៃ', upcoming: 'ខាងមុខ', today: 'ថ្ងៃនេះ', add: 'បន្ថែម', scan: 'ស្កេនកាលវិភាគ',
     search: 'ស្វែងរកការប្រជុំ…', prev: 'មុន', next: 'បន្ទាប់', none: 'គ្មានការប្រជុំ', noneUpcoming: 'គ្មានការប្រជុំខាងមុខ', allDay: 'ពេញមួយថ្ងៃ', more: 'ច្រើនទៀត {n}',
     title: 'ចំណងជើង', date: 'កាលបរិច្ឆេទ', endDate: 'ដល់ថ្ងៃ (បើច្រើនថ្ងៃ)', start: 'ម៉ោងចាប់ផ្តើម', end: 'ម៉ោងបញ្ចប់', location: 'ទីកន្លែង', room: 'បន្ទប់ប្រជុំ',
@@ -37,6 +43,12 @@ const S = {
     menu: 'ជម្រើសប្រតិទិន', loadFailed: 'មិនអាចអានប្រតិទិនដែលបានរក្សាទុកបានទេ។ ទិន្នន័យនៅដដែល មិនត្រូវបានលុបឡើយ។ សូមចាក់សោ ហើយបើកម្តងទៀត។', results: 'លទ្ធផល {n}', noResults: 'រកមិនឃើញការប្រជុំ', past: 'កន្លងផុត', open: 'បើក', dismiss: 'យល់ហើយ', now: 'ឥឡូវនេះ',
   },
   en: {
+    hol: 'Public holiday', holMenu: 'Public holidays…', holAdd: 'Add', holFile: 'or choose an .ics / .txt file', holNone: 'No list entered yet.', holHave: 'Already entered: {y}',
+    holIntro: 'Paste the official list for a year (from the government announcement). One line per holiday, e.g. "2027-01-01 International New Year" or "2027-04-14..2027-04-16 Khmer New Year". The app never guesses lunar-calendar dates.',
+    holReplace: 'The {y} list ({n}) will be replaced by the new list ({m}).', holDone: '{n} holidays added', holBad: '{n} lines could not be read and were skipped:', holEmpty: 'No holidays found.',
+    holRemove: 'Remove the {y} list', holRemoved: 'The {y} list was removed', holWarn: '{d} is a public holiday ({h}). Tap Save again to keep this date.',
+    travel: 'Travel time (minutes)', leaveBy: 'Leave by {t} ({n} min travel)', leaveNow: 'time to leave', outcome: 'Meeting outcome',
+    mapOpen: 'Open in maps', mapNotice: 'The address "{a}" will be sent to the maps service ({s}). The meeting title and other details are not sent.',
     calendar: 'Calendar', month: 'Month', week: 'Week', day: 'Day', upcoming: 'Upcoming', today: 'Today', add: 'Add', scan: 'Scan a schedule',
     search: 'Search meetings…', prev: 'Previous', next: 'Next', none: 'No meetings', noneUpcoming: 'No upcoming meetings', allDay: 'All day', more: '{n} more',
     title: 'Title', date: 'Date', endDate: 'Until (multi-day)', start: 'Start time', end: 'End time', location: 'Location', room: 'Meeting room',
@@ -153,6 +165,7 @@ export class Calendar {
   constructor(c) {
     this.c = c;
     this.events = [];
+    this.holidays = [];
     this.fired = {};
     this.prefs = { notifTitles: false, defaultRem: [...DEFAULT_REM] };
     this.loaded = false;
@@ -168,19 +181,20 @@ export class Calendar {
   // ------------------------------------------------------------------ storage (through Library, encrypted)
   get ready() { return !!(this.c.library && this.c.library.active); }
   /** What Library saves; null (= write nothing) if the stored calendar could not be read, so it is never overwritten. */
-  snapshot() { return this.loadFailed || !this.loaded ? null : { v: 1, events: this.events, fired: this.fired, prefs: this.prefs, at: Date.now() }; }
+  snapshot() { return this.loadFailed || !this.loaded ? null : { v: 1, events: this.events, fired: this.fired, prefs: this.prefs, holidays: this.holidays, at: Date.now() }; }
   load(data, failed = false) {
     this.loadFailed = !!failed;
     if (failed) this.c.toast(T('loadFailed'), 8000);
     this.events = data && Array.isArray(data.events) ? data.events.map((e) => C.normalizeEvent(e)) : [];
     this.fired = data && data.fired && typeof data.fired === 'object' ? data.fired : {};
+    this.holidays = C.normalizeHolidays(data && data.holidays);
     const dp = data && data.prefs;
     this.prefs = { notifTitles: !!(dp && dp.notifTitles), defaultRem: dp && Array.isArray(dp.defaultRem) ? C.normalizeReminders(dp.defaultRem) : [...DEFAULT_REM] };
     this.loaded = true;
     this.render();
     if (this.c.onChange) this.c.onChange();
   }
-  onLock() { this.events = []; this.fired = {}; this.loaded = false; this.close(); this._hideAlert(); }
+  onLock() { this.events = []; this.holidays = []; this.fired = {}; this.loaded = false; this.close(); this._hideAlert(); }
   _dirty() { if (this.c.library) this.c.library.markCalDirty(); this.render(); if (this.c.onChange) this.c.onChange(); }
 
   /** Add or replace an event; records a history line. Returns the stored event. */
@@ -287,8 +301,9 @@ export class Calendar {
       const d = C.addDays(start, i), list = byDay[d] || [], inMonth = +d.slice(5, 7) === m;
       if (i === 35 && !inMonth) break;   // drop a sixth week that lies wholly in the next month
       const shown = list.slice(0, 3).map((o) => this._evButton(o, { compact: true })).join('');
-      cells += `<div class="cal-cell${inMonth ? '' : ' out'}${d === today ? ' today' : ''}${d === this.selected ? ' sel' : ''}" data-date="${d}" role="button" tabindex="0" aria-label="${esc(fmtDate(d))}${list.length ? ' · ' + list.length : ''}">
-        <span class="n">${esc(L() === 'km' ? num(+d.slice(8)) : +d.slice(8))}</span>${shown}${list.length > 3 ? `<span class="cal-more">${esc(T('more', { n: L() === 'km' ? num(list.length - 3) : list.length - 3 }))}</span>` : ''}</div>`;
+      const hol = C.holidaysOn(this.holidays, d);
+      cells += `<div class="cal-cell${inMonth ? '' : ' out'}${hol.length ? ' hol' : ''}${d === today ? ' today' : ''}${d === this.selected ? ' sel' : ''}" data-date="${d}" role="button" tabindex="0" aria-label="${esc(fmtDate(d))}${list.length ? ' · ' + list.length : ''}">
+        <span class="n">${esc(L() === 'km' ? num(+d.slice(8)) : +d.slice(8))}</span>${hol.length ? `<span class="cal-hol" title="${esc(hol.map((h) => h.name).join(' · '))}">${esc(hol[0].name)}</span>` : ''}${shown}${list.length > 3 ? `<span class="cal-more">${esc(T('more', { n: L() === 'km' ? num(list.length - 3) : list.length - 3 }))}</span>` : ''}</div>`;
     }
     return `<div class="cal-month">${heads}${cells}</div>`;
   }
@@ -298,14 +313,57 @@ export class Calendar {
     let out = '<div class="cal-week">';
     for (let i = 0; i < 7; i++) {
       const d = C.addDays(s, i), list = this.occurrencesOn(d);
-      out += `<section class="cal-wday${d === today ? ' today' : ''}" data-date="${d}"><h4>${esc(fmtDate(d, { year: false }))}</h4>${list.length ? list.map((o) => this._evButton(o)).join('') : `<p class="cal-none">${esc(T('none'))}</p>`}</section>`;
+      out += `<section class="cal-wday${d === today ? ' today' : ''}" data-date="${d}"><h4>${esc(fmtDate(d, { year: false }))}</h4>${this._holLine(d)}${list.length ? list.map((o) => this._evButton(o)).join('') : `<p class="cal-none">${esc(T('none'))}</p>`}</section>`;
     }
     return out + '</div>';
   }
 
   _renderDayList(d, big) {
     const list = this.occurrencesOn(d);
-    return `<div class="cal-day${big ? ' big' : ''}">${list.length ? list.map((o) => this._evButton(o)).join('') : `<p class="cal-none">${esc(T('none'))}</p>`}</div>`;
+    return `<div class="cal-day${big ? ' big' : ''}">${this._holLine(d)}${list.length ? list.map((o) => this._evButton(o)).join('') : `<p class="cal-none">${esc(T('none'))}</p>`}</div>`;
+  }
+
+  _holLine(d) { return C.holidaysOn(this.holidays, d).map((h) => `<p class="cal-hol-line">${esc(T('hol'))}: ${esc(h.name)}</p>`).join(''); }
+
+  /** v3.1 public holidays: the owner pastes or imports the official list; nothing is computed or guessed. */
+  async holidaysMenu() {
+    if (!this.ready || this.loadFailed) return;
+    const years = [...new Set(this.holidays.map((h) => h.date.slice(0, 4)))].sort();
+    const items = [['add', T('holAdd') + '…'], ...years.map((y) => ['rm:' + y, T('holRemove', { y: L() === 'km' ? num(+y) : y })])];
+    const k = await this.c.actionSheet(T('holMenu'), items, years.length ? T('holHave', { y: years.map((y) => `${L() === 'km' ? num(+y) : y} (${this.holidays.filter((h) => h.date.startsWith(y)).length})`).join(', ') }) : T('holNone'));
+    if (!k) return;
+    if (k.startsWith('rm:')) {
+      const y = k.slice(3);
+      const r = await this.c.dialog({ title: T('holMenu'), html: `<p>${esc(T('holRemove', { y }))}?</p>`, ok: T('del'), danger: true });
+      if (!r.ok) return;
+      this.holidays = this.holidays.filter((h) => !h.date.startsWith(y));
+      this._dirty(); this.c.toast(T('holRemoved', { y }));
+      return;
+    }
+    let fileText = '';
+    const p = this.c.dialog({ title: T('holMenu'), html: `<p>${esc(T('holIntro'))}</p><textarea id="hol-text" rows="8" dir="auto" style="width:100%;box-sizing:border-box" placeholder="2027-01-01 …"></textarea><p><label class="linkish">${esc(T('holFile'))} <input type="file" id="hol-file" accept=".ics,.txt,text/calendar,text/plain"></label></p><p class="muted" id="hol-file-msg"></p>`, ok: T('holAdd') });
+    const fi = document.getElementById('hol-file');
+    if (fi) fi.onchange = async () => { const f = fi.files[0]; if (!f || f.size > 1024 * 1024) return; fileText = await f.text(); const m = document.getElementById('hol-file-msg'); if (m) m.textContent = f.name; };
+    const r = await p;
+    const typed = (document.getElementById('hol-text') || {}).value || '';
+    if (!r.ok) return;
+    return this.importHolidays(fileText || typed);
+  }
+  /** Add parsed holidays; a year already present is replaced only after the user confirms. Returns the number added. */
+  async importHolidays(text) {
+    const { list, bad } = C.parseHolidays(text);
+    if (!list.length) { await this.c.dialog({ title: T('holMenu'), html: `<p>${esc(T('holEmpty'))}</p>${bad.length ? `<p>${esc(T('holBad', { n: bad.length }))}</p><ul>${bad.slice(0, 8).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}`, cancel: null }); return 0; }
+    const years = [...new Set(list.map((h) => h.date.slice(0, 4)))];
+    const clash = years.filter((y) => this.holidays.some((h) => h.date.startsWith(y)));
+    const lines = clash.map((y) => T('holReplace', { y, n: this.holidays.filter((h) => h.date.startsWith(y)).length, m: list.filter((h) => h.date.startsWith(y)).length }));
+    if (clash.length || bad.length) {
+      const r = await this.c.dialog({ title: T('holMenu'), html: `${lines.map((l) => `<p>${esc(l)}</p>`).join('')}${bad.length ? `<p class="warn-line">${esc(T('holBad', { n: bad.length }))}</p><ul>${bad.slice(0, 8).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}`, ok: T('holAdd') });
+      if (!r.ok) return 0;
+    }
+    this.holidays = C.normalizeHolidays([...this.holidays.filter((h) => !years.includes(h.date.slice(0, 4))), ...list]);
+    this._dirty();
+    this.c.toast(T('holDone', { n: L() === 'km' ? num(list.length) : list.length }));
+    return list.length;
   }
 
   _renderUpcoming(days) {
@@ -349,6 +407,8 @@ export class Calendar {
       [T('organizer'), ev.organizer], [T('chair'), ev.chair], [T('refNo'), ev.refNo],
       [T('recur'), ev.recur ? T('r_' + ev.recur.freq) + (ev.recur.until ? ' · ' + T('until') + ' ' + fmtDate(ev.recur.until, { weekday: false }) : '') : ''],
       [T('dressCode'), ev.dressCode],
+      [T('travel').replace(/ \(.*\)/, ''), C.leaveBy(ev) ? T('leaveBy', { t: fmtTime(C.leaveBy(ev)), n: L() === 'km' ? num(ev.travelMin) : ev.travelMin }) : ''],
+      [T('hol'), C.holidaysOn(this.holidays, date || ev.date).map((h) => h.name).join(' · ')],
       [T('reminders'), (ev.reminders || []).map(remLabel).join(' · ')],
     ].filter(([, v]) => v);
     const list = (title, items) => (items && items.length ? `<h4>${esc(title)}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
@@ -362,12 +422,14 @@ export class Calendar {
       ${list(T('participants').replace(/ \(.*\)/, ''), ev.participants)}${list(T('agenda').replace(/ \(.*\)/, ''), ev.agenda)}
       ${ev.instructions ? `<h4>${esc(T('instructions'))}</h4><p class="cal-pre">${esc(ev.instructions)}</p>` : ''}
       ${ev.notes ? `<h4>${esc(T('notes'))}</h4><p class="cal-pre">${esc(ev.notes)}</p>` : ''}
+      ${ev.outcome ? `<h4>${esc(T('outcome'))}</h4><p class="cal-pre cal-outcome">${esc(ev.outcome)}</p>` : ''}
       ${ev.source && ev.source.quote ? `<h4>${esc(T('fromDoc'))}${ev.source.page ? ' · ' + (L() === 'km' ? 'ទំព័រ ' + num(ev.source.page) : 'page ' + ev.source.page) : ''}</h4><blockquote class="cal-quote">${esc(ev.source.quote)}</blockquote>` : ''}
       ${ev.history.length ? `<details class="cal-hist"><summary>${esc(T('history'))}</summary><ul>${ev.history.map((h) => `<li>${esc(new Date(h.at).toLocaleString(L() === 'km' ? 'km-KH' : 'en-GB'))} — ${esc(T(h.k, { d: h.a ? fmtDate(h.a.date, { weekday: false }) + (h.a.start ? ' ' + fmtTime(h.a.start) : '') : '' }))}</li>`).join('')}</ul></details>` : ''}
       <div class="cal-actions">
         ${ev.doc ? `<button type="button" class="btn-primary" data-a="doc">▤ ${esc(T('openDoc'))}</button>` : ''}
         ${this.c.prep && ev.status !== 'cancelled' ? `<button type="button" class="btn-secondary" data-a="prep">${esc(T('prep'))}</button>` : ''}
         <button type="button" class="btn-secondary" data-a="edit">${esc(T('edit'))}</button>
+        ${ev.location ? `<button type="button" class="btn-secondary" data-a="map">${esc(T('mapOpen'))}</button>` : ''}
         <button type="button" class="btn-secondary" data-a="ics">${esc(T('addPhone'))}</button>
         ${ev.status === 'cancelled' ? `<button type="button" class="btn-secondary" data-a="restore">${esc(T('restore'))}</button>` : `<button type="button" class="btn-secondary" data-a="cancel">${esc(T('cancelEv'))}</button>`}
         <button type="button" class="btn-danger-soft" data-a="delete">${esc(T('del'))}</button>
@@ -376,6 +438,7 @@ export class Calendar {
       if (a === 'doc') { this._closeSheet(); this.close(); this.c.openDoc(ev.doc.id, ev.source && ev.source.page ? ev.source.page - 1 : ev.doc.page); }
       else if (a === 'prep') { this._closeSheet(); this.c.prep(ev.id); }
       else if (a === 'edit') this.edit(ev);
+      else if (a === 'map') this.openMap(ev.location);
       else if (a === 'ics') this.exportICS([ev], ev.title);
       else if (a === 'cancel') { const r = await this.c.dialog({ title: ev.title, html: `<p>${esc(T('cancelConfirm'))}</p>`, ok: T('cancelEv'), danger: true }); if (r.ok) { const n = this.upsert({ ...ev, status: 'cancelled' }, 'h_cancelled'); this.showEvent(n, date); } }
       else if (a === 'restore') { const n = this.upsert({ ...ev, status: 'scheduled' }, 'h_restored'); this.showEvent(n, date); }
@@ -400,6 +463,7 @@ export class Calendar {
       <label>${esc(T('organizer'))}<input name="organizer" maxlength="300" value="${esc(e.organizer)}"></label>
       <label>${esc(T('chair'))}<input name="chair" maxlength="300" value="${esc(e.chair)}"></label>
       <label class="full">${esc(T('dressCode'))}<input name="dressCode" maxlength="300" value="${esc(e.dressCode || '')}"></label>
+      <label>${esc(T('travel'))}<input type="number" name="travelMin" min="0" max="600" step="5" inputmode="numeric" value="${e.travelMin || ''}"></label>
       <label>${esc(T('refNo'))}<input name="refNo" maxlength="120" value="${esc(e.refNo)}"></label>
       <label>${esc(T('category'))}<select name="category">${['meeting', 'event', 'personal', 'deadline'].map((c) => opt(c, e.category, T('cat_' + c))).join('')}</select></label>
       <label>${esc(T('recur'))}<select name="recur">${opt('', e.recur ? e.recur.freq : '', T('r_none'))}${['daily', 'weekly', 'monthly', 'yearly'].map((f) => opt(f, e.recur ? e.recur.freq : '', T('r_' + f))).join('')}</select></label>
@@ -409,6 +473,7 @@ export class Calendar {
       <label class="full">${esc(T('agenda'))}<textarea name="agenda" rows="3">${esc((e.agenda || []).join('\n'))}</textarea></label>
       <label class="full">${esc(T('instructions'))}<textarea name="instructions" rows="2">${esc(e.instructions)}</textarea></label>
       <label class="full">${esc(T('notes'))}<textarea name="notes" rows="2">${esc(e.notes)}</textarea></label>
+      <label class="full">${esc(T('outcome'))}<textarea name="outcome" rows="2">${esc(e.outcome || '')}</textarea></label>
       </div>
       <p class="cal-err" id="cal-err" role="alert"></p>
       <div class="cal-actions"><button type="button" class="btn-secondary" data-a="close">${esc(T('close'))}</button><button type="submit" class="btn-primary">${esc(T('save'))}</button></div>
@@ -427,11 +492,19 @@ export class Calendar {
         recur: f.recur.value ? { freq: f.recur.value, interval: 1, until: f.until.value || null } : null,
         reminders: readRem(f), dressCode: f.dressCode.value,
         participants: lines(f.participants.value), agenda: lines(f.agenda.value), instructions: f.instructions.value, notes: f.notes.value,
+        travelMin: +f.travelMin.value || 0, outcome: f.outcome.value,
         // fields the user has now checked are no longer "uncertain"
         uncertain: (e.uncertain || []).filter((k) => String(f[k] ? f[k].value : '') === String(e[k] || '')),
       };
       const err = !v.title ? T('needTitle') : !C.isYMD(v.date) ? T('needDate') : (v.start && v.end && !v.endDate && v.end < v.start) ? T('endBeforeStart') : '';
       if (err) { $('cal-err').textContent = err; return; }
+      const hol = C.holidaysOn(this.holidays, v.date);
+      if (hol.length && (!ev || ev.date !== v.date) && f.dataset.holOk !== v.date) {
+        // a warning, not a block: some official events do fall on holidays
+        $('cal-err').textContent = T('holWarn', { d: fmtDate(v.date, { weekday: false }), h: hol.map((h) => h.name).join(', ') });
+        f.dataset.holOk = v.date;
+        return;
+      }
       let hist = null, arg = null;
       if (ev && (ev.date !== v.date || ev.start !== v.start)) { hist = 'h_rescheduled'; arg = { date: ev.date, start: ev.start }; }
       const saved = this.upsert(v, hist, arg);
@@ -469,13 +542,14 @@ export class Calendar {
     const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
     if (perm === 'default') items.push(['notif', T('notifOn')]);
     items.push(['titles', (this.prefs.notifTitles ? '☑ ' : '☐ ') + T('notifTitles')]);
-    items.push(['defrem', T('remDefault')], ['remhow', T('remHow')]);
+    items.push(['defrem', T('remDefault')], ['remhow', T('remHow')], ['hol', T('holMenu')]);
     const k = await this.c.actionSheet(T('menu'), items, T('remindHelp') + (perm === 'denied' || perm === 'unsupported' ? ' ' + T('notifBlocked') : perm === 'granted' ? ' ' + T('notifOnDone') + '.' : ''));
     if (k === 'ics') { const evs = [...new Map(this.upcoming(365).map((o) => [o.ev.id, o.ev])).values()]; if (evs.length) this.exportICS(evs); else this.c.toast(T('noneUpcoming')); }
     else if (k === 'notif') { try { const r = await Notification.requestPermission(); this.c.toast(T(r === 'granted' ? 'notifOnDone' : 'notifBlocked'), 5000); } catch (_) { this.c.toast(T('notifBlocked'), 5000); } }
     else if (k === 'titles') { this.prefs.notifTitles = !this.prefs.notifTitles; this._dirty(); }
     else if (k === 'defrem') this.editDefaultReminders();
     else if (k === 'remhow') this.reminderHelp();
+    else if (k === 'hol') this.holidaysMenu();
   }
   defaultReminders() { return [...(this.prefs.defaultRem || DEFAULT_REM)]; }
   editDefaultReminders() {
@@ -505,6 +579,19 @@ export class Calendar {
     });
   }
 
+  /** v3.1: only on an explicit tap, after a notice, and only the address leaves the device. */
+  async openMap(address) {
+    const a = String(address || '').trim().slice(0, 300);
+    if (!a) return null;
+    const apple = /iPad|iPhone|Macintosh/.test(navigator.userAgent);
+    const service = apple ? 'Apple Maps' : 'Google Maps';
+    const r = await this.c.dialog({ title: T('mapOpen'), html: `<p>${esc(T('mapNotice', { a, s: service }))}</p>`, ok: T('mapOpen') });
+    if (!r.ok) return null;
+    const url = apple ? 'https://maps.apple.com/?q=' + encodeURIComponent(a) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a);
+    window.open(url, '_blank', 'noopener');
+    return url;
+  }
+
   // ------------------------------------------------------------------ reminders
   start() {
     clearInterval(this._tick);
@@ -524,7 +611,7 @@ export class Calendar {
   }
   _notify(d) {
     const e = d.occ.ev;
-    const when = (d.minutesBefore === 0 ? T('startsNow') : d.minutesBefore < 120 ? T('inMin', { n: L() === 'km' ? num(d.minutesBefore) : d.minutesBefore }) : fmtDate(d.occ.date, { year: false }) + (e.start ? ' ' + fmtTime(e.start) : '')) + (d.late ? ' ' + T('late') : '');
+    const when = d.leave ? T('leaveNow') + ' · ' + T('leaveBy', { t: fmtTime(C.leaveBy(e)), n: L() === 'km' ? num(e.travelMin) : e.travelMin }) : (d.minutesBefore === 0 ? T('startsNow') : d.minutesBefore < 120 ? T('inMin', { n: L() === 'km' ? num(d.minutesBefore) : d.minutesBefore }) : fmtDate(d.occ.date, { year: false }) + (e.start ? ' ' + fmtTime(e.start) : '')) + (d.late ? ' ' + T('late') : '');
     this.alerts.push({ id: e.id, date: d.occ.date, title: e.title, when, time: e.start });
     this._showAlert();
     try {

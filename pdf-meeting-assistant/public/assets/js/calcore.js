@@ -129,8 +129,66 @@ export function normalizeEvent(e, now = Date.now()) {
     createdAt: +e.createdAt || now,
     updatedAt: +e.updatedAt || now,
     history: Array.isArray(e.history) ? e.history.slice(-30) : [],
+    // v3.1: travel time typed by the user (minutes, 0 = none) → a "leave now" reminder; what came out of the meeting
+    travelMin: Number.isInteger(+e.travelMin) && +e.travelMin > 0 ? Math.min(600, +e.travelMin) : 0,
+    outcome: s(e.outcome, 5000),
   };
 }
+
+/** v3.1: "leave by" time for an event with a start time and a travel time; null if none or it would be the day before. */
+export function leaveBy(ev) {
+  const m = minutes(ev.start);
+  if (m == null || !ev.travelMin || ev.travelMin > m) return null;
+  const t = m - ev.travelMin;
+  return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+}
+
+// ---- v3.1 public holidays. NEVER computed: the owner pastes or imports the official list for each year (lunar holidays
+// such as Khmer New Year, Pchum Ben and the Water Festival move every year and are announced by the government).
+/** Holiday entries {date, end, name} (end = last day or null). Invalid entries are dropped. */
+export function normalizeHolidays(list) {
+  const out = [], seen = new Set();
+  for (const h of Array.isArray(list) ? list : []) {
+    if (!h || !isYMD(h.date)) continue;
+    const name = String(h.name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const end = isYMD(h.end) && h.end > h.date && daysBetween(h.date, h.end) <= 10 ? h.end : null;
+    const k = h.date + '|' + name;
+    if (!name || seen.has(k)) continue;
+    seen.add(k); out.push({ date: h.date, end, name });
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 2000);
+}
+/**
+ * Parse an official list: one holiday per line — "2027-01-01 New Year" or "2027-04-14..2027-04-16 Khmer New Year"
+ * (also "–", "—", " to ", " - " between dates; Khmer digits accepted; lines starting with # ignored) — or an .ics file
+ * (all-day events: DTSTART/DTEND/SUMMARY). Returns {list, bad: [line…]}.
+ */
+export function parseHolidays(text) {
+  const raw = [], bad = [];
+  const t = asciiDigits(text || '');
+  if (/BEGIN:VEVENT/i.test(t)) {
+    for (const blk of t.split(/BEGIN:VEVENT/i).slice(1)) {
+      const un = blk.replace(/\r?\n[ \t]/g, '');
+      const ds = /\nDTSTART[^:\n]*:(\d{4})(\d{2})(\d{2})/i.exec('\n' + un), de = /\nDTEND[^:\n]*:(\d{4})(\d{2})(\d{2})/i.exec('\n' + un);
+      const sm = /\nSUMMARY[^:\n]*:([^\r\n]*)/i.exec('\n' + un);
+      if (!ds || !sm) { bad.push(un.trim().split(/\r?\n/)[0].slice(0, 80)); continue; }
+      const date = `${ds[1]}-${ds[2]}-${ds[3]}`;
+      const last = de ? addDays(`${de[1]}-${de[2]}-${de[3]}`, -1) : null;     // DTEND of an all-day event is exclusive
+      raw.push({ date, end: last && last > date ? last : null, name: sm[1].replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ') });
+    }
+  } else {
+    for (const line of t.split(/\r?\n/)) {
+      const l = line.trim();
+      if (!l || l.startsWith('#')) continue;
+      const m = /^(\d{4}-\d{2}-\d{2})(?:\s*(?:\.\.|–|—|\s-\s|\sto\s)\s*(\d{4}-\d{2}-\d{2}))?[\s,;:|\t]+(.+)$/.exec(l);
+      if (!m || !isYMD(m[1]) || (m[2] && (!isYMD(m[2]) || m[2] < m[1] || daysBetween(m[1], m[2]) > 10))) { bad.push(l.slice(0, 80)); continue; }
+      raw.push({ date: m[1], end: m[2] && m[2] > m[1] ? m[2] : null, name: m[3] });
+    }
+  }
+  return { list: normalizeHolidays(raw), bad };
+}
+/** Holidays that cover one day. */
+export function holidaysOn(list, ymd) { return (list || []).filter((h) => h.date === ymd || (h.end && h.date <= ymd && ymd <= h.end)); }
 
 /** Occurrences of one event that fall inside [from, to] (inclusive 'YYYY-MM-DD'). */
 export function occurrences(ev, from, to, max = 400) {
@@ -322,6 +380,13 @@ export function dueReminders(events, fired, lastCheck, now) {
       // (except the "at start" reminder itself)
       if (at <= now && at > Math.max(lastCheck, now - 6 * 3600000) && !fired[key] && (now <= startAt + 60000 || at >= startAt)) {
         out.push({ key, at, occ: o, minutesBefore: Math.max(0, Math.round((startAt - at) / 60000)), late: now - at > 120000 });
+      }
+    }
+    // v3.1 "leave now": start time minus the travel time the user typed (no location service is used)
+    if (o.ev.travelMin && o.ev.start) {
+      const at = startAt - o.ev.travelMin * 60000, key = o.key + '#leave';
+      if (at <= now && at > Math.max(lastCheck, now - 6 * 3600000) && !fired[key] && now <= startAt) {
+        out.push({ key, at, occ: o, leave: true, minutesBefore: o.ev.travelMin, late: now - at > 120000 });
       }
     }
   }

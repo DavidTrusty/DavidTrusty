@@ -143,3 +143,29 @@ test('weekday printed in a date text (for the weekday check of letters)', () => 
   assert.equal(C.weekdayIn('ឯកឧត្តម សាកល្បង ចន្ទតារា'), -1, 'a name containing ចន្ទ is not a weekday');
   assert.equal(C.weekday('2026-12-23'), 3);
 });
+
+test('v3.1 public holidays: official list lines (Khmer digits, ranges), .ics import, bad lines reported, nothing guessed', () => {
+  const r = C.parseHolidays('# ឆ្នាំ២០២៧ (synthetic test list)\n២០២៧-០១-០១ ទិវាចូលឆ្នាំសកល\n2027-04-14..2027-04-16 ពិធីបុណ្យចូលឆ្នាំខ្មែរ\n2027-05-01 – 2027-05-01 Labour Day\nnot a holiday\n2027-13-01 bad month\n2027-01-01..2027-03-01 too long');
+  assert.deepEqual(r.list.map((h) => [h.date, h.end]), [['2027-01-01', null], ['2027-04-14', '2027-04-16'], ['2027-05-01', null]]);
+  assert.equal(r.bad.length, 3);
+  const ics = C.parseHolidays('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20270414\r\nDTEND;VALUE=DATE:20270417\r\nSUMMARY:Khmer New Year\\, test\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:no date\r\nEND:VEVENT\r\nEND:VCALENDAR');
+  assert.deepEqual(ics.list, [{ date: '2027-04-14', end: '2027-04-16', name: 'Khmer New Year, test' }], 'DTEND of an all-day event is exclusive');
+  assert.equal(ics.bad.length, 1);
+  assert.equal(C.holidaysOn(r.list, '2027-04-15').length, 1);
+  assert.equal(C.holidaysOn(r.list, '2027-04-17').length, 0);
+  assert.equal(C.normalizeHolidays([{ date: '2027-01-01', name: 'x' }, { date: '2027-01-01', name: 'x' }, { date: 'bad', name: 'y' }]).length, 1, 'duplicates and invalid dates dropped');
+});
+
+test('v3.1 travel time: leave-by time and a "leave now" reminder at start minus travel', () => {
+  const e = ev({ start: '09:00', travelMin: 40, reminders: [] });
+  assert.equal(C.leaveBy(e), '08:20');
+  assert.equal(C.leaveBy(ev({ start: '00:20', travelMin: 40 })), null, 'would be the day before');
+  assert.equal(C.leaveBy(ev({ travelMin: 0 })), null);
+  assert.equal(ev({ travelMin: 9999 }).travelMin, 600);
+  const at = C.zonedEpoch('2026-12-10', '08:20', e.tz);
+  assert.equal(C.dueReminders([e], {}, at - 60000, at - 1000).length, 0);
+  const due = C.dueReminders([e], {}, at - 60000, at + 1000);
+  assert.equal(due.length, 1); assert.ok(due[0].leave); assert.equal(due[0].minutesBefore, 40);
+  assert.equal(C.dueReminders([e], { [due[0].key]: 1 }, at - 60000, at + 1000).length, 0, 'fires once');
+  assert.equal(ev({ outcome: 'Agreed to proceed' }).outcome, 'Agreed to proceed');
+});

@@ -54,6 +54,7 @@ export const SUITES = [
   S('e2e-sechistory', 'e2e-sechistory.cjs', ['auth']),
   S('e2e-backupcheck', 'e2e-backupcheck.cjs', ['vault', 'library', 'sync']),
   S('e2e-launch', 'e2e-launch.cjs', ['core', 'offline']),
+  S('e2e-calplus', 'e2e-calplus.cjs', ['calendar']),
   S('e2e-bio', 'e2e-bio.cjs', ['auth']),
   S('e2e-docmgmt', 'e2e-docmgmt.cjs', ['docmgmt', 'library', 'aiguard', 'guard']),
   S('e2e-docmgmt-ipad', 'e2e-docmgmt.cjs', ['docmgmt', 'library', 'aiguard'], wk('iPad Pro 11')),

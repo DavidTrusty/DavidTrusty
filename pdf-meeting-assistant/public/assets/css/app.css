@@ -1887,3 +1887,9 @@ html.fx-lite .cal-head { background: var(--surface); }
 #dialog-body h4 { margin: 10px 0 6px; font-size: 15px; }
 .ok-line { color: var(--ok, #067647); font-weight: 600; }
 .warn-line { color: var(--danger, #b42318); font-weight: 600; }
+/* v3.1 public holidays (owner-supplied list) */
+.cal-cell.hol { background: color-mix(in srgb, #c0392b 7%, var(--card, #fff)); }
+.cal-cell.hol .n { color: #b03a2e; }
+.cal-hol { display: block; font-size: 11px; line-height: 1.25; color: #b03a2e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-hol-line { margin: 2px 0 6px; font-size: 13px; color: #b03a2e; font-weight: 600; }
+.cal-outcome { border-left: 3px solid var(--accent, #4b45c6); padding-left: 8px; }
