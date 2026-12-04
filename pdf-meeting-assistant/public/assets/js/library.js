@@ -24,6 +24,7 @@ const ls = {
   set(k, v) { try { localStorage.setItem('mas.' + k, JSON.stringify(v)); } catch (_) { /* ignore */ } },
 };
 const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+const fmtMonth = (ms, utc) => { const d = new Date(ms); return `${String((utc ? d.getUTCMonth() : d.getMonth()) + 1).padStart(2, '0')}/${utc ? d.getUTCFullYear() : d.getFullYear()}`; };
 const fmtDate = (ms) => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export class Library {
@@ -383,6 +384,11 @@ export class Library {
       for (let i = 1; i < parts.length; i++) { const pth = parts.slice(0, i + 1).join('/'); chips.push(['f:' + pth, '› ' + last(pth)]); }
       for (const f of folders.filter((x) => M.parentOf(x) === sel)) chips.push(['f:' + f, '↳ ' + last(f)]);
     }
+    // v2.2: recently viewed and timeline views
+    if (this.docs.some((d) => (d.openedAt || d.lastOpenedAt || 0) > 0)) chips.splice(2, 0, ['recent', '🕘 ' + t('libRecent')]);
+    if (this.docs.length >= 2) chips.splice(this.docs.some((d) => (d.openedAt || d.lastOpenedAt || 0) > 0) ? 3 : 2, 0, ['time', '📅 ' + t('libTimeline')]);
+    const cloudOnly = this.docs.filter((d) => d.remote);
+    if (cloudOnly.length) chips.push(['cloud', '☁ ' + t('libCloudOnly') + ' (' + num(cloudOnly.length) + ')']);
     const binned = this.all.filter(M.inBin);
     if (binned.length) chips.push(['bin', '🗑 ' + t('libBin') + ' (' + num(binned.length) + ')']);
     if (!chips.some((c) => c[0] === this.filter.chip)) this.filter.chip = 'all';
@@ -391,8 +397,18 @@ export class Library {
     const inBinView = this.filter.chip === 'bin';
     const fq = { fav: this.filter.chip === 'fav', folder: this.filter.chip.startsWith('f:') ? this.filter.chip.slice(2) : '' };
     const hits = this._textHits && this._textHits.q === q ? this._textHits.hits : null;   // v2.2: found in the document's text
-    const list = inBinView ? binned.filter((d) => M.matches(d, { q })).sort((a, b) => b.binnedAt - a.binnedAt)
+    let list = inBinView ? binned.filter((d) => M.matches(d, { q })).sort((a, b) => b.binnedAt - a.binnedAt)
       : this.docs.filter((d) => M.matches(d, { q, ...fq }) || (hits && hits.has(d.id) && M.matches(d, fq)));
+    const chip = this.filter.chip;
+    const tl = new Map();          // timeline view: id → {at, kind, revised}
+    if (chip === 'recent') { const keep = new Set(list.map((d) => d.id)); list = M.recent(this.docs, 30).filter((d) => keep.has(d.id)); }
+    else if (chip === 'cloud') list = list.filter((d) => d.remote);
+    else if (chip === 'time') {
+      const keep = new Map(list.map((d) => [d.id, d]));
+      const entries = M.timeline(this.docs).filter((e) => keep.has(e.id)).reverse();   // newest first
+      for (const e of entries) tl.set(e.id, e);
+      list = entries.map((e) => keep.get(e.id));
+    }
     if (q && !inBinView && (!this._textHits || this._textHits.q !== q)) this._searchText(q);
     $('lib-search').hidden = this.docs.length < 4 && !q;
     $('lib-empty').hidden = this.docs.length > 0;
@@ -404,15 +420,26 @@ export class Library {
     const lv = $('lib-view');
     if (lv) { lv.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view))); lv.hidden = this.docs.length < 2; }
     this._renderContinue();
-    $('lib-list').innerHTML = list.map((d) => {
+    let lastMonth = '';
+    $('lib-list').innerHTML = (chip === 'cloud' && list.length ? `<li class="lib-none"><button type="button" class="btn-secondary" id="lib-keep-all">${esc(t('libKeepAll', { n: num(list.length) }))}</button></li>` : '') + list.map((d) => {
+      let head = '';
+      const e = tl.get(d.id);
+      if (e) {   // timeline: a heading per month; each entry says WHICH date it is ordered by
+        const dt = new Date(e.at);
+        const month = e.kind === 'doc' ? `${dt.getUTCFullYear()}-${dt.getUTCMonth()}` : `${dt.getFullYear()}-${dt.getMonth()}`;
+        if (month !== lastMonth) { lastMonth = month; head = `<li class="lib-month">${esc(fmtMonth(e.at, e.kind === 'doc'))}</li>`; }
+      }
       const pages = d.pageCount ? (d.lastPage > 0 ? t('libContinue', { p: num(d.lastPage + 1), n: num(d.pageCount) }) : t('nPages', { n: num(d.pageCount) })) : '';
-      const meta = [d.remote ? '☁ ' + t('syncCloud') : '', inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, fmtDate(d.updatedAt || d.createdAt || 0), d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
+      const when = e ? [e.kind === 'doc' ? t('libTlDocDate', { d: d.docDate }) : t('libTlAdded', { d: fmtDate(e.added) }), e.kind === 'doc' ? t('libTlAdded', { d: fmtDate(e.added) }) : '', e.revised ? t('libTlRevised', { d: fmtDate(e.revised) }) : '']
+        : chip === 'recent' ? [t('libOpenedOn', { d: fmtDate(Math.max(d.openedAt || 0, d.lastOpenedAt || 0)) })]
+        : [fmtDate(d.updatedAt || d.createdAt || 0)];
+      const meta = [d.remote ? '☁ ' + t('syncCloud') : '', inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, ...when, d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
         + (hits && hits.has(d.id) && !M.matches(d, { q }) ? ` <span class="lib-badge lib-intext">${esc(t('libInText'))}</span>` : '')
         + (d.versions > 1 ? ` <span class="lib-badge">${esc(t('libVersionsN', { n: num(d.versions) }))}</span>` : '')
         + (d.status ? ` <span class="lib-badge st-${esc(d.status)}">${esc(t('st_' + d.status))}</span>` : '')
         + (d.classification && d.classification !== 'normal' ? ` <span class="lib-badge cl-${esc(d.classification)}">${esc(t('cl_' + d.classification))}</span>` : '')
         + (d.tags && d.tags.length ? ` <span class="lib-tags">${d.tags.slice(0, 3).map((x) => esc('#' + x.replace(/^#/, ''))).join(' ')}</span>` : '');
-      return `<li class="lib-item${d.id === curId ? ' current' : ''}" data-id="${esc(d.id)}">
+      return `${head}<li class="lib-item${d.id === curId ? ' current' : ''}" data-id="${esc(d.id)}">
         <button type="button" class="lib-open" data-a="open"><span class="lib-thumb" aria-hidden="true"><i></i><i></i><i></i><i></i><svg class="lib-ico"><use href="#${d.scan ? 'i-scan' : d.kind === 'image' ? 'i-image' : 'i-doc'}"/></svg><span class="lib-type t-${typeOf(d).k}">${esc(typeOf(d).label)}</span></span>
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
         <button type="button" class="lib-star${d.fav ? ' on' : ''}" data-a="fav" aria-label="${esc(t('libFav'))}" aria-pressed="${d.fav ? 'true' : 'false'}"><svg><use href="#i-star"/></svg></button>
@@ -496,6 +523,7 @@ export class Library {
     const a = await this.c.actionSheet(d.title || d.name, [
       ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['details', t('libDetails')], ['suggest', t('libSuggest')], ['related', t('libRelated')],
       ...(d.versions > 1 ? [['versions', t('libVersions')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
+      ...(d.remote && this.c.download ? [['keep', t('libKeep')]] : []), ...(!d.remote && this.c.release && this.c.syncEnabled && this.c.syncEnabled() ? [['free', t('libFree')]] : []),
       ['fav', t(d.fav ? 'libUnfav' : 'libFavAdd')], ['export', t('libExport')], ['delete', t('libDelete'), 'danger'],
     ], `${t('libCreated')} ${fmtDate(d.createdAt || 0)} · ${t('libModified')} ${fmtDate(d.updatedAt || 0)} · ${fmtSize(d.size || 0)}`);
     if (a === 'open') return this.open(id);
@@ -505,6 +533,8 @@ export class Library {
     if (a === 'suggest') return this.suggest(id);
     if (a === 'related') return this.showRelated(id);
     if (a === 'versions') return this.showVersions(id);
+    if (a === 'keep') return this.keepOnDevice([id]);
+    if (a === 'free') return this.freeSpace(id);
     if (a === 'rename') {
       const r = await this.c.dialog({ title: t('libRename'), ok: t('save'), input: { type: 'text', value: d.title || d.name } });
       const v = r.ok ? r.value.trim().slice(0, 120) : '';
@@ -733,9 +763,70 @@ export class Library {
     const cur = M.currentOf(list);
     const pick = await this.c.actionSheet(t('libVersions'), list.map((v) => [v.id, `${t('libVersionN', { n: num(v.version || 1) })} — ${v.title || v.name} · ${fmtDate(v.createdAt || 0)}${v.id === cur.id ? ' ✓' : ''}`]), t('libVersionsNote'));
     if (!pick) return;
-    const a = await this.c.actionSheet(t('libVersions'), [['open', t('libOpen')], ...(pick !== cur.id ? [['current', t('libMakeCurrent')]] : [])], '');
+    const sorted = list.slice().sort((x, y) => (x.version || 1) - (y.version || 1));
+    const at = sorted.findIndex((v) => v.id === pick);
+    const other = at > 0 ? sorted[at - 1] : sorted[1];      // the version before it (for the first: the next one)
+    const a = await this.c.actionSheet(t('libVersions'), [['open', t('libOpen')], ...(other ? [['cmp', t('libCmpWith', { n: num(other.version || 1) })]] : []), ...(pick !== cur.id ? [['current', t('libMakeCurrent')]] : [])], '');
     if (a === 'open') return this.open(pick);
+    if (a === 'cmp') return at > 0 ? this.compareVersions(other.id, pick) : this.compareVersions(pick, other.id);
     if (a === 'current') { await this._patch(pick, { currentAt: Date.now() }); this.c.toast(t('libMadeCurrent')); }
+  }
+
+  /**
+   * v2.2: what changed between two versions — worked out on this device from the stored text (text layer, Word
+   * text or OCR), sentence by sentence. Nothing is sent anywhere, so it works for every classification.
+   */
+  async compareVersions(oldId, newId) {
+    const [o, n] = [oldId, newId].map((id) => this.all.find((x) => x.id === id));
+    if (!o || !n) return;
+    const [ro, rn] = await Promise.all([this.textRecord(oldId), this.textRecord(newId)]);
+    const name = (d) => `${t('libVersionN', { n: num(d.version || 1) })} — ${d.title || d.name}`;
+    if (!ro || !rn || !ro.t || !rn.t) {
+      return this.c.dialog({ title: t('libCmpTitle'), cancel: null, html: `<p>${esc(t('libCmpNoText'))}</p>` });
+    }
+    const d = DI.diffTexts(ro.t, rn.t);
+    const ocr = ro.source === 'ocr' || rn.source === 'ocr';
+    const rows = [];
+    let skipped = 0;
+    const flush = () => { if (skipped) { rows.push(`<p class="cmp-skip">${esc(t('libCmpSame', { n: num(skipped) }))}</p>`); skipped = 0; } };
+    d.ops.forEach((op, i) => {
+      // unchanged sentences are shown only next to a change (one before, one after)
+      const near = op.op !== 'same' || (d.ops[i - 1] && d.ops[i - 1].op !== 'same') || (d.ops[i + 1] && d.ops[i + 1].op !== 'same');
+      if (!near) { skipped++; return; }
+      flush();
+      rows.push(`<p class="cmp-${op.op}" dir="auto">${op.op === 'del' ? '− ' : op.op === 'add' ? '+ ' : ''}${esc(op.text)}</p>`);
+    });
+    flush();
+    const html = `<p class="muted">${esc(name(o))} → ${esc(name(n))}</p>
+      <p><b id="cmp-count">${esc(d.added || d.removed ? t('libCmpCounts', { a: num(d.added), r: num(d.removed) }) : t('libCmpNone'))}</b></p>
+      ${ocr ? `<p class="muted">${esc(t('libCmpOcr'))}</p>` : ''}${d.truncated || ro.t.length >= 40000 || rn.t.length >= 40000 ? `<p class="muted">${esc(t('libCmpTrunc'))}</p>` : ''}
+      <div class="cmp-diff" id="cmp-diff">${rows.join('')}</div><p class="muted">${esc(t('libCmpNote'))}</p>`;
+    return this.c.dialog({ title: t('libCmpTitle'), cancel: null, html });
+  }
+
+  /** v2.2 «Keep on this device»: download cloud-only documents now, so they open without a connection. */
+  async keepOnDevice(ids) {
+    let ok = 0, failed = 0;
+    for (const id of ids) {
+      const d = this.all.find((x) => x.id === id);
+      if (!d || !d.remote) continue;
+      try { await this.c.download(id); ok++; }
+      catch (e) { failed++; if (e && e.code === 'offline') { this.c.busy(false); this.c.toast(t('syncNeedNet'), 6000); break; } }
+    }
+    this.c.busy(false);
+    await this.refresh();
+    if (ok || failed) this.c.toast(failed ? t('libKeepSome', { n: num(ok), f: num(failed) }) : t('libKept', { n: num(ok) }), 5000);
+  }
+  /** Remove this device's copy of the file; it stays in the encrypted cloud copy (checked first) and on other devices. */
+  async freeSpace(id) {
+    const d = this.all.find((x) => x.id === id);
+    if (!d || d.remote) return;
+    const cur = this.c.currentDoc();
+    if (cur && cur.libId === id) { this.c.toast(t('libFreeOpen'), 5000); return; }
+    const r = await this.c.dialog({ title: t('libFree'), html: `<p>${esc(t('libFreeBody', { name: d.title || d.name || '', size: fmtSize(d.size || 0) }))}</p>`, ok: t('libFreeOk') });
+    if (!r.ok) return;
+    try { await this.c.release(id); await this.refresh(); this.c.toast(t('libFreed'), 5000); }
+    catch (e) { this.c.toast(t(e && e.code === 'offline' ? 'syncNeedNet' : e && e.code === 'not_synced' ? 'libFreeNotSynced' : 'libFreeFailed'), 7000); }
   }
 
   /** Save the original file(s) of a document back to the device's Downloads. */
@@ -801,6 +892,7 @@ export class Library {
     $('lib-search').addEventListener('input', (e) => { this.filter.q = e.target.value; this.render(); });
     $('lib-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-chip]'); if (b) { this.filter.chip = b.dataset.chip; this.render(); } });
     $('lib-list').addEventListener('click', (e) => {
+      if (e.target.closest('#lib-keep-all')) { this.keepOnDevice(this.docs.filter((d) => d.remote).map((d) => d.id)); return; }
       const b = e.target.closest('button[data-a]'); if (!b) return;
       const id = b.closest('.lib-item').dataset.id;
       if (this.filter.chip === 'bin') this._menu(id);          // items in the recycle bin: restore or delete

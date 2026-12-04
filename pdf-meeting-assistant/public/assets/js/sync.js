@@ -516,6 +516,36 @@ export class SyncEngine {
     return nd;
   }
 
+  /**
+   * v2.2 «Free up space»: remove THIS device's copy of a document's files. Only when the files here are exactly the
+   * ones last synced, every encrypted piece is confirmed present on the server, and the first and last piece of
+   * each file download and pass their integrity check. The details, notes and stored text stay; the file is
+   * downloaded again when the document is opened or kept.
+   */
+  release(id) { return this._exclusive(() => this._release(id)); }
+  async _release(id) {
+    const d = await this.vault.getDoc(id);
+    if (!d || d.remote) return d;
+    const key = 'doc:' + id, ent = this.idx[key];
+    const list = d.syncFiles || ((await this._base(key)) || {}).files;
+    if (!ent || ent.fgen !== fgenOf(d) || !list || !list.length || list.some((f) => !f.p || !f.p.length)) throw new SyncError('not_synced');
+    const pids = [...new Set(list.flatMap((f) => f.p.map((x) => x[0])))];
+    for (let j = 0; j < pids.length; j += 500) {
+      const part = pids.slice(j, j + 500);
+      const h = await this._call('has', { pids: part });
+      if (!h || !h.have || part.some((p) => !h.have.includes(p))) throw new SyncError('not_on_server');
+    }
+    for (const f of list) for (const [pid, sha] of new Set([f.p[0], f.p[f.p.length - 1]])) {
+      const r = await this._call('piece-get', { pid });
+      await this.keys.openPiece(pid, unb64(r.data), sha);          // throws if the piece does not decrypt or match
+    }
+    const nd = await this.vault.replaceFiles(id, [], { remote: true, updatedAt: false, syncFiles: list });
+    await this.vault.putDocMeta(id, { ...nd, id: undefined, files: list.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })), size: list.reduce((a, f) => a + (f.size || 0), 0) });
+    ent.fgen = fgenOf(await this.vault.getDoc(id)); await this._saveIdx();
+    if (this.h.docsChanged) this.h.docsChanged();
+    return this.vault.getDoc(id);
+  }
+
   // ------------------------------------------------------------------ after the first upload
   /** Read everything back from the server and check it opens and matches this device. */
   async verify() {

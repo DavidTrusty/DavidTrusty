@@ -219,3 +219,39 @@ export async function blobSha256(blob) {
 }
 
 export const _internal = { toArabic, norm };
+
+// ------------------------------------------------------------------ v2.2: comparing two versions (on the device)
+/** Sentences / lines of a text: split at line ends and at the Khmer full stop «។» (kept with its sentence). */
+export function sentences(text) {
+  const out = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    for (const part of line.split(/(?<=។)/)) { const s = part.replace(/\s+/g, ' ').trim(); if (s) out.push(s); }
+  }
+  return out;
+}
+/**
+ * What changed between two texts, sentence by sentence (longest common subsequence). Spaces and zero-width
+ * characters are ignored when deciding whether two sentences are the same (OCR and Word space Khmer differently).
+ * Returns [{op: 'same' | 'del' | 'add', text}] in reading order, and counts. Nothing is interpreted or summarised.
+ * For very long texts only the first `cap` sentences of each side are compared (truncated: true).
+ */
+export function diffTexts(oldText, newText, cap = 1500) {
+  const A0 = sentences(oldText), B0 = sentences(newText);
+  const truncated = A0.length > cap || B0.length > cap;
+  const A = A0.slice(0, cap), B = B0.slice(0, cap);
+  const key = (s) => s.replace(/[\s​‌‍]+/g, '');
+  const ka = A.map(key), kb = B.map(key);
+  const n = A.length, m = B.length;
+  const W = m + 1, L = new Uint16Array((n + 1) * W);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * W + j] = ka[i] === kb[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+  const ops = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (ka[i] === kb[j]) { ops.push({ op: 'same', text: B[j] }); i++; j++; }
+    else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) ops.push({ op: 'del', text: A[i++] });
+    else ops.push({ op: 'add', text: B[j++] });
+  }
+  while (i < n) ops.push({ op: 'del', text: A[i++] });
+  while (j < m) ops.push({ op: 'add', text: B[j++] });
+  return { ops, added: ops.filter((o) => o.op === 'add').length, removed: ops.filter((o) => o.op === 'del').length, same: ops.filter((o) => o.op === 'same').length, truncated };
+}

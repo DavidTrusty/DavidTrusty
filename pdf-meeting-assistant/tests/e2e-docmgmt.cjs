@@ -180,6 +180,35 @@ fs.copyFileSync(path.join(TMP, 'letter-a.txt'), path.join(TMP, 'letter-a-copy.tx
     return 'version 1 current; version 2 kept';
   });
 
+  await step('One-tap version comparison (on the device, nothing sent): the changed sentences are shown as removed / added', async () => {
+    const before = ai.length;
+    await menu(ids['letter-a-rev.txt'] , 'versions').catch(async () => { await menu(ids['letter-a.txt'], 'versions'); });
+    await sheet(ids['letter-a-rev.txt']); await sheet('cmp');
+    await page.waitForSelector('#cmp-diff');
+    const r = await M(() => ({ count: document.getElementById('cmp-count').textContent, del: [...document.querySelectorAll('#cmp-diff .cmp-del')].map((e) => e.textContent), add: [...document.querySelectorAll('#cmp-diff .cmp-add')].map((e) => e.textContent), skip: document.querySelectorAll('#cmp-diff .cmp-skip').length }));
+    await page.click('#dialog-ok');
+    assert(r.del.some((x) => /៨:០០/.test(x)) && r.add.some((x) => /៩:០០/.test(x)) && r.del.some((x) => /១៥/.test(x)) && r.add.some((x) => /១៦/.test(x)), JSON.stringify(r));
+    assert(r.del.length === 2 && r.add.length === 2 && r.skip >= 1, 'only the two changed lines: ' + JSON.stringify(r));
+    assert(ai.length === before, 'a comparison sent an AI request');
+    return r.count;
+  });
+
+  await step('Recently viewed: opened documents newest first; Timeline: ordered by the document\'s own date where known, labelled, with month headings', async () => {
+    await home();
+    await page.click('[data-chip="all"]');
+    await page.click('[data-chip="recent"]'); await page.waitForTimeout(200);
+    const rec = await M(() => { const L = window.__mas.library; const ids = [...document.querySelectorAll('#lib-list .lib-item')].map((e) => e.dataset.id); const tm = (id) => { const d = L.all.find((x) => x.id === id); return Math.max(d.openedAt || 0, d.lastOpenedAt || 0); }; return { ids, times: ids.map(tm), meta: document.querySelector('#lib-list .lib-item small').textContent }; });
+    assert(rec.ids.length >= 3 && rec.times.every((t, i) => t > 0 && (i === 0 || rec.times[i - 1] >= t)), 'newest first: ' + JSON.stringify(rec.times));
+    assert(/បានបើក|opened/.test(rec.meta), 'says when it was opened: ' + rec.meta);
+    await page.click('[data-chip="time"]'); await page.waitForTimeout(200);
+    const tl = await M(() => ({ heads: [...document.querySelectorAll('#lib-list .lib-month')].map((e) => e.textContent), rows: [...document.querySelectorAll('#lib-list .lib-item')].map((e) => ({ id: e.dataset.id, meta: e.querySelector('small').textContent })) }));
+    const dated = tl.rows.filter((r) => /កាលបរិច្ឆេទឯកសារ|document date/.test(r.meta)), added = tl.rows.filter((r) => !/កាលបរិច្ឆេទឯកសារ|document date/.test(r.meta) && /បានបន្ថែម|added/.test(r.meta));
+    assert(tl.heads.length >= 2 && dated.length >= 1 && added.length >= 1, JSON.stringify({ heads: tl.heads, dated: dated.length, added: added.length }));
+    assert(tl.rows.findIndex((r) => r === added[0]) < tl.rows.findIndex((r) => r === dated[0]), 'documents dated 2025 come after those added now (newest first)');
+    await page.click('[data-chip="all"]');
+    return `${rec.ids.length} recent · timeline months ${tl.heads.join(', ')} · ${dated.length} by document date, ${added.length} by date added`;
+  });
+
   // ---------------------------------------------------------------- AI rules by classification
   const setClass = async (id, c) => { await menu(id, 'details'); await page.waitForSelector('#dm-class'); await page.selectOption('#dm-class', c); await dialogOk(); await page.waitForTimeout(300); };
   const openDoc = async (id) => { await home(); await page.click(`.lib-item[data-id="${id}"] .lib-open`); await page.waitForFunction((id) => window.__mas.state.doc && window.__mas.state.doc.libId === id && window.__mas.indexer.complete, id, { timeout: 60000 }); };
@@ -235,6 +264,25 @@ fs.copyFileSync(path.join(TMP, 'letter-a.txt'), path.join(TMP, 'letter-a-copy.tx
     await chatIdle();
     assert(!asked && mockAll().length === m0 + 1, JSON.stringify({ asked }));
     return 'sent without asking';
+  });
+
+  await step('Every document a request carries is checked: a restricted document on either side of a comparison blocks it; a confidential one is named', async () => {
+    await openDoc(ids['letter-b.txt']);          // normal document open
+    await setClass(ids.pdf, 'restricted'); await openDoc(ids['letter-b.txt']);
+    const before = ai.length;
+    const blocked = await M((id) => window.__mas.aiGuard('api/compare.php', {}, [id]), ids.pdf);
+    assert(blocked === false, 'restricted second document not blocked');
+    await setClass(ids.pdf, 'normal');
+    // (the PDF's confirmation from the step above is still remembered for 15 minutes, so another document is used)
+    const other = ids['letter-a.txt'];
+    await setClass(other, 'confidential'); await openDoc(ids['letter-b.txt']);
+    const p = M((id) => window.__mas.aiGuard('api/compare.php', {}, [id]), other);
+    const body = await dialogText();
+    assert(/letter-a/.test(body), 'names the other document: ' + body);
+    await page.click('#dialog-cancel');
+    assert((await p) === false && ai.length === before, 'cancel sends nothing');
+    await setClass(other, 'normal');
+    return 'restricted → refused; confidential → asked by name, Cancel = nothing sent';
   });
 
   await step('No page errors', async () => { assert(!errors.length, errors.join(' | ')); return '0'; });

@@ -350,6 +350,14 @@ export class SyncUI {
     return this.engine.download(id, (d, n) => this.c.busy(true, t('syncDownloading', { p: num(Math.round((d / n) * 100)) })));
   }
 
+  /** Remove this device's copy of a document's files (kept in the cloud copy, checked first). */
+  async release(id) {
+    if (!this.engine || !this.engine.enabled) { const e = new Error('not_synced'); e.code = 'not_synced'; throw e; }
+    if (!this.c.online()) { const e = new Error('offline'); e.code = 'offline'; throw e; }
+    if (!this.engine.info) this.engine.info = await api('info', {}, this.engine.conf.token);
+    return this.engine.release(id);
+  }
+
   _bind() {
     const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => fn.call(this)); };
     on('btn-sync-on', this.enable); on('btn-sync-join', this.join); on('btn-sync-now', this.syncNow);

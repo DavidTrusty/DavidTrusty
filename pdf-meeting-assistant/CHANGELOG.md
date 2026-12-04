@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.2.0 (in development) — step 4: recent, timeline, keep on this device, version comparison
+
+- **Recent** and **Timeline** filters in the library. Timeline entries say which date they are ordered by (the
+  document's own date, the date added, or the date revised) under month headings.
+- **Keep on this device** (per document, or *Keep all* under the *In the cloud* filter) downloads synced documents
+  so they open without a connection. **Free up space** removes only this device's copy, and only after the
+  encrypted cloud copy has been checked (every piece present; first and last piece of each file downloaded and
+  verified). Refused offline, or when the files here differ from the synced ones. Needs sync switched on.
+- **Compare with the previous version** in *Versions*: sentences added and removed, worked out on the device from
+  the stored text — nothing is sent. A sentence comparison, not a legal redline.
+- **AI rules cover every document in a request**: in Compare mode both documents are checked; one restricted
+  document blocks the request, confidential ones are named in a single question.
+- Fixed: handwriting on a reopened document could stay invisible on a busy iPad until the page was touched — ink
+  is now drawn as soon as a page comes near the screen, not only once its image has finished rendering.
+
 ## v2.2.0 (in development) — step 3: on-device Khmer/English OCR
 
 - **Read scans and photos on this device (OCR)** — Settings, off by default. Tesseract.js 7 with Khmer + English

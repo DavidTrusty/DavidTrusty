@@ -105,6 +105,46 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     return `${st.pages} pages`;
   });
 
+  await step('5b. Free up space on B removes only this device\'s copy after checking the cloud copy; Keep on this device brings it back', async () => {
+    const sheet = async (key) => { await B.waitForSelector(`#actions:not([hidden]) #actions-list [data-k="${key}"]`); await B.click(`#actions-list [data-k="${key}"]`); };
+    const info = () => B.evaluate(async () => { const v = window.__mas.library.vault; const d = (await v.listDocs())[0]; return { remote: !!d.remote, chunks: d.files.reduce((a, f) => a + (f.chunks || 0), 0), files: d.files.length, size: d.size, title: d.title }; });
+    const before = await info();
+    assert(!before.remote && before.chunks > 0, JSON.stringify(before));
+    // without a connection the cloud copy cannot be checked: nothing is removed
+    await B.context().setOffline(true);
+    await B.click('#lib-list .lib-more'); await sheet('free'); await B.click('#dialog-ok');
+    await B.waitForFunction((m) => { const el = document.getElementById('toast'); return !el.hidden && el.textContent.length > 0 && el.textContent !== m; }, await tr(B, 'libFreed'), { timeout: 20000 });
+    const off = await info();
+    await B.context().setOffline(false);
+    assert(!off.remote && off.chunks === before.chunks, 'offline: kept ' + JSON.stringify(off));
+    await B.evaluate(() => { document.getElementById('toast').hidden = true; });
+    // online: checked on the server, then this device's copy is removed
+    await B.click('#lib-list .lib-more'); await sheet('free'); await B.click('#dialog-ok');
+    await B.waitForFunction(() => window.__mas.library.docs[0] && window.__mas.library.docs[0].remote === true, null, { timeout: 30000 });
+    const freed = await info();
+    assert(freed.remote && freed.chunks === 0 && freed.files === before.files && freed.size === before.size && freed.title === before.title, JSON.stringify(freed));
+    assert((await B.textContent('#lib-list')).includes(await tr(B, 'syncCloud')), 'cloud marker shown again');
+    // a sync must not treat the freed copy as a deletion: A still has its file
+    await syncNow(B); await syncNow(A);
+    const a = await A.evaluate(async () => { const d = (await window.__mas.library.vault.listDocs())[0]; return { remote: !!d.remote, chunks: d.files.reduce((x, f) => x + (f.chunks || 0), 0), bin: !!d.deletedAt }; });
+    assert(!a.remote && a.chunks > 0 && !a.bin, 'A unchanged ' + JSON.stringify(a));
+    // «In the cloud» filter → «Keep all on this device»
+    await B.click('[data-chip="cloud"]'); await B.click('#lib-keep-all');
+    await B.waitForFunction(() => window.__mas.library.all.length && window.__mas.library.all.every((d) => !d.remote), null, { timeout: 60000 });
+    const kept = await info();
+    assert(!kept.remote && kept.chunks === before.chunks, JSON.stringify(kept));
+    await B.click('[data-chip="all"]').catch(() => {});
+    // it opens without a connection now
+    await B.context().setOffline(true);
+    await B.click('#lib-list .lib-open');
+    await B.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length > 0, null, { timeout: 30000 });
+    const pages = await B.evaluate(() => window.__mas.viewer.pages.length);
+    await B.context().setOffline(false);
+    await B.evaluate(() => document.getElementById('btn-new').click());
+    await B.waitForFunction(() => !window.__mas.state.doc);
+    return `freed ${before.chunks} pieces → 0 → kept ${kept.chunks}; opened offline (${pages} pages)`;
+  });
+
   await step('6. A meeting added on B and a rename on A reach the other device; nothing overwritten', async () => {
     await B.evaluate(() => window.__mas.calendar.upsert({ title: 'Added on phone SYNTHETIC', date: '2026-12-22', start: '10:00' }));
     await saved(B); await syncNow(B);

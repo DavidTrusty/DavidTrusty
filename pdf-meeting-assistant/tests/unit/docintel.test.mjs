@@ -96,3 +96,20 @@ test('similarity is fast enough for a large library', () => {
   const ms = performance.now() - t0;
   assert.ok(ms < 1500, `${Math.round(ms)} ms for 2000 documents`);
 });
+
+test('diffTexts: a changed sentence is one removal and one addition; spacing differences are not changes', () => {
+  const a = 'មាត្រា ១.- កិច្ចប្រជុំចាប់ផ្តើមម៉ោង ៨:០០ ព្រឹក។ មាត្រា ២.- សមាជិកត្រូវចូលរួម។\nមាត្រា ៣.- ឯកសារត្រូវរក្សាទុក។';
+  const b = 'មាត្រា ១.- កិច្ចប្រជុំចាប់ផ្តើមម៉ោង ៩:០០ ព្រឹក។ មាត្រា ២.- សមាជិក ត្រូវ ចូលរួម។\nមាត្រា ៣.- ឯកសារត្រូវរក្សាទុក។\nមាត្រា ៤.- ថ្មី។';
+  const d = D.diffTexts(a, b);
+  assert.equal(d.removed, 1); assert.equal(d.added, 2); assert.equal(d.same, 2);
+  assert.deepEqual(d.ops.map((o) => o.op), ['del', 'add', 'same', 'same', 'add']);
+  assert.match(d.ops[0].text, /៨:០០/); assert.match(d.ops[1].text, /៩:០០/);
+  assert.equal(d.truncated, false);
+});
+test('diffTexts: identical texts have no changes; empty sides are all additions or removals; long texts are capped and say so', () => {
+  assert.deepEqual([D.diffTexts('ក។ ខ។', 'ក។ ខ។').added, D.diffTexts('ក។ ខ។', 'ក។ ខ។').removed], [0, 0]);
+  assert.equal(D.diffTexts('', 'ក។ ខ។').added, 2);
+  assert.equal(D.diffTexts('ក។ ខ។', '').removed, 2);
+  const long = Array.from({ length: 30 }, (_, i) => 'line ' + i).join('\n');
+  assert.equal(D.diffTexts(long, long + '\nextra', 10).truncated, true);
+});

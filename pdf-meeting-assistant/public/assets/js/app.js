@@ -41,20 +41,26 @@ if (!$('appnav') || !$('calview')) {
 // restricted → never sent; confidential → asks, naming the document (the answer is remembered 15 minutes for it).
 // Questions in the "general" Ask AI scope carry no document content and are not affected.
 const aiConfirmed = new Map();
-setAiGuard(async (url, body) => {
+// Every document whose content a request carries is checked — the open one, both sides of a comparison (they may
+// come from different documents), and any documents a library-wide question draws on (aiDocs, set by the caller).
+let aiDocs = null;                 // ids of library documents the next AI request(s) carry, besides the open one
+async function withAiDocs(ids, fn) { const prev = aiDocs; aiDocs = ids; try { return await fn(); } finally { aiDocs = prev; } }
+const aiGuardFn = async (url, body) => {
   if (/api\/chat\.php/.test(url) && body.scope === 'general') return true;
-  const d = state.doc;
-  if (!d || !d.libId) return true;
-  const meta = library.all.find((x) => x.id === d.libId);
-  const perm = aiPermission(meta);
-  if (perm === 'yes') return true;
-  const name = escHtml(d.title || d.name || '');
-  if (perm === 'never') { toast(t('aiRestricted'), 7000); return false; }
-  if ((aiConfirmed.get(d.libId) || 0) > Date.now()) return true;
-  const r = await dialog({ title: t('aiConfirmTitle'), html: `<p>${t('aiConfirmBody', { name })}</p>`, ok: t('aiConfirmOk') });
-  if (r.ok) aiConfirmed.set(d.libId, Date.now() + 15 * 60_000);
+  const ids = new Set(aiDocs || []);
+  if (state.doc && state.doc.libId && !body.noOpenDoc) ids.add(state.doc.libId);
+  if (/api\/compare\.php/.test(url) && compare && compare.cur) for (const k of ['a', 'b']) { const sd = compare.cur[k]; if (sd && sd.doc && sd.doc.libId) ids.add(sd.doc.libId); }
+  const metas = [...ids].map((id) => library.all.find((x) => x.id === id)).filter(Boolean);
+  const nameOf = (m) => escHtml(m.title || m.name || '');
+  const never = metas.filter((m) => aiPermission(m) === 'never');
+  if (never.length) { toast(metas.length > 1 ? t('aiRestrictedNamed', { name: never.map((m) => m.title || m.name || '').join(', ') }) : t('aiRestricted'), 7000); return false; }
+  const ask = metas.filter((m) => aiPermission(m) === 'ask' && !((aiConfirmed.get(m.id) || 0) > Date.now()));
+  if (!ask.length) return true;
+  const r = await dialog({ title: t('aiConfirmTitle'), html: `<p>${t('aiConfirmBody', { name: ask.map(nameOf).join(', ') })}</p>`, ok: t('aiConfirmOk') });
+  if (r.ok) for (const m of ask) aiConfirmed.set(m.id, Date.now() + 15 * 60_000);
   return r.ok;
-});
+};
+setAiGuard(aiGuardFn);
 
 // ------------------------------------------------------------------ v2.2: importing many documents
 const fmtMB = (b) => (b / 1048576 >= 10 ? Math.round(b / 1048576) : Math.round(b / 104857.6) / 10) + ' MB';
@@ -1647,6 +1653,8 @@ library = new Library({
   onUnlocked: () => { if (syncui) syncui.onUnlock(); },
   onLocked: () => { if (syncui) syncui.onLock(); },
   download: (id) => syncui.download(id),
+  release: (id) => syncui.release(id),
+  syncEnabled: () => !!(syncui && syncui.engine && syncui.engine.enabled),
 });
 notes.onChange = () => library.markNotesDirty();
 
@@ -2150,7 +2158,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false),
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 
