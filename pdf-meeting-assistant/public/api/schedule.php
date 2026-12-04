@@ -11,6 +11,7 @@ declare(strict_types=1);
 require __DIR__ . '/../_boot.php';
 require_once APP_DIR . '/vendor/autoload.php';
 require_once APP_DIR . '/lib/AiCall.php';
+require_once APP_DIR . '/lib/ChairCheck.php';
 
 $req = AiCall::boot(0.40);
 $cfg = app_config();
@@ -27,6 +28,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $today)) {
 $docName = AiCall::clean(AiCall::str($req, 'docName', 300), 300);
 $content = [];
 $totalText = 0;
+$pageText = '';     // text layers, used only to check / complete the presiding official (never logged)
 $images = 0;
 foreach ($pages as $p) {
     if (!is_array($p)) {
@@ -56,6 +58,7 @@ foreach ($pages as $p) {
             json_out(['error' => 'bad_field', 'field' => 'text'], 400);
         }
         $totalText += mb_strlen($txt);
+        $pageText .= $txt . "\n";
         if ($totalText > 60000) {
             json_out(['error' => 'too_long'], 413);
         }
@@ -84,7 +87,15 @@ How these documents look (learned from real examples; formats vary, so read for 
 - The meeting date/time/place appear either in a label table ("កាលបរិច្ឆេទ ៖", "ទីកន្លែង ៖", "ក្រោមអធិបតីភាព… ៖", "សម្លៀកបំពាក់ ៖") or inside a sentence after "ដែលនឹងប្រព្រឹត្តទៅនៅ…" / "នឹងរៀបចំនៅ…".
 - Times are often written "វេលាម៉ោង ០៨:៣០នាទីព្រឹក" or "១៤:៣០នាទីរសៀល". When the hour is already 13–23, keep it (14:30 even with "រសៀល").
 - Places look like "ទីស្តីការគណៈរដ្ឋមន្ត្រី (អគារមិត្តភាព សាល D ជាន់ទី៣)": location = the institution/building, room = hall and floor.
-- Chair after "ក្រោមអធិបតីភាព(ដ៏ខ្ពង់ខ្ពស់)របស់ …".
+- PRESIDING OFFICIAL (អធិបតីភាព) — read carefully, it is shown prominently in the calendar:
+  - It follows one of these expressions, as a table label ("… ៖") or inside a sentence: "ក្រោមអធិបតីភាពដ៏ខ្ពង់ខ្ពស់", "ក្រោមអធិបតីភាពដ៏ឧត្តុង្គឧត្តម", "ក្រោមអធិបតីភាព", "ក្រោមការដឹកនាំ", "ដឹកនាំដោយ", "ប្រធានអង្គប្រជុំ", "អធិបតី", "Chaired by", "Presided over by", "Chair". The word "របស់" may come before the name.
+  - chair = the honorific, name and position EXACTLY as printed, in that order, nothing added, removed, translated or corrected (e.g. "ឯកឧត្តម [name] រដ្ឋមន្ត្រីក្រសួង…"). Do not copy the introducing expression or the "៖" into chair.
+  - chair_name = the honorific + full name only, exactly as printed (e.g. "ឯកឧត្តម [name]"). Honorifics include សម្តេច, សម្ដេច, ឯកឧត្តម, លោកជំទាវ, លោក, លោកស្រី, ឧកញ៉ា, អ្នកឧកញ៉ា, បណ្ឌិត, Dr, H.E., Mr, Ms.
+  - chair_position = the position / title only, exactly as printed (e.g. "រដ្ឋមន្ត្រីក្រសួង…", "ប្រធាន…", "អគ្គនាយក…"); "" if none is printed.
+  - chair_quote = the shortest verbatim passage containing the introducing expression and the presiding official.
+  - NEVER take the presiding official from: the person invited ("សូមគោរពអញ្ជើញ", "សូមគោរពជូន", "សូមជម្រាបជូន" → participants); the person or office who signs the letter (the name under the signature/stamp at the bottom, often after "រដ្ឋលេខាធិការ និងជានាយកខុទ្ទកាល័យ", "ជ.រដ្ឋមន្ត្រី", "ប្រធាន" in the signature block → signatory); or names in the "យោង" references. The same person can be both only if the text says so explicitly.
+  - If no presiding expression is printed, chair, chair_name, chair_position and chair_quote are all "". Never guess the chair from the institution, the signatory or the invitee.
+- signatory: the name (and title) of the person who signs the letter, as printed under the signature, else "". Used only to check that the chair is not confused with the signer.
 - "បញ្ជាក់ ៖" notes at the bottom: a request to confirm attendance by a date ("សូមមេត្តាផ្តល់ព័ត៌មានអំពីការចូលរួម ត្រឹមថ្ងៃទី… ") → rsvp_date (and rsvp_text as printed); a contact person and phone → contact. These are NOT the meeting date.
 - Dress code ("សម្លៀកបំពាក់ ៖ …", "ឯកសណ្ឋាន…", "សម្លៀកបំពាក់ផ្លូវការ", "បុរស ឈុតខោអាវ… ស្ត្រី សំពត់…") goes into dress_code, copied as printed (short). "Bring documents / arrive early" go into instructions.
 - Stamps, signatures and phone screenshots' interface elements are not content.
@@ -102,7 +113,7 @@ DATES — THE MOST IMPORTANT PART. A letter usually contains several dates; each
 What to extract
 - One event per distinct meeting/activity with its own date or time slot. A multi-day programme gives one event per day (or per separately timed session if the document lists sessions as separate activities with their own times). A single meeting whose agenda lists items is ONE event; put the items in "agenda".
 - If the document announces nothing to attend (e.g. a report, a decree, a general letter), set is_schedule false and return no events.
-- title: the meeting/activity name as written (Khmer), concise. location: building/place. room: hall or room name/number. organizer: the institution convening. chair: who presides (អធិបតីភាព / ដឹកនាំដោយ). participants: invited people/units as listed (short, max 40). agenda: agenda items in order. instructions: important instructions to attendees (dress code, documents to bring, confirmations, arrival time) — short, factual. ref_no: the letter's reference number as printed (e.g. "លេខ ១២៣ សហវ.").
+- title: the meeting/activity name as written (Khmer), concise. location: building/place. room: hall or room name/number. organizer: the institution convening. chair, chair_name, chair_position, chair_quote: the presiding official (see PRESIDING OFFICIAL above). participants: invited people/units as listed (short, max 40). agenda: agenda items in order. instructions: important instructions to attendees (dress code, documents to bring, confirmations, arrival time) — short, factual. ref_no: the letter's reference number as printed (e.g. "លេខ ១២៣ សហវ.").
 - Dates: convert to "YYYY-MM-DD" (Gregorian). Khmer digits ០១២៣៤៥៦៧៨៩ = 0–9. Months: មករា=01 កុម្ភៈ=02 មីនា=03 មេសា=04 ឧសភា=05 មិថុនា=06 កក្កដា=07 សីហា=08 កញ្ញា=09 តុលា=10 វិច្ឆិកា=11 ធ្នូ=12. Copy the date exactly as printed into date_text.
   - Lunar dates (e.g. "ថ្ងៃ១៥កើត ខែ…", "ព.ស.២៥៦៩") are NOT converted: keep them in date_text, and fill date only from a Gregorian date printed in the document.
   - If the year is not printed next to the event but the document's own date or heading makes it unambiguous, use that year and add "date" to uncertain_fields. Otherwise leave date "".
@@ -120,7 +131,7 @@ What to extract
 TXT;
 
 $evProps = [];
-foreach (['title', 'date', 'end_date', 'date_text', 'start_time', 'end_time', 'time_text', 'location', 'room', 'organizer', 'chair', 'instructions', 'dress_code', 'ref_no', 'previous_date', 'previous_start_time', 'source_quote', 'rsvp_date', 'rsvp_text', 'contact'] as $k) {
+foreach (['title', 'date', 'end_date', 'date_text', 'start_time', 'end_time', 'time_text', 'location', 'room', 'organizer', 'chair', 'chair_name', 'chair_position', 'chair_quote', 'instructions', 'dress_code', 'ref_no', 'previous_date', 'previous_start_time', 'source_quote', 'rsvp_date', 'rsvp_text', 'contact'] as $k) {
     $evProps[$k] = ['type' => 'string'];
 }
 $evProps['participants'] = ['type' => 'array', 'items' => ['type' => 'string']];
@@ -132,8 +143,9 @@ $evProps['uncertain_fields'] = ['type' => 'array', 'items' => ['type' => 'string
 $schema = [
     'type' => 'object',
     'additionalProperties' => false,
-    'required' => ['is_schedule', 'document_type', 'document_ref', 'document_date', 'organizer', 'timezone', 'events', 'notes'],
+    'required' => ['is_schedule', 'document_type', 'document_ref', 'document_date', 'organizer', 'signatory', 'timezone', 'events', 'notes'],
     'properties' => [
+        'signatory' => ['type' => 'string'],
         'is_schedule' => ['type' => 'boolean'],
         'document_type' => ['type' => 'string'],
         'document_ref' => ['type' => 'string'],
@@ -217,6 +229,7 @@ $ymd = static fn (string $v): string => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)
 $hm = static fn (string $v): string => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : '';
 $events = [];
 $letterDate = $ymd($s($data['document_date'] ?? '', 10));
+$signatory = $s($data['signatory'] ?? '', 300);
 foreach (array_slice((array) ($data['events'] ?? []), 0, 40) as $e) {
     if (!is_array($e)) {
         continue;
@@ -235,11 +248,16 @@ foreach (array_slice((array) ($data['events'] ?? []), 0, 40) as $e) {
     if ($start === '' && $s($e['start_time'] ?? '', 20) !== '') {
         $unc[] = 'start_time';
     }
+    $chair = ChairCheck::clean($e, $signatory, $pageText);
+    if ($chair['uncertain']) {
+        $unc[] = 'chair';
+    }
     $events[] = [
         'title' => $s($e['title'] ?? '', 300), 'date' => $date, 'end_date' => $ymd($s($e['end_date'] ?? '', 10)),
         'date_text' => $s($e['date_text'] ?? '', 200), 'start_time' => $start, 'end_time' => $hm($s($e['end_time'] ?? '', 5)),
         'time_text' => $s($e['time_text'] ?? '', 120), 'location' => $s($e['location'] ?? '', 500), 'room' => $s($e['room'] ?? '', 200),
-        'organizer' => $s($e['organizer'] ?? '', 300), 'chair' => $s($e['chair'] ?? '', 300),
+        'organizer' => $s($e['organizer'] ?? '', 300), 'chair' => $chair['chair'], 'chair_name' => $chair['name'], 'chair_position' => $chair['position'],
+        'chair_quote' => $chair['quote'], 'chair_warning' => $chair['warning'],
         'participants' => array_slice(array_values(array_filter(array_map(static fn ($x) => mb_substr(trim((string) $x), 0, 200), (array) ($e['participants'] ?? [])))), 0, 40),
         'agenda' => array_slice(array_values(array_filter(array_map(static fn ($x) => mb_substr(trim((string) $x), 0, 400), (array) ($e['agenda'] ?? [])))), 0, 40),
         'instructions' => $s($e['instructions'] ?? '', 2000), 'dress_code' => $s($e['dress_code'] ?? '', 300), 'ref_no' => $s($e['ref_no'] ?? '', 120),

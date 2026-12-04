@@ -30,7 +30,10 @@
     "source_page": 1,
     "source_quote": "កាលបរិច្ឆេទ ៖ ថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល។",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "ឯកឧត្តម ចាន់ សាកល្បង",
+    "chair_position": "រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច",
+    "chair_quote": "ក្រោមអធិបតីភាពដ៏ខ្ពង់ខ្ពស់ ៖ ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច"
    }
   ]
  },
@@ -63,7 +66,10 @@
     "source_page": 1,
     "source_quote": "ដែលនឹងប្រព្រឹត្តទៅនៅថ្ងៃសុក្រ ទី១៨ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០នាទីព្រឹក នៅទីស្តីការសាកល្បង (អគារមិត្តភាព សាល D ជាន់ទី៣)",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -96,7 +102,10 @@
     "source_page": 1,
     "source_quote": "ដែលនឹងប្រព្រឹត្តទៅនៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០នាទីព្រឹក នៅទីស្តីការសាកល្បង (អគារមិត្តភាព សាល C ជាន់ទី១)",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "ឯកឧត្តម វង្ស សាកល្បង",
+    "chair_position": "ឧបនាយករដ្ឋមន្ត្រី",
+    "chair_quote": "ក្រោមអធិបតីភាពដ៏ខ្ពង់ខ្ពស់របស់ ឯកឧត្តម វង្ស សាកល្បង ឧបនាយករដ្ឋមន្ត្រី"
    }
   ]
  },
@@ -129,7 +138,10 @@
     "source_page": 1,
     "source_quote": "ថ្ងៃព្រហស្បតិ៍ ទី១៧ ខែធ្នូ ឆ្នាំ២០២៦ ០៨:០០ – ១១:៣០ ពិធីបើក និងបទបង្ហាញស្តីពីគោលនយោបាយ",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    },
    {
     "title": "សិក្ខាសាលាស្តីពីការគ្រប់គ្រងឯកសារអេឡិចត្រូនិក — សិក្ខាសាលាក្រុមការងារ",
@@ -157,7 +169,10 @@
     "source_page": 1,
     "source_quote": "ថ្ងៃព្រហស្បតិ៍ ទី១៧ ខែធ្នូ ឆ្នាំ២០២៦ ម៉ោង ២:០០ រសៀល សិក្ខាសាលាក្រុមការងារ",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    },
    {
     "title": "សិក្ខាសាលាស្តីពីការគ្រប់គ្រងឯកសារអេឡិចត្រូនិក — ការពិភាក្សា និងពិធីបិទ",
@@ -185,7 +200,10 @@
     "source_page": 1,
     "source_quote": "ថ្ងៃសុក្រ ទី១៨ ខែធ្នូ ឆ្នាំ២០២៦ ០៨:៣០ – ១២:០០ ការពិភាក្សា និងពិធីបិទ",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -218,7 +236,10 @@
     "source_page": 1,
     "source_quote": "ត្រូវបានពន្យារពេលទៅថ្ងៃពុធ ទី២៣ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:០០នាទីរសៀល",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -251,7 +272,10 @@
     "source_page": 1,
     "source_quote": "ដែលគ្រោងធ្វើនៅថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល ត្រូវបានលុបចោល",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -285,7 +309,10 @@
     "source_page": 1,
     "source_quote": "ថ្ងៃនេះ ថ្ងៃព្រហស្បតិ៍ ទី១០ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៣:០០ រសៀល",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -322,7 +349,10 @@
     "uncertain_fields": [
      "date",
      "start_time"
-    ]
+    ],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -358,7 +388,10 @@
     "confidence": "medium",
     "uncertain_fields": [
      "date"
-    ]
+    ],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -392,7 +425,10 @@
     "source_page": 1,
     "source_quote": "Tuesday, 29 December 2026, from 2:00 pm to 4:30 pm at Conference Room A, Test Riverside Hotel, Phnom Penh",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -426,7 +462,10 @@
     "source_page": 1,
     "source_quote": "១. កិច្ចប្រជុំគណៈកម្មការដឹកនាំ នៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៧:៣០ ព្រឹក",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    },
    {
     "title": "ពិធីជប់លៀងអបអរចុងឆ្នាំ",
@@ -454,7 +493,10 @@
     "source_page": 1,
     "source_quote": "២. ពិធីជប់លៀងអបអរចុងឆ្នាំ នៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ៦:៣០ ល្ងាច",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    },
    {
     "title": "កិច្ចប្រជុំត្រួតពិនិត្យថវិកា",
@@ -482,7 +524,10 @@
     "source_page": 1,
     "source_quote": "៣. កិច្ចប្រជុំត្រួតពិនិត្យថវិកា ដែលគ្រោងប្រព្រឹត្តទៅនៅថ្ងៃច័ន្ទ ទី២៨ ខែធ្នូ ឆ្នាំ២០២៦ ត្រូវបានលុបចោល។",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -521,7 +566,10 @@
     "source_page": 1,
     "source_quote": "កាលបរិច្ឆេទ ៖ ថ្ងៃពុធ ទី១៦ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ១៤:៣០នាទីរសៀល។",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "ឯកឧត្តម ចាន់ សាកល្បង",
+    "chair_position": "រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច",
+    "chair_quote": "ក្រោមអធិបតីភាពដ៏ខ្ពង់ខ្ពស់ ៖ ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច"
    }
   ]
  },
@@ -554,7 +602,10 @@
     "source_page": 1,
     "source_quote": "ដែលនឹងប្រព្រឹត្តទៅនៅថ្ងៃសុក្រ ទី១៨ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០នាទីព្រឹក នៅទីស្តីការសាកល្បង (អគារមិត្តភាព សាល D ជាន់ទី៣)",
     "confidence": "high",
-    "uncertain_fields": []
+    "uncertain_fields": [],
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": ""
    }
   ]
  },
@@ -586,6 +637,228 @@
     "contact": "លោកស្រី សាកល្បង ០១២ ៣៤៥ ៦៧៨",
     "source_page": 1,
     "source_quote": "ដែលនឹងប្រព្រឹត្តទៅនៅថ្ងៃអង្គារ ទី២២ ខែធ្នូ ឆ្នាំ២០២៦ វេលាម៉ោង ០៨:៣០នាទីព្រឹក នៅទីស្តីការសាកល្បង (អគារមិត្តភាព សាល C ជាន់ទី១)",
+    "confidence": "high",
+    "uncertain_fields": [],
+    "chair_name": "ឯកឧត្តម វង្ស សាកល្បង",
+    "chair_position": "ឧបនាយករដ្ឋមន្ត្រី",
+    "chair_quote": "ក្រោមអធិបតីភាពដ៏ខ្ពង់ខ្ពស់របស់ ឯកឧត្តម វង្ស សាកល្បង ឧបនាយករដ្ឋមន្ត្រី"
+   }
+  ]
+ },
+ "chair-signatory": {
+  "is_schedule": true,
+  "signatory": "ស៊ាង សាកល្បង",
+  "events": [
+   {
+    "title": "កិច្ចប្រជុំសាកល្បង",
+    "date": "2026-12-21",
+    "end_date": "",
+    "date_text": "",
+    "start_time": "09:00",
+    "end_time": "",
+    "time_text": "",
+    "location": "",
+    "room": "",
+    "organizer": "",
+    "chair": "ស៊ាង សាកល្បង",
+    "chair_name": "ស៊ាង សាកល្បង",
+    "chair_position": "",
+    "chair_quote": "ស៊ាង សាកល្បង",
+    "participants": [],
+    "agenda": [],
+    "instructions": "",
+    "dress_code": "",
+    "ref_no": "",
+    "status": "scheduled",
+    "previous_date": "",
+    "previous_start_time": "",
+    "rsvp_date": "",
+    "rsvp_text": "",
+    "contact": "",
+    "source_page": 1,
+    "source_quote": "",
+    "confidence": "high",
+    "uncertain_fields": []
+   }
+  ]
+ },
+ "chair-invitee": {
+  "is_schedule": true,
+  "events": [
+   {
+    "title": "កិច្ចប្រជុំសាកល្បង",
+    "date": "2026-12-21",
+    "end_date": "",
+    "date_text": "",
+    "start_time": "09:00",
+    "end_time": "",
+    "time_text": "",
+    "location": "",
+    "room": "",
+    "organizer": "",
+    "chair": "ឯកឧត្តម សុខ សាកល្បង រដ្ឋលេខាធិការ",
+    "chair_name": "ឯកឧត្តម សុខ សាកល្បង",
+    "chair_position": "រដ្ឋលេខាធិការ",
+    "chair_quote": "",
+    "participants": [
+     "ឯកឧត្តម សុខ សាកល្បង រដ្ឋលេខាធិការ"
+    ],
+    "agenda": [],
+    "instructions": "",
+    "dress_code": "",
+    "ref_no": "",
+    "status": "scheduled",
+    "previous_date": "",
+    "previous_start_time": "",
+    "rsvp_date": "",
+    "rsvp_text": "",
+    "contact": "",
+    "source_page": 1,
+    "source_quote": "",
+    "confidence": "high",
+    "uncertain_fields": []
+   }
+  ]
+ },
+ "chair-missed": {
+  "is_schedule": true,
+  "events": [
+   {
+    "title": "កិច្ចប្រជុំសាកល្បង",
+    "date": "2026-12-21",
+    "end_date": "",
+    "date_text": "",
+    "start_time": "09:00",
+    "end_time": "",
+    "time_text": "",
+    "location": "",
+    "room": "",
+    "organizer": "",
+    "chair": "",
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": "",
+    "participants": [],
+    "agenda": [],
+    "instructions": "",
+    "dress_code": "",
+    "ref_no": "",
+    "status": "scheduled",
+    "previous_date": "",
+    "previous_start_time": "",
+    "rsvp_date": "",
+    "rsvp_text": "",
+    "contact": "",
+    "source_page": 1,
+    "source_quote": "",
+    "confidence": "high",
+    "uncertain_fields": []
+   }
+  ]
+ },
+ "chair-none": {
+  "is_schedule": true,
+  "events": [
+   {
+    "title": "កិច្ចប្រជុំសាកល្បង",
+    "date": "2026-12-21",
+    "end_date": "",
+    "date_text": "",
+    "start_time": "09:00",
+    "end_time": "",
+    "time_text": "",
+    "location": "",
+    "room": "",
+    "organizer": "",
+    "chair": "",
+    "chair_name": "",
+    "chair_position": "",
+    "chair_quote": "",
+    "participants": [],
+    "agenda": [],
+    "instructions": "",
+    "dress_code": "",
+    "ref_no": "",
+    "status": "scheduled",
+    "previous_date": "",
+    "previous_start_time": "",
+    "rsvp_date": "",
+    "rsvp_text": "",
+    "contact": "",
+    "source_page": 1,
+    "source_quote": "",
+    "confidence": "high",
+    "uncertain_fields": []
+   }
+  ]
+ },
+ "chair-leadership": {
+  "is_schedule": true,
+  "events": [
+   {
+    "title": "កិច្ចប្រជុំសាកល្បង",
+    "date": "2026-12-21",
+    "end_date": "",
+    "date_text": "",
+    "start_time": "09:00",
+    "end_time": "",
+    "time_text": "",
+    "location": "",
+    "room": "",
+    "organizer": "",
+    "chair": "ក្រោមការដឹកនាំរបស់ លោកស្រី គឹម សាកល្បង ប្រធាននាយកដ្ឋានសាកល្បង",
+    "chair_name": "លោកស្រី គឹម សាកល្បង",
+    "chair_position": "ប្រធាននាយកដ្ឋានសាកល្បង",
+    "chair_quote": "ក្រោមការដឹកនាំរបស់ លោកស្រី គឹម សាកល្បង ប្រធាននាយកដ្ឋានសាកល្បង",
+    "participants": [],
+    "agenda": [],
+    "instructions": "",
+    "dress_code": "",
+    "ref_no": "",
+    "status": "scheduled",
+    "previous_date": "",
+    "previous_start_time": "",
+    "rsvp_date": "",
+    "rsvp_text": "",
+    "contact": "",
+    "source_page": 1,
+    "source_quote": "",
+    "confidence": "high",
+    "uncertain_fields": []
+   }
+  ]
+ },
+ "chair-badparts": {
+  "is_schedule": true,
+  "events": [
+   {
+    "title": "កិច្ចប្រជុំសាកល្បង",
+    "date": "2026-12-21",
+    "end_date": "",
+    "date_text": "",
+    "start_time": "09:00",
+    "end_time": "",
+    "time_text": "",
+    "location": "",
+    "room": "",
+    "organizer": "",
+    "chair": "ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រី",
+    "chair_name": "ឯកឧត្តម ចន សាកល្បង",
+    "chair_position": "រដ្ឋមន្ត្រី",
+    "chair_quote": "ក្រោមអធិបតីភាព ៖ ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រី",
+    "participants": [],
+    "agenda": [],
+    "instructions": "",
+    "dress_code": "",
+    "ref_no": "",
+    "status": "scheduled",
+    "previous_date": "",
+    "previous_start_time": "",
+    "rsvp_date": "",
+    "rsvp_text": "",
+    "contact": "",
+    "source_page": 1,
+    "source_quote": "",
     "confidence": "high",
     "uncertain_fields": []
    }

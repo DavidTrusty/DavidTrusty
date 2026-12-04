@@ -18,7 +18,7 @@ const S = {
     none: 'រកមិនឃើញការប្រជុំ ឬកាលវិភាគក្នុងឯកសារនេះទេ។', addManual: 'បន្ថែមដោយដៃ', close: 'បិទ', retry: 'ព្យាយាមម្តងទៀត',
     addN: 'បញ្ចូលទៅប្រតិទិន ({n})', added: 'បានបញ្ចូល {n} ទៅប្រតិទិន', openCal: 'បើកប្រតិទិន', done: 'រួចរាល់',
     title: 'ចំណងជើង', date: 'កាលបរិច្ឆេទ', start: 'ម៉ោងចាប់ផ្តើម', end: 'ម៉ោងបញ្ចប់', location: 'ទីកន្លែង', room: 'បន្ទប់ប្រជុំ', more: 'ព័ត៌មានបន្ថែម',
-    organizer: 'អង្គភាពរៀបចំ', chair: 'អធិបតី', refNo: 'លេខលិខិត', participants: 'អ្នកចូលរួម', agenda: 'របៀបវារៈ', instructions: 'ការណែនាំ', contact: 'ទំនាក់ទំនង',
+    organizer: 'អង្គភាពរៀបចំ', chair: 'អធិបតីភាព', chairSig: 'អធិបតីភាពដូចគ្នានឹងអ្នកចុះហត្ថលេខាលើលិខិត — សូមពិនិត្យថាមិនច្រឡំ', chairPart: 'អធិបតីភាពដូចគ្នានឹងអ្នកដែលត្រូវបានអញ្ជើញ — សូមពិនិត្យថាមិនច្រឡំ', chairText: 'អធិបតីភាពត្រូវបានយកពីអត្ថបទក្នុងឯកសារ — សូមពិនិត្យ', refNo: 'លេខលិខិត', participants: 'អ្នកចូលរួម', agenda: 'របៀបវារៈ', instructions: 'ការណែនាំ', contact: 'ទំនាក់ទំនង',
     uncertain: 'មិនច្បាស់ — សូមពិនិត្យ', missingDate: 'AI រកមិនឃើញកាលបរិច្ឆេទ — សូមបញ្ចូល', fromDoc: 'ពីឯកសារ', showPage: 'មើលក្នុងឯកសារ', page: 'ទំព័រ {n}',
     k_new: 'ថ្មី', k_duplicate: 'មានក្នុងប្រតិទិនរួចហើយ', k_update: 'មានរួចហើយ — បន្ថែមព័ត៌មានថ្មី', k_reschedule: 'ផ្លាស់ប្តូរការប្រជុំមានស្រាប់', k_cancellation: 'លុបចោលការប្រជុំមានស្រាប់',
     dressCode: 'សម្លៀកបំពាក់', letterDate: 'កាលបរិច្ឆេទនេះដូចថ្ងៃចេញលិខិត — សូមពិនិត្យថាជាថ្ងៃប្រជុំពិតប្រាកដ', wdMismatch: 'លិខិតសរសេរ «ថ្ងៃ{w}» ប៉ុន្តែ {d} ជាថ្ងៃ{r} — សូមពិនិត្យ',
@@ -34,7 +34,7 @@ const S = {
     none: 'No meeting or schedule was found in this document.', addManual: 'Add manually', close: 'Close', retry: 'Try again',
     addN: 'Add to calendar ({n})', added: '{n} added to the calendar', openCal: 'Open calendar', done: 'Done',
     title: 'Title', date: 'Date', start: 'Start time', end: 'End time', location: 'Location', room: 'Meeting room', more: 'More details',
-    organizer: 'Organiser', chair: 'Chairperson', refNo: 'Reference number', participants: 'Participants', agenda: 'Agenda', instructions: 'Instructions', contact: 'Contact',
+    organizer: 'Organiser', chair: 'Presiding (អធិបតីភាព)', chairSig: 'The presiding official is the same as the person who signed the letter — please check they are not mixed up', chairPart: 'The presiding official is the same as an invited person — please check they are not mixed up', chairText: 'The presiding official was taken from the document\'s text — please check', refNo: 'Reference number', participants: 'Participants', agenda: 'Agenda', instructions: 'Instructions', contact: 'Contact',
     uncertain: 'Uncertain — please check', missingDate: 'The AI found no date — please enter it', fromDoc: 'From the document', showPage: 'Show in document', page: 'page {n}',
     k_new: 'New', k_duplicate: 'Already in the calendar', k_update: 'Already there — adds new details', k_reschedule: 'Changes an existing meeting', k_cancellation: 'Cancels an existing meeting',
     dressCode: 'Dress code', letterDate: 'This is the same as the letter\'s issue date — please check it is really the meeting day', wdMismatch: 'The letter says "{w}" but {d} is a {r} — please check',
@@ -124,6 +124,10 @@ export class ScheduleReader {
       if (e.confidence === 'low' && !unc.size) unc.add('title');
       const warns = [];
       if (e.date_is_letter_date) { unc.add('date'); warns.push(T('letterDate')); }
+      // v3.3: presiding official mixed up with the signatory or an invitee, or taken from the text layer
+      if (e.chair_warning === 'signatory') { unc.add('chair'); warns.push(T('chairSig')); }
+      else if (e.chair_warning === 'participant') { unc.add('chair'); warns.push(T('chairPart')); }
+      else if (e.chair_warning === 'from_text') { unc.add('chair'); warns.push(T('chairText')); }
       // a printed weekday that does not match the date (a misread digit, or a mistake in the letter)
       const wd = e.date ? C.weekdayIn(e.date_text || '') : -1;
       if (wd >= 0 && wd !== C.weekday(e.date)) {
@@ -133,7 +137,7 @@ export class ScheduleReader {
       const instr = [e.instructions, e.rsvp_text, e.contact && (T('contact') + ': ' + e.contact)].filter(Boolean).join('\n');
       const cand = C.normalizeEvent({
         title: e.title, date: e.date || null, endDate: e.end_date || null, start: e.start_time || null, end: e.end_time || null,
-        tz: res.timezone || C.DEFAULT_TZ, location: e.location, room: e.room, organizer: e.organizer || res.organizer, chair: e.chair,
+        tz: res.timezone || C.DEFAULT_TZ, location: e.location, room: e.room, organizer: e.organizer || res.organizer, chair: e.chair || '', chairName: e.chair_name || '', chairTitle: e.chair_position || '',
         participants: e.participants, agenda: e.agenda, instructions: instr, refNo: e.ref_no || res.document_ref, dressCode: e.dress_code || '',
         status: e.status === 'cancelled' ? 'cancelled' : 'scheduled', category: 'meeting', ai: true,
         source: { quote, page: e.source_page || null }, uncertain: [...unc], reminders: cal.defaultReminders ? cal.defaultReminders() : [1440, 60, 30],
@@ -166,8 +170,8 @@ export class ScheduleReader {
     const inp = (it, i, k, type = 'text') => {
       const unc = it.cand.uncertain.includes(k);
       const v = it.cand[k] || '';
-      return `<label class="sr-f${unc ? ' uncertain' : ''}${k === 'title' ? ' full' : ''}">${esc(T(k))}${unc ? ` <em>${esc(k === 'date' && !v ? T('missingDate') : T('uncertain'))}</em>` : ''}
-        <input data-i="${i}" data-k="${k}" type="${type}" value="${esc(v)}"${k === 'title' ? ' maxlength="300"' : ''}>${k === 'date' || k === 'start' ? `<small class="sr-hint" data-hint="${k}">${esc(k === 'date' ? fmtDate(v) : fmtTime(v))}</small>` : ''}</label>`;
+      return `<label class="sr-f${unc ? ' uncertain' : ''}${k === 'title' || k === 'chair' ? ' full' : ''}">${esc(T(k))}${unc ? ` <em>${esc(k === 'date' && !v ? T('missingDate') : T('uncertain'))}</em>` : ''}
+        <input data-i="${i}" data-k="${k}" type="${type}" value="${esc(v)}"${k === 'title' || k === 'chair' ? ' maxlength="300" dir="auto"' : ''}>${k === 'date' || k === 'start' ? `<small class="sr-hint" data-hint="${k}">${esc(k === 'date' ? fmtDate(v) : fmtTime(v))}</small>` : ''}</label>`;
     };
     const cards = this.items.map((it, i) => {
       const c = it.cand, r = it.rel, m = r.match;
@@ -177,11 +181,11 @@ export class ScheduleReader {
       if (r.kind === 'cancellation' && m) relHtml += `<p class="sr-rel">${esc(T('cancelMatch', { t: m.title }))} · ${esc(fmtDate(m.date, { weekday: false }))}${m.start ? ' ' + esc(fmtTime(m.start)) : ''}</p>`;
       if (c.status === 'cancelled' && !m) relHtml += `<p class="sr-rel">${esc(T('cancelNoMatch'))}</p>`;
       if ((r.kind === 'duplicate' || r.kind === 'update') && m) relHtml += `<p class="sr-rel">«${esc(m.title)}» · ${esc(fmtDate(m.date, { weekday: false }))}${m.start ? ' ' + esc(fmtTime(m.start)) : ''}</p>`;
-      const details = [['organizer', c.organizer], ['chair', c.chair], ['refNo', c.refNo], ['participants', c.participants.join(' · ')], ['agenda', c.agenda.join(' · ')], ['instructions', c.instructions]].filter(([, v]) => v);
+      const details = [['organizer', c.organizer], ['refNo', c.refNo], ['participants', c.participants.join(' · ')], ['agenda', c.agenda.join(' · ')], ['instructions', c.instructions]].filter(([, v]) => v);
       const disabled = c.status === 'cancelled' && !m;
       return `<article class="sr-card${it.selected ? ' on' : ''}" data-i="${i}">
         <label class="sr-pick"><input type="checkbox" data-i="${i}" data-pick${it.selected ? ' checked' : ''}${disabled ? ' disabled' : ''}> ${relHtml}</label>
-        ${c.status === 'cancelled' ? '' : `<div class="sr-fields">${inp(it, i, 'title')}${inp(it, i, 'date', 'date')}${inp(it, i, 'start', 'time')}${inp(it, i, 'end', 'time')}${inp(it, i, 'location')}${inp(it, i, 'room')}${c.dressCode ? inp(it, i, 'dressCode') : ''}</div>`}
+        ${c.status === 'cancelled' ? '' : `<div class="sr-fields">${inp(it, i, 'title')}${inp(it, i, 'date', 'date')}${inp(it, i, 'start', 'time')}${inp(it, i, 'end', 'time')}${inp(it, i, 'location')}${inp(it, i, 'room')}${inp(it, i, 'chair')}${c.dressCode ? inp(it, i, 'dressCode') : ''}</div>`}
         ${(it.warns || []).map((w) => `<p class="cal-note warn sr-check">${esc(w)}</p>`).join('')}
         ${it.conflicts.slice(0, 2).map((x) => `<p class="cal-note warn">${esc(T('conflict', { t: x.with.title }))} · ${esc(fmtDate(x.date, { weekday: false }))}${x.with.start ? ' ' + esc(fmtTime(x.with.start)) : ''}</p>`).join('')}
         ${it.rsvp ? `<label class="sr-rsvp"><input type="checkbox" data-i="${i}" data-rsvp${it.rsvp.on ? ' checked' : ''}> ${esc(T('rsvpItem', { d: fmtDate(it.rsvp.date, { weekday: true, year: false }) }))}</label>` : ''}
@@ -210,7 +214,9 @@ export class ScheduleReader {
       const it = this.items[i];
       if (t.dataset.k) {
         const h = t.parentElement.querySelector('.sr-hint'); if (h) h.textContent = t.dataset.k === 'date' ? fmtDate(t.value) : fmtTime(t.value);
-        it.cand[t.dataset.k] = t.value || null; it.cand.uncertain = it.cand.uncertain.filter((k) => k !== t.dataset.k); t.closest('.sr-f').classList.remove('uncertain'); }
+        it.cand[t.dataset.k] = t.value || null;
+        if (t.dataset.k === 'chair') { const v = t.value || ''; it.cand.chair = v; if (!v.includes(it.cand.chairName || '\u0000')) it.cand.chairName = ''; if (!v.includes(it.cand.chairTitle || '\u0000')) it.cand.chairTitle = ''; }
+        it.cand.uncertain = it.cand.uncertain.filter((k) => k !== t.dataset.k); t.closest('.sr-f').classList.remove('uncertain'); }
     };
     body.onchange = (e) => {
       const t = e.target, i = +t.dataset.i;
@@ -251,7 +257,7 @@ export class ScheduleReader {
       } else if (it.rel.kind === 'update' && m) {
         // only empty fields are filled; nothing the user already has is overwritten
         const merged = { ...m };
-        for (const k of ['location', 'room', 'organizer', 'chair', 'refNo', 'end', 'endDate', 'instructions']) if (!merged[k] && c[k]) merged[k] = c[k];
+        for (const k of ['location', 'room', 'organizer', 'chair', 'chairName', 'chairTitle', 'refNo', 'end', 'endDate', 'instructions']) if (!merged[k] && c[k]) merged[k] = c[k];
         for (const k of ['agenda', 'participants']) if ((c[k] || []).length > (merged[k] || []).length) merged[k] = c[k];
         if (!merged.doc) merged.doc = c.doc;
         cal.upsert(merged, 'h_updated');

@@ -116,6 +116,8 @@ export function normalizeEvent(e, now = Date.now()) {
     end: isHM(e.end) ? e.end : null,
     tz: s(e.tz, 60) || DEFAULT_TZ,
     location: s(e.location, 500), room: s(e.room, 200), organizer: s(e.organizer, 300), chair: s(e.chair, 300),
+    // v3.3: the presiding official's name (with honorific) and position, as printed — parts of `chair`
+    chairName: s(e.chairName, 200), chairTitle: s(e.chairTitle, 250),
     participants: arr(e.participants), agenda: arr(e.agenda),
     instructions: s(e.instructions, 3000), refNo: s(e.refNo, 120), notes: s(e.notes, 5000), dressCode: s(e.dressCode, 300),
     category: ['meeting', 'event', 'personal', 'deadline'].includes(e.category) ? e.category : 'meeting',
@@ -345,7 +347,7 @@ export function toICS(events, { name = 'ChandyDocument', now = Date.now() } = {}
     L.push('SUMMARY:' + icsText(e.title || '—'));
     const loc = [e.location, e.room].filter(Boolean).join(' · ');
     if (loc) L.push('LOCATION:' + icsText(loc));
-    const desc = [e.organizer && 'អង្គភាព: ' + e.organizer, e.chair && 'អធិបតី: ' + e.chair, e.refNo && 'លេខលិខិត: ' + e.refNo, e.dressCode && 'សម្លៀកបំពាក់: ' + e.dressCode, e.agenda.length && 'របៀបវារៈ:\n' + e.agenda.join('\n'), e.instructions].filter(Boolean).join('\n');
+    const desc = [e.organizer && 'អង្គភាព: ' + e.organizer, e.chair && 'អធិបតីភាព: ' + e.chair, e.refNo && 'លេខលិខិត: ' + e.refNo, e.dressCode && 'សម្លៀកបំពាក់: ' + e.dressCode, e.agenda.length && 'របៀបវារៈ:\n' + e.agenda.join('\n'), e.instructions].filter(Boolean).join('\n');
     if (desc) L.push('DESCRIPTION:' + icsText(desc));
     if (e.status === 'cancelled') L.push('STATUS:CANCELLED');
     if (e.recur) {
@@ -402,4 +404,12 @@ export function weekdayIn(text) {
   WD_KM.forEach((names, i) => { if (names.some((n) => text.includes('ថ្ងៃ' + n) || text.includes('ថ្ងៃ ' + n))) hits.add(i); });
   WD_EN.forEach((re, i) => { if (re.test(text)) hits.add(i); });
   return hits.size === 1 ? [...hits][0] : -1;
+}
+
+/** v3.3: the presiding official for display: {name, title, text} (text = the full value as printed), or null. */
+export function chairOf(e) {
+  if (!e || !e.chair) return null;
+  const name = e.chairName && e.chair.includes(e.chairName) ? e.chairName : '';
+  const title = e.chairTitle && e.chair.includes(e.chairTitle) ? e.chairTitle : '';
+  return { name, title, text: e.chair };
 }

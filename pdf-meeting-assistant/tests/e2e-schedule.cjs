@@ -70,6 +70,40 @@ async function step(name, fn) {
     return c[0].hint;
   });
 
+  await step('2b. Presiding official (អធិបតីភាព): exact honorific, name and position kept; shown in details, upcoming list, home and reminder; editable', async () => {
+    const r = await M(async () => {
+      const cal = window.__mas.calendar, ev = cal.events.find((x) => x.date === '2026-12-16');
+      const out = { chair: ev.chair, name: ev.chairName, title: ev.chairTitle };
+      cal.showEvent(ev, ev.date);
+      const box = document.querySelector('#cal-sheet .cal-chair');
+      out.detail = box ? box.textContent.replace(/\s+/g, ' ').trim() : '';
+      out.firstAfterTitle = !!document.querySelector('#cal-sheet .cal-dtitle ~ .cal-chair');
+      cal._closeSheet();
+      out.upcoming = cal._renderUpcoming(30).includes('cal-chair-s');
+      const t = document.createElement('div'), l = document.createElement('div'); cal.renderHome(t, l);
+      out.home = (l.querySelector('.cal-chair-s') || {}).textContent || '';
+      cal._notify({ occ: { ev, date: ev.date }, minutesBefore: 30, key: 'test-chair' });
+      out.alert = document.getElementById('cal-alert-text').textContent; cal._hideAlert();
+      cal.edit(ev);
+      const f = document.getElementById('cal-form');
+      out.form = [f.chair.value, f.chairName.value, f.chairTitle.value, f.querySelector('.cal-chairset legend').textContent];
+      return out;
+    });
+    const NAME = 'ឯកឧត្តម ចាន់ សាកល្បង', POS = 'រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច';
+    assert(r.chair === NAME + ' ' + POS && r.name === NAME && r.title === POS, 'saved: ' + JSON.stringify([r.chair, r.name, r.title]));
+    assert(r.detail.includes('អធិបតីភាព') && r.detail.includes(NAME) && r.detail.includes(POS) && r.firstAfterTitle, 'details: ' + r.detail);
+    assert(r.upcoming && r.home.includes(NAME), 'upcoming / home: ' + r.home);
+    assert(r.alert.includes(NAME), 'reminder: ' + r.alert);
+    assert(r.form[0] === r.chair && r.form[1] === NAME && r.form[2] === POS && r.form[3] === 'អធិបតីភាព', 'form: ' + JSON.stringify(r.form));
+    // edit: a new full text drops a name part that no longer appears in it; saving keeps the meeting otherwise unchanged
+    await page.fill('#cal-form [name=chair]', 'ឯកឧត្តម ថ្មី សាកល្បង ' + POS);
+    await page.click('#cal-form button[type=submit]');
+    const after = await M(() => { const e = window.__mas.calendar.events.find((x) => x.date === '2026-12-16'); return [e.chair, e.chairName, e.chairTitle, e.start, e.doc && !!e.doc.id]; });
+    assert(after[0] === 'ឯកឧត្តម ថ្មី សាកល្បង ' + POS && after[1] === '' && after[2] === POS && after[3] === '14:30' && after[4], 'after edit: ' + JSON.stringify(after));
+    await M(() => { const cal = window.__mas.calendar; const e = cal.events.find((x) => x.date === '2026-12-16'); cal.upsert({ ...e, chair: 'ឯកឧត្តម ចាន់ សាកល្បង រដ្ឋមន្ត្រីក្រសួងសាកល្បងអធិការកិច្ច', chairName: 'ឯកឧត្តម ចាន់ សាកល្បង' }); cal._closeSheet(); });
+    return r.detail;
+  });
+
   await step('3. Letter-style invitation (phone scan, image only): meeting + reply-by reminder; reference and issue dates ignored', async () => {
     await home(); await open('invite-letter-scan.jpg');
     const c = await readSchedule();

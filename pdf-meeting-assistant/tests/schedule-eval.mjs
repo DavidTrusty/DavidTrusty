@@ -53,7 +53,7 @@ function score(got, exp) {
       if ((g[k] || '') === (e[k] || '')) res.exact++;
       else { res.misses.push(`${k}`); if (!e[k] && g[k]) res.invented++; }
     }
-    for (const k of ['title', 'location', 'room', 'chair', 'dress_code']) {
+    for (const k of ['title', 'location', 'room', 'chair', 'chair_name', 'chair_position', 'dress_code']) {
       if (!e[k] && !g[k]) continue;
       res.textTotal++;
       if (sim(g[k], e[k]) >= 0.6) res.text++; else { res.misses.push(k); if (!e[k] && g[k]) res.invented++; }

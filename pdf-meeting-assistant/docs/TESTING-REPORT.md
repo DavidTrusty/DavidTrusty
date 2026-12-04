@@ -1,5 +1,15 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.3.1: presiding official (targeted runs, Chromium, synthetic letters, mock AI)
+
+| Run | Result |
+|---|---|
+| New `schedule-chair` (server, 9 checks): invitation table → exact full text, name and position; signatory as chair → flagged; invitee as chair → flagged; "ក្រោមការដឹកនាំ" copied into the value → removed, person kept exactly; altered name part → dropped, marked uncertain; AI missed it but the text layer prints it → taken from the text, marked for checking; nothing printed → left blank | 9/9 |
+| `e2e-schedule-tablet` with new step 2b (saved fields, details block under the title, upcoming list, home, reminder banner, edit form, editing the full text drops a stale name part) | 22/22 |
+| e2e-schedule-fast 4/4, e2e-calendar-tablet 17/17, e2e-calplus 9/9, e2e-calendar-backup 4/4, plus the runner's guard suites (sync, docmgmt, knowledge, vault, security) | all pass |
+
+Not tested: the real AI model on real invitations (needs a paid evaluation, not run without approval), WebKit.
+
 ## v3.3.0: targeted sync / authentication / encryption / data-preservation runs (Chromium, emulated devices)
 
 As instructed, no full regression and no WebKit run. Synthetic documents only, mock AI, local lanes with sync on.

@@ -12,6 +12,7 @@ const PEN = { serverEnv: { MAS_EXTRA_CONFIG: '"max_requests_per_minute":120' }, 
 export const SUITES = [
   // --- node-only: server API and sync engine (need a lane server, no browser)
   S('sync-api', 'sync-api.mjs', ['sync', 'backend', 'guard'], {}, { engine: 'node' }),
+  S('schedule-chair', 'schedule-chair.mjs', ['schedule', 'calendar', 'backend'], {}, { engine: 'node' }),
   S('sync-engine', 'sync-engine.mjs', ['sync', 'vault', 'guard'], {}, { engine: 'node' }),
   // --- reader core
   S('e2e-tablet', 'e2e.cjs', ['core', 'reader', 'ai']),

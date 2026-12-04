@@ -20,7 +20,7 @@ const S = {
     calendar: 'ប្រតិទិន', month: 'ខែ', week: 'សប្តាហ៍', day: 'ថ្ងៃ', upcoming: 'ខាងមុខ', today: 'ថ្ងៃនេះ', add: 'បន្ថែម', scan: 'ស្កេនកាលវិភាគ',
     search: 'ស្វែងរកការប្រជុំ…', prev: 'មុន', next: 'បន្ទាប់', none: 'គ្មានការប្រជុំ', noneUpcoming: 'គ្មានការប្រជុំខាងមុខ', allDay: 'ពេញមួយថ្ងៃ', more: 'ច្រើនទៀត {n}',
     title: 'ចំណងជើង', date: 'កាលបរិច្ឆេទ', endDate: 'ដល់ថ្ងៃ (បើច្រើនថ្ងៃ)', start: 'ម៉ោងចាប់ផ្តើម', end: 'ម៉ោងបញ្ចប់', location: 'ទីកន្លែង', room: 'បន្ទប់ប្រជុំ',
-    organizer: 'អង្គភាពរៀបចំ', chair: 'អធិបតី', participants: 'អ្នកចូលរួម (មួយបន្ទាត់ម្នាក់)', agenda: 'របៀបវារៈ (មួយបន្ទាត់មួយចំណុច)', instructions: 'ការណែនាំសំខាន់ៗ',
+    organizer: 'អង្គភាពរៀបចំ', chair: 'អធិបតីភាព', chairName: 'ឈ្មោះ', chairTitle: 'តួនាទី និងមុខតំណែង', chairHint: 'ដូចមានក្នុងលិខិត៖ ងារ ឈ្មោះ និងមុខតំណែង', participants: 'អ្នកចូលរួម (មួយបន្ទាត់ម្នាក់)', agenda: 'របៀបវារៈ (មួយបន្ទាត់មួយចំណុច)', instructions: 'ការណែនាំសំខាន់ៗ',
     refNo: 'លេខលិខិត', notes: 'កំណត់សម្គាល់', category: 'ប្រភេទ', recur: 'ធ្វើម្តងទៀត', until: 'រហូតដល់', reminders: 'រំលឹក', doc: 'ឯកសារដើម',
     cat_meeting: 'ការប្រជុំ', cat_event: 'ព្រឹត្តិការណ៍', cat_personal: 'ផ្ទាល់ខ្លួន', cat_deadline: 'ផុតកំណត់',
     r_none: 'មិនធ្វើម្តងទៀត', r_daily: 'រៀងរាល់ថ្ងៃ', r_weekly: 'រៀងរាល់សប្តាហ៍', r_monthly: 'រៀងរាល់ខែ', r_yearly: 'រៀងរាល់ឆ្នាំ',
@@ -52,7 +52,7 @@ const S = {
     calendar: 'Calendar', month: 'Month', week: 'Week', day: 'Day', upcoming: 'Upcoming', today: 'Today', add: 'Add', scan: 'Scan a schedule',
     search: 'Search meetings…', prev: 'Previous', next: 'Next', none: 'No meetings', noneUpcoming: 'No upcoming meetings', allDay: 'All day', more: '{n} more',
     title: 'Title', date: 'Date', endDate: 'Until (multi-day)', start: 'Start time', end: 'End time', location: 'Location', room: 'Meeting room',
-    organizer: 'Organiser', chair: 'Chairperson', participants: 'Participants (one per line)', agenda: 'Agenda (one item per line)', instructions: 'Important instructions',
+    organizer: 'Organiser', chair: 'Presiding (អធិបតីភាព)', chairName: 'Name', chairTitle: 'Position and title', chairHint: 'As printed in the letter: honorific, name and position', participants: 'Participants (one per line)', agenda: 'Agenda (one item per line)', instructions: 'Important instructions',
     refNo: 'Reference number', notes: 'Notes', category: 'Category', recur: 'Repeat', until: 'Until', reminders: 'Remind me', doc: 'Original document',
     cat_meeting: 'Meeting', cat_event: 'Event', cat_personal: 'Personal', cat_deadline: 'Deadline',
     r_none: 'Does not repeat', r_daily: 'Every day', r_weekly: 'Every week', r_monthly: 'Every month', r_yearly: 'Every year',
@@ -155,6 +155,29 @@ export function fmtDate(ymd, { weekday = true, year = true } = {}) {
   const [y, m, d] = ymd.split('-').map(Number), w = C.weekday(ymd);
   if (L() === 'km') return `${weekday ? 'ថ្ងៃ' + DAYS.km[w] + ' ' : ''}ទី${num(d)} ខែ${MONTHS.km[m - 1]}${year ? ' ឆ្នាំ' + num(y) : ''}`;
   return `${weekday ? DAYS.en[w] + ', ' : ''}${d} ${MONTHS.en[m - 1]}${year ? ' ' + y : ''}`;
+}
+// v3.3: the presiding official (អធិបតីភាព), shown as printed. The name/position split is used only when together they
+// are exactly the full text; otherwise the full text is shown unchanged.
+const chairLabel = () => T('chair').replace(/ \(.*\)/, '');
+function chairHtml(e, cls) {
+  const c = C.chairOf(e);
+  if (!c) return '';
+  const squash = (x) => x.replace(/\s+/g, '');
+  const split = c.name && c.title && squash(c.name + c.title) === squash(c.text);
+  const body = split ? `<b>${esc(c.name)}</b> <span class="pos">${esc(c.title)}</span>` : `<b>${esc(c.text)}</b>`;
+  const unc = e.uncertain && e.uncertain.includes('chair') ? ' unc' : '';
+  if (cls === 'cal-chair-s') return `<small class="cal-chair-s${unc}"><span class="k">${esc(chairLabel())} ៖</span> ${body}</small>`;
+  return `<p class="${cls}${unc}"><span class="k">${esc(chairLabel())}</span><span class="v">${body}</span></p>`;
+}
+/** The three presiding-official fields of the meeting form; parts that no longer match an edited full text are dropped. */
+function chairFromForm(f, e) {
+  let chair = f.chair.value.trim(), chairName = f.chairName.value.trim(), chairTitle = f.chairTitle.value.trim();
+  if (chair !== (e.chair || '')) {
+    if (chairName && chairName === (e.chairName || '') && !chair.includes(chairName)) chairName = '';
+    if (chairTitle && chairTitle === (e.chairTitle || '') && !chair.includes(chairTitle)) chairTitle = '';
+  }
+  if (!chair && (chairName || chairTitle)) chair = [chairName, chairTitle].filter(Boolean).join(' ');
+  return { chair, chairName, chairTitle };
 }
 const timeRange = (e) => (e.start ? fmtTime(e.start) + (e.end ? '–' + fmtTime(e.end) : '') : T('allDay'));
 
@@ -279,7 +302,7 @@ export class Calendar {
     return `<button type="button" class="${cls}" data-id="${esc(e.id)}" data-date="${o.date}">
       <span class="t">${o.first ? esc(e.start ? fmtTime(e.start) : T('allDay')) : '⋯'}${e.end && o.last ? `<small>${esc(fmtTime(e.end))}</small>` : ''}</span>
       <span class="b"><b>${esc(e.title || '—')}</b>${e.status === 'cancelled' ? `<em class="cal-tag cancelled">${esc(T('cancelled'))}</em>` : ''}${conflict ? `<em class="cal-tag conflict">${esc(T('conflict', { t: conflict.title }))}</em>` : ''}
-      ${where ? `<small>${esc(where)}</small>` : ''}${e.doc ? `<small class="cal-doclink">▤ ${esc(e.doc.name || T('doc'))}</small>` : ''}</span></button>`;
+      ${chairHtml(e, 'cal-chair-s')}${where ? `<small>${esc(where)}</small>` : ''}${e.doc ? `<small class="cal-doclink">▤ ${esc(e.doc.name || T('doc'))}</small>` : ''}</span></button>`;
   }
   _conflictOf(o) {
     if (o.ev.status === 'cancelled' || !o.ev.start) return null;
@@ -404,7 +427,7 @@ export class Calendar {
       [T('date'), ev.endDate ? `${fmtDate(ev.date)} – ${fmtDate(ev.endDate)}` : fmtDate(date && ev.recur ? date : ev.date)],
       [T('start'), timeRange(ev)],
       [T('location'), [ev.location, ev.room].filter(Boolean).join(' · ')],
-      [T('organizer'), ev.organizer], [T('chair'), ev.chair], [T('refNo'), ev.refNo],
+      [T('organizer'), ev.organizer], [T('refNo'), ev.refNo],
       [T('recur'), ev.recur ? T('r_' + ev.recur.freq) + (ev.recur.until ? ' · ' + T('until') + ' ' + fmtDate(ev.recur.until, { weekday: false }) : '') : ''],
       [T('dressCode'), ev.dressCode],
       [T('travel').replace(/ \(.*\)/, ''), C.leaveBy(ev) ? T('leaveBy', { t: fmtTime(C.leaveBy(ev)), n: L() === 'km' ? num(ev.travelMin) : ev.travelMin }) : ''],
@@ -415,6 +438,7 @@ export class Calendar {
     const html = `<div class="cal-detail cat-${ev.category}">
       <h2 class="cal-dtitle">${esc(ev.title || '—')}</h2>
       ${ev.status === 'cancelled' ? `<p class="cal-tag cancelled big">${esc(T('cancelled'))}</p>` : ''}
+      ${chairHtml(ev, 'cal-chair')}
       ${ev.ai ? `<p class="cal-note ai">${esc(T('aiMade'))}</p>` : ''}
       ${ev.uncertain.length ? `<p class="cal-note warn">${esc(T('uncertain', { f: ev.uncertain.map((f) => T(f) || f).join(', ') }))}</p>` : ''}
       ${conflicts.map((c) => `<p class="cal-note warn">${esc(T('conflict', { t: c.with.title }))} · ${esc(fmtDate(c.date, { weekday: false }))}</p>`).join('')}
@@ -461,7 +485,11 @@ export class Calendar {
       <label>${esc(T('location'))}<input name="location" maxlength="500" value="${esc(e.location)}"></label>
       <label>${esc(T('room'))}<input name="room" maxlength="200" value="${esc(e.room)}"></label>
       <label>${esc(T('organizer'))}<input name="organizer" maxlength="300" value="${esc(e.organizer)}"></label>
-      <label>${esc(T('chair'))}<input name="chair" maxlength="300" value="${esc(e.chair)}"></label>
+      <fieldset class="full cal-chairset"><legend>${esc(T('chair'))}</legend>
+        <label class="full">${esc(T('chairHint'))}<input name="chair" maxlength="300" value="${esc(e.chair)}" dir="auto" autocomplete="off"></label>
+        <label>${esc(T('chairName'))}<input name="chairName" maxlength="200" value="${esc(e.chairName || '')}" dir="auto" autocomplete="off"></label>
+        <label>${esc(T('chairTitle'))}<input name="chairTitle" maxlength="250" value="${esc(e.chairTitle || '')}" dir="auto" autocomplete="off"></label>
+      </fieldset>
       <label class="full">${esc(T('dressCode'))}<input name="dressCode" maxlength="300" value="${esc(e.dressCode || '')}"></label>
       <label>${esc(T('travel'))}<input type="number" name="travelMin" min="0" max="600" step="5" inputmode="numeric" value="${e.travelMin || ''}"></label>
       <label>${esc(T('refNo'))}<input name="refNo" maxlength="120" value="${esc(e.refNo)}"></label>
@@ -488,7 +516,7 @@ export class Calendar {
       const lines = (s) => s.split('\n').map((v) => v.trim()).filter(Boolean);
       const v = {
         ...e, title: f.title.value.trim(), date: f.date.value, endDate: f.endDate.value || null, start: f.start.value || null, end: f.end.value || null,
-        location: f.location.value, room: f.room.value, organizer: f.organizer.value, chair: f.chair.value, refNo: f.refNo.value, category: f.category.value,
+        location: f.location.value, room: f.room.value, organizer: f.organizer.value, ...chairFromForm(f, e), refNo: f.refNo.value, category: f.category.value,
         recur: f.recur.value ? { freq: f.recur.value, interval: 1, until: f.until.value || null } : null,
         reminders: readRem(f), dressCode: f.dressCode.value,
         participants: lines(f.participants.value), agenda: lines(f.agenda.value), instructions: f.instructions.value, notes: f.notes.value,
@@ -619,11 +647,11 @@ export class Calendar {
   _notify(d) {
     const e = d.occ.ev;
     const when = d.leave ? T('leaveNow') + ' · ' + T('leaveBy', { t: fmtTime(C.leaveBy(e)), n: L() === 'km' ? num(e.travelMin) : e.travelMin }) : (d.minutesBefore === 0 ? T('startsNow') : d.minutesBefore < 120 ? T('inMin', { n: L() === 'km' ? num(d.minutesBefore) : d.minutesBefore }) : fmtDate(d.occ.date, { year: false }) + (e.start ? ' ' + fmtTime(e.start) : '')) + (d.late ? ' ' + T('late') : '');
-    this.alerts.push({ id: e.id, date: d.occ.date, title: e.title, when, time: e.start });
+    this.alerts.push({ id: e.id, date: d.occ.date, title: e.title, when, time: e.start, chair: e.chair || '' });
     this._showAlert();
     try {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        const body = this.prefs.notifTitles ? `${e.title} — ${when}` : T('privateNotif', { t: fmtTime(e.start) || fmtDate(d.occ.date, { year: false }) });
+        const body = this.prefs.notifTitles ? `${e.title} — ${when}${e.chair ? '\n' + T('chair').replace(/ \(.*\)/, '') + ' ៖ ' + e.chair : ''}` : T('privateNotif', { t: fmtTime(e.start) || fmtDate(d.occ.date, { year: false }) });
         const opts = { body, tag: d.key, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', data: { eventId: e.id, date: d.occ.date } };
         if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification('ChandyDocument', opts)).catch(() => {});
         else new Notification('ChandyDocument', opts);
@@ -648,7 +676,7 @@ export class Calendar {
     const a = this.alerts[0];
     if (!a) { this._hideAlert(); return; }
     $('cal-alert-title').textContent = T('soon');
-    $('cal-alert-text').textContent = `${a.title} — ${a.when}`;
+    $('cal-alert-text').textContent = `${a.title} — ${a.when}` + (a.chair ? ` · ${T('chair').replace(/ \(.*\)/, '')} ៖ ${a.chair}` : '');
     $('cal-alert-open').textContent = T('open'); $('cal-alert-ok').textContent = T('dismiss');
     $('cal-alert').hidden = false;
   }
@@ -671,10 +699,10 @@ export class Calendar {
       const e = o.ev, live = !showDate && e.start && C.minutes(e.start) <= nowM && (C.minutes(e.end) ?? C.minutes(e.start) + 60) > nowM;
       if (showDate) return `<button type="button" class="hs-ev dated cat-${e.category}" data-id="${esc(e.id)}" data-date="${o.date}">
         <span class="d">${esc(fmtDate(o.date, { year: false }))} · ${esc(timeRange(e))}</span>
-        <b>${esc(e.title || '—')}</b>${[e.location, e.room].filter(Boolean).length ? `<small>${esc([e.location, e.room].filter(Boolean).join(' · '))}</small>` : ''}${e.doc ? `<small class="cal-doclink">▤ ${esc(e.doc.name || T('doc'))}</small>` : ''}</button>`;
+        <b>${esc(e.title || '—')}</b>${chairHtml(e, 'cal-chair-s')}${[e.location, e.room].filter(Boolean).length ? `<small>${esc([e.location, e.room].filter(Boolean).join(' · '))}</small>` : ''}${e.doc ? `<small class="cal-doclink">▤ ${esc(e.doc.name || T('doc'))}</small>` : ''}</button>`;
       return `<button type="button" class="hs-ev cat-${e.category}${live ? ' live' : ''}" data-id="${esc(e.id)}" data-date="${o.date}">
         <span class="t">${esc(e.start ? fmtTime(e.start) : T('allDay')) + (e.end ? '<small>' + esc(fmtTime(e.end)) + '</small>' : '')}</span>
-        <span class="b"><b>${esc(e.title || '—')}</b>${[e.location, e.room].filter(Boolean).length ? `<small>${esc([e.location, e.room].filter(Boolean).join(' · '))}</small>` : ''}${live ? `<em class="cal-tag live">${esc(T('now'))}</em>` : ''}${e.doc ? `<small class="cal-doclink">▤ ${esc(e.doc.name || T('doc'))}</small>` : ''}</span></button>`;
+        <span class="b"><b>${esc(e.title || '—')}</b>${chairHtml(e, 'cal-chair-s')}${[e.location, e.room].filter(Boolean).length ? `<small>${esc([e.location, e.room].filter(Boolean).join(' · '))}</small>` : ''}${live ? `<em class="cal-tag live">${esc(T('now'))}</em>` : ''}${e.doc ? `<small class="cal-doclink">▤ ${esc(e.doc.name || T('doc'))}</small>` : ''}</span></button>`;
     };
     todayEl.innerHTML = allToday.length ? allToday.map((o) => row(o, false)).join('') : `<p class="cal-none">${esc(T('none'))}</p>`;
     laterEl.innerHTML = later.length ? later.map((o) => row(o, true)).join('') : `<p class="cal-none">${esc(T('noneUpcoming'))}</p>`;

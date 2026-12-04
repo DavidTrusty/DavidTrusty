@@ -1,4 +1,4 @@
-# Update chandyhack.com to ChandyDocument v3.3.0 — prompt for the hosting session
+# Update chandyhack.com to ChandyDocument v3.3.1 — prompt for the hosting session
 
 **Before you start, on your own devices (≈ 10 minutes):**
 
@@ -12,7 +12,7 @@
 
 Download from GitHub (raw links):
 
-- New version: `pdf-meeting-assistant/dist/archive/pdf-meeting-assistant-v3.3.0.zip` (+ `.sha256`)
+- New version: `pdf-meeting-assistant/dist/archive/pdf-meeting-assistant-v3.3.1.zip` (+ `.sha256`)
 - Rollback version: `pdf-meeting-assistant/dist/archive/pdf-meeting-assistant-v3.2.1.zip` (+ `.sha256`). Keep it
   ready. It is v3.2.0 with one fix so that devices keep syncing after a rollback. **Do not roll back to v3.2.0.**
 
@@ -21,8 +21,8 @@ Then copy everything inside the box into the other Claude chat.
 ---
 
 > My web app **ChandyDocument** (currently **v3.2.0**) runs on **chandyhack.com**, my production site on GoDaddy
-> cPanel. I want to update it to **v3.3.0**, which makes sync automatic: sign in and every device shares the same
-> encrypted library. I have the ZIP `pdf-meeting-assistant-v3.3.0.zip` on my computer, and the rollback ZIP
+> cPanel. I want to update it to **v3.3.1**, which makes sync automatic: sign in and every device shares the same
+> encrypted library. I have the ZIP `pdf-meeting-assistant-v3.3.1.zip` on my computer, and the rollback ZIP
 > `pdf-meeting-assistant-v3.2.1.zip`. Guide me step by step, one step at a time, and wait for my "done" before the
 > next step.
 >
@@ -48,21 +48,21 @@ Then copy everything inside the box into the other Claude chat.
 > - If it is `false` or missing, stop here and tell me. Sync must first be switched on with my separate "turn on
 >   sync" instructions (`docs/PRODUCTION-FEATURES-HANDOVER.md`, steps 3–4 and 7).
 >
-> **Step 4 — Upload the new version next to the live one.** Upload `pdf-meeting-assistant-v3.3.0.zip` into the
+> **Step 4 — Upload the new version next to the live one.** Upload `pdf-meeting-assistant-v3.3.1.zip` into the
 > **parent** folder of `LIVE` and *Extract*. It creates a folder `pdf-meeting-assistant`; rename it to
-> `chandydocument-v3.3.0`. Check it contains `app/`, `public/`, `storage/` (only `.htaccess` inside), `docs/`.
+> `chandydocument-v3.3.1`. Check it contains `app/`, `public/`, `storage/` (only `.htaccess` inside), `docs/`.
 >
 > **Step 5 — Bring over the settings and the data (keep the time short).** I will close ChandyDocument on all my
 > devices now. Then, straight away and in this order:
-> 1. Copy `LIVE/app/config.php` → `chandydocument-v3.3.0/app/config.php`.
+> 1. Copy `LIVE/app/config.php` → `chandydocument-v3.3.1/app/config.php`.
 > 2. Copy the **contents** of `LIVE/storage/` (every file and folder, including `sync/` and any `*.sqlite`,
->    `*.sqlite-wal`, `*.sqlite-shm` files) → `chandydocument-v3.3.0/storage/`. Say yes to replacing `.htaccess`.
-> 3. Rename `LIVE` → `chandydocument-v3.2.0-old`, then rename `chandydocument-v3.3.0` → the old `LIVE` name.
+>    `*.sqlite-wal`, `*.sqlite-shm` files) → `chandydocument-v3.3.1/storage/`. Say yes to replacing `.htaccess`.
+> 3. Rename `LIVE` → `chandydocument-v3.2.0-old`, then rename `chandydocument-v3.3.1` → the old `LIVE` name.
 >    (If the domain's document root points straight at `LIVE/public`, renaming keeps it working. If cPanel shows an
 >    error, rename back and tell me.)
 > 4. Permissions: `app/config.php` **600**, `storage/` **700** (and its subfolders 700).
 >
-> **Step 6 — Check from outside.** Open `https://chandyhack.com/api/session.php`. It should show `"version":"3.3.0"`.
+> **Step 6 — Check from outside.** Open `https://chandyhack.com/api/session.php`. It should show `"version":"3.3.1"`.
 > Open `https://chandyhack.com/app/config.php` and `https://chandyhack.com/storage/`: both must be refused (403 or
 > 404), never downloadable.
 >
@@ -73,7 +73,7 @@ Then copy everything inside the box into the other Claude chat.
 >    `chandydocument-v3.2.1`.
 > 2. Copy the **current** live `app/config.php` and the contents of the **current** live `storage/` into it (this
 >    keeps anything saved since the update).
-> 3. Rename the live folder → `chandydocument-v3.3.0-rolledback`, and `chandydocument-v3.2.1` → the live name.
+> 3. Rename the live folder → `chandydocument-v3.3.1-rolledback`, and `chandydocument-v3.2.1` → the live name.
 >    Permissions 600 / 700 as above.
 > 4. `https://chandyhack.com/api/session.php` shows version 3.2.1.
 >

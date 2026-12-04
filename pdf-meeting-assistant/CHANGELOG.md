@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.3.1 — presiding official (អធិបតីភាព) in meeting reading and the calendar
+
+- **Schedule reading** now extracts the presiding official separately: the full text exactly as printed
+  (honorific, name and position), plus the name and the position on their own. It recognises
+  ក្រោមអធិបតីភាពដ៏ខ្ពង់ខ្ពស់, ក្រោមអធិបតីភាព, ក្រោមការដឹកនាំ, ដឹកនាំដោយ, ប្រធានអង្គប្រជុំ (and English "Chaired by").
+- **Never confused, never invented:** the server checks the AI's answer. A presiding official who is also the
+  person signing the letter or an invited person is highlighted *"please check"*. Name/position parts that are not
+  word for word in the full text are dropped. With no presiding expression in the document the field stays empty.
+  If the AI missed one that is printed in the document's text, it is taken from that text and marked for checking.
+- **Shown prominently:** a highlighted *អធិបតីភាព* block right under the title in the meeting details, one line in
+  the upcoming list and on the home screen, in reminders (in-app banner, and notifications when titles are shown),
+  and in the review card after scanning (editable).
+- **Meeting form:** a dedicated *អធិបតីភាព* group (full text as printed, name, position and title).
+- Existing meetings are unchanged; their existing *chair* text is shown as the presiding official.
+
 ## v3.3.0 — sign in and everything syncs (not deployed; update prompt in docs/PRODUCTION-V3.3-UPDATE-HANDOVER.md)
 
 - **Automatic sync with the sign-in password** (owner decision of 4 December 2026, trade-off in
