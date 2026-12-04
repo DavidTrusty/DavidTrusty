@@ -480,6 +480,7 @@ export class Library {
     if (!el) return;
     $('btn-backup').disabled = $('btn-lib-disable').disabled = !this.active;
     $('btn-restore').disabled = !this.supported;
+    if ($('btn-backup-check')) $('btn-backup-check').disabled = !this.supported;
     if (!this.supported) { el.textContent = t('libUnsupported'); return; }
     if (!this.exists) { el.textContent = t('libOffStatus'); return; }
     if (!this.active) { el.textContent = t('libLockedStatus'); return; }
@@ -938,16 +939,42 @@ export class Library {
     this.c.busy(true, t('backupMaking'));
     try {
       const blob = await this.vault.exportBackup();
+      // v3.1: every record of the new file is decrypted and checked before it is offered for saving
+      const chk = await this.vault.verifyBackup(blob);
+      if (chk.bad) throw new Error('verify');
+      this.lastBackupCheck = chk;
       const d = new Date();
       await saveFile(blob, `meeting-assistant-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.masbackup`);
       ls.set('lib.backupAt', Date.now());
       this.c.busy(false);
-      await this.c.dialog({ title: t('backupMake'), html: `<p>${esc(t('backupDone', { size: fmtSize(blob.size) }))}</p>`, cancel: null });
+      await this.c.dialog({ title: t('backupMake'), html: `<p>${esc(t('backupDone', { size: fmtSize(blob.size) }))}</p><p class="ok-line">${esc(t('backupVerified', { n: num(chk.docs), m: num(chk.items) }))}</p>`, cancel: null });
       return true;
     } catch (e) {
       this.c.busy(false);
       await this.c.dialog({ title: t('backupMake'), html: `<p>${esc(t('backupFailed'))}</p>`, cancel: null });
       return false;
+    }
+  }
+
+  /** v3.1: check a backup file (any device's) with the password used when it was made — nothing is written. */
+  async checkBackup(file) {
+    if (!file) return;
+    if (!this.active) { if (!(await this.enable())) return; }
+    let info;
+    try { info = await Vault.readBackup(file); } catch (_) { await this.c.dialog({ title: t('backupCheck'), html: `<p>${esc(t('backupBad'))}</p>`, cancel: null }); return; }
+    const n = info.header.records.filter((r) => r.s === 'docs').length;
+    const r = await this.c.dialog({ title: t('backupCheck'), html: `<p>${esc(t('backupCheckBody', { n: num(n), date: fmtDate(info.header.createdAt) }))}</p>`, ok: t('backupCheck'), input: { type: 'password', placeholder: t('password') } });
+    if (!r.ok || !r.value) return;
+    this.c.busy(true, t('backupChecking'));
+    try {
+      const res = await this.vault.verifyBackup(file, r.value);
+      this.c.busy(false);
+      const msg = res.bad ? t('backupCheckBad', { b: num(res.bad), m: num(res.items) }) : t('backupCheckOk', { n: num(res.docs), m: num(res.items), date: fmtDate(res.createdAt) });
+      await this.c.dialog({ title: t('backupCheck'), html: `<p class="${res.bad ? 'warn-line' : 'ok-line'}">${esc(msg)}</p><p class="muted">${esc(t('backupCheckNote'))}</p>`, cancel: null });
+      return res;
+    } catch (e) {
+      this.c.busy(false);
+      await this.c.dialog({ title: t('backupCheck'), html: `<p>${esc(t(e && e.code === 'bad_password' ? 'backupBadPw' : 'backupBad'))}</p>`, cancel: null });
     }
   }
 
@@ -995,6 +1022,8 @@ export class Library {
     });
     $('btn-backup').addEventListener('click', () => this.backup());
     $('btn-restore').addEventListener('click', () => $('restore-input').click());
+    $('btn-backup-check')?.addEventListener('click', () => $('backup-check-input').click());
+    $('backup-check-input')?.addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; this.checkBackup(f); });
     $('restore-input').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; this.restore(f); });
     $('btn-lib-disable').addEventListener('click', () => this.disable());
     $('save-chip').addEventListener('click', async () => {

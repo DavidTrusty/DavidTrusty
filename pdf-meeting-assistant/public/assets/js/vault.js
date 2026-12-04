@@ -429,6 +429,39 @@ export class Vault {
   }
 
   /**
+   * v3.1 backup verification: decrypt and authenticate EVERY record of a backup file without writing anything.
+   * password = the app password at the time of the backup; null = use this vault's own key (right after making
+   * the backup on this device). Returns {docs, items, bytes, createdAt, bad}; bad > 0 means records that failed
+   * their integrity check (damaged or altered file). Throws VaultError('bad_backup' | 'bad_password').
+   */
+  async verifyBackup(blob, password = null) {
+    let key;
+    const { header, offset } = await Vault.readBackup(blob);
+    if (password === null) {
+      key = this._need();
+      if (header.vault.id !== this.meta.id) throw new VaultError('bad_password');
+    } else {
+      const bmeta = { salt: unb64(header.vault.salt), iterations: header.vault.iterations, wrapped: unb64(header.vault.wrapped).buffer };
+      const raw = await this._rawDek(password, bmeta);
+      if (!raw) throw new VaultError('bad_password');
+      key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+      raw.fill(0);
+    }
+    let pos = offset, bad = 0, docs = 0, items = 0;
+    const aadOf = (r) => ({ docs: 'doc:', state: 'state:', kv: 'kv:', blobs: 'blob:' }[r.s] + r.k);
+    for (const r of header.records) {
+      const at = pos; pos += r.n;
+      if (pos > blob.size) { bad++; continue; }
+      try {
+        const plain = await dec(key, await blob.slice(at, at + r.n).arrayBuffer(), aadOf(r));
+        if (r.s === 'docs') { JSON.parse(td.decode(plain)); docs++; }
+        items++;
+      } catch (_) { bad++; }
+    }
+    return { docs, items, bytes: blob.size, createdAt: header.createdAt, bad };
+  }
+
+  /**
    * Restore a backup into this (unlocked) vault. `password` = the app password at the time
    * the backup was made. Documents already present and newer are kept. Every record is
    * decrypted and re-encrypted with this device's key, then written in one transaction

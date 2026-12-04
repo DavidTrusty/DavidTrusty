@@ -103,7 +103,7 @@ export class SyncUI {
     const libExists = !!(this.serverInfo && this.serverInfo.library);
     show('btn-sync-on', !on && this.available && !libExists);
     show('btn-sync-join', !on && this.available && libExists);
-    for (const id of ['btn-sync-now', 'btn-sync-devices', 'btn-sync-add', 'btn-sync-code', 'btn-sync-family', 'btn-sync-rotate', 'btn-sync-off']) show(id, on);
+    for (const id of ['btn-sync-now', 'btn-sync-devices', 'btn-sync-add', 'btn-sync-code', 'btn-sync-check', 'btn-sync-family', 'btn-sync-rotate', 'btn-sync-off']) show(id, on);
     if (on) this.engine.conflicts().then((list) => { const b = $('btn-sync-conflicts'); if (b) { b.hidden = !list.length; b.textContent = t('syncConflicts', { n: num(list.length) }); } }).catch(() => {});
     else show('btn-sync-conflicts', false);
   }
@@ -206,6 +206,36 @@ export class SyncUI {
       await this._afterJoin();
     } catch (e) { this.c.busy(false); this.c.toast(t('syncStError', { c: e.code || 'error' }), 6000); }
     this.render();
+  }
+
+  /**
+   * v3.1: test a recovery (or family) code without changing anything — the code must open the envelope the server
+   * holds AND give the key this device uses now (an old code from before a key change says so).
+   */
+  async checkCode() {
+    if (!this.engine || !this.engine.enabled || !this.engine.conf) return;
+    if (!this.c.online()) return this.c.toast(t('syncStOffline'));
+    const r = await this.c.dialog({ title: t('syncCheckCode'), html: `<p>${esc(t('syncCheckCodeBody'))}</p>`, input: { type: 'text', placeholder: 'XXXX-XXXX-…' } });
+    if (!r.ok) return;
+    if (!SC.parseRecoveryCode(r.value)) { this.c.toast(t('syncBadCode'), 5000); return null; }
+    let res = 'nomatch';
+    try {
+      const env = (await api('envelopes', {}, '')).envelopes;
+      const mine = SC.unb64u(this.engine.conf.lk);
+      for (const kind of ['recovery', 'family']) {
+        if (!env[kind]) continue;
+        let lk = null;
+        try { lk = await SC.unwrapWithCode(env[kind].data, r.value, kind); } catch (_) { continue; }
+        const same = lk.length === mine.length && lk.every((b, i) => b === mine[i]);
+        lk.fill(0);
+        res = same ? kind : 'stale';
+        break;
+      }
+      mine.fill(0);
+    } catch (e) { this.c.toast(t('syncStError', { c: e.code || 'error' }), 6000); return null; }
+    const text = res === 'recovery' ? t('syncCheckOk') : res === 'family' ? t('syncCheckOkFamily') : res === 'stale' ? t('syncCheckStale') : t('syncCheckNo');
+    await this.c.dialog({ title: t('syncCheckCode'), html: `<p class="${res === 'recovery' || res === 'family' ? 'ok-line' : 'warn-line'}">${esc(text)}</p>`, cancel: null });
+    return res;
   }
 
   async _joinByPairing() {
@@ -362,6 +392,7 @@ export class SyncUI {
     const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => fn.call(this)); };
     on('btn-sync-on', this.enable); on('btn-sync-join', this.join); on('btn-sync-now', this.syncNow);
     on('btn-sync-devices', this.devices); on('btn-sync-add', this.addDevice);
+    on('btn-sync-check', () => this.checkCode());
     on('btn-sync-code', () => this.newCode('recovery')); on('btn-sync-family', () => this.newCode('family'));
     on('btn-sync-off', this.turnOff); on('btn-sync-rotate', () => this.rotateKey()); on('btn-sync-conflicts', this.showConflicts);
     on('sync-chip', () => { const b = $('btn-settings'); if (b) b.click(); });

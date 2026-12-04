@@ -493,6 +493,7 @@ $v = rawurlencode(APP_VERSION);
       <div class="set-btns">
         <button class="btn-secondary" id="btn-backup" type="button" data-i18n="backupMake">បម្រុងទុក (Backup)</button>
         <button class="btn-secondary" id="btn-restore" type="button" data-i18n="backupRestore">ស្តារពីឯកសារបម្រុង</button>
+        <button class="btn-secondary" id="btn-backup-check" type="button" data-i18n="backupCheck">ពិនិត្យឯកសារបម្រុង</button>
         <button class="btn-secondary" id="btn-lib-disable" type="button" data-i18n="libDisable">លុបទិន្នន័យដែលបានរក្សាទុកទាំងអស់</button>
       </div>
     </div>
@@ -531,6 +532,7 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-sync-conflicts" type="button" hidden></button>
         <button class="btn-secondary" id="btn-sync-add" type="button" data-i18n="syncAddDevice" hidden>បន្ថែមឧបករណ៍</button>
         <button class="btn-secondary" id="btn-sync-devices" type="button" data-i18n="syncDevices" hidden>ឧបករណ៍</button>
+        <button class="btn-secondary" id="btn-sync-check" type="button" data-i18n="syncCheckCode" hidden>ពិនិត្យលេខកូដស្តារ</button>
         <button class="btn-secondary" id="btn-sync-code" type="button" data-i18n="syncRecovery" hidden>លេខកូដស្តារថ្មី</button>
         <button class="btn-secondary" id="btn-sync-family" type="button" data-i18n="syncFamily" hidden>លេខកូដស្តារសម្រាប់គ្រួសារ</button>
         <button class="btn-secondary" id="btn-sync-rotate" type="button" data-i18n="syncRotate" hidden>ប្តូរសោសមកាលកម្ម</button>
@@ -579,6 +581,7 @@ $v = rawurlencode(APP_VERSION);
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <input type="file" id="restore-input" accept=".masbackup,application/octet-stream" hidden>
+<input type="file" id="backup-check-input" accept=".masbackup,application/octet-stream" hidden>
 <!-- Action sheet (document menu) -->
 <div class="sheet-backdrop" id="actions" hidden>
   <div class="dialog action-sheet" role="dialog" aria-modal="true" aria-labelledby="actions-title">

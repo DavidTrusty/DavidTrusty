@@ -52,6 +52,7 @@ export const SUITES = [
   S('e2e-sync-webkit', 'e2e-sync.cjs', ['sync'], { ENGINE: 'webkit', ...WK }),
   S('e2e-totp', 'e2e-totp.cjs', ['auth']),
   S('e2e-sechistory', 'e2e-sechistory.cjs', ['auth']),
+  S('e2e-backupcheck', 'e2e-backupcheck.cjs', ['vault', 'library', 'sync']),
   S('e2e-bio', 'e2e-bio.cjs', ['auth']),
   S('e2e-docmgmt', 'e2e-docmgmt.cjs', ['docmgmt', 'library', 'aiguard', 'guard']),
   S('e2e-docmgmt-ipad', 'e2e-docmgmt.cjs', ['docmgmt', 'library', 'aiguard'], wk('iPad Pro 11')),

@@ -1885,3 +1885,5 @@ html.fx-lite .cal-head { background: var(--surface); }
 .sec-t th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--surface); }
 .sec-t tr.sec-bad td { color: var(--danger, #b42318); }
 #dialog-body h4 { margin: 10px 0 6px; font-size: 15px; }
+.ok-line { color: var(--ok, #067647); font-weight: 600; }
+.warn-line { color: var(--danger, #b42318); font-weight: 600; }
