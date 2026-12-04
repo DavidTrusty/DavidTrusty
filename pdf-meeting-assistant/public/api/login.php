@@ -13,4 +13,4 @@ $r = Auth::login($password, true, $otp);
 if (!$r['ok']) {
     json_out($r, $r['error'] === 'locked' ? 429 : ($r['error'] === 'otp_required' ? 403 : 401));
 }
-json_out(['ok' => true, 'csrf' => csrf_token()]);
+json_out(['ok' => true, 'csrf' => csrf_token(), 'security' => SecLog::sinceLastLogin()]);

@@ -15,6 +15,7 @@ error_reporting(E_ALL);
 
 require_once APP_DIR . '/lib/Store.php';
 require_once APP_DIR . '/lib/Auth.php';
+require_once APP_DIR . '/lib/SecLog.php';
 require_once APP_DIR . '/lib/Limits.php';
 
 function app_config(): array

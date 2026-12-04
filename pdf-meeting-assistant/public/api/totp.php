@@ -42,10 +42,12 @@ switch ($a) {
         $pw();
         $step = Totp::verify((string) $pend['secret'], $code());
         if ($step === null) {
+            SecLog::add('otp_fail');
             Auth::countFailure();
             json_out(['error' => 'otp_invalid'], 400);
         }
         unset($_SESSION['totp_pending']);
+        SecLog::add('totp_on');
         json_out(['ok' => true, 'backupCodes' => Totp::enable((string) $pend['secret'], $step)]);
     case 'disable':
     case 'renew':
@@ -54,13 +56,16 @@ switch ($a) {
         }
         $pw();
         if (Totp::check($code()) === null) {
+            SecLog::add('otp_fail');
             Auth::countFailure();             // guessing codes is limited exactly like guessing passwords
             json_out(['error' => 'otp_invalid'], 400);
         }
         if ($a === 'disable') {
             Totp::disable();
+            SecLog::add('totp_off');
             json_out(['ok' => true]);
         }
+        SecLog::add('totp_renewed');
         json_out(['ok' => true, 'backupCodes' => Totp::renewBackup()]);
 }
 json_out(['error' => 'unknown_action'], 400);

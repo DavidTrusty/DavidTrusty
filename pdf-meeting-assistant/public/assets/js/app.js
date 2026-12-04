@@ -30,6 +30,7 @@ import { strictest } from './workcore.js';
 import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
 import { TotpUI } from './totpui.js';
+import { SecUI } from './secui.js';
 import { Bio } from './biometric.js';
 import { detect, prepareDocument, prepareImage, thumbnail, decodeText, decodeImage, ACCEPT } from './docsource.js';
 import { renderMarkdown } from './panel.js';
@@ -655,6 +656,7 @@ $('lock-form').addEventListener('submit', async (e) => {
     localThrottle(false);
     if ((await library.onPassword(pw)) === 'mismatch') await resolveVaultMismatch(pw);
     unlockUI();
+    secui.afterLogin(r.security);   // v3.1: wrong passwords or codes since the previous sign-in
   } catch (err) {
     if (err.code === 'otp_required' || err.code === 'otp_invalid') {
       const otpEl = $('lock-otp');
@@ -2145,6 +2147,7 @@ $('panel-toggle').addEventListener('click', () => setLayout(settings.collapsed ?
 
 // ------------------------------------------------------------------ settings
 const totpui = new TotpUI({ dialog, toast, online: () => navigator.onLine && !state.offline });
+const secui = new SecUI({ dialog, toast, online: () => navigator.onLine && !state.offline });
 async function bioRefresh() {
   const ok = await Bio.available();
   $('set-bio').hidden = !ok && !Bio.enabled();
@@ -2173,6 +2176,7 @@ $('btn-settings').addEventListener('click', async () => {
     const s = await getJson('api/session.php');
     if (s.usage) updateUsage(s.usage);
     if (s.totp) totpui.refresh(s.totp); else $('set-2fa').hidden = true;
+    if (s.authenticated) secui.refresh(); else $('set-sec').hidden = true;
   } catch (_) { /* offline */ }
 });
 $('settings-close').addEventListener('click', () => { $('settings').hidden = true; });

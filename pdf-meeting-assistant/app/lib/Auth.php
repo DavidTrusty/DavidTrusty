@@ -49,6 +49,7 @@ final class Auth
                 // Exponential back-off: 15, 30, 60 … minutes (max 24h).
                 $t['until'] = $now + min(86400, $lock * (2 ** ($t['lockouts'] - 1)));
                 $t['fails'] = 0;
+                SecLog::add('locked');
             }
             return $t;
         });
@@ -86,6 +87,7 @@ final class Auth
         if (!empty($a['hash']) && password_verify($password, (string) $a['hash'])) {
             return ['ok' => true];
         }
+        SecLog::add('password_check_fail');
         self::countFailure();
         usleep(random_int(300000, 600000));
         return ['ok' => false, 'error' => 'invalid'];
@@ -130,6 +132,7 @@ final class Auth
         }
 
         if (!$ok) {
+            SecLog::add($startSession ? 'login_fail' : 'password_check_fail');
             self::countFailure();
             usleep(random_int(300000, 600000));
             return ['ok' => false, 'error' => 'invalid'];
@@ -152,6 +155,7 @@ final class Auth
                 return ['ok' => false, 'error' => 'otp_required'];
             }
             if (Totp::check($otp) === null) {
+                SecLog::add('otp_fail');
                 self::countFailure();
                 usleep(random_int(300000, 600000));
                 return ['ok' => false, 'error' => 'otp_invalid'];
@@ -167,7 +171,10 @@ final class Auth
             'last' => $now,
             'csrf' => bin2hex(random_bytes(32)),
             'sid' => bin2hex(random_bytes(12)),
+            'touched' => $now,
         ];
+        SecLog::add('login_ok');
+        SecLog::sessionStart((string) $_SESSION['sid']);
         return ['ok' => true];
     }
 
@@ -187,11 +194,32 @@ final class Auth
         }
         self::setPassword($new);
         $_SESSION['gen'] = self::generation();
+        SecLog::add('password_changed');
+        SecLog::revoke((string) ($_SESSION['sid'] ?? ''), null);
         return ['ok' => true];
+    }
+
+    /**
+     * Sign out every other session (Settings → Signed-in sessions). A new generation also ends sessions
+     * that started before the session list existed; this session stays signed in.
+     */
+    public static function revokeOthers(): int
+    {
+        $a = Store::read(self::AUTH_FILE);
+        $a['generation'] = bin2hex(random_bytes(8));
+        Store::write(self::AUTH_FILE, $a);
+        $_SESSION['gen'] = $a['generation'];
+        $n = SecLog::revoke((string) ($_SESSION['sid'] ?? ''), null);
+        SecLog::add('sessions_revoked');
+        return $n;
     }
 
     public static function logout(): void
     {
+        if (!empty($_SESSION['auth'])) {
+            SecLog::add('logout');
+            SecLog::sessionEnd((string) ($_SESSION['sid'] ?? ''));
+        }
         $_SESSION = [];
         if (session_status() === PHP_SESSION_ACTIVE) {
             $p = session_get_cookie_params();
@@ -217,6 +245,7 @@ final class Auth
         $idle = max(5, (int) $cfg['session_idle_minutes']) * 60;
         $maxAge = max(1, (int) $cfg['session_max_hours']) * 3600;
         if (($_SESSION['gen'] ?? '') !== self::generation()
+            || (!empty($_SESSION['sid']) && SecLog::revoked((string) $_SESSION['sid']))
             || $now - (int) ($_SESSION['last'] ?? 0) > $idle
             || $now - (int) ($_SESSION['login_at'] ?? 0) > $maxAge) {
             $csrf = $_SESSION['csrf'] ?? null;
@@ -228,6 +257,12 @@ final class Auth
         }
         if ($touch) {
             $_SESSION['last'] = $now;
+            if (!empty($_SESSION['sid'])) {
+                $t = SecLog::touch((string) $_SESSION['sid'], (int) ($_SESSION['touched'] ?? 0));
+                if ($t !== null) {
+                    $_SESSION['touched'] = $t;
+                }
+            }
         }
         return true;
     }

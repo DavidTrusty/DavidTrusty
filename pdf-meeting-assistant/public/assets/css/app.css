@@ -1875,3 +1875,13 @@ html.fx-lite .cal-head { background: var(--surface); }
 .rec-bar.paused { background: #44403c; } .rec-bar.paused .rec-dot { animation: none; background: #a8a29e; }
 @keyframes rec-pulse { 70% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
+/* v3.1 sign-in and access history */
+.sec-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.sec-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sec-cur { font-size: 13px; font-weight: 600; color: var(--accent); margin-left: 6px; }
+.sec-scroll { max-height: 40vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.sec-t { border-collapse: collapse; width: 100%; font-size: 14px; }
+.sec-t th, .sec-t td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.sec-t th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--surface); }
+.sec-t tr.sec-bad td { color: var(--danger, #b42318); }
+#dialog-body h4 { margin: 10px 0 6px; font-size: 15px; }

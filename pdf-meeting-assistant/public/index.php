@@ -505,6 +505,14 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-2fa-off" type="button" data-i18n="otpOff" hidden>បិទការចូលពីរជំហាន</button>
       </div>
     </div>
+    <div class="set-group" id="set-sec" hidden>
+      <h3 data-i18n="secTitle">ប្រវត្តិការចូល និងការប្រើប្រាស់</h3>
+      <p class="muted" data-i18n="secHelp">មើលពេលចូល ពាក្យសម្ងាត់ខុស និងឧបករណ៍ដែលកំពុងចូល។</p>
+      <div class="set-btns">
+        <button class="btn-secondary" id="btn-sec-history" type="button" data-i18n="secView">មើលប្រវត្តិ</button>
+        <button class="btn-secondary" id="btn-sec-others" type="button" data-i18n="secOthers">ចាកចេញពីឧបករណ៍ផ្សេងទៀតទាំងអស់</button>
+      </div>
+    </div>
     <div class="set-group" id="set-bio" hidden>
       <h3 data-i18n="bioTitle">ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ</h3>
       <p class="muted" id="bio-status"></p>

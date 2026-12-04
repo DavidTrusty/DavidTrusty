@@ -57,9 +57,15 @@ try {
         case 'setup':
             $env = is_array($data['envelopes'] ?? null) ? $data['envelopes'] : [];
             $r = Sync::setup($small('auth', 100), array_map(static fn ($v) => is_string($v) ? $v : '', $env), $label());
+            if (!isset($r['error'])) {
+                SecLog::add('device_added', ['label' => $label()]);
+            }
             json_out($r, isset($r['error']) ? 409 : 200);
         case 'register':
             $r = Sync::register($small('auth', 100), $label());
+            if (!isset($r['error'])) {
+                SecLog::add('device_added', ['label' => $label()]);
+            }
             json_out($r, isset($r['error']) ? 403 : 200);
         case 'envelopes':
             json_out(['ok' => true, 'envelopes' => Sync::envelopes()]);
@@ -83,7 +89,11 @@ try {
         case 'devices':
             json_out(['ok' => true, 'devices' => Sync::devices(), 'me' => $dev['id']]);
         case 'revoke':
-            json_out(['ok' => Sync::revoke($id('id'))]);
+            $ok = Sync::revoke($id('id'));
+            if ($ok) {
+                SecLog::add('device_removed');
+            }
+            json_out(['ok' => $ok]);
         case 'relabel':
             Sync::relabel($id('id'), $label());
             json_out(['ok' => true]);
@@ -93,6 +103,9 @@ try {
         case 'rotate-commit':
             $env = is_array($data['envelopes'] ?? null) ? $data['envelopes'] : [];
             $r = Sync::rotateCommit($small('auth', 100), $small('newAuth', 100), array_map(static fn ($v) => is_string($v) ? $v : '', $env), $dev['id']);
+            if (!isset($r['error'])) {
+                SecLog::add('key_changed');
+            }
             json_out($r, isset($r['error']) ? 403 : 200);
         case 'envelope-put':
             $kind = (string) ($data['kind'] ?? '');
