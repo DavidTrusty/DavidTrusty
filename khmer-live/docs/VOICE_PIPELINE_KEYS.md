@@ -1,0 +1,52 @@
+# Which keys a real voice translation needs (3.1, 4 December 2026)
+
+**Short answer: Groq + Gemini alone do not make a complete voice translator for Khmer.** They cover *foreign speech → Khmer text*. For **Khmer speech recognition** (needed for two-way conversation and Khmer → foreign) and for a **natural Khmer voice on every phone**, you also need an **Azure AI Speech key on the free F0 plan**.
+
+How this was checked: Microsoft's and Google's documentation pages could not be opened from the build sandbox (its network blocks them), so the facts below come from **search-result extracts of those official pages** on 4 December 2026 and from the research of 2 December (`API_SETUP.md`). They are marked [S]. Check them against the live pages before you rely on them. Nothing here was run with a real key.
+
+## 1. What each stage needs
+
+| Stage | What the app uses | Key needed | Khmer support | Free amount |
+|---|---|---|---|---|
+| Foreign speech → text (TV, media, meetings in English/French/…) | Groq Whisper (`transcribe.php`) | **Groq** (no card) | Not needed here | Free tier, daily limits [S] |
+| **Khmer speech → text** (two-way conversation, Khmer → foreign, Khmer meetings) | **Azure Speech** streaming recognition | **Azure Speech, F0** | `km-KH` listed for speech to text [S] | 5 recognition hours a month on F0 [S] |
+| ↳ why not Whisper | Whisper recognises Khmer speech poorly [S]; the app already warns (`weak_khmer_recognition`) | — | poor | — |
+| ↳ alternative, not integrated | Google Cloud Speech-to-Text, Chirp 3 | Google Cloud project **with a billing account** | `km-KH` listed as **Preview** [S] | unverified |
+| Text → translation (both directions) | Gemini / Groq / other free LLMs (`translate.php`) | **Gemini** and/or **Groq** (no card) | good for Gemini [S] | daily request limits [S] |
+| **Khmer voice** (natural) | Azure neural voices `km-KH-SreymomNeural` (female), `km-KH-PisethNeural` (male) | **Azure Speech, F0** | yes [S] | 500,000 characters a month ≈ 9 hours of speech [S] |
+| Khmer voice (fallback) | The phone's own voice (Web Speech / Android TTS) | none | Android with Google's speech engine only; **iPhone/iPad have no Khmer voice** [S] | free |
+| ↳ alternative, not integrated | Gemini text-to-speech (newest Flash TTS model lists Khmer [S]) | Gemini | listed [S] | free-tier status and speed **unverified**; not a streaming voice |
+| Foreign-language voice (in conversation, the reply to the guest) | Azure voices, or the phone's voices | Azure F0 (optional) | — | shares the 500,000 characters |
+
+## 2. What you get with which keys
+
+| Keys | Works | Does not work |
+|---|---|---|
+| Groq + Gemini | Foreign speech → Khmer **subtitles**; Khmer voice **only on Android phones that have Google's Khmer voice**; text, camera and voice-message translation | Reliable Khmer speech recognition, so no dependable two-way conversation and no Khmer → foreign by voice. No Khmer voice on iPhone |
+| **Groq + Gemini + Azure F0** (recommended minimum) | Everything above, plus Khmer recognition (5 h/month), the natural Khmer voice on every phone (≈ 9 h/month), two-way conversation | Beyond the monthly F0 allowance: recognition stops (FREE mode says so), the voice falls back to the phone |
+| Plus Azure S0 (paid) | No monthly cap | **Costs money**; needs your explicit approval and a raised `spending_mode` (not done) |
+
+Azure needs a card to open the account (identity check), but the **F0 plan itself cannot bill** [S]. Confidential meetings still need a provider you mark `confidential_ok` (none is approved by default).
+
+## 3. Priority requirements — compiled vs tested (3.1)
+
+Legend: **Code** = written and compiles / type-checks. **Auto** = automated tests with fake services. **Real** = run with a real key, device or app. Nothing below is **Real** yet.
+
+| Requirement | Code | Auto | Real | What it takes to test it |
+|---|---|---|---|---|
+| Genuine Khmer voice (Azure Sreymom/Piseth) | yes (`AzureTts`, `token.php`) | token flow only | **no** | Azure F0 key, then the Device test page |
+| Real speech recognition (Whisper, Azure) | yes | fake upstreams | **no** | Groq key (foreign), Azure key (Khmer) |
+| Real two-way translation | yes (`session.ts` direction by language) | scripted recognisers | **no** | Azure key + two people |
+| YouTube / TikTok internal audio capture (Android) | yes (MediaProjection + AudioPlaybackCapture) | JVM logic only | **no** — no device, no emulator here | Samsung phone, the APK, the checklist in `RELEASE_REPORT_3.0.md` §5 |
+| Original and Khmer voice together | yes (Android audio modes; PWA plays Khmer over the room sound) | JVM logic only | **no** | same phone test |
+| Original audio ducking | yes (audio focus `MAY_DUCK`; "Khmer only" = lowered, not muted) | JVM logic only | **no** | same phone test |
+| Bluetooth headphones / AirPods | route detection + Device test page | headless Chromium only | **no** | each headphone on each phone |
+| Translation speed (1–2 s target) | timing panel (Profile → Usage) | — | **no** — estimated 3–7 s with free batch recognition, 2–4 s with Azure streaming | real keys, `PERFORMANCE.md` procedure |
+| Long-session stability | bounded memory: 200 lines on screen, 12-sentence replay buffer; meetings saved line by line with crash recovery; wake lock | unit tests of saving/recovery | **no** — no multi-hour real run | a 2-hour meeting and a 2-hour TV session on a phone |
+
+## 4. Recommended next step
+
+1. Create the free keys: Groq, Gemini (AI Studio), **Azure Speech F0** (region e.g. Southeast Asia).
+2. Put them in `config.php` on the server (never in the app).
+3. On a Samsung phone: Device test page → Khmer voice, then a 10-minute TV test, a two-way conversation, and a YouTube test in the Android app.
+4. Note the timing panel's numbers; those become the first real measurements in `TESTING_REPORT.md`.

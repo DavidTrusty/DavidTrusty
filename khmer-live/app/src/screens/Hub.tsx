@@ -10,8 +10,10 @@ import { useNavInset } from '../ui/Nav';
 import { Orb, type OrbState } from '../ui/Orb';
 
 export type Section =
-  | 'conversation' | 'meeting' | 'media' | 'library' | 'assistant' | 'camera'
-  | 'calendar' | 'audio' | 'text' | 'screenshot' | 'travel' | 'briefing';
+  | 'interpreter' | 'conversation' | 'media' | 'meeting' | 'camera' | 'audio'
+  | 'text' | 'travel' | 'history' | 'language' | 'library' | 'settings' | 'screenshot'
+  // archived in 3.1 (FEATURES in src/features.ts): not shown on the home screen
+  | 'assistant' | 'calendar' | 'briefing';
 
 /** Map what the engine reports to what the orb shows. Nothing is shown that did not happen. */
 export function orbState(snap: Snapshot, voice: 'speaking' | 'generating' | 'idle'): OrbState {
@@ -30,10 +32,11 @@ export function orbState(snap: Snapshot, voice: 'speaking' | 'generating' | 'idl
 
 /**
  * HOME — Hybrid Glass. Brand, one sentence, the interpreter orb on the titanium panel with the one
- * big Start button (it listens and translates any foreign speech into Khmer, right here), and the
- * six main features. Everything else is one tap away under "More" (progressive disclosure).
+ * big Start button (it listens and translates any foreign speech into Khmer, right here), the six
+ * translation sections, and six small secondary tiles. Since 3.1 only translation features live
+ * here; office-productivity features belong to the owner's separate PDF Meeting Assistant.
  */
-export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onContinue, onFinish, onVoiceCommand, briefingCard }: {
+export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onContinue, onFinish, onVoiceCommand }: {
   open: (s: Section) => void;
   snap: Snapshot;
   client: TranslatorClient;
@@ -43,14 +46,12 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
   onContinue: () => void;
   onFinish: () => void;
   onVoiceCommand?: () => void;
-  briefingCard?: React.ReactNode;
 }) {
   const th = useTheme();
   const { t, ui } = useT();
   const { width } = useWindowDimensions();
   const inset = useNavInset();
   const wide = width >= 760;
-  const [more, setMore] = useState(false);
   const [voice, setVoice] = useState<'speaking' | 'generating' | 'idle'>('idle');
   const on = snap.phase !== 'off';
 
@@ -73,20 +74,20 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
   const out = snap.route?.output;
 
   const main: { id: Section; icon: IconName; label: string }[] = [
-    { id: 'conversation', icon: 'chatbubbles-outline', label: t.f_conversation },
+    { id: 'interpreter', icon: 'ear-outline', label: t.f_interpreter },
+    { id: 'conversation', icon: 'chatbubbles-outline', label: t.f_conversation2 },
     { id: 'media', icon: 'play-circle-outline', label: t.f_media },
-    { id: 'meeting', icon: 'people-outline', label: t.f_meeting },
-    { id: 'assistant', icon: 'sparkles-outline', label: t.f_assistant },
-    { id: 'camera', icon: 'camera-outline', label: t.f_camera },
-    { id: 'library', icon: 'document-text-outline', label: t.f_documents },
+    { id: 'meeting', icon: 'people-outline', label: t.f_meetingTr },
+    { id: 'camera', icon: 'camera-outline', label: t.f_cameraImage },
+    { id: 'audio', icon: 'mic-circle-outline', label: t.f_audioMsg },
   ];
   const extra: { id: Section; icon: IconName; label: string }[] = [
-    { id: 'calendar', icon: 'calendar-outline', label: t.f_calendar },
-    { id: 'audio', icon: 'mic-circle-outline', label: t.f_audio },
     { id: 'text', icon: 'text-outline', label: t.f_text },
-    { id: 'screenshot', icon: 'image-outline', label: t.f_screenshot },
     { id: 'travel', icon: 'airplane-outline', label: t.f_travel },
-    { id: 'briefing', icon: 'newspaper-outline', label: t.f_briefing },
+    { id: 'history', icon: 'time-outline', label: t.f_trHistory },
+    { id: 'language', icon: 'school-outline', label: t.f_language },
+    { id: 'library', icon: 'document-text-outline', label: t.f_saved },
+    { id: 'settings', icon: 'settings-outline', label: t.f_settings },
   ];
   const tile = (it: { id: Section; icon: IconName; label: string }, small = false) => (
     <Pressable
@@ -182,16 +183,11 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
         <Banner testID="problem" tone="error" text={t[`p_${snap.problem}` as const]} />
       )}
 
-      {briefingCard}
-
       <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, paddingHorizontal: 4 }}>{t.h_main}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{main.map((m) => tile(m))}</View>
 
-      <Pressable testID="hub-more" accessibilityRole="button" onPress={() => { tap(); setMore((v) => !v); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 4 }}>
-        <Txt size={14} weight="semibold" color={th.accentStrong}>{more ? t.h_less : t.h_more}</Txt>
-        <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={16} color={th.accentStrong} />
-      </Pressable>
-      {more && <View testID="hub-extra" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{extra.map((m) => tile(m, true))}</View>}
+      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, paddingHorizontal: 4 }}>{t.h_more}</Txt>
+      <View testID="hub-extra" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{extra.map((m) => tile(m, true))}</View>
     </ScrollView>
   );
 }

@@ -18,7 +18,7 @@ const seen: { path: string; body: string }[] = [];
 let answer = '';
 let failPaths: string[] = [];
 
-function writeConfig(dir: string, llm?: string): string {
+function writeConfig(dir: string, llm?: string, extra = "'legacy_assistant' => true,"): string {
   const file = join(dir, 'config.php');
   const up = `http://127.0.0.1:${upPort}`;
   writeFileSync(file, `<?php return [
@@ -28,6 +28,7 @@ function writeConfig(dir: string, llm?: string): string {
       ['name' => 'paid-one', 'tier' => 'paid', 'base_url' => '${up}/paid/v1', 'api_key' => 'PAID-KEY', 'model' => 'm3', 'price_in' => 1000, 'price_out' => 1000],
     ]`},
     'glossary' => "ក្រសួង = Ministry",
+    ${extra}
   ];`);
   return file;
 }
@@ -43,9 +44,9 @@ async function startPhp(config: string, data: string): Promise<{ proc: ChildProc
   throw new Error('php did not start');
 }
 
-async function fresh(llm?: string) {
+async function fresh(llm?: string, extra?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'klphp-as-'));
-  const s = await startPhp(writeConfig(dir, llm), join(dir, 'data'));
+  const s = await startPhp(writeConfig(dir, llm, extra), join(dir, 'data'));
   const call = (body: unknown, token: string, raw?: string) => fetch(s.url + '/api/assistant.php', { method: 'POST', headers: { 'X-KL-Token': token, 'content-type': 'application/json' }, body: raw ?? JSON.stringify(body) });
   const token = ((await (await fetch(s.url + '/api/auth.php', { method: 'POST', body: JSON.stringify({ code: '123-456-789' }) })).json()) as { token: string }).token;
   return { ...s, call, token };
@@ -81,6 +82,52 @@ afterAll(() => { upstream?.close(); });
 describe.skipIf(!hasPhp)('assistant.php (real PHP, fake upstream)', () => {
   it('passes the PHP syntax check', () => {
     for (const f of ['assistant.php', '_assistant_prompt.php']) expect(spawnSync('php', ['-l', join(phpDir, 'api', f)]).status, f).toBe(0);
+  });
+
+  it('3.1: the language assistant is the default; meeting-memory and general modes are archived (403)', async () => {
+    const s = await fresh(undefined, '');
+    try {
+      seen.length = 0;
+      expect((await s.call(ask(), s.token)).status).toBe(403);
+      expect((await s.call(ask({ mode: 'general', snippets: [] }), s.token)).status).toBe(403);
+      expect(seen.length).toBe(0);
+      answer = JSON.stringify({ paragraphs: [{ text: 'ពាក្យ "agenda" មានន័យថា របៀបវារៈ។', kind: 'general', citations: ['S1'] }, { text: 'សូមប្រើ «របៀបវារៈ»។', kind: 'document' }] });
+      const r = await s.call({ messages: [{ role: 'user', content: 'agenda' }], task: 'word', lang: 'km', snippets: [{ id: 'S1', docTitle: 'x', date: 'y', text: 'secret meeting text' }] }, s.token);
+      expect(r.status).toBe(200);
+      const j = await r.json() as { paragraphs: { kind: string; citations: string[] }[]; citations: string[] };
+      expect(j.citations).toEqual([]);
+      expect(j.paragraphs.every((p) => p.citations.length === 0 && p.kind !== 'document')).toBe(true);
+      const sys = sent().messages[0].content as string;
+      expect(sys).toMatch(/AI language assistant/);
+      expect(sys).toMatch(/Help ONLY with language and communication/);
+      expect(sys).toMatch(/Explain the difficult foreign word/);
+      expect(sys).toContain('ក្រសួង = Ministry');
+      expect(sys).not.toContain('secret meeting text'); // snippets are never sent in language mode
+    } finally { s.proc.kill(); }
+  });
+
+  it('3.1: every language task builds its own instruction; unknown tasks fall back to a free question', async () => {
+    const s = await fresh(undefined, '');
+    try {
+      answer = JSON.stringify({ paragraphs: [{ text: 'ok', kind: 'general' }] });
+      const want: Record<string, RegExp> = { sentence: /translated sentence means/, improve: /Improve the Khmer wording/, formal: /formal or official terminology/, pronounce: /pronunciation/, alternatives: /alternative translations/, register: /formal \(ផ្លូវការ\) and a conversational/, nonsense: /question about a word/ };
+      for (const [task, re] of Object.entries(want)) {
+        seen.length = 0;
+        expect((await s.call({ messages: [{ role: 'user', content: 'x' }], mode: 'language', task, lang: 'en' }, s.token)).status).toBe(200);
+        expect(sent().messages[0].content, task).toMatch(re);
+      }
+    } finally { s.proc.kill(); }
+  });
+
+  it('3.1: FREE mode never reaches the paid provider in language mode either', async () => {
+    const s = await fresh(undefined, '');
+    try {
+      failPaths = ['/a/v1/chat/completions'];
+      seen.length = 0;
+      const r = await s.call({ messages: [{ role: 'user', content: 'x' }], task: 'word', lang: 'km' }, s.token);
+      expect(r.status).not.toBe(200);
+      expect(seen.some((x) => x.path.startsWith('/paid'))).toBe(false);
+    } finally { failPaths = []; s.proc.kill(); }
   });
 
   it('requires a device token and POST', async () => {

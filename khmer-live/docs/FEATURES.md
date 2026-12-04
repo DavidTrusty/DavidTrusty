@@ -1,4 +1,4 @@
-# Khmer Live 3.0 — what works, what is limited, what still needs a real device
+# Khmer Live 3.1 — what works, what is limited, what still needs a real device
 
 Three levels are used throughout, and they are not interchangeable:
 
@@ -8,17 +8,27 @@ Three levels are used throughout, and they are not interchangeable:
 
 No feature in this project has yet been used with real speech, a real API key or a physical device.
 
+## 0a. 3.1: a specialised translator
+
+| Requirement | Status |
+|---|---|
+| Calendar, appointments, tasks, deadline reminders, briefings, meeting Q&A, general assistant, admin reports, action-items template removed from the interface | Done: archived behind feature flags; saved data kept; checked by e2e (no tiles) and server tests (archived modes refused) |
+| AI **language** assistant: explain words/sentences, improve Khmer, formal terms, pronunciation, alternatives, formal vs everyday | Built and tested here against a fake provider; SIMULATED in the preview |
+| Meeting translator: live interpretation, silent transcription, auto-save, original + Khmer transcript, speaker labels, timestamps, basic minutes/summary, Word/PDF/TXT, history | Kept unchanged |
+| Send to PDF Meeting Assistant (manual share of the PDF; asks first when confidential) | Built and tested here (button present); the share sheet itself needs a phone |
+| Which keys a real voice pipeline needs; compiled vs tested for the priority requirements | `VOICE_PIPELINE_KEYS.md` |
+
 ## 0. New in 3.0 (Hybrid Glass Edition)
 
 | Requirement | Status |
 |---|---|
 | Hybrid Glass design, approved palette only; appearances Hybrid / Glacier / Titanium / System; solid-surface fallback, reduced motion, large text | Built and tested here (e2e checks Titanium persistence, every appearance renders) |
-| Home: branding, heading, orb driven by the real microphone level, language indicator, one big Start, six features + More | Built and tested here |
+| Home (3.1): branding, heading, orb driven by the real microphone level, language indicator, one big Start, six translation sections + six secondary tiles | Built and tested here |
 | Floating navigation Home / Activity / Library / Profile | Built and tested here |
 | Push-to-talk and face-to-face split screen in Conversation; Travel phrase book | Built and tested here with simulated engines |
 | Instant replay and bookmarks (transcript, media screen, Android floating controller) | Built and tested here (PWA); Android part built, not run |
 | Camera / photo / screenshot translation, voice-message and audio-file translation, text translation (Paste only on request) | Built and tested here against fake providers (`CAMERA_AUDIO_TEXT.md`) |
-| AI assistant with meeting memory and citations; daily / weekly briefings; calendar and tasks with confirmation | Built and tested here against fake providers (`ASSISTANT_CALENDAR.md`) |
+| AI assistant with meeting memory and citations; daily / weekly briefings; calendar and tasks with confirmation | **Archived in 3.1** (overlaps the PDF Meeting Assistant): code and tests kept, not shown, nothing runs in the background (`ASSISTANT_CALENDAR.md`, `app/src/features.ts`) |
 | Speaker names per meeting (typed by the user, no voice biometrics) | Built and tested here |
 | Real PDF export (HarfBuzz-shaped Khmer), owner's own Word templates, read-aloud | Built and tested here; PDF never opened on a phone, read-aloud never heard on a device (`DOCUMENTS.md`) |
 | Library: folders, tags, favourites, search, filters, rename, duplicate, versions, recycle bin, backup | Built and tested here |

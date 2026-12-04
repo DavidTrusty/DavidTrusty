@@ -10,7 +10,8 @@ import type { Api } from '../engine/phpProviders';
 import { docLabels, langLabel, useT } from '../i18n';
 import { PREVIEW } from '../store';
 import { TOUCH, font, useTheme } from '../theme';
-import { Button, Label, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
+import { Banner, Button, Label, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
+import { FEATURES } from '../features';
 import { pickFile, printHtml, saveOrShare } from '../web';
 import type { Speaker } from '../voice/speaker';
 import { dateTime } from './LibraryScreen';
@@ -44,6 +45,7 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState({ text: '', speaker: '' });
+  const [pmaAsk, setPmaAsk] = useState(false);
   const [template, setTemplate] = useState<Template | null>(null); // null = the best one for this document
   const [preview, setPreview] = useState<string | null>(null);
   const [exportMsg, setExportMsg] = useState('');
@@ -85,7 +87,8 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
   const input = { minHeight: TOUCH, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.bg, color: th.text, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 17 } as const;
   const m = doc.minutes;
   const labels = docLabels(t);
-  const templates: Template[] = m ? ['minutes', 'summary', 'actions', 'khmer', 'bilingual'] : ['khmer', 'bilingual'];
+  // 3.1: the action-items template (task management) is archived — see src/features.ts
+  const templates: Template[] = m ? (['minutes', 'summary', 'actions', 'khmer', 'bilingual'] as Template[]).filter((k) => k !== 'actions' || FEATURES.actionItemsTemplate) : ['khmer', 'bilingual'];
   const tpl: Template = template && templates.includes(template) ? template : templates[0]!;
   const blocks = () => buildBlocks(doc, { template: tpl, labels, header: header.trim() || undefined });
   const meta = { title: doc.title, lang: ui, pageLabel: labels.page } as const;
@@ -107,6 +110,14 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
         : await saveOrShare(toPlainText(blocks()), fileName(doc, 'txt'), 'text/plain;charset=utf-8', true);
       setExportMsg(r === 'shared' || r === 'downloaded' ? `${t.saved}: ${fileName(doc, kind)}` : '');
     } catch { setExportMsg(t.d_genFailed); }
+  };
+
+  /** 3.1: hand the PDF to the PDF Meeting Assistant through the system share sheet — manual, never automatic. */
+  const shareToPma = async () => {
+    setPmaAsk(false);
+    setExportMsg(t.d_pmaHint);
+    try { await saveOrShare(await toPdf(blocks(), meta), fileName(doc, 'pdf'), PDF_MIME, true); }
+    catch { setExportMsg(t.d_genFailed); }
   };
 
   /** Word inside the owner's own template (.docx with {{KHMER_LIVE_CONTENT}}); the last one is remembered, encrypted. */
@@ -258,8 +269,14 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
             <Button testID="export-pdf" kind="ghost" icon="print-outline" label={t.d_pdf} onPress={() => void exportAs('pdf')} />
             <Button testID="export-txt" kind="ghost" icon="reader-outline" label={t.d_txt} onPress={() => void exportAs('txt')} />
             <Button testID="export-template" kind="ghost" icon="document-attach-outline" label={t.d_withTemplate} onPress={() => void exportTemplate(false)} />
+            <Button testID="export-pma" kind="ghost" icon="share-outline" label={t.d_pma} onPress={() => (doc.confidential ? setPmaAsk(true) : void shareToPma())} />
             {Platform.OS === 'web' && <Button testID="export-preview" kind="ghost" icon="eye-outline" label={t.d_preview} onPress={() => void exportAs('preview')} />}
           </View>
+          {pmaAsk && (
+            <Banner testID="pma-confidential" tone="warn" text={t.d_pmaConfidential}>
+              <Button testID="pma-continue" kind="ghost" label={t.d_pmaContinue} onPress={() => void shareToPma()} />
+            </Banner>
+          )}
           {!!exportMsg && <Txt testID="export-msg" size={13} color={th.textDim}>{exportMsg}</Txt>}
           <Pressable testID="template-change" onPress={() => void exportTemplate(true)}><Txt size={13} color={th.accentStrong}>{t.d_templateChange}</Txt></Pressable>
         </Section>

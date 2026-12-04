@@ -1,5 +1,7 @@
 # AI assistant, meeting memory, briefings, calendar and tasks (Khmer Live 3.0)
 
+> **ARCHIVED in 3.1.** These features overlap with the owner's PDF Meeting Assistant and are no longer shown or run. The code, its tests and any saved data are kept, switched off in `app/src/features.ts` (and `'legacy_assistant'` in `config.php` for the server modes). The assistant that replaced them is the **AI language assistant** (`app/src/screens/LanguageAssistant.tsx`, `api/assistant.php` mode `language`). Do not re-enable these without the owner's request.
+
 Code: `app/src/intel/` (memory search, direct answers, briefings, assistant client, strings),
 `app/src/calendar/` (items, suggestions, ICS, reminders), screens `app/src/screens/Assistant.tsx`,
 `Briefing.tsx` (+ `BriefingCard`), `Calendar.tsx`; server `server-php/api/assistant.php` with its

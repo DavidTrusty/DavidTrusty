@@ -105,15 +105,16 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   const php = await startPhp({ KHMERLIVE_DATA: data, KHMERLIVE_CONFIG: join(tmp, 'none.php') });
   const { ctx, page, errors } = await newPage(php.url, devices['Pixel 7']);
 
-  check('home shows the app name, the heading and the six main features in Khmer', (await page.textContent(id('app-name'))) === 'Khmer Live'
+  check('3.1 home shows the app name, the heading and the six translation sections in Khmer', (await page.textContent(id('app-name'))) === 'Khmer Live'
     && (await page.textContent(id('home-heading')))?.includes('អ្នកបកប្រែ')
-    && (await page.textContent(id('hub-conversation')))?.includes('ការសន្ទនា') && (await page.textContent(id('hub-meeting')))?.includes('ការប្រជុំ')
-    && (await page.textContent(id('hub-media')))?.includes('បកប្រែវីដេអូផ្ទាល់') && (await page.textContent(id('hub-library')))?.includes('ឯកសារ')
-    && !!(await page.$(id('hub-assistant'))) && !!(await page.$(id('hub-camera'))));
+    && (await page.textContent(id('hub-interpreter')))?.includes('អ្នកបកប្រែផ្ទាល់') && (await page.textContent(id('hub-conversation')))?.includes('ការសន្ទនា')
+    && (await page.textContent(id('hub-meeting')))?.includes('បកប្រែកិច្ចប្រជុំ') && (await page.textContent(id('hub-media')))?.includes('បកប្រែវីដេអូផ្ទាល់')
+    && !!(await page.$(id('hub-camera'))) && !!(await page.$(id('hub-audio'))));
+  check('3.1 no calendar, briefing or productivity entry on the home screen', !(await page.$(id('hub-calendar'))) && !(await page.$(id('hub-briefing'))) && !(await page.$(id('hub-assistant'))) && !(await page.$(id('briefing-card'))));
   check('home has the interpreter orb and one Start button', !!(await page.$(id('orb'))) && (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
   check('floating navigation: Home, Activity, Library, Profile', !!(await page.$(id('nav-home'))) && !!(await page.$(id('nav-activity'))) && !!(await page.$(id('nav-library'))) && !!(await page.$(id('nav-profile'))));
   await page.screenshot({ path: join(shots, '00-home.png') });
-  await page.click(id('hub-media'));
+  await page.click(id('hub-interpreter'));
   check('media section has the one Start button', (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
   check('media section says plainly that a website cannot hear other apps', (await page.textContent(id('android-note')))?.includes('Android'));
   check('Khmer font is loaded', await page.evaluate(() => document.fonts.check('16px KantumruyPro_700Bold')));
@@ -130,7 +131,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   await page.click(id('back'));
 
   await signIn(page, '000000');
-  await page.click(id('hub-media'));
+  await page.click(id('hub-interpreter'));
   await page.click(id('main-button'));
   await page.waitForSelector(id('simulated-banner'), { timeout: 10000 });
   check('SIMULATED banner is shown', (await page.textContent(id('simulated-banner')))?.includes('SIMULATED'));
@@ -243,7 +244,7 @@ console.log('\n2. Configured server: free-tier style engines (whisper transcript
   const { ctx, page, errors } = await newPage(php.url, devices['iPad Pro 11 landscape']);
   await page.screenshot({ path: join(shots, '08-tablet-landscape.png') });
   await signIn(page, '246-813-579');
-  await page.click(id('hub-media'));
+  await page.click(id('hub-interpreter'));
   await page.click(id('main-button'));
   await page.waitForFunction((sel) => /ប្រធានាធិបតី|សួស្តី/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitles'), { timeout: 30000 });
   check('microphone -> transcribe.php -> translate.php -> Khmer subtitle', true, `${transcribed} recordings transcribed, ${translated} translations`);
@@ -274,7 +275,7 @@ console.log('\n3. Azure engines selected: token exchange and SDK wiring (the Azu
   const sockets = [];
   page.on('websocket', (ws) => sockets.push(ws.url()));
   await signIn(page, '135-792-468');
-  await page.click(id('hub-media'));
+  await page.click(id('hub-interpreter'));
   await page.click(id('main-button'));
   await page.waitForFunction(() => !!window.SpeechSDK, null, { timeout: 15000 });
   check('Speech SDK bundle loads from the app folder (no CDN)', true);
@@ -345,7 +346,7 @@ console.log('\n4. Free mode: dashboard, used-up allowance, confidential meeting,
   await closeSettings(page);
 
   // translate until the 2-request free allowance is gone
-  await page.click(id('hub-media'));
+  await page.click(id('hub-interpreter'));
   await page.click(id('main-button'));
   await page.waitForSelector(id('problem'), { timeout: 60000 });
   const problem = await page.textContent(id('problem'));
@@ -409,7 +410,7 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     check('first start shows a short Khmer welcome with one button', (await page.textContent(id('onboarding')))?.includes('សូមស្វាគមន៍'));
     await page.click(id('onboarding-start'));
     await page.waitForSelector(id('hub-media'));
-    await page.click(id('hub-media'));
+    await page.click(id('hub-interpreter'));
     await page.click(id('main-button'));
     await page.waitForSelector(id('simulated-banner'), { timeout: 10000 });
     await page.waitForFunction((sel) => /[\u1780-\u17FF]{6,}/.test(document.querySelector(sel)?.textContent ?? ''), id('subtitle-latest'), { timeout: 20000 });
@@ -451,7 +452,6 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     check('3.0 terminology dictionary keeps a term', (await page.textContent(id('dict-term-0')))?.includes('រដ្ឋសភា'));
     await page.click(id('dictionary-back'));
     await page.click(id('nav-home'));
-    await page.click(id('hub-more'));
     await page.click(id('hub-travel'));
     await page.click(`${id('tr-phrase')} >> nth=1`);
     await page.waitForSelector(id('tr-result-text'));
@@ -467,9 +467,24 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     await page.click(id('voice-sim-បញ្ឈប់ការបកប្រែ'));
     check('3.0 voice command that ends something asks for confirmation', (await page.textContent(id('voice-state')))?.includes('ពិតជា'));
     await page.click(id('voice-no'));
-    for (const f of ['assistant', 'camera']) { await page.click(id(`hub-${f}`)); await page.waitForTimeout(400); check(`3.0 ${f} screen opens`, !(await page.$(id('pending'))) && !(await page.$(id('error-screen')))); await page.click(`${id('back')}, ${id('tool-back')}`); }
-    await page.click(id('hub-more'));
-    for (const f of ['text', 'audio', 'screenshot', 'calendar', 'briefing']) { await page.click(id(`hub-${f}`)); await page.waitForTimeout(400); check(`3.0 ${f} screen opens`, !(await page.$(id('pending'))) && !(await page.$(id('error-screen')))); await page.click(`${id('back')}, ${id('tool-back')}`); if (!(await page.$(id('hub-extra')))) await page.click(id('hub-more')); }
+    for (const f of ['camera', 'audio', 'text']) { await page.click(id(`hub-${f}`)); await page.waitForTimeout(400); check(`${f} screen opens`, !(await page.$(id('pending'))) && !(await page.$(id('error-screen')))); await page.click(`${id('back')}, ${id('tool-back')}`); }
+    await page.click(id('hub-language'));
+    await page.waitForSelector(id('language-assistant'));
+    await page.click(id('la-task-pronounce'));
+    await page.fill(id('la-input'), 'agenda');
+    await page.click(id('la-send'));
+    await page.waitForSelector(id('la-answer'));
+    check('3.1 language assistant answers, marked SIMULATED in the preview', (await page.textContent(id('la-answer')))?.includes('SIMULATED') && !!(await page.$(id('la-simulated'))));
+    await page.click(id('back'));
+    await page.click(id('hub-history'));
+    check('3.1 translation history opens the activity tab', !!(await page.$(id('activity'))));
+    await page.click(id('nav-home'));
+    await page.click(id('hub-settings'));
+    check('3.1 settings tile opens the profile tab', !!(await page.$(id('profile-appearance'))));
+    await page.click(id('nav-home'));
+    await page.click(id('hub-library'));
+    check('3.1 saved documents tile opens the library', !!(await page.$(id('library-bin'))) || !!(await page.$(id('library'))));
+    await page.click(id('nav-home'));
     check('no JavaScript errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
     proc.kill();
@@ -576,6 +591,7 @@ console.log('\n6. Khmer Live 2.0: two-way conversation, meeting assistant, saved
   await dl.saveAs(docx);
   const py = spawnSync('python3', ['-c', 'import docx,sys; d=docx.Document(sys.argv[1]); t=" ".join(p.text for p in d.paragraphs)+" ".join(c.text for tb in d.tables for r in tb.rows for c in r.cells); print(len(d.paragraphs), len(d.tables)); sys.exit(0 if "អនុម័ត" in t.replace("​","") else 3)', docx], { encoding: 'utf8' });
   check('Word export downloads a .docx that opens (python-docx) and contains the Khmer minutes', /^khmer-live-meeting-[\d-]+\.docx$/.test(dl.suggestedFilename()) && py.status === 0, `${dl.suggestedFilename()} — paragraphs/tables: ${py.stdout.trim()}`);
+  check('3.1 document offers a manual Send to PDF Meeting Assistant; no action-items template', !!(await page.$(id('export-pma'))) && !(await page.$(id('tpl-actions'))) && !!(await page.$(id('tpl-minutes'))));
   await page.click(id('export-preview'));
   await page.waitForSelector(id('doc-preview'));
   const frame = page.frameLocator('iframe[title="preview"]');
@@ -625,7 +641,7 @@ console.log('\n6. Khmer Live 2.0: two-way conversation, meeting assistant, saved
   await page.click(id('nav-home'));
 
   // ---- translate a media file from the device
-  await page.click(id('hub-media'));
+  await page.click(id('hub-interpreter'));
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click(id('source-file'))]);
   await chooser.setFiles(join(tmp, 'mic.wav'));
   check('a chosen media file is shown as the source', (await page.textContent(id('source-file-name')))?.includes('mic.wav'));

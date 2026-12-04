@@ -130,6 +130,10 @@ return [
     'glossary'      => '',
     'spell_numbers' => true,   // the voice reads digits as Khmer number words
 
+    // 3.1: the AI assistant is a LANGUAGE assistant only. The archived 3.0 modes (questions about saved
+    // meetings, general questions) stay switched off; true re-enables them for api/assistant.php.
+    'legacy_assistant' => false,
+
     // ---- OPTIONAL database (3.0): accounts, devices and encrypted sync between devices ----------
     // Leave 'dsn' empty and the app works exactly as without it (access codes, translation, documents
     // on the phone). To turn it on, follow docs/DATABASE.md: create a NEW, DEDICATED database and user

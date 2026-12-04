@@ -59,7 +59,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The main screen: hosts the Khmer Live web app (conversation, meetings, documents, camera / text /
- * audio translation, assistant, calendar …) in a WebView and adds what a browser cannot do through
+ * audio translation, language assistant …) in a WebView and adds what a browser cannot do through
  * [NativeBridge]. The father opens the app and is in the web app — no browser needed.
  *
  *  - only the configured origin is loaded in the app; links elsewhere open in the browser;

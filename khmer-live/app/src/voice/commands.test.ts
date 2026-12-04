@@ -13,6 +13,15 @@ describe('voice commands', () => {
     expect(parseCommand('open the meeting')).toBe('open_meeting');
     expect(parseCommand('បើកឯកសារ')).toBe('open_documents');
   });
+  it('3.1: translation commands only (language assistant, travel, voice messages, text); no calendar or tasks', () => {
+    expect(parseCommand('ជំនួយការ')).toBe('open_language');
+    expect(parseCommand('open the language assistant')).toBe('open_language');
+    expect(parseCommand('ធ្វើដំណើរ')).toBe('open_travel');
+    expect(parseCommand('បើកសារសំឡេង')).toBe('open_audio');
+    expect(parseCommand('open text')).toBe('open_text');
+    expect(parseCommand('open my calendar')).toBeNull();
+    expect(parseCommand('show my tasks')).toBeNull();
+  });
   it('does not guess', () => {
     expect(parseCommand('')).toBeNull();
     expect(parseCommand('hello there')).toBeNull();

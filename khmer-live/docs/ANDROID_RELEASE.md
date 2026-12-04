@@ -1,6 +1,6 @@
 # Khmer Live for Android — release signing, publishing updates, moving from the test build
 
-3 December 2026 · for app version 3.0.0 (versionCode 30000) · source in `android/`
+3 December 2026 · for app version 3.1.0 (versionCode 30100) · source in `android/`
 
 > **Status:** the signing configuration, the GitHub workflow and the update checks are written and the
 > update logic is unit-tested on a computer. **No release key exists yet, no release APK was ever

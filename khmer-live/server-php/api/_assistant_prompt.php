@@ -55,6 +55,47 @@ function kl_assistant_system(string $mode, string $lang, string $glossary, array
     return implode("\n", $lines);
 }
 
+/** Language-assistant tasks (3.1). Unknown → "ask" (a free question about language). */
+const KL_LANGUAGE_TASKS = ['ask', 'word', 'sentence', 'improve', 'formal', 'pronounce', 'alternatives', 'register'];
+
+function kl_assistant_task(mixed $raw): string {
+    return is_string($raw) && in_array($raw, KL_LANGUAGE_TASKS, true) ? $raw : 'ask';
+}
+
+/** System prompt of the AI language assistant: language and communication only. */
+function kl_language_system(string $task, string $lang, string $glossary): string {
+    $language = $lang === 'en'
+        ? 'Explain in clear, plain English; quote Khmer and foreign words exactly.'
+        : 'Explain in clear, correct Khmer; quote foreign words exactly as written.';
+    $tasks = [
+        'ask' => 'The user asks a question about a word, a sentence, a translation or how to say something.',
+        'word' => 'Explain the difficult foreign word or phrase: meaning, the best Khmer equivalent, and one short example sentence with its Khmer translation.',
+        'sentence' => 'Explain what the translated sentence means, why it was translated that way, and anything the translation may have lost.',
+        'improve' => 'Improve the Khmer wording: give a clearer, more natural and correct Khmer version, then briefly say what changed.',
+        'formal' => 'Translate the formal or official terminology precisely; give the standard Khmer administrative term where one exists.',
+        'pronounce' => 'Help with pronunciation: a simple Khmer-script approximation of how the foreign word sounds, syllable by syllable, plus stress if relevant. For Khmer words asked by a foreigner, give a Latin approximation.',
+        'alternatives' => 'Give two to four alternative translations and say when each fits (tone, situation).',
+        'register' => 'Give both a formal (ផ្លូវការ) and a conversational (ប្រចាំថ្ងៃ) version and say when to use each.',
+    ];
+    $lines = [
+        'You are the AI language assistant of Khmer Live, a translator app used by an older Cambodian man. ' . $language,
+        'Task: ' . ($tasks[$task] ?? $tasks['ask']),
+        'Be brief and concrete. Use short paragraphs.',
+        '',
+        'Absolute rules:',
+        '- Help ONLY with language and communication: meanings, translations, wording, terminology, pronunciation, register. If the request is about anything else (calendars, tasks, reports, meetings content, news, advice, general questions), answer in one short paragraph that you only help with language and translation.',
+        '- Never present a translation as officially approved or legally binding.',
+        '- You have NO internet access. Do not claim to look anything up.',
+        '- If a word is ambiguous without context, say so and give the main meanings.',
+        '- Label every paragraph: "general" = explanation, "recommendation" = your suggested wording.',
+        '',
+        'Answer with ONE JSON object and nothing else (no code fences):',
+        '{"notFound": false, "paragraphs": [{"text": "…", "kind": "general|recommendation", "citations": []}]}',
+    ];
+    if (trim($glossary) !== '') { $lines[] = ''; $lines[] = "The user's terminology dictionary (source = Khmer). Prefer these terms:"; $lines[] = trim($glossary); }
+    return implode("\n", $lines);
+}
+
 /** Valid request snippets (id S1…S99, capped strings). Returns null when the list is not acceptable. */
 function kl_assistant_snippets(mixed $raw): ?array {
     if ($raw === null) return [];

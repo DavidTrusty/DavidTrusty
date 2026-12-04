@@ -5,7 +5,8 @@
  */
 export type Command =
   | 'start' | 'stop' | 'pause' | 'resume' | 'slower' | 'faster' | 'replay'
-  | 'open_conversation' | 'open_meeting' | 'open_media' | 'open_documents' | 'open_camera' | 'open_assistant' | 'go_home';
+  | 'open_conversation' | 'open_meeting' | 'open_media' | 'open_documents' | 'open_camera' | 'open_language'
+  | 'open_travel' | 'open_text' | 'open_audio' | 'go_home';
 
 const TABLE: [Command, RegExp][] = [
   ['stop', /បញ្ឈប់|ឈប់|\bstop\b|\bend\b|\bfinish\b/i],
@@ -19,7 +20,10 @@ const TABLE: [Command, RegExp][] = [
   ['open_media', /វីដេអូ|ទូរទស្សន៍|\bvideo\b|\btv\b|\bmedia\b/i],
   ['open_documents', /ឯកសារ|\bdocuments?\b|\blibrary\b/i],
   ['open_camera', /កាមេរ៉ា|រូបថត|\bcamera\b|\bphoto\b/i],
-  ['open_assistant', /ជំនួយការ|\bassistant\b/i],
+  ['open_language', /ជំនួយការ|\bassistant\b|\blanguage\b/i],
+  ['open_travel', /ធ្វើដំណើរ|\btravel\b/i],
+  ['open_audio', /សារសំឡេង|សារជាសំឡេង|\bvoice message\b|\baudio\b/i],
+  ['open_text', /អត្ថបទ|\btext\b/i],
   ['go_home', /ទំព័រដើម|\bhome\b/i],
   ['start', /ចាប់ផ្តើម|ចាប់ផ្ដើម|\bstart\b|\bbegin\b|\btranslate\b/i],
 ];

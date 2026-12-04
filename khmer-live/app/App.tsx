@@ -22,8 +22,10 @@ import { Activity } from './src/screens/Activity';
 import { SyncSettings } from './src/screens/SyncSettings';
 import { SyncClient, deviceLabel, indexedDbSyncStore } from './src/sync';
 import { Assistant } from './src/screens/Assistant';
-import { Briefing as BriefingScreen, BriefingCard } from './src/screens/Briefing';
+import { Briefing as BriefingScreen } from './src/screens/Briefing';
 import { Calendar } from './src/screens/Calendar';
+import { LanguageAssistant } from './src/screens/LanguageAssistant';
+import { FEATURES } from './src/features';
 import { startReminders } from './src/calendar/reminders';
 import { briefingConfidential, briefingText } from './src/intel/briefing';
 import type { Briefing } from './src/intel/types';
@@ -56,7 +58,7 @@ import { FloatingNav, type Tab } from './src/ui/Nav';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
-type Screen = 'tabs' | 'sync' | 'pending' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest';
+type Screen = 'tabs' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest';
 
 export default function App() {
   const [ui, setUi] = useState<'km' | 'en'>('km');
@@ -140,8 +142,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   }, [sync]);
   // real PDF files: the shaper (vendor/harfbuzz.wasm) and the app's own Khmer fonts, loaded on first use
   useEffect(() => { if (Platform.OS === 'web') setPdfResourceLoader(() => loadPdfResources(new URL('.', location.href).pathname.replace(/\/$/, ''))); }, []);
-  // calendar reminders while the app is open (the .ics export carries alarms for the phone's own calendar)
-  useEffect(() => { if (!app.library) return; return startReminders(app.library, 'Khmer Live'); }, [app.library]);
+  // calendar reminders: archived in 3.1 (FEATURES.calendar) — nothing runs in the background
+  useEffect(() => { if (!app.library || !FEATURES.calendar) return; return startReminders(app.library, 'Khmer Live'); }, [app.library]);
   // recycle bin: delete for good after the chosen number of days
   useEffect(() => { if (app.library && st.binDays > 0) void app.library.purgeBin(st.binDays).then((n) => { if (n) app.bumpLibrary(); }); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.library, st.binDays]);
@@ -185,9 +187,14 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const openSection = (s: Section) => {
     if (s === 'conversation') { app.update({ mode: 'conversation', direction: 'auto' }); setScreen('conversation'); }
     else if (s === 'meeting') { app.update({ mode: 'meeting' }); setScreen('meeting'); }
-    else if (s === 'media') { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); setScreen('media'); }
+    else if (s === 'interpreter') { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); setScreen('media'); }
+    else if (s === 'media') { app.update({ mode: 'tv' }); setScreen('media'); }
     else if (s === 'library') { setTab('library'); setScreen('tabs'); }
-    else if (s === 'assistant' || s === 'briefing' || s === 'calendar') { speaker.stop(); setScreen(s); }
+    else if (s === 'history') { setTab('activity'); setScreen('tabs'); }
+    else if (s === 'settings') { setProfilePage('root'); setTab('profile'); setScreen('tabs'); }
+    else if (s === 'language' || (s === 'assistant' && !FEATURES.meetingAssistant)) { speaker.stop(); setScreen('language'); }
+    else if ((s === 'assistant') || (s === 'briefing' && FEATURES.briefings) || (s === 'calendar' && FEATURES.calendar)) { speaker.stop(); setScreen(s); }
+    else if (s === 'briefing' || s === 'calendar') home();
     else if (s === 'camera' || s === 'screenshot' || s === 'audio' || s === 'text' || s === 'travel') { speaker.stop(); setShared(null); setScreen(s); }
     else { setPending(s); setScreen('pending'); }
   };
@@ -277,8 +284,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   else if (screen === 'tabs') {
     body = tab === 'home' ? (
       <Hub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel} unfinished={unfinished?.title ?? null}
-        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)}
-        briefingCard={<BriefingCard library={app.library} version={app.libVersion} onOpen={() => openSection('briefing')} />} />
+        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} />
     ) : tab === 'activity' ? (
       <Activity library={app.library} version={app.libVersion} snap={app.snap} onOpen={openDoc} onOpenLive={() => setScreen(app.settings.mode === 'meeting' ? 'meeting' : app.settings.mode === 'conversation' ? 'conversation' : 'media')} onUsage={() => go('usage')} />
     ) : tab === 'library' ? (
@@ -300,9 +306,14 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
         return screen === 'camera' ? <CameraTranslate {...tp} /> : screen === 'screenshot' ? <ImageTranslate {...tp} /> : screen === 'audio' ? <AudioTranslate {...tp} /> : <TextTranslate {...tp} />;
       })()}
       {screen === 'sync' && app.library && <SyncSettings api={app.api} library={app.library} client={sync ?? undefined} saveToken={(tk) => setToken(tk)} onBack={() => setScreen('tabs')} />}
-      {screen === 'assistant' && <Assistant {...intel} />}
-      {screen === 'briefing' && <BriefingScreen {...intel} />}
-      {screen === 'calendar' && <Calendar {...intel} />}
+      {screen === 'language' && (
+        <LanguageAssistant api={app.api} spend={st.spend} glossary={st.glossary} simulated={PREVIEW} speak={(x, l) => speaker.speak(x, l, { rate: st.rate })}
+          stopSpeaking={() => speaker.stop()} onBack={() => { speaker.stop(); home(); }} lastTranslated={lastDone ? { src: lastDone.src, text: lastDone.text } : null} />
+      )}
+      {/* archived in 3.1 — only reachable when re-enabled in src/features.ts */}
+      {screen === 'assistant' && FEATURES.meetingAssistant && <Assistant {...intel} />}
+      {screen === 'briefing' && FEATURES.briefings && <BriefingScreen {...intel} />}
+      {screen === 'calendar' && FEATURES.calendar && <Calendar {...intel} />}
       {screen === 'travel' && (
         <Travel api={app.api} library={app.library} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW}
           partnerLang={st.partnerLang} setPartnerLang={(l) => app.update({ partnerLang: l })} onBack={() => { speaker.stop(); home(); }} />

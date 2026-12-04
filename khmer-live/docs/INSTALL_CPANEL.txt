@@ -72,8 +72,12 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
     'llm' => [ ... ]         remove the // in front of the Gemini and Groq
                              examples and paste the keys (free, no bank card)
 
-    Optional, for the natural Khmer voice:
+    Strongly recommended (3.1): Azure Speech on the FREE plan F0:
     'azure' => [ 'key' => '...', 'region' => 'southeastasia', 'plan' => 'F0', ... ]
+        Groq + Gemini alone translate foreign speech into Khmer TEXT only.
+        Azure F0 adds Khmer speech recognition (two-way conversation,
+        Khmer -> foreign) and the natural Khmer voice on every phone
+        (iPhone has no Khmer voice of its own). Details: VOICE_PIPELINE_KEYS.md
 
     Leave  'spending_mode' => 'free'  as it is: paid services are then
     never used.
@@ -85,7 +89,7 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
 
 4. CHECK
 --------
- Open  https://YOUR-SITE/khmerlive/api/check.php , type your access code and
+ Open  https://translate.chandyhack.com/api/check.php , type your access code and
  press "Run the check". Every line should be green. It makes one tiny real
  call to each service and shows the Khmer translation of a test sentence.
 

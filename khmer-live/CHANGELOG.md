@@ -1,5 +1,26 @@
 # Changelog — Khmer Live
 
+## 3.1.0 — 2026-12-04 (streamlining: a specialised translator)
+
+**Not tested with real services, on a phone, on an Android emulator or on an iPhone.** Targeted regression only (see `docs/TESTING_REPORT.md`).
+
+Khmer Live now does listening, speaking, interpreting, translating and saving translations. Document analysis, scheduling, reminders and administrative work belong to the owner's separate PDF Meeting Assistant (which was not touched).
+
+Removed from the app (archived behind `app/src/features.ts`; code and saved data kept)
+- Standalone calendar, appointments, tasks and deadline reminders. The reminder timer no longer runs in the background.
+- Daily and weekly briefings (home card and screen).
+- AI questions about previous meetings and the general-purpose assistant. The server refuses those modes unless `'legacy_assistant' => true` is set in `config.php`.
+- The "action items" export template. Minutes, summary, Khmer and bilingual exports stay.
+- Briefing and multi-meeting reports never had a screen; they are now marked archived.
+
+Changed
+- Home: six translation sections (Live interpreter, Two-way conversation, Live media translation, Meeting translator, Camera and image, Voice messages and audio) and six secondary tiles that are always visible (Text, Travel, Translation history, Language assistant, Saved documents, Settings). There is no calendar or briefing. The Hybrid Glass design, the four appearances and the orb are unchanged.
+- New **AI language assistant**: explain a word or sentence, improve Khmer, formal terms, pronunciation, alternative translations, formal vs everyday. It can take the last translated sentence with one tap. The server prompt keeps it to language only, and nothing from saved documents is sent.
+- Documents: **Send to PDF Meeting Assistant** shares the PDF through the system share sheet (manual; asks first for confidential documents). There is no automatic connection.
+- Voice commands: added Language assistant, Travel, Voice messages and Text. There are no calendar or task commands.
+- New `docs/VOICE_PIPELINE_KEYS.md`: which keys a real voice translation needs (Groq + Gemini are not enough for Khmer speech or a Khmer voice on iPhone; Azure Speech F0 is), and a compiled vs tested table for the priority requirements.
+- Versions: app 3.1.0, Android versionCode 30100, iOS 3.1.0 (30100). JS-only for the Android app, which loads the hosted web app; the new APK only carries the version number.
+
 ## 3.0.0 — 2026-12-04 (Hybrid Glass Edition)
 
 **Not tested with real services, on a phone, on an Android emulator or on an iPhone.** See `docs/RELEASE_REPORT_3.0.md`.

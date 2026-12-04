@@ -1,8 +1,14 @@
 <?php
 /**
  * POST {messages: [{role: "user"|"assistant", content}], snippets: [{id: "S1", docTitle, date, text}],
- *       mode: "general"|"memory", spend, confidential, glossary, lang: "km"|"en"}
+ *       mode: "language"|"general"|"memory", task, spend, confidential, glossary, lang: "km"|"en"}
  *   -> {answer, paragraphs: [{text, kind, citations}], citations: ["S1", …], kind, notFound, provider}
+ *
+ * Since 3.1 this is the AI LANGUAGE assistant (mode "language", the default): explaining foreign
+ * words and translated sentences, better Khmer wording, formal terminology, pronunciation,
+ * alternative translations, formal vs conversational register. It is not a general assistant.
+ * The 3.0 modes "general" and "memory" (questions about saved meetings) are archived: refused with
+ * 403 feature_disabled unless config.php sets 'legacy_assistant' => true.
  *
  * The AI assistant. The system prompt is built here (_assistant_prompt.php); the model's answer is
  * reduced to the fixed shape there (unknown citations and fields removed). In "memory" mode the
@@ -19,13 +25,15 @@ require __DIR__ . '/_assistant_prompt.php';
 [$cfg] = kl_begin('POST');
 $b = kl_body(96 * 1024);
 $ctx = kl_ctx($cfg, ['mode' => $b['spend'] ?? null, 'confidential' => $b['confidential'] ?? false]);
-$mode = ($b['mode'] ?? '') === 'memory' ? 'memory' : 'general';
+$mode = in_array($b['mode'] ?? 'language', ['language', 'general', 'memory'], true) ? ($b['mode'] ?? 'language') : 'language';
+if ($mode !== 'language' && empty($cfg['legacy_assistant'])) kl_fail(403, 'feature_disabled', 'assistant mode');
+$task = kl_assistant_task($b['task'] ?? null);
 $lang = ($b['lang'] ?? '') === 'en' ? 'en' : 'km';
 $messages = kl_assistant_messages($b['messages'] ?? null);
 if ($messages === null) kl_fail(400, 'bad_request', 'messages');
 $snippets = kl_assistant_snippets($b['snippets'] ?? null);
 if ($snippets === null) kl_fail(400, 'bad_request', 'snippets');
-if ($mode === 'general') $snippets = [];
+if ($mode !== 'memory') $snippets = [];
 $glossary = implode("\n", array_filter([trim((string) $cfg['glossary']), trim(mb_substr((string) ($b['glossary'] ?? ''), 0, 2000))], fn($g) => $g !== ''));
 
 // a memory question with nothing found on the phone: the honest answer needs no model
@@ -39,7 +47,7 @@ $providers = kl_candidates($cfg, 'llm', $ctx['mode'], $ctx['confidential'], $why
 if (!$providers) kl_refuse($why);
 @set_time_limit(120);
 
-$system = kl_assistant_system($mode, $lang, $glossary, $snippets);
+$system = $mode === 'language' ? kl_language_system($task, $lang, $glossary) : kl_assistant_system($mode, $lang, $glossary, $snippets);
 $chat = array_merge([['role' => 'system', 'content' => $system]], $messages);
 $size = strlen($system) + array_sum(array_map(fn($m) => strlen($m['content']), $messages));
 $last = '';

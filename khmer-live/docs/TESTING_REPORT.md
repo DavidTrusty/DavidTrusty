@@ -1,4 +1,24 @@
-# Regression and test report — Khmer Live 3.0.0 (4 December 2026)
+# Regression and test report — Khmer Live 3.1.0 (4 December 2026)
+
+## 3.1 (streamlining) — targeted regression
+
+As the owner asked, 3.1 did not repeat the full simulated test campaign. It ran the suites touched by the change plus a release smoke test.
+
+| Test | Result |
+|---|---|
+| App unit tests (`app/`), incl. new language-assistant client (3) and translation voice commands (1) | 236 / 236 pass |
+| Server tests (`server-node/test`), incl. new: language mode default, archived modes refused with nothing sent, every language task's instruction, FREE never paid (3) | 108 / 108 pass |
+| Browser checks (built package + preview), incl. new: six translation sections, no calendar/briefing/assistant tiles, secondary tiles open history/settings/library/language assistant, language assistant answer marked SIMULATED, Send to PDF Meeting Assistant present, no action-items template | 110 / 110 pass |
+| Type check (app) | clean |
+| Android `assembleDebug` (versionCode 30100) | builds. **Android unit tests not re-run** (Kotlin code unchanged except the version number and one comment; last run: 128 / 128 for 3.0) |
+| iOS | version number only; not compiled (no Mac) |
+| Real API, emulator, phone, iPhone, headphones | **No**. See `VOICE_PIPELINE_KEYS.md` for what is compiled vs tested and which keys are needed |
+
+The archived 3.0 tests (calendar, briefing, meeting-memory assistant) still run and pass. Their code is kept behind `app/src/features.ts` and `'legacy_assistant'`.
+
+---
+
+# 3.0.0 report
 
 ## Summary
 

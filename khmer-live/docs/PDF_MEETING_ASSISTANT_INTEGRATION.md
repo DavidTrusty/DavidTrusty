@@ -8,7 +8,7 @@ Khmer Live produces meeting transcripts and minutes in Khmer: decisions, actions
 ## Options (from least to most coupling)
 
 ### A. Manual hand-over — available today, no change anywhere
-Khmer Live exports Word (.docx), real PDF and TXT (Document → Export). The user uploads the file to the PDF Meeting Assistant like any other document.
+Khmer Live exports Word (.docx), real PDF and TXT (Document → Export). The user uploads the file to the PDF Meeting Assistant like any other document. **Since 3.1** the document screen has a **Send to PDF Meeting Assistant** button: it makes the PDF and opens the phone's share sheet, so the user picks the app or saves the file. It asks first for confidential documents. Nothing is sent automatically.
 - Risk: none. Effort: none.
 - Limit: manual, and the two apps do not know about each other.
 

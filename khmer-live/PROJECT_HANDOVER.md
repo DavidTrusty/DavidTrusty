@@ -1,10 +1,10 @@
 # Khmer Live — project handover
 
-Version 3.0.0 "Hybrid Glass Edition" · 4 December 2026
+Version 3.1.0 (streamlined translator, on the 3.0 "Hybrid Glass" design) · 4 December 2026
 
 ## What it is
 
-A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (intended address **`https://translate.chandyhack.com/`**, not deployed), plus a native Android app (system-wide media dubbing, share intake, verified updates) and an uncompiled native iOS project. Guiding rule since 3.0: **open → press the one big Start button (or tap one of six features).**
+A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (intended address **`https://translate.chandyhack.com/`**, not deployed), plus a native Android app (system-wide media dubbing, share intake, verified updates) and an uncompiled native iOS project. Guiding rule: **open → press the one big Start button (or tap one of six translation sections).** Since 3.1 Khmer Live is a **specialised translator only**; document analysis, scheduling, reminders and administrative work belong to the owner's separate PDF Meeting Assistant.
 
 ## Owner's standing requirements (do not lose these)
 
@@ -41,7 +41,18 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 25. **Privacy defaults:** no hidden microphone (voice commands only after a tap); clipboard only on Paste; other apps' content only via the user's Share; no access to notifications/messages/screen contents; confidential documents synced only with per-document approval; raw audio off.
 26. **Honesty:** never claim a real-device, emulator or real-API test that did not happen; simulated passes are not production readiness.
 
-## Current state (3.0)
+**Added with 3.1 (4 December 2026) — permanent:**
+
+27. **Khmer Live is a specialised premium AI translator, not an office-productivity application.** Removed from the interface and background: standalone calendar, appointments, tasks, deadline reminders, daily/weekly briefings, AI questions about previous meetings, advanced administrative reports, the general-purpose assistant. They are archived behind `app/src/features.ts` (server: `'legacy_assistant'`); the code and saved data are kept. Never modify the PDF Meeting Assistant.
+28. **Home sections:** Live interpreter, Two-way conversation, Live media translation, Meeting translator, Camera and image, Voice messages and audio; secondary: Text, Travel, Translation history, Language assistant, Saved documents, Settings. Hybrid Glass and the four appearances stay.
+29. **The AI assistant is a language assistant** (words, sentences, Khmer wording, formal terminology, pronunciation, alternatives, formal/conversational, contextual translation questions).
+30. **Meeting translator** keeps capture and translation (live interpretation, silent transcription, auto-save, original + Khmer transcript, speaker labels, timestamps, basic summaries, Word/PDF/TXT, history) and a manual **Send to PDF Meeting Assistant**; no automatic cross-app access without approval.
+31. **Development priority now:** real Khmer voice, real recognition, real two-way translation, YouTube/TikTok capture, original + Khmer playback with ducking, Bluetooth, speed, long-session stability. Always separate compiled from tested (`docs/VOICE_PIPELINE_KEYS.md`). No more large simulated overhauls.
+
+## Current state (3.1)
+
+3.1 changes only the scope (above); everything in the table below is unchanged except that the calendar, briefings and meeting-memory assistant rows are now **archived** (off, code kept), and the AI language assistant is new (fake-provider tests; SIMULATED in the preview). Targeted regression: app 236, server 108, e2e 110; APK rebuilt as 3.1.0 / 30100.
+
 
 | Part | State |
 |---|---|
@@ -49,11 +60,12 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 | Conversation (auto direction, push-to-talk, face-to-face), Travel | Complete; scripted recognisers |
 | Meeting assistant, minutes, speaker names, moments/bookmarks | Complete; stand-in model |
 | Camera / image / screenshot / audio / text translators (`src/tools`, `vision.php`, `text.php`) | Complete; fake providers |
-| AI assistant, briefings, calendar/tasks (`src/intel`, `src/calendar`, `assistant.php`) | Complete; fake providers |
+| AI assistant, briefings, calendar/tasks (`src/intel`, `src/calendar`) | **Archived in 3.1** (off; code, tests and data kept) |
+| AI language assistant (`screens/LanguageAssistant.tsx`, `src/language`, `assistant.php` mode `language`) | Complete; fake provider |
 | Documents: Word, real PDF (HarfBuzz), TXT, owner's templates, read-aloud; library with folders/tags/bin/versions | Complete; .docx validated, PDF generated in Node; never opened on a phone or in Microsoft Word |
 | Accounts, devices, E2E sync (`src/sync`, `sync.php`, `devices.php`, `install.php`) | Complete; real PHP against a throwaway local MariaDB |
 | App lock (WebAuthn / BiometricPrompt) | Written; never used with a real fingerprint or face |
-| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30000); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
+| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30100; it loads the hosted web app, so 3.1's interface changes come from the server); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
 | iOS (`ios/`, `.github/workflows/khmer-live-ios.yml`) | Source + XcodeGen project; core logic tests run on Linux Swift (39); **never compiled by Xcode, never run** |
 | Real services, real phones, real headphones | **Never tested.** No API keys, no devices, no emulator, no Mac |
 
@@ -185,11 +197,11 @@ Raw audio recording (deliberately off) · voice-biometric speaker identification
 
 ## Next steps, in order
 
-1. Owner: create the subdomain `translate.chandyhack.com` (+ AutoSSL); Groq + Gemini keys (no card), optional Azure F0; upload `release/khmer-live-cpanel.zip` per `docs/INSTALL_CPANEL.txt`; open `api/check.php`. Optional: `install.php` for accounts and sync.
-2. Install the Android APK on a Samsung phone; run the device checklist in `docs/RELEASE_REPORT_3.0.md` §5 and the tables in `docs/ANDROID_APP.md`. Expect fixes after the first real run. Create a release keystore locally (`docs/ANDROID_RELEASE.md`), never commit it.
-3. iPhone: run the GitHub Actions iOS workflow manually, sideload from Windows (`docs/IOS_BUILD_WINDOWS.md`); free Apple Account = 7-day installs.
-4. Measure delay (`docs/PERFORMANCE.md`); native-speaker review of translations, minutes and the travel phrases.
-5. Decide: which provider (if any) is approved for confidential meetings; Azure paid voice or not; whether to pursue PDF Meeting Assistant option B or C.
+1. Owner: create the subdomain `translate.chandyhack.com` (+ AutoSSL); create free keys **Groq, Gemini and Azure Speech F0** (Azure is required for Khmer speech recognition and the natural Khmer voice, see `docs/VOICE_PIPELINE_KEYS.md`); upload `release/khmer-live-cpanel.zip` per `docs/INSTALL_CPANEL.txt`; open `api/check.php`. Deploying needs the owner's go-ahead.
+2. First real tests, in this order: Khmer voice (Device test page) → TV/room interpretation → two-way conversation → Android app with YouTube and TikTok (capture, original + Khmer, ducking, Bluetooth) → a 2-hour meeting and a 2-hour media session. Record the timing panel's numbers in `TESTING_REPORT.md`. Expect fixes.
+3. Fix what those runs show, before any new feature.
+4. iPhone: GitHub Actions iOS workflow + sideloading from Windows (`docs/IOS_BUILD_WINDOWS.md`).
+5. Decide: which provider (if any) is approved for confidential meetings; Azure paid voice or not.
 
 ## Commands
 
