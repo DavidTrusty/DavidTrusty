@@ -1,4 +1,4 @@
-# ChandyDocument — decisions waiting for the owner (v3.1)
+# ChandyDocument — decisions waiting for the owner (v3.2)
 
 Everything that could be built and tested without your approval is done (see `docs/V3.0-FEATURE-COMPLETION.md`).
 What remains needs a **decision from you**, because it changes production, spends money, sends data to another
@@ -19,7 +19,7 @@ How to read the columns:
 
 | # | Feature | What it does | Why your approval is needed | Cost | Credentials | Existing services? | Need |
 |---|---|---|---|---|---|---|---|
-| 1 | **Staging copy** (`staging.chandyhack.com`) | a separate test copy on the same hosting, with its own empty storage, to try everything on real devices with the real Claude API | creates a subdomain on your hosting account; uses the API key | US$0 hosting; AI use capped at US$1/day on staging | cPanel login; the existing Claude API key copied into staging's config; a new staging password | Yes | **Essential** before production |
+| 1 | **Staging copy** (`staging.chandyhack.com`) — **approved 4 Dec 2026; waiting for the cPanel steps** (`docs/STAGING-PLAN.md` §2–3a) | a separate test copy on the same hosting, with its own empty storage, to try everything on real devices with the real Claude API | creates a subdomain on your hosting account; uses the API key | US$0 hosting; AI use capped at US$1/day on staging | cPanel login; the existing Claude API key copied into staging's config; a new staging password | Yes | **Essential** before production |
 | 2 | **Real-device testing** | the checklist in `docs/STAGING-PLAN.md` §4 (stylus, OCR speed, microphone, camera, offline on iPad, Word opening the export) | only you have the devices; results decide production | US$0 | none | Yes | **Essential** |
 | 3 | **Real AI quality and cost check** | the same synthetic letters run through the main model and the cheaper model; quality and cost compared | spends a little money; uses the API key | a few US$ of AI use (capped by staging's budget) | the existing API key, on staging only | Yes | Recommended |
 | 4 | **Production deployment of v3.1** | replaces the program files of chandyhack.com (now v1.8.2) using the swap-folders method; data and old folder kept for rollback | changes the live site | US$0 | cPanel login | Yes | **Essential** to use v3.1 |
@@ -31,7 +31,7 @@ How to read the columns:
 | 5 | **Policy: encrypted official documents on a commercial host abroad** | answers whether encrypted copies may be kept on GoDaddy's shared servers outside Cambodia | an organisational / legal question, not a technical one; the server cannot read the files, but it holds them | — | — | — | **Essential** before #6 |
 | 6 | **Turn on cloud sync on the live site** | encrypted sync of documents, notes, calendar, drafts between the tablet, iPad, iPhone; recovery code | stores encrypted data on the server; depends on #5 | US$0 (uses the hosting disk; capped by `sync_quota_mb`) | none new (a config line); a recovery code you keep on paper | Yes — the hosting check (⚙) must show *Ready for sync ✓*; inode limit to be read in cPanel | Optional |
 | 7 | **Move real documents into sync** | the real library starts syncing | data safety; done only after #6 has worked with synthetic data and a recovery test has passed; local copies are never deleted first | US$0 | — | Yes | Optional (needed only with #6) |
-| 8 | **Meeting recording** | records meeting audio on the device (encrypted, never uploaded), with time marks | consent and privacy; the microphone permission is opened for this site only | US$0 | none (one config line + one header line) | Yes | Optional |
+| 8 | **Meeting recording** — approved **for staging tests only** (synthetic conversations) | records meeting audio on the device (encrypted, never uploaded), with time marks | consent and privacy; the microphone permission is opened for this site only | US$0 | none (one config line + one header line) | Yes | Optional |
 | 9 | **Signed updates** | installed apps refuse a new version unless it is signed with your key (detects tampered program files — not a full guarantee, see SECURITY-ARCHITECTURE §7a) | you must keep the private key safe offline; losing it forces reinstalling on each device | US$0 | a key pair you generate on your own computer (`tools/sign-release.mjs --gen-key`) | Yes | Optional (recommended once stable) |
 | 10 | **Official public holiday list** | marks Cambodian holidays in the calendar and warns when a meeting falls on one | lunar holidays change each year; only an official list should be used (the app never guesses) | US$0 | none | Yes — import screen is built | Recommended |
 
@@ -48,6 +48,11 @@ How to read the columns:
 | 17 | **Google / Outlook calendar, Gmail / Outlook mail, OneDrive / Dropbox** | two-way calendar, mail-to-document, cloud folders | data leaves to those companies; each needs an app registration | US$0 for registration | OAuth apps per service | **No** — accounts with each company | Optional |
 | 18 | **Telegram reminders** | reminder messages in Telegram | meeting titles would go to Telegram | US$0 | a Telegram bot token | **No** | Optional |
 | 19 | **Native store apps** (iOS / Android / Windows) | apps in the App Store / Play Store | developer accounts and store review | Apple US$99 / year; Google Play US$25 once | developer accounts | **No** | Optional (the installed web app covers the needs today) |
+
+Each feature in section C (and the 2 partial ones) is explained on its own — purpose, cost, credentials, free
+alternative — in `docs/REMAINING-FEATURES.md`.
+
+**Paid AI evaluations:** none will be run without your explicit approval, including on staging (DECISIONS #3).
 
 ## D. Notes from this round of checks
 

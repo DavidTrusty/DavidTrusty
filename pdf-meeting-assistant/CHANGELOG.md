@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.2.0 (release candidate for staging — not deployed)
+
+Nothing that was off is switched on. Live site: still v1.8.2.
+
+- **Automatic encrypted backups** (off by default; daily / weekly): fully automatic into a chosen folder on Chrome/Edge
+  computers (each backup checked, newest 3/7/14 kept, other files untouched); a reminder bar on Android / iPad / iPhone,
+  where web apps cannot save files on their own.
+- **Retention controls:** bin auto-empty after 30 / 90 days (off by default, asks first, only items covered by a newer
+  checked backup); server usage logs kept `usage_log_months` (24).
+- **Read aloud** for Knowledge Centre answers, Ask AI answers and Writing drafts — device voices only, sentence by
+  sentence, stop at any time; ⚙ shows the Khmer / English voices with a *Test* button; no fallback to an English voice
+  for Khmer.
+- **Testing:** WebKit (iPhone / iPad) suites run on a GitHub-hosted Linux runner (test-only, mock AI, no secrets);
+  runner option `--webkit`.
+- **Docs:** staging plan for v3.2 with a cPanel capacity sheet, device checklist (`docs/STAGING-DEVICE-CHECKLIST.md`),
+  every remaining feature explained (`docs/REMAINING-FEATURES.md`).
+
 ## v3.1.0 (release candidate — not deployed) — completion round
 
 Nothing that was off is switched on: sync, recording, Google Drive keys and signed updates stay off until the owner
