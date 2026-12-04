@@ -14,7 +14,7 @@ by the real-device step of `docs/STAGING-PLAN.md` §4.
 |---|---|
 | Full regression `node tests/run.mjs --full --chromium` on 26e4f14 (53 Chromium suites + unit tests, 3 lanes) | **48/53 in 16 min 25 s** — 5 failures, one cause, investigated (below) |
 | Each failed suite re-run alone after the fix (`e2e-meeting`, `e2e-totp`, `e2e-robustness`, `e2e-bio`, `e2e`), plus `e2e-sechistory` | 24/24, 8/8, 10/10, 7/7, 24/24, 7/7 |
-| Targeted run `node tests/run.mjs --changed=26e4f14 --chromium` (suites affected by the fix) | RUN32 |
+| Targeted run `node tests/run.mjs --changed=26e4f14 --chromium` on ed39fd9 (17 suites affected by the fix + unit tests) | **18/18 in 2 min 37 s** |
 | Upgrade matrix (`e2e-upgrade-matrix`, part of the full run) | 31/31 |
 | `tests/security.sh` (part of the full run) | 81/81 |
 | Unit tests | 135/135 |
