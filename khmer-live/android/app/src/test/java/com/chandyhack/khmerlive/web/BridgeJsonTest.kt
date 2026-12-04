@@ -8,7 +8,7 @@ import org.junit.Test
 class BridgeJsonTest {
     @Test fun infoHasTheBridgeVersion() {
         val j = JSONObject(BridgeJson.info("3.0.0", 300, 35))
-        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(2, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
+        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(3, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
     }
 
     @Test fun mediaStatusUsesTheBridgeNames() {
@@ -39,5 +39,24 @@ class BridgeJsonTest {
         assertNull(BridgeJson.settings("""{"uiLang":"en"}""").pauseOnUnplug) // absent: the native default (on) stays
         assertNull(BridgeJson.settings("""{"pauseOnUnplug":"no"}""").pauseOnUnplug)
         assertNull(BridgeJson.settings("""{"pauseOnUnplug":0}""").pauseOnUnplug)
+    }
+
+    @Test fun liveMediaDiagnosticsHoldProvidersTimingsAndVoiceButNoTextOrKeys() {
+        val m = com.chandyhack.khmerlive.core.LiveMetrics
+        m.newSession(1000)
+        m.sttProvider = "groq-whisper-turbo"; m.translateProvider = "gemini-flash-lite"; m.voiceEngine = "device"; m.voiceName = "com.google.android.tts / km-kh-x-khm-local"
+        m.fallback = "natural voice (Azure) not offered by the server"; m.route = "bluetooth"; m.boostDb = 6.0; m.captureBufferMs = 1000
+        m.latency.cut(1, 3000); m.latency.stt(1, 400, 250); m.latency.translateStart(1); m.latency.translated(1, 600, 350, 500); m.latency.voiceReady(1, 200); m.latency.voiceStart(1)
+        val raw = BridgeJson.diagnostics(true, 120, "strong", "media", "balanced")
+        val j = JSONObject(raw)
+        assertEquals(3, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
+        assertEquals(400, j.getInt("sttMs")); assertEquals(250, j.getInt("sttProviderMs")); assertEquals(600, j.getInt("translateMs")); assertEquals(200, j.getInt("voiceFirstAudioMs"))
+        assertEquals(120, j.getInt("volumePercent")); assertEquals("strong", j.getString("boost")); assertEquals(6.0, j.getDouble("boostDb"), 0.01)
+        assertEquals("bluetooth", j.getString("route")); assertEquals("media", j.getString("channel")); assertEquals(1, j.getInt("samples"))
+        for (k in listOf("totalMs", "queueMs", "segmentMs", "fallback", "frameMs", "captureBufferMs", "mediaVolume", "deviceTts")) assert(j.has(k)) { k }
+        // nothing that could hold a secret or spoken content
+        for (k in j.keys()) assert(!Regex("key|token|secret|text|khmer|transcript", RegexOption.IGNORE_CASE).containsMatchIn(k)) { k }
+        m.newSession(2000)
+        assert(JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced")).isNull("totalMs"))
     }
 }

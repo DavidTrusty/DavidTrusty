@@ -68,7 +68,12 @@ data class SessionInfo(
     val azureRegion: String, val voiceFemale: String, val voiceMale: String, val spellNumbers: Boolean,
 )
 
-data class Transcript(val text: String, val language: String, val remainingRequests: Int?, val remainingSource: String?)
+data class Transcript(val text: String, val language: String, val remainingRequests: Int?, val remainingSource: String?,
+    /** the server's name of the recogniser that answered, and the time that service took (3.4 servers) */
+    val provider: String? = null, val providerMs: Long? = null)
+
+/** How the last translation went, for diagnostics: no text. */
+class TranslateTiming(val provider: String?, val providerMs: Long?, val firstByteMs: Long?)
 data class AzureToken(val token: String, val region: String, val expiresInSeconds: Int)
 data class AuthResult(val token: String, val simulated: Boolean)
 
@@ -79,6 +84,9 @@ interface Backend {
 
     @Throws(IOException::class, ApiException::class)
     fun translate(text: String, srcLang: String, context: List<Pair<String, String>>, cancel: CancelToken): String
+
+    /** Timing of the translation that just returned on this thread's backend (null = not known). */
+    fun lastTranslateTiming(): TranslateTiming? = null
 }
 
 /**
@@ -90,6 +98,12 @@ class TranslateStreamParser {
     private val text = ByteArrayOutputStream()
     private val trailer = ByteArrayOutputStream()
     private var inTrailer = false
+    var provider: String? = null
+        private set
+    var providerMs: Long? = null
+        private set
+    /** true once the first byte of the translation itself arrived */
+    val hasText: Boolean get() = text.size() > 0
 
     fun feed(b: ByteArray, len: Int = b.size) {
         for (i in 0 until len) {
@@ -106,6 +120,8 @@ class TranslateStreamParser {
         if (!inTrailer) throw TranslateException("translation was cut off")
         val j = try { JSONObject(trailer.toString(Charsets.UTF_8.name())) } catch (e: Exception) { throw TranslateException("bad trailer") }
         if (!j.optBoolean("ok", false)) throw TranslateException(j.optString("error", "translate_failed"))
+        provider = j.optString("provider", "").ifEmpty { null }
+        providerMs = if (j.has("ms")) j.optLong("ms") else null
         return textSoFar().trim()
     }
 
@@ -188,10 +204,15 @@ class ApiClient(
             text = j.optString("text", "").trim(), language = j.optString("language", ""),
             remainingRequests = if (j.has("remainingRequests") && !j.isNull("remainingRequests")) j.optInt("remainingRequests") else null,
             remainingSource = if (j.isNull("remainingSource")) null else j.optString("remainingSource", "").ifEmpty { null },
+            provider = j.optString("provider", "").ifEmpty { null }, providerMs = if (j.has("ms")) j.optLong("ms") else null,
         )
     }
 
+    @Volatile private var lastTiming: TranslateTiming? = null
+    override fun lastTranslateTiming(): TranslateTiming? = lastTiming
+
     override fun translate(text: String, srcLang: String, context: List<Pair<String, String>>, cancel: CancelToken): String {
+        lastTiming = null
         val ctx = JSONArray()
         for ((s, t) in context.takeLast(6)) ctx.put(JSONObject().put("src", s).put("tgt", t))
         val body = JSONObject()
@@ -205,8 +226,12 @@ class ApiClient(
             val parser = TranslateStreamParser()
             val src = res.body?.byteStream() ?: throw TranslateException("empty answer")
             val buf = ByteArray(4096)
-            while (true) { val n = src.read(buf); if (n < 0) break; parser.feed(buf, n) }
-            return parser.finish()
+            val t0 = System.nanoTime()
+            var first: Long? = null
+            while (true) { val n = src.read(buf); if (n < 0) break; parser.feed(buf, n); if (first == null && parser.hasText) first = (System.nanoTime() - t0) / 1_000_000 }
+            val out = parser.finish()
+            lastTiming = TranslateTiming(parser.provider, parser.providerMs, first)
+            return out
         }
     }
 

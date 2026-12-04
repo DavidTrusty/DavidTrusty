@@ -9,6 +9,7 @@
  */
 
 import type { NativePermissions } from './permissions';
+import type { MediaDiagnostics } from './mediaDiag';
 
 export interface NativeInfo { platform: 'android' | 'ios'; versionName: string; versionCode: number; sdk: number; bridge: number }
 export interface MediaStatus { running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number }
@@ -64,6 +65,10 @@ interface RawBridge {
   permissions(): string; // NativePermissions JSON, read from Android at the moment of the call
   requestPermission(name: string): void; // 'microphone' | 'camera' | 'notifications'; answer arrives as event 'permissions'
   openAppSettings(page: string): void; // 'app' | 'overlay' | 'notifications'
+  /** bridge 3 (3.4) */
+  mediaDiagnostics(): string; // MediaDiagnostics JSON: providers, timings, voice, volume — never keys or text
+  setMediaOptions(optionsJson: string): void; // e.g. {"voiceBoost":"strong"}; applies at once, starts nothing
+  openMediaSettings(): void; // the native voice settings and previews
 }
 
 type W = { KhmerLiveNative?: Partial<RawBridge>; __klNative?: { emit: (event: string, json: string) => void } };
@@ -135,6 +140,11 @@ export const native = {
   requestPermission: (name: 'microphone' | 'camera' | 'notifications') => raw()?.requestPermission?.(name),
   canOpenSettings: (): boolean => !!raw()?.openAppSettings,
   openAppSettings: (page: 'app' | 'overlay' | 'notifications' = 'app') => raw()?.openAppSettings?.(page),
+  /** null in a browser and in an Android app older than 3.4 */
+  mediaDiagnostics: (): MediaDiagnostics | null => parse<MediaDiagnostics>(raw()?.mediaDiagnostics?.()),
+  canMediaOptions: (): boolean => !!raw()?.setMediaOptions,
+  setMediaOptions: (o: object) => raw()?.setMediaOptions?.(JSON.stringify(o)),
+  openMediaSettings: () => raw()?.openMediaSettings?.(),
   canPrint: (): boolean => !!raw()?.printHtml,
   printHtml: (html: string, jobName: string) => raw()?.printHtml?.(html, jobName),
 };

@@ -65,7 +65,7 @@ class Pipeline33Test {
     private var now = 0L
     private var pipe: Pipeline? = null
     private fun pipeline(voice: Voice) = Pipeline(backend, voice, events,
-        Pipeline.Options(retryDelayMs = 5, retry = RetryPolicy(baseDelayMs = 5, maxWaitMs = 50)), clock = { now }).also { pipe = it }
+        Pipeline.Options(retryDelayMs = 5, retry = RetryPolicy(baseDelayMs = 5, maxWaitMs = 50), polish = false), clock = { now }).also { pipe = it }
 
     @After fun tearDown() { pipe?.close() }
 

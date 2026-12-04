@@ -1,4 +1,24 @@
-# Regression and test report — Khmer Live 3.3.3 (4 December 2026)
+# Regression and test report — Khmer Live 3.4.0 (4 December 2026)
+
+## 3.4.0 — performance update (4 Dec 2026)
+
+**Physical-device result reported by the owner (3.3.3, Samsung device, YouTube):** internal audio capture works; screen-sharing consent works; YouTube becomes quieter while Khmer speaks; translation accuracy good; spoken Khmer works. Problems: 2–4 s behind, robotic voice, voice too quiet at full volume. (The owner's report; not reproduced here.)
+
+**3.4.0 itself: automated and simulated tests only. No phone, no real provider, no real sound. No latency, loudness or voice-quality figure has been measured.**
+
+| Suite | What it covers | Result |
+|---|---|---|
+| Android JVM (new `Voice34Test`, `BridgeJsonTest`) | loudness normalisation; boost +3/+6/+9 dB; the limiter never lets a sample past the ceiling, also at 200 % volume + Maximum; no clicks; streaming in pieces gives identical audio; gradual gain on a first sentence; headphone cap; phone-voice WAV parsing and resampling; sentence tidy-up; less hurrying; per-sentence timings; diagnostics JSON without text or keys | **199 / 199 passed**; `lintDebug` no errors |
+| Existing Android pipeline tests | order, exactly-once, skip, catch-up, offline, permissions, Live Media source — unchanged behaviour (expectations updated only for the 300 ms pause, the gentler speed-up and bridge version 3) | included above |
+| App unit tests | new: live-media diagnostics formatting, no secrets | **274 / 274 passed** |
+| `tools/e2e-33.mjs` (simulated Android bridge) | new: active voice shown with a warning for the phone voice; boost sent to the service; voice settings open without starting; Diagnostics rows and report | **69 / 69 passed** |
+| `tools/e2e.mjs`, `tools/e2e-lang.mjs`, server tests | regression (server responses gained a timing field) | **114 / 114, 20 / 20, 122 / 122 passed** |
+| APK | 3.4.0 / 30400, same debug certificate as 3.3.x (apksigner) | built, **not installed on any device** |
+
+Never executed anywhere: the streamed Azure voice (`StartSpeakingSsml`/`AudioDataStream`), the phone voice through `synthesizeToFile`, the MEDIA usage on Samsung, real ducking with it, PHP 8.5 connection reuse. Owner's comparison test: `docs/PERFORMANCE_3.4.md` §6. Result: **pending**.
+
+# Previous: 3.3.3
+
 
 ## 3.3.3 — Live Media internal audio (4 Dec 2026)
 

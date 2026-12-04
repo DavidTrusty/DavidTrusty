@@ -3,10 +3,12 @@ package com.chandyhack.khmerlive.core
 /**
  * How long a recording may get before it is sent even though nobody paused. Shorter = the Khmer
  * voice follows sooner; longer = fewer requests, so the daily free allowance lasts longer.
- * Same numbers as PACE in app/src/engine/phpProviders.ts.
+ * Same numbers as PACE in app/src/engine/phpProviders.ts, except the BALANCED pause (see below).
  */
 enum class Pace(val max: Double, val min: Double, val pauseMs: Int) {
-    FAST(4.0, 1.5, 300), BALANCED(6.0, 2.5, 400), SAVER(9.0, 4.0, 500);
+    // 3.4: BALANCED cuts at a 300 ms pause (was 400): the Khmer voice starts 0.1 s sooner after each phrase.
+    // The minimum length is NOT lowered: shorter recordings mean more requests than the free recognisers allow per minute.
+    FAST(4.0, 1.5, 300), BALANCED(6.0, 2.5, 300), SAVER(9.0, 4.0, 500);
 
     companion object { fun of(s: String?): Pace = entries.firstOrNull { it.name.equals(s, true) } ?: BALANCED }
 }

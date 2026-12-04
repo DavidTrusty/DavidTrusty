@@ -14,9 +14,9 @@ class RecordingChunkerTest {
         val c = chunker()
         c.feed(Signals.tones(30, speech)) // 3.0 s of sound (min is 2.5 s)
         assertTrue(out.isEmpty())
-        c.feed(Signals.silence(4))        // 400 ms pause
+        c.feed(Signals.silence(3))        // 300 ms pause (3.4; was 400)
         assertEquals(1, out.size)
-        assertEquals(3.4, seconds(out[0]), 0.001)
+        assertEquals(3.3, seconds(out[0]), 0.001) // 3.4: cut after a 300 ms pause
         assertEquals(0, c.bufferedBytes)
     }
 
@@ -49,7 +49,7 @@ class RecordingChunkerTest {
         // the remainder is sent after the next pause although it is short of 300 ms of *new* sound
         c.feed(Signals.tones(20, speech)); c.feed(Signals.silence(4))
         assertEquals(2, out.size)
-        assertEquals(6.0 + 2.4, seconds(out[0]) + seconds(out[1]), 0.001)
+        assertEquals(6.0 + 2.3, seconds(out[0]) + seconds(out[1]), 0.001)
     }
 
     @Test fun paceChangesTheLimits() {
@@ -82,7 +82,7 @@ class RecordingChunkerTest {
         c.keepTail(8 * 3200)
         assertEquals(8 * 3200, c.bufferedBytes)
         c.feed(Signals.tones(20, speech)); c.feed(Signals.silence(4))
-        assertEquals(1, out.size); assertEquals(3.2, seconds(out[0]), 0.001)
+        assertEquals(1, out.size); assertEquals(3.1, seconds(out[0]), 0.001)
         c.feed(Signals.tones(20, speech)); c.reset(); assertEquals(0, c.bufferedBytes)
     }
 

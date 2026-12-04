@@ -91,7 +91,7 @@ class PipelineTest {
     private var pipe: Pipeline? = null
 
     private fun pipeline(voice: Voice, dropAllowed: Boolean = true, userRate: Double = 1.0) =
-        Pipeline(backend, voice, events, Pipeline.Options(userRate = { userRate }, dropAllowed = { dropAllowed }, retryDelayMs = 5), clock = { now }).also { pipe = it }
+        Pipeline(backend, voice, events, Pipeline.Options(userRate = { userRate }, dropAllowed = { dropAllowed }, retryDelayMs = 5, polish = false), clock = { now }).also { pipe = it }
 
     @After fun tearDown() { pipe?.close() }
 

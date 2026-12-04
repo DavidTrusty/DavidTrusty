@@ -35,6 +35,8 @@ import com.chandyhack.khmerlive.core.DropReport
 import com.chandyhack.khmerlive.core.ErrorMessages
 import com.chandyhack.khmerlive.core.FocusPolicy
 import com.chandyhack.khmerlive.core.IdlePolicy
+import com.chandyhack.khmerlive.core.LiveMetrics
+import com.chandyhack.khmerlive.core.VoiceBoost
 import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.MusicGate
 import com.chandyhack.khmerlive.core.OutputPolicy
@@ -175,6 +177,8 @@ class TranslateService : Service() {
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_mic_needed_media)); return }
         running = true; paused = false; offline = false; inCall = false; speaking = false; skipRequested = false
+        LiveMetrics.newSession(System.currentTimeMillis())
+        noteOutput()
         synchronized(pending) { pending.clear() }
         drops.reset()
         watchOutput(true)
@@ -230,12 +234,22 @@ class TranslateService : Service() {
 
         // 2. voice engines, in the order the server gave; the phone drops what it cannot do
         val engines = ArrayList<VoiceEngine>()
-        val p = PcmPlayer(voiceAttrs) { prefs.volume }.also { player = it }
+        val p = PcmPlayer(voiceAttrs, { prefs.volume }, { VoiceBoost.of(prefs.voiceBoost) }, { focus.headphones() }).also { player = it }
         for (name in info.tts) when (name) {
             "azure" -> engines.add(AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { if (prefs.voice == "male") info.voiceMale else info.voiceFemale }, meter, p).also { azure = it })
-            "device" -> DeviceVoiceEngine(this, voiceAttrs) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
+            "device" -> DeviceVoiceEngine(this, p) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
         }
+        // open the connection to the natural voice now, not with the first sentence (no characters are used)
+        azure?.let { a -> Thread({ a.warmUp() }, "kl-voice-warm").apply { isDaemon = true; start() } }
+        LiveMetrics.serverVoices = info.tts.joinToString(",")
+        LiveMetrics.deviceTts = device?.description ?: ""
+        noteVoice(engines.firstOrNull()?.name, when {
+            engines.isEmpty() -> "no voice available"
+            "azure" !in info.tts -> "natural voice (Azure) not offered by the server"
+            else -> ""
+        })
         val chain = VoiceChain(engines) { from, to, why ->
+            noteVoice(to, "$from stopped: $why")
             val msg = voiceChangeText(this, from, to, why)
             AppState.update { it.copy(voiceEngine = to, voiceKnown = true, message = msg) }
         }
@@ -244,6 +258,8 @@ class TranslateService : Service() {
         // 3. the pipeline
         val pipe = Pipeline(api, chain, events, Pipeline.Options(
             userRate = { prefs.speed / 100.0 }, dropAllowed = { source == "media" }, spellNumbers = { info.spellNumbers },
+            metrics = LiveMetrics.latency,
+            onProvider = { kind, name -> if (kind == "stt") LiveMetrics.sttProvider = name else LiveMetrics.translateProvider = name },
         ))
         pipeline = pipe
         // playback capture is digital and may be ducked while the Khmer voice speaks: a lower "sound" threshold than for a microphone
@@ -282,6 +298,7 @@ class TranslateService : Service() {
         val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(Pcm.RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
         val size = maxOf(AudioRecord.getMinBufferSize(Pcm.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), Pcm.BYTES_PER_SEC)
         val b = AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(size)
+        LiveMetrics.captureBufferMs = size * 1000 / Pcm.BYTES_PER_SEC; LiveMetrics.frameMs = Pcm.WINDOW * 1000 / Pcm.BYTES_PER_SEC
         if (source == "media") {
             val cfg = AudioPlaybackCaptureConfiguration.Builder(projection!!)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
@@ -340,11 +357,10 @@ class TranslateService : Service() {
                 }
                 if (!running) break
                 if (++n % 10 == 0 && focus.inCall()) { inCall = true; pipe.silence(); publish(); continue }
-                // Half-duplex guard, where the Khmer voice could come back in: the microphone next to a
-                // loudspeaker; and the phone's own text-to-speech (another app's uid, so not excluded from
-                // playback capture) when it is played with the MEDIA usage.
-                if (speaking && ((source == "mic" && !focus.headphones()) ||
-                        (source == "media" && prefs.voiceChannel == "media" && AppState.snapshot.voiceEngine == "device"))) frame.fill(0)
+                // Half-duplex guard, where the Khmer voice could come back in: the microphone next to a loudspeaker.
+                // Playback capture needs none (3.4): this app's own player is excluded by uid, and the phone's
+                // engine playing by itself always uses the ASSISTANT usage, which the capture does not match.
+                if (speaking && source == "mic" && !focus.headphones()) frame.fill(0)
                 val rms = Pcm.rms(frame)
                 if (source == "media") {
                     val h = silence.feed(rms, focus.mediaActive())
@@ -454,6 +470,7 @@ class TranslateService : Service() {
 
     private fun devicesChanged() {
         if (!running) return
+        noteOutput()
         onOutput(output.onDevices(focus.outputTypes(), running && !paused, paused, prefs.pauseOnUnplug, prefs.resumeOnReconnect))
     }
 
@@ -479,6 +496,20 @@ class TranslateService : Service() {
     private fun autoPause(reason: String) {
         if (!running || paused) return
         setPaused(true, reason)
+    }
+
+    /** For Diagnostics: where the sound goes, the channel and the settings in force. */
+    private fun noteOutput() {
+        LiveMetrics.route = focus.route(); LiveMetrics.mediaVolume = focus.mediaVolume()
+        LiveMetrics.channel = prefs.voiceChannel; LiveMetrics.boostAsked = prefs.voiceBoost
+        val pace = Pace.of(prefs.pace); LiveMetrics.pace = pace.name.lowercase(); LiveMetrics.pauseMs = pace.pauseMs
+    }
+
+    private fun noteVoice(engine: String?, fallback: String) {
+        LiveMetrics.voiceEngine = engine ?: ""
+        LiveMetrics.fallback = fallback
+        if (engine == "device") LiveMetrics.voiceName = device?.description ?: ""
+        if (engine == null) LiveMetrics.voiceName = ""
     }
 
     private var noticeSeq = 0

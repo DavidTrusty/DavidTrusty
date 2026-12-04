@@ -146,7 +146,9 @@ describe.skipIf(!hasPhp)('PHP backend (real PHP, fake upstream services)', () =>
     expect(res.status).toBe(200);
     const [text, trailer] = (await res.text()).split('\x1e');
     expect(text).toBe('សួស្តី អ្នកទាំងអស់គ្នា។');
-    expect(JSON.parse(trailer!)).toEqual({ ok: true, provider: 'second' });
+    const tr = JSON.parse(trailer!);
+    expect(tr).toMatchObject({ ok: true, provider: 'second' });
+    expect(typeof tr.ms).toBe('number'); // 3.4: the service's own time, for the app's latency diagnostics
     expect(seen.map((s) => s.path)).toEqual(['/flaky/v1/chat/completions', '/v1/chat/completions']);
     const sent = JSON.parse(Buffer.from(seen[1]!.body, 'latin1').toString('utf8'));
     expect(seen[1]!.auth).toBe('Bearer LLM-SECRET-KEY');

@@ -83,9 +83,9 @@ class SsmlTest {
 class BacklogPolicyTest {
     private val p = BacklogPolicy()
     @Test fun speedsUpThenDrops() {
-        assertEquals(1.0, p.boost(0), 1e-9); assertEquals(1.0, p.boost(2500), 1e-9)
-        assertEquals(1.1, p.boost(4000), 1e-9)
-        assertEquals(1.3, p.boost(7000), 1e-9); assertEquals(1.3, p.boost(60_000), 1e-9) // never more than +30 %
+        assertEquals(1.0, p.boost(0), 1e-9); assertEquals(1.0, p.boost(4000), 1e-9) // 3.4: no hurry before 4 s
+        assertEquals(1.1, p.boost(5500), 1e-9)
+        assertEquals(1.15, p.boost(7000), 1e-9); assertEquals(1.15, p.boost(60_000), 1e-9) // 3.4: never more than +15 %
         assertFalse(p.mustDrop(14_000)); assertTrue(p.mustDrop(14_001))
         assertEquals(6500, p.estimateMs("x".repeat(100), 1.0)); assertEquals(3250, p.estimateMs("x".repeat(100), 2.0))
     }

@@ -35,7 +35,14 @@ class Prefs(ctx: Context) {
     var pace: String get() = str("pace", "balanced", setOf("fast", "balanced", "saver")); set(v) = put("pace", v)
     var uiLang: String get() = str("uiLang", "km", setOf("km", "en")); set(v) = put("uiLang", v)
     /** audio usage of the Khmer voice: "assistant" or "media" */
-    var voiceChannel: String get() = str("voiceChannel", "assistant", setOf("assistant", "media")); set(v) = put("voiceChannel", v)
+    /**
+     * Android usage of the Khmer voice. 3.4: "media" is the default (new key, so an installation of 3.3 moves to it
+     * once): the voice then follows the media volume keys exactly. "assistant" (the 3.3 default) has its own volume on
+     * some Samsung devices, which made the voice quiet at full media volume.
+     */
+    var voiceChannel: String get() = str("voiceChannel34", "media", setOf("assistant", "media")); set(v) = put("voiceChannel34", v)
+    /** Khmer voice boost: "normal" | "enhanced" (+3 dB) | "strong" (+6 dB) | "maximum" (+9 dB) */
+    var voiceBoost: String get() = str("voiceBoost", "normal", setOf("normal", "enhanced", "strong", "maximum")); set(v) = put("voiceBoost", v)
     /** speaking speed in percent, 70…150 */
     var speed: Int get() = sp.getInt("speed", 100).coerceIn(70, 150); set(v) = sp.edit().putInt("speed", v).apply()
     /** Khmer voice volume in percent of the synthesised level, 20…200 */

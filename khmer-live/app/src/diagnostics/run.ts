@@ -88,6 +88,8 @@ export function diagReport(o: {
   providers?: { stt: string; translate: string; tts: string[]; khmerRecognition?: string } | null;
   /** 3.3.2: permission and bridge state, names and states only (permissionReportLines) */
   permissions?: string[];
+  /** 3.4: the native live-media session (mediaDiagLines) */
+  liveMedia?: string[];
 }): string {
   const ms = (v: number | null) => (v === null ? '–' : `${v} ms`);
   const mark = (s: StepState) => (s === 'ok' ? '✓' : s === 'problem' ? '✗' : '–');
@@ -102,6 +104,7 @@ export function diagReport(o: {
     o.live ? `Voice queue delay now: ${Math.round(o.live.lagMs / 100) / 10} s` : '',
     o.providers ? `Services: recognition ${o.providers.stt}${o.providers.khmerRecognition ? ` (Khmer ${o.providers.khmerRecognition})` : ''} · translation ${o.providers.translate} · voice ${o.providers.tts.join(' → ') || 'none'}` : '',
     ...(o.permissions?.length ? ['', 'Permissions', ...o.permissions] : []),
+    ...(o.liveMedia?.length ? ['', 'Live media (measured by the Android app)', ...o.liveMedia] : []),
     '',
     ...o.steps.map((s) => `${mark(s.state)} ${o.label(s.id)}${s.ms !== undefined ? ` — ${s.ms} ms` : ''}${s.detail ? ` — ${s.detail}` : ''}${s.code ? ` [${s.code}]` : ''}`),
     o.voiceMs !== undefined || o.voiceHeard || o.voiceError ? `Khmer voice test: ${o.voiceError ? `error ${o.voiceError}` : `played in ${o.voiceMs ?? '?'} ms`} · heard by the tester: ${o.voiceHeard ?? 'not answered'}` : '',

@@ -68,12 +68,22 @@
                 <Button android:id="@+id/testFemale" style="@style/BtnText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:text="@string/test_voice_female" />
                 <Button android:id="@+id/testMale" style="@style/BtnText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:text="@string/test_voice_male" />
             </LinearLayout>
+            <Button android:id="@+id/testDevice" style="@style/BtnText" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/test_voice_device" />
 
             <TextView android:id="@+id/speedLabel" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <SeekBar android:id="@+id/speedBar" android:layout_width="match_parent" android:layout_height="56dp" android:max="16" />
 
             <TextView android:id="@+id/volumeLabel" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <SeekBar android:id="@+id/volumeBar" android:layout_width="match_parent" android:layout_height="56dp" android:max="18" />
+
+            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/boost_title" />
+            <RadioGroup android:id="@+id/boostGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <RadioButton android:id="@+id/boostNormal" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/boost_normal" />
+                <RadioButton android:id="@+id/boostEnhanced" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/boost_enhanced" />
+                <RadioButton android:id="@+id/boostStrong" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/boost_strong" />
+                <RadioButton android:id="@+id/boostMax" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/boost_max" />
+            </RadioGroup>
+            <TextView style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/boost_note" />
 
             <Switch android:id="@+id/overlaySwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/overlay_switch" />
             <Switch android:id="@+id/overlaySubtitleSwitch" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/overlay_subtitle" />

@@ -203,6 +203,24 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
     });
 }
 
+/**
+ * 3.4, latency: on PHP 8.5+ the connections to the AI services (DNS, TLS session, the connection itself)
+ * are kept between requests of the same PHP worker, so a request does not pay a new TLS handshake each
+ * time. Older PHP has no such thing: nothing happens there. Never fatal. NOT run on PHP 8.5 here.
+ */
+function kl_share_connections($ch): void {
+    static $share = null, $tried = false;
+    if (!$tried) {
+        $tried = true;
+        try {
+            if (function_exists('curl_share_init_persistent')) {
+                $share = curl_share_init_persistent([CURL_LOCK_DATA_DNS, CURL_LOCK_DATA_CONNECT, CURL_LOCK_DATA_SSL_SESSION]);
+            }
+        } catch (\Throwable $e) { $share = null; }
+    }
+    if ($share) { try { curl_setopt($ch, CURLOPT_SHARE, $share); } catch (\Throwable $e) { /* keep the plain handle */ } }
+}
+
 /** POST with response headers captured. $onData (optional) receives the body as it arrives. */
 function kl_post(string $url, array $headers, string $body, int $timeout, ?callable $onData = null): array {
     $h = []; $buf = '';
@@ -221,6 +239,8 @@ function kl_post(string $url, array $headers, string $body, int $timeout, ?calla
             return strlen($data);
         },
     ]);
+    curl_setopt($ch, CURLOPT_TCP_NODELAY, true);
+    kl_share_connections($ch);
     $t0 = microtime(true);
     curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);

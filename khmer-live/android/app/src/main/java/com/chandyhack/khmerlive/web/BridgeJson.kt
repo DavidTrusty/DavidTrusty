@@ -8,7 +8,9 @@ import org.json.JSONObject
  * what the web app hands over. Pure (org.json only), unit-tested.
  */
 object BridgeJson {
-    const val BRIDGE_VERSION = 2 // 2 (3.3.2): permissions(), requestPermission(), openAppSettings(), event "permissions"
+    // 2 (3.3.2): permissions(), requestPermission(), openAppSettings(), event "permissions"
+    // 3 (3.4): mediaDiagnostics(), setMediaOptions(), openMediaSettings()
+    const val BRIDGE_VERSION = 3
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -66,7 +68,7 @@ object BridgeJson {
         val spend: String? = null, val voice: String? = null, val uiLang: String? = null, val speed: Int? = null,
         val volume: Int? = null, val audioMode: String? = null, val pace: String? = null, val source: String? = null,
         val overlay: Boolean? = null, val overlaySubtitle: Boolean? = null, val detectTransitions: Boolean? = null,
-        val skipMusic: Boolean? = null, val pauseOnUnplug: Boolean? = null,
+        val skipMusic: Boolean? = null, val pauseOnUnplug: Boolean? = null, val voiceBoost: String? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -96,7 +98,33 @@ object BridgeJson {
             detectTransitions = bool("detectTransitions"),
             skipMusic = bool("skipMusic"),
             pauseOnUnplug = bool("pauseOnUnplug"),
+            voiceBoost = pick("voiceBoost", setOf("normal", "enhanced", "strong", "maximum")),
         )
+    }
+
+    /**
+     * 3.4: what the running (or last) live-media session really used and how fast it was. Service names and
+     * numbers only — no key, no token, no heard or translated text. Times are medians of the last sentences, in ms;
+     * null = not measured (no sentence yet, or a server older than 3.4 that does not report its own time).
+     */
+    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics): String {
+        val l = m.latency.summary()
+        fun n(v: Long?): Any = v ?: JSONObject.NULL
+        fun r(d: Double): Double = Math.round(d * 10) / 10.0
+        return JSONObject()
+            .put("bridge", BRIDGE_VERSION).put("running", running).put("startedAt", m.startedAt)
+            .put("sttProvider", m.sttProvider).put("translateProvider", m.translateProvider)
+            .put("voiceEngine", m.voiceEngine).put("voiceName", m.voiceName).put("deviceTts", m.deviceTts).put("deviceDirect", m.deviceDirect)
+            .put("serverVoices", m.serverVoices).put("fallback", m.fallback).put("lastVoiceError", m.lastVoiceError)
+            .put("frameMs", m.frameMs).put("captureBufferMs", m.captureBufferMs).put("pace", m.pace.ifEmpty { paceSetting }).put("pauseMs", m.pauseMs)
+            .put("sentences", l.sentences).put("samples", l.samples)
+            .put("segmentMs", n(l.audioMs)).put("sttMs", n(l.sttMs)).put("sttProviderMs", n(l.sttProviderMs)).put("orderWaitMs", n(l.orderWaitMs))
+            .put("translateMs", n(l.translateMs)).put("translateFirstMs", n(l.translateFirstMs)).put("translateProviderMs", n(l.translateProviderMs))
+            .put("voiceFirstAudioMs", n(l.voiceMs)).put("queueMs", n(l.queueMs))
+            .put("totalMs", n(l.totalMs)).put("totalWorstMs", n(l.totalWorstMs)).put("lastTotalMs", n(l.lastTotalMs))
+            .put("volumePercent", volumeSetting).put("boost", boostSetting).put("boostDb", r(m.boostDb)).put("normDb", r(m.normDb)).put("limiterDb", r(m.limiterDb))
+            .put("channel", channelSetting).put("route", m.route).put("mediaVolume", m.mediaVolume)
+            .toString()
     }
 
     fun stringList(items: List<String>): String = JSONArray(items).toString()

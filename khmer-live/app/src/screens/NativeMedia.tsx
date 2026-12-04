@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { langLabel, useT } from '../i18n';
 import { native, type MediaStatus } from '../native/bridge';
+import { BOOSTS, type Boost } from '../native/mediaDiag';
 import { RADIUS, useTheme } from '../theme';
-import { Banner, Button, Glass, ScreenHeader, Txt } from '../ui/kit';
+import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
 
 /** The options handed to the Android capture service: Live Media is ALWAYS the device's own sound, never the microphone. */
 export function nativeMediaOptions(base: object): object & { source: 'playback' } {
@@ -31,6 +32,11 @@ export function NativeMedia({ options, onBack, stopWeb }: {
     else if (e.event === 'resume') setSt(native.mediaStatus());
   }), []);
 
+  // 3.4: which voice really speaks, and the boost of the Khmer voice (read from / written to the Android service)
+  const [diag, setDiag] = useState(() => native.mediaDiagnostics());
+  const [boost, setBoost] = useState<Boost>(() => (BOOSTS as readonly string[]).includes(native.mediaDiagnostics()?.boost ?? '') ? (native.mediaDiagnostics()!.boost as Boost) : 'normal');
+  useEffect(() => { setDiag(native.mediaDiagnostics()); }, [st?.running, st?.lastKhmer, st?.error]);
+  const chooseBoost = (b: Boost) => { setBoost(b); native.setMediaOptions({ voiceBoost: b }); };
   const running = !!st?.running;
   const paused = running && !!st?.paused;
   // a session of the native microphone source (older versions offered one) is not Live Media
@@ -65,6 +71,23 @@ export function NativeMedia({ options, onBack, stopWeb }: {
           )}
           {running && <Button testID="nm-open" kind="ghost" icon="options-outline" label={t.nm_open} onPress={() => native.startMedia(nativeMediaOptions(options))} />}
         </Glass>
+        {native.canMediaOptions() && (
+          <Glass style={{ padding: 16, gap: 10 }}>
+            {running && !!diag && (
+              <View style={{ gap: 2 }}>
+                <Txt size={13} color={th.textDim}>{t.nm_voice}</Txt>
+                <Txt testID="nm-voice" size={15} weight="semibold" color={diag.voiceEngine === 'azure' ? th.text : th.danger}>
+                  {diag.voiceEngine === 'azure' ? `${t.nm_voiceAzure} · ${diag.voiceName}` : diag.voiceEngine === 'device' ? t.nm_voiceDevice : t.nm_voiceNone}
+                </Txt>
+              </View>
+            )}
+            <Txt size={13} weight="semibold" color={th.textDim}>{t.nm_boost}</Txt>
+            <Segmented<Boost> testID="nm-boost" value={boost} onChange={chooseBoost}
+              options={[{ value: 'normal', label: t.nm_bNormal }, { value: 'enhanced', label: '+3 dB' }, { value: 'strong', label: '+6 dB' }, { value: 'maximum', label: '+9 dB' }]} />
+            <Txt size={12} color={th.textFaint}>{t.nm_boostNote}</Txt>
+            {!running && <Button testID="nm-voice-settings" kind="ghost" icon="options-outline" label={t.nm_voiceSettings} onPress={() => native.openMediaSettings()} />}
+          </Glass>
+        )}
         {!!st?.error && <Banner testID="nm-error" tone="error" text={st.error} />}
         {wrongSource && <Banner testID="nm-wrong-source" tone="warn" text={t.nm_wrongSource} />}
         <Txt testID="nm-how" size={15} color={th.textDim}>{t.nm_how}</Txt>

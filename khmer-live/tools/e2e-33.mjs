@@ -289,12 +289,12 @@ try {
   {
     const ctx = await browser.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
     await ctx.addInitScript(() => {
-      const st = (window.__android = { gum: 0, started: [], sent: [], media: { running: false, paused: false, source: 'playback', lang: '', lastKhmer: '', error: '' } });
+      const st = (window.__android = { gum: 0, started: [], sent: [], options: [], boost: 'normal', media: { running: false, paused: false, source: 'playback', lang: '', lastKhmer: '', error: '' } });
       const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.3.3', versionCode: 30303, sdk: 35, bridge: 2 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.4.0', versionCode: 30400, sdk: 35, bridge: 3 }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
           captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'samsung SM-X710', sdk: 35, multiWindow: false, lastWebRequest: '' }),
         openAppSettings: () => {}, requestPermission: () => {},
@@ -304,6 +304,15 @@ try {
         resumeMedia: () => { st.sent.push('resume'); st.media = { ...st.media, paused: false }; push(); },
         skipMedia: () => { st.sent.push('skip'); }, replayMedia: () => { st.sent.push('replay'); },
         mediaStatus: () => JSON.stringify(st.media),
+        // bridge 3 (3.4): what the Android service measured. Fixed numbers here: this proves the display, not the speed.
+        mediaDiagnostics: () => JSON.stringify({ bridge: 3, running: st.media.running, startedAt: 1, sttProvider: 'groq-whisper-turbo', translateProvider: 'gemini-flash-lite',
+          voiceEngine: 'device', voiceName: 'com.google.android.tts / km-kh-x-khm-local', deviceTts: 'com.google.android.tts / km-kh-x-khm-local', deviceDirect: false,
+          serverVoices: 'device', fallback: 'natural voice (Azure) not offered by the server', lastVoiceError: '', frameMs: 100, captureBufferMs: 1000, pace: 'balanced', pauseMs: 300,
+          sentences: 9, samples: 9, segmentMs: 3400, sttMs: 620, sttProviderMs: 310, orderWaitMs: 4, translateMs: 900, translateFirstMs: 640, translateProviderMs: 700,
+          voiceFirstAudioMs: 180, queueMs: 40, totalMs: 1750, totalWorstMs: 3100, lastTotalMs: 1600,
+          volumePercent: 100, boost: st.boost, boostDb: { normal: 0, enhanced: 3, strong: 6, maximum: 9 }[st.boost], normDb: 4.2, limiterDb: 1.5, channel: 'media', route: 'speaker', mediaVolume: '15/15' }),
+        setMediaOptions: (json) => { st.options.push(JSON.parse(json)); if (JSON.parse(json).voiceBoost) st.boost = JSON.parse(json).voiceBoost; },
+        openMediaSettings: () => { st.sent.push('settings'); },
         pendingShares: () => '[]', canAuthenticate: () => 'unavailable', updateStatus: () => '', setSession: () => {}, keepScreenOn: () => {},
       };
     });
@@ -330,6 +339,7 @@ try {
     await page.waitForSelector(id('home-subtitle'), { timeout: 5000 }).catch(() => null);
     check('status from the Android service: listening to internal sound, Khmer subtitle, Stop button',
       (await page.textContent(id('state-label'))) === 'កំពុងស្តាប់សំឡេងក្នុងឧបករណ៍' && (await page.textContent(id('home-subtitle'))) === 'សួស្តី ពិភពលោក' && (await page.textContent(id('main-button'))).includes('បញ្ឈប់'));
+    check('3.4: the screen says which voice really speaks, and warns when it is the phone voice', /សំឡេងរបស់ទូរសព្ទ/.test(await page.textContent(id('nm-voice')).catch(() => '')));
     await page.click(id('nm-pause')); await page.waitForTimeout(200);
     const pausedLabel = await page.textContent(id('state-label'));
     await page.click(id('nm-pause')); await page.click(id('nm-skip')); await page.click(id('nm-replay'));
@@ -341,6 +351,12 @@ try {
     check('a blocked source is explained and there is no silent fallback to the microphone', await visible(page, 'nm-error') && a2.gum === before && a2.started === 1);
     await page.click(id('main-button')); await page.waitForTimeout(200);
     check('Stop stops the Android service', (await page.evaluate(() => window.__android.sent.at(-1))) === 'stop' && (await page.textContent(id('main-button'))).includes('ចាប់ផ្តើម'));
+    // 3.4: Khmer voice boost goes to the Android service at once; the voice settings open without starting anything
+    await page.click(id('nm-boost-strong'));
+    await page.click(id('nm-voice-settings'));
+    const a3 = await page.evaluate(() => ({ options: window.__android.options, sent: window.__android.sent.at(-1), started: window.__android.started.length }));
+    check('3.4: voice boost +6 dB is sent to the Android service; voice settings open without starting a capture',
+      a3.options.length === 1 && a3.options[0].voiceBoost === 'strong' && a3.sent === 'settings' && a3.started === 1, JSON.stringify(a3));
     for (const [w, h] of [[800, 1280], [1280, 800], [640, 800]]) { // tablet portrait, landscape, split screen
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
       const pr = await layoutProblems(page);
@@ -352,6 +368,25 @@ try {
     await page.click(id('main-button'));
     await page.waitForFunction(() => window.__android.gum > 0, null, { timeout: 10000 }).catch(() => null);
     check('the separate microphone mode (Live interpreter on home) still works and does not start the capture', (await page.evaluate(() => window.__android.gum)) > before && (await page.evaluate(() => window.__android.started.length)) === 1);
+    await page.click(id('main-button')).catch(() => {});
+    // 3.4 Diagnostics: providers, voice, every stage of the delay, volume, boost, route — and the copyable report
+    await page.click(id('nav-profile'));
+    await page.click(id('profile-diagnostics'));
+    await page.waitForSelector(id('dg-live'));
+    const g = async (k) => (await page.textContent(id(`dg-live-${k}`)).catch(() => '')) ?? '';
+    check('3.4 Diagnostics: real recognition, translation and voice provider, and the fallback reason',
+      (await g('stt')) === 'groq-whisper-turbo' && (await g('translate')) === 'gemini-flash-lite' && /km-kh-x-khm-local/.test(await g('voice')) && /Azure/.test(await g('fallback')));
+    check('3.4 Diagnostics: capture buffer, recognition, translation, first audio, queue and total delay',
+      /100 ms/.test(await g('capture')) && /620 ms \(310 \+ 310\)/.test(await g('sttms')) && /900 ms/.test(await g('trms')) && (await g('voicems')) === '180 ms' && (await g('queue')) === '40 ms' && /1750 ms/.test(await g('total')));
+    check('3.4 Diagnostics: voice volume, applied boost and output route', /100 %/.test(await g('volume')) && /\+6 dB/.test(await g('boost')) && /media/.test(await g('route')));
+    const rep34 = await page.textContent(id('dg-report'));
+    check('3.4 report: live media section present, no access code, token or key',
+      /Live media \(measured by the Android app\)/.test(rep34) && /Voice provider: phone text-to-speech/.test(rep34) && /median 1750 ms/.test(rep34) && !/000000|api[_-]?key|Bearer/i.test(rep34));
+    for (const [w, h] of [[344, 882], [800, 1280]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+      const pr = await layoutProblems(page);
+      check(`3.4 Diagnostics live-media section at ${w}×${h}: nothing clipped`, pr.length === 0, pr.join('; '));
+    }
     check('no page errors in Live media', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }

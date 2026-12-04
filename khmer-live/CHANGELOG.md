@@ -1,5 +1,16 @@
 # Changelog — Khmer Live
 
+## 3.4.0 — 2026-12-04 (real-world performance: faster, more natural, louder; NOT yet measured on a device)
+
+After the owner's first successful physical test of Live Media (capture, consent, ducking, accuracy and voice worked; delay 2–4 s, robotic voice, voice too quiet). **New APK 3.4.0 / 30400 (same signature) and new website ZIP; install both.** Report, voice comparison and test: `docs/PERFORMANCE_3.4.md`.
+
+- Louder: the Khmer voice plays on the MEDIA channel (follows the volume keys; ASSISTANT was quiet on Samsung), every voice goes through the app's own player with loudness normalisation, a look-ahead peak limiter and an optional **Khmer voice boost** (Normal / +3 / +6 / +9 dB; +6 dB at most with headphones). The volume slider no longer clips.
+- More natural: the app shows which voice really speaks (natural Azure voice or the phone's own); previews for Sreymom, Piseth and the phone voice that never substitute another voice; sentences tidied for the voice; the voice hurries later and less (15 % at most).
+- Faster: the natural voice is streamed and starts with the first 100 ms; its connection is opened at session start; phrases are cut after a 300 ms pause; the server reports each service's own time and reuses connections on PHP 8.5+.
+- Diagnostics → "Live media: speed and voice": real providers, voice, fallback, capture, recognition/translation/voice times, queue delay, total delay, volume, boost, output. Bridge version 3 (`mediaDiagnostics`, `setMediaOptions`, `openMediaSettings`).
+- Unchanged: capture, consent, ducking modes, order/exactly-once, permissions, free-only operation.
+- Tests: Android 199 (11 new), app 274 (4 new), `tools/e2e-33.mjs` 69 (8 new), `tools/e2e.mjs` 114, `tools/e2e-lang.mjs` 20, server 122. All simulated: no device, no real provider, no real sound.
+
 ## 3.3.3 — 2026-12-04 (Live Media = internal device audio; NOT yet confirmed on a device)
 
 Reported on a Samsung tablet: Live Media translated the microphone, not the YouTube video. **New APK 3.3.3 / 30303 (same signature, updates in place) and new website ZIP; install both.** Details, Android limits and test steps: `docs/LIVE_MEDIA_INTERNAL_AUDIO.md`.

@@ -41,6 +41,12 @@ class Pipeline(
         val retry: RetryPolicy? = null,
         /** the voice does not say a sentence again that it said moments ago (the subtitle still shows) */
         val dedupe: Boolean = true,
+        /** real timings for Diagnostics (3.4); null = not measured */
+        val metrics: LatencyTracker? = null,
+        /** tidy the Khmer sentence for the voice (KhmerSpeech.polish) */
+        val polish: Boolean = true,
+        /** called with the server's name of the recogniser / translator that answered */
+        val onProvider: (kind: String, name: String) -> Unit = { _, _ -> },
     )
 
     interface Events {
@@ -103,7 +109,7 @@ class Pipeline(
 
     private val speech = SpeechQueue(voice, opts.policy, opts.userRate, opts.dropAllowed,
         onSkip = { id, why -> events.onAudioSkipped(id, why) }, onSpeaking = { events.onSpeaking(it) }, onNoVoice = { events.onNoVoice(it) },
-        clock = clock)
+        clock = clock, metrics = opts.metrics)
 
     private val threads = listOf(
         Thread({ sttLoop() }, "kl-stt-1"), Thread({ sttLoop() }, "kl-stt-2"), Thread({ translateLoop() }, "kl-translate"),
@@ -123,6 +129,7 @@ class Pipeline(
                 if (probing || clock() < nextAttemptAt) return
                 probing = true; probeSeq = seq
             }
+            opts.metrics?.cut(seq, pcm.size * 1000L / Pcm.BYTES_PER_SEC)
             waiting.addLast(Job(seq++, epoch, Pcm.wav(pcm)))
             // a slow connection must not build a queue of old audio: the stalest waiting recording goes
             while (waiting.size > opts.maxWaitingRecordings) { val old = waiting.removeFirst(); done[old.seq] = null; dropped.add(old.seq) }
@@ -259,7 +266,14 @@ class Pipeline(
         if (stale(job.epoch)) return null
         var sent = 0
         while (true) {
-            try { sent++; return backend.transcribe(job.wav, hint, prompt) } catch (e: Exception) {
+            try {
+                sent++
+                val t0 = clock()
+                val t = backend.transcribe(job.wav, hint, prompt)
+                opts.metrics?.stt(job.seq, clock() - t0, t.providerMs)
+                t.provider?.let { opts.onProvider("stt", it) }
+                return t
+            } catch (e: Exception) {
                 if (e !is IOException && e !is ApiException) throw e
                 val wait = retry.transcribeDelay(e, sent) ?: throw e
                 Thread.sleep(wait)
@@ -272,7 +286,14 @@ class Pipeline(
     private fun translateWithRetry(h: Heard, ctx: List<Pair<String, String>>, cancel: CancelToken): String? {
         var retryNo = 0
         while (true) {
-            try { return backend.translate(h.text, h.lang, ctx, cancel) } catch (e: Exception) {
+            try {
+                val t0 = clock()
+                val km = backend.translate(h.text, h.lang, ctx, cancel)
+                val tm = backend.lastTranslateTiming()
+                opts.metrics?.translated(h.id, clock() - t0, tm?.firstByteMs, tm?.providerMs)
+                tm?.provider?.let { opts.onProvider("translate", it) }
+                return km
+            } catch (e: Exception) {
                 if (e !is IOException && e !is ApiException) throw e
                 if (cancel.cancelled || stale(h.epoch)) return null
                 val wait = retry.translateDelay(e, ++retryNo) ?: throw e
@@ -357,6 +378,7 @@ class Pipeline(
                 // Khmer heard as the source is not translated: it is either Khmer media or our own voice
                 if (h.lang == "km") continue
                 events.onHeard(h.id, h.text, h.lang)
+                opts.metrics?.translateStart(h.id)
                 var khmer: String? = null
                 try {
                     khmer = translateWithRetry(h, ctx, cancel)
@@ -365,6 +387,7 @@ class Pipeline(
                 } catch (e: IOException) { /* reported below */ }
                 val km: String? = khmer?.takeIf { it.isNotEmpty() }
                 val speakable = km?.takeIf { it.isNotEmpty() }?.let { if (opts.spellNumbers()) KhmerNumbers.speakable(it) else it }
+                    ?.let { if (opts.polish) KhmerSpeech.polish(it).ifEmpty { it } else it }
                 synchronized(speakLock) {
                     val current = synchronized(lock) {
                         val ok = !closed && !fatal && h.epoch == epoch

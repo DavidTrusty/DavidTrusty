@@ -60,6 +60,7 @@ foreach (array_slice($providers, 0, 3) as $p) {
         'text' => kl_clean_transcript($j), 'language' => strtolower((string) ($j['language'] ?? '')), 'provider' => $p['name'],
         'remainingRequests' => $rep ?? $est, 'remainingSource' => $rep !== null ? 'reported' : ($est !== null ? 'estimated' : null),
         'rpm' => (int) $p['limits']['rpm'],
+        'ms' => (int) round($r['ms']), // 3.4: time the recognition service took, for the app's latency diagnostics
     ]);
 }
 // every candidate failed just now: tell the phone whether waiting helps

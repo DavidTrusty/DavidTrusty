@@ -50,8 +50,8 @@
     <string name="pace_saver">សន្សំ (យឺតជាង)</string>
     <string name="transition_switch">ដឹងពេលប្តូរវីដេអូ (TikTok, Shorts, Reels)</string>
     <string name="channel_title">ឆានែលសំឡេងខ្មែរ</string>
-    <string name="channel_assistant">ជំនួយការ (លំនាំដើម)</string>
-    <string name="channel_media">មេឌៀ</string>
+    <string name="channel_assistant">ជំនួយការ (ដូចកំណែ 3.3)</string>
+    <string name="channel_media">មេឌៀ (លំនាំដើម)</string>
     <string name="uilang_title">ភាសាកម្មវិធី</string>
     <string name="code_title">លេខកូដចូលប្រើ</string>
     <string name="code_hint">បញ្ចូលលេខកូដដែលម្ចាស់បានឱ្យ</string>
@@ -196,10 +196,21 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="lag_badge">+%1$d វិ</string>
     <string name="lag_description">សំឡេងខ្មែរយឺតជាងវីដេអូ %1$d វិនាទី</string>
     <string name="catch_up">តាមឱ្យទាន់</string>
-    <string name="test_voice_female">▶ សាកស្តាប់សំឡេងស្រី</string>
-    <string name="test_voice_male">▶ សាកស្តាប់សំឡេងប្រុស</string>
+    <string name="test_voice_female">▶ សំឡេងធម្មជាតិស្រី (Sreymom)</string>
+    <string name="test_voice_male">▶ សំឡេងធម្មជាតិប្រុស (Piseth)</string>
     <string name="voice_testing">កំពុងសាកសំឡេង…</string>
     <string name="voice_sample">សួស្តី។ នេះជាសំឡេងខ្មែរដែលនឹងបកប្រែវីដេអូឱ្យអ្នកស្តាប់។</string>
     <string name="pause_on_unplug">ផ្អាកពេលផ្តាច់កាស</string>
     <string name="resume_on_reconnect">បន្តវិញដោយខ្លួនឯង ពេលភ្ជាប់កាសឡើងវិញក្នុង ២ នាទី</string>
+    <string name="boost_title">បង្កើនសំឡេងខ្មែរ</string>
+    <string name="boost_normal">ធម្មតា</string>
+    <string name="boost_enhanced">ខ្លាំងជាង (+3 dB)</string>
+    <string name="boost_strong">ខ្លាំង (+6 dB)</string>
+    <string name="boost_max">ខ្លាំងបំផុត (+9 dB)</string>
+    <string name="boost_note">ធ្វើឱ្យតែសំឡេងខ្មែរខ្លាំងជាងមុន មិនបង្កើនសំឡេងវីដេអូទេ។ កម្រិតសំឡេងត្រូវបានកំណត់ ដើម្បីកុំឱ្យបែកសំឡេង។ ពេលប្រើកាស «ខ្លាំងបំផុត» ត្រូវរក្សាត្រឹម +6 dB។</string>
+    <string name="test_voice_device">▶ សំឡេងរបស់ទូរសព្ទ</string>
+    <string name="preview_played">បានចាក់ដោយ៖ %1$s</string>
+    <string name="preview_azure_off">សំឡេងធម្មជាតិ (Azure) មិនទាន់បានបើកនៅលើម៉ាស៊ីនមេទេ ដូច្នេះមិនអាចចាក់បានទេ។ ការបកប្រែកំពុងនិយាយដោយសំឡេងរបស់ទូរសព្ទ។</string>
+    <string name="preview_failed">មិនអាចចាក់សំឡេងនេះបានទេ (%1$s)។ មិនបានចាក់សំឡេងផ្សេងជំនួសទេ។</string>
+    <string name="preview_device_none">ទូរសព្ទនេះមិនមានសំឡេងខ្មែរទេ។</string>
 </resources>

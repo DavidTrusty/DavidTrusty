@@ -44,7 +44,7 @@ header('Content-Type: text/plain; charset=utf-8');
 header('X-Accel-Buffering: no');
 header('Content-Encoding: identity');
 
-$sent = 0; $used = null; $lastError = '';
+$sent = 0; $used = null; $lastError = ''; $ms = 0;
 foreach (array_slice($providers, 0, 4) as $p) {
     $buf = ''; $in = 0; $out = 0;
     $r = kl_post(rtrim($p['base_url'], '/') . '/chat/completions',
@@ -72,10 +72,10 @@ foreach (array_slice($providers, 0, 4) as $p) {
     if (!$out) $out = (int) ceil($sent / 2);
     $usd = ($in * (float) ($p['price_in'] ?? 0) + $out * (float) ($p['price_out'] ?? 0)) / 1e6;
     kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['tokens' => $in + $out, 'usd' => $usd] : []);
-    if ($ok) { $used = $p['name']; break; }
+    if ($ok) { $used = $p['name']; $ms = (int) round($r['ms']); break; }
     $lastError = $p['name'] . ': HTTP ' . $r['status'] . ' ' . $r['error'];
     error_log('[khmer-live] translate provider failed: ' . $lastError);
     if ($sent > 0) break; // text already went out: do not start a second, different translation
 }
 if ($used !== null) kl_store('router', function (array &$d) { kl_day_state($d); $d['days'][gmdate('Y-m-d')]['llmRequests']++; });
-echo "\x1e" . json_encode($used !== null ? ['ok' => true, 'provider' => $used] : ['error' => 'translate_failed', 'message' => $lastError]);
+echo "\x1e" . json_encode($used !== null ? ['ok' => true, 'provider' => $used, 'ms' => $ms] : ['error' => 'translate_failed', 'message' => $lastError]);

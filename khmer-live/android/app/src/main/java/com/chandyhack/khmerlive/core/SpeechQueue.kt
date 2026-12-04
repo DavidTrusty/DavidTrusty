@@ -15,6 +15,7 @@ class SpeechQueue(
     private val onSpeaking: (Boolean) -> Unit,
     private val onNoVoice: (id: Int) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
+    private val metrics: LatencyTracker? = null,
 ) {
     private enum class St { NEW, PREPARING, READY, NO_VOICE }
     private class Item(val id: Int, val text: String, var estMs: Long) {
@@ -122,7 +123,9 @@ class SpeechQueue(
                     lag = waiting.sumOf { it.estMs } + (current?.estMs ?: 0) - item.estMs
                 }
                 val rate = userRate() * policy.boost(lag)
+                val t0 = clock()
                 val p = voice.prepare(item.text, rate) // never throws
+                if (p != null) metrics?.voiceReady(item.id, clock() - t0) else metrics?.dropped(item.id)
                 synchronized(lock) {
                     item.prepared = p
                     item.st = if (p != null) St.READY else St.NO_VOICE
@@ -152,6 +155,7 @@ class SpeechQueue(
                 val p = item.prepared
                 if (p != null) {
                     if (!speaking) { speaking = true; notifySpeaking(true) }
+                    metrics?.voiceStart(item.id)
                     voice.play(p, cancel)
                 } else onNoVoice(item.id)
                 synchronized(lock) { current = null; currentCancel = null; lock.notifyAll() }

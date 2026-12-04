@@ -127,6 +127,10 @@ class WebActivity : Activity(), NativeBridge.Host {
         startActivity(Intent(this, MediaActivity::class.java).putExtra(MediaActivity.EXTRA_AUTOSTART, !AppState.snapshot.running).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }.let { }
 
+    override fun openMediaSettings() = main.post {
+        startActivity(Intent(this, MediaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }.let { }
+
     override fun authenticate(id: String, title: String) = main.post {
         Biometrics.authenticate(this, title.ifBlank { getString(R.string.auth_title) }) { ok, err -> emit("auth", BridgeJson.auth(id, ok, err)) }
     }.let { }

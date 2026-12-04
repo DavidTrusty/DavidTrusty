@@ -31,6 +31,8 @@ class NativeBridge(private val host: Host) {
         fun baseUrl(): String
         fun send(action: String)
         fun startMedia()
+        /** open the native live-media settings (voice, boost, previews) without starting anything */
+        fun openMediaSettings()
         fun authenticate(id: String, title: String)
         fun canAuthenticate(): String
         fun checkUpdate()
@@ -76,6 +78,16 @@ class NativeBridge(private val host: Host) {
     @JavascriptInterface fun startMedia(optionsJson: String?) = guarded(Unit) {
         apply(BridgeJson.settings(optionsJson))
         host.startMedia()
+    }
+
+    // ---- bridge 3 (3.4)
+    /** Change live-media settings (e.g. {"voiceBoost":"strong"}) without starting; applies at once to a running session. */
+    @JavascriptInterface fun setMediaOptions(optionsJson: String?) = guarded(Unit) { apply(BridgeJson.settings(optionsJson)) }
+    @JavascriptInterface fun openMediaSettings() = guarded(Unit) { host.openMediaSettings() }
+    /** Providers, timings, volume and route of the running or last live-media session. Never keys or text. */
+    @JavascriptInterface fun mediaDiagnostics(): String = guarded("") {
+        val p = host.prefs
+        BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace)
     }
 
     @JavascriptInterface fun stopMedia() = guarded(Unit) { host.send(TranslateService.ACTION_STOP) }
@@ -147,6 +159,7 @@ class NativeBridge(private val host: Host) {
         s.detectTransitions?.let { p.detectTransitions = it }
         s.skipMusic?.let { p.skipMusic = it }
         s.pauseOnUnplug?.let { p.pauseOnUnplug = it }
+        s.voiceBoost?.let { p.voiceBoost = it }
         s.uiLang?.let { p.uiLang = it }
         if (AppState.snapshot.running) host.send(TranslateService.ACTION_REFRESH)
     }

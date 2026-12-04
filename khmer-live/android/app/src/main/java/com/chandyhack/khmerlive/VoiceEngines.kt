@@ -16,16 +16,23 @@ import com.chandyhack.khmerlive.core.AzureToken
 import com.chandyhack.khmerlive.core.AzureTokenCache
 import com.chandyhack.khmerlive.core.CancelToken
 import com.chandyhack.khmerlive.core.FocusPolicy
+import com.chandyhack.khmerlive.core.LiveMetrics
 import com.chandyhack.khmerlive.core.Pcm
 import com.chandyhack.khmerlive.core.Ssml
 import com.chandyhack.khmerlive.core.UsageMeter
+import com.chandyhack.khmerlive.core.VoiceBoost
 import com.chandyhack.khmerlive.core.VoiceEngine
+import com.chandyhack.khmerlive.core.VoiceLeveler
+import com.chandyhack.khmerlive.core.Wav
+import com.microsoft.cognitiveservices.speech.AudioDataStream
 import com.microsoft.cognitiveservices.speech.CancellationErrorCode
+import com.microsoft.cognitiveservices.speech.Connection
 import com.microsoft.cognitiveservices.speech.ResultReason
 import com.microsoft.cognitiveservices.speech.SpeechConfig
 import com.microsoft.cognitiveservices.speech.SpeechSynthesisCancellationDetails
 import com.microsoft.cognitiveservices.speech.SpeechSynthesisOutputFormat
 import com.microsoft.cognitiveservices.speech.SpeechSynthesizer
+import com.microsoft.cognitiveservices.speech.StreamStatus
 import com.microsoft.cognitiveservices.speech.audio.AudioConfig
 import java.io.IOException
 import java.util.Locale
@@ -35,64 +42,138 @@ import java.util.concurrent.TimeUnit
 /**
  * How the Khmer voice is presented to Android.
  *
- * Usage ASSISTANT (default) with content type SPEECH. Reasons:
- *  - in AOSP it follows the media route and the media volume, so Bluetooth stays in A2DP (no
- *    call/communication mode is ever requested);
- *  - playback capture can only match MEDIA, GAME and UNKNOWN, so the Khmer voice can never come
- *    back in through our own capture. For this app's own AudioTrack the uid exclusion already
- *    guarantees that, but the phone's text-to-speech engine plays from ANOTHER app's uid — there
- *    the usage is the only thing that keeps it out;
- *  - it is the natural usage for holding "may duck" audio focus over a video.
- * The advanced setting "media" exists in case a device (Samsung has its own assistant volume on
- * some models) gives ASSISTANT a separate or silent volume. NOT verified on a device.
+ * 3.4: usage MEDIA (default) with content type SPEECH. The owner's test on a Samsung device found
+ * the voice too quiet at full media volume with the 3.3 default, ASSISTANT: on devices with their
+ * own assistant volume that usage does not follow the media volume keys. With MEDIA the voice uses
+ * exactly the volume the listener sets with the keys. This is safe for the capture because since 3.4
+ * every voice is played by this app's own AudioTrack, which the capture excludes by uid; the one
+ * exception (the phone's engine playing by itself, see DeviceVoiceEngine) always uses ASSISTANT.
+ * Audio focus is requested with the same attributes; who is ducked is decided by the focus request
+ * ("may duck"), not by the usage. The advanced setting "assistant" restores the 3.3 behaviour.
+ * NOT verified on a device.
  */
 fun voiceAttributes(prefs: Prefs): AudioAttributes = AudioAttributes.Builder()
     .setUsage(if (prefs.voiceChannel == "media") AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANT)
     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
     .build()
 
-/** Plays 24 kHz mono PCM16 through one AudioTrack, with the app's own volume (gain) applied. */
-class PcmPlayer(attrs: AudioAttributes, private val volumePercent: () -> Int) {
+/** The phone's own text-to-speech played by its own app (the 3.3 path, kept as a fallback): never capturable, never MEDIA. */
+fun directDeviceAttributes(): AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+
+/** Audio that is still arriving (Azure streams it): the player starts with the first part instead of waiting for all of it. */
+class StreamedAudio {
+    private var buf = ByteArray(96_000)
+    private var size = 0
+    private var done = false
+    @Volatile var error: String? = null
+        private set
+
+    @Synchronized fun append(b: ByteArray, n: Int) {
+        if (size + n > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, size + n))
+        System.arraycopy(b, 0, buf, size, n); size += n
+        (this as Object).notifyAll()
+    }
+
+    @Synchronized fun finish(err: String?) { done = true; error = err; (this as Object).notifyAll() }
+    @Synchronized fun finished(): Boolean = done
+    @Synchronized fun bytes(): Int = size
+    @Synchronized fun snapshot(): ByteArray = buf.copyOf(size)
+
+    /** Up to [max] bytes from [from]; waits for more audio; null at the end of the audio. */
+    @Synchronized fun next(from: Int, max: Int): ByteArray? {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (size <= from && !done) {
+            val left = deadline - System.currentTimeMillis()
+            if (left <= 0) return null
+            (this as Object).wait(minOf(left, 200))
+        }
+        if (size <= from) return null
+        return buf.copyOfRange(from, minOf(size, from + max))
+    }
+
+    @Synchronized fun awaitDone(timeoutMs: Long) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!done) { val left = deadline - System.currentTimeMillis(); if (left <= 0) return; (this as Object).wait(left) }
+    }
+}
+
+/**
+ * Plays 24 kHz mono PCM16 through one AudioTrack. 3.4: the level is normalised, the listener's volume
+ * and the "Khmer voice boost" are applied, and a peak limiter keeps it from clipping (VoiceLeveler).
+ * The AudioTrack itself always plays at full track volume: nothing here scales the voice down.
+ */
+class PcmPlayer(
+    attrs: AudioAttributes,
+    private val volumePercent: () -> Int,
+    private val boost: () -> VoiceBoost = { VoiceBoost.NORMAL },
+    private val headphones: () -> Boolean = { false },
+) {
     private val format = AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
     private val track = AudioTrack.Builder()
         .setAudioAttributes(attrs).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STREAM)
         .setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE / 2))
-        .build()
+        .build().also { try { it.setVolume(1f) } catch (_: Exception) { } }
+    private val leveler = VoiceLeveler(RATE)
     private var written = 0L
 
-    /** Blocks until the audio has been played or [cancel] fires. */
+    fun play(pcm: ByteArray, cancel: CancelToken) = play(StreamedAudio().also { it.append(pcm, pcm.size); it.finish(null) }, cancel)
+
+    /** Blocks until the audio has been played or [cancel] fires. Starts as soon as the first part is there. */
     @Synchronized
-    fun play(pcm: ByteArray, cancel: CancelToken) {
+    fun play(audio: StreamedAudio, cancel: CancelToken) {
         if (track.state != AudioTrack.STATE_INITIALIZED) throw IOException("audio output is not available")
         track.play()
-        val chunk = ByteArray(RATE / 10 * 2) // 100 ms
+        leveler.reset()
+        // measure what has arrived before its first sample is played, so the sentence starts at the right level
+        val first = audio.snapshot()
+        leveler.prime(first)
+        val primed = first.size
         var o = 0
-        while (o < pcm.size && !cancel.cancelled) {
-            val n = minOf(chunk.size, pcm.size - o) and 1.inv()
-            if (n <= 0) break
-            System.arraycopy(pcm, o, chunk, 0, n)
-            Pcm.applyGain(chunk, n, volumePercent() / 100.0)
-            AppState.voiceLevel = Pcm.rms(chunk, 0, n).toFloat() // the floating waveform shows the real Khmer voice level
-            val w = track.write(chunk, 0, n)
-            if (w < 0) throw IOException("audio output error $w")
-            o += w; written += w / 2
+        while (!cancel.cancelled) {
+            val chunk = audio.next(o, CHUNK) ?: break
+            val n = chunk.size and 1.inv()
+            if (n <= 0) { if (audio.finished()) break else continue }
+            val b = boost().effective(headphones())
+            val vol = volumePercent()
+            val out = leveler.process(chunk, n, vol / 100.0, b.db, learn = o >= primed)
+            o += n
+            LiveMetrics.volumePercent = vol; LiveMetrics.boostDb = b.db; LiveMetrics.normDb = leveler.normDb; LiveMetrics.limiterDb = leveler.reductionDb
+            write(out)
         }
+        if (!cancel.cancelled) write(leveler.flush(volumePercent() / 100.0, boost().effective(headphones()).db))
         // wait for the last samples to leave the buffer, so the next sentence never overlaps this one
         val deadline = System.currentTimeMillis() + 3000
         while (!cancel.cancelled && (track.playbackHeadPosition.toLong() and 0xffffffffL) < written && System.currentTimeMillis() < deadline) Thread.sleep(20)
-        if (cancel.cancelled) { track.pause(); track.flush(); written = 0 }
+        if (cancel.cancelled) { track.pause(); track.flush(); written = 0; leveler.reset() }
         AppState.voiceLevel = 0f
+    }
+
+    private fun write(out: ByteArray) {
+        if (out.isEmpty()) return
+        AppState.voiceLevel = Pcm.rms(out).toFloat() // the floating waveform shows the real Khmer voice level
+        var w = 0
+        while (w < out.size) {
+            val r = track.write(out, w, out.size - w)
+            if (r < 0) throw IOException("audio output error $r")
+            if (r == 0) break
+            w += r; written += r / 2
+        }
     }
 
     fun release() { try { track.pause(); track.flush() } catch (_: Exception) { }; track.release() }
 
-    private companion object { const val RATE = 24000 }
+    private companion object { const val RATE = 24000; const val CHUNK = RATE / 10 * 2 /* 100 ms */ }
 }
 
 /**
  * Azure neural Khmer voice through the official Speech SDK. The app never holds the Azure key: it
  * asks api/token.php for a 10-minute authorization token (reused for 8 minutes). When the free
  * monthly characters are spent the server refuses the token (HTTP 402) and the chain moves on.
+ *
+ * 3.4: the audio is streamed (StartSpeakingSsml + AudioDataStream): [prepare] returns when the first
+ * 100 ms have arrived and the rest is read while the sentence is already playing. The connection can
+ * be opened before the first sentence ([warmUp]).
  */
 class AzureVoiceEngine(
     private val tokens: AzureTokenCache,
@@ -104,30 +185,75 @@ class AzureVoiceEngine(
     override val name = "azure"
     private var synth: SpeechSynthesizer? = null
     private var config: SpeechConfig? = null
+    private var connection: Connection? = null
     private var tokenInUse: AzureToken? = null
+    private var previous: StreamedAudio? = null
+
+    /** Opens the connection to the voice service before it is needed. Costs no characters. Failures are ignored here: [prepare] reports them. */
+    @Synchronized
+    fun warmUp() {
+        try {
+            val s = synthesizer(tokens.get())
+            if (connection == null) connection = Connection.fromSpeechSynthesizer(s).also { it.openConnection(true) }
+        } catch (_: Throwable) { }
+    }
 
     @Synchronized
     override fun prepare(text: String, rate: Double): Any {
+        previous?.awaitDone(10_000) // one synthesis at a time on this synthesizer
         val tok = tokens.get() // ApiException(402 free_exhausted) ends this engine for the session
-        val result = try { synthesizer(tok).SpeakSsml(Ssml.khmer(text, voiceName(), rate)) } catch (e: Throwable) {
+        val voice = voiceName()
+        val result = try { synthesizer(tok).StartSpeakingSsml(Ssml.khmer(text, voice, rate)) } catch (e: Throwable) {
             // includes a native library that could not be loaded on this device
-            reset(); throw IOException("Azure voice: ${e.javaClass.simpleName} ${e.message}")
+            reset(); LiveMetrics.lastVoiceError = "azure: ${e.javaClass.simpleName}"; throw IOException("Azure voice: ${e.javaClass.simpleName} ${e.message}")
         }
+        var stream: AudioDataStream? = null
         try {
-            if (result.reason == ResultReason.SynthesizingAudioCompleted) {
-                val audio = result.audioData
-                if (audio == null || audio.isEmpty()) throw IOException("empty audio")
-                meter.addAzureChars(text.length)
-                return audio
+            if (result.reason == ResultReason.Canceled) throw cancelled(SpeechSynthesisCancellationDetails.fromResult(result))
+            val st = AudioDataStream.fromResult(result)
+            stream = st
+            val chunk = ByteArray(FIRST)
+            val n = st.readData(chunk).toInt() // returns with the first audio
+            if (n <= 0) {
+                if (st.status == StreamStatus.Canceled) throw cancelled(SpeechSynthesisCancellationDetails.fromStream(st))
+                throw IOException("empty audio")
             }
-            val d = SpeechSynthesisCancellationDetails.fromResult(result)
-            val code = d.errorCode
-            val detail = d.errorDetails ?: ""
-            d.close()
-            if (code == CancellationErrorCode.AuthenticationFailure || code == CancellationErrorCode.Forbidden) tokens.invalidate()
-            if (code == CancellationErrorCode.ConnectionFailure || code == CancellationErrorCode.ServiceTimeout) reset()
-            throw IOException("Azure voice: $code $detail")
-        } finally { result.close() }
+            val audio = StreamedAudio()
+            audio.append(chunk, n)
+            meter.addAzureChars(text.length)
+            LiveMetrics.voiceName = voice
+            previous = audio
+            val reader = Thread({
+                var err: String? = null
+                try {
+                    val buf = ByteArray(REST)
+                    while (true) { val k = st.readData(buf).toInt(); if (k <= 0) break; audio.append(buf, k) }
+                    if (st.status == StreamStatus.Canceled) err = "cancelled"
+                } catch (e: Throwable) { err = e.javaClass.simpleName } finally {
+                    if (err != null) LiveMetrics.lastVoiceError = "azure stream: $err"
+                    audio.finish(err)
+                    try { st.close() } catch (_: Throwable) { }
+                    try { result.close() } catch (_: Throwable) { }
+                }
+            }, "kl-azure-read")
+            reader.isDaemon = true; reader.start()
+            return audio
+        } catch (e: Throwable) {
+            try { stream?.close() } catch (_: Throwable) { }
+            try { result.close() } catch (_: Throwable) { }
+            if (e is IOException) throw e
+            reset(); LiveMetrics.lastVoiceError = "azure: ${e.javaClass.simpleName}"; throw IOException("Azure voice: ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+
+    private fun cancelled(d: SpeechSynthesisCancellationDetails): IOException {
+        val code = d.errorCode
+        val detail = d.errorDetails ?: ""
+        d.close()
+        if (code == CancellationErrorCode.AuthenticationFailure || code == CancellationErrorCode.Forbidden) tokens.invalidate()
+        if (code == CancellationErrorCode.ConnectionFailure || code == CancellationErrorCode.ServiceTimeout) reset()
+        LiveMetrics.lastVoiceError = "azure: $code" // the code only: the detail text can hold addresses
+        return IOException("Azure voice: $code $detail")
     }
 
     private fun synthesizer(tok: AzureToken): SpeechSynthesizer {
@@ -144,25 +270,42 @@ class AzureVoiceEngine(
     }
 
     private fun reset() {
-        try { synth?.close(); config?.close() } catch (_: Exception) { }
-        synth = null; config = null; tokenInUse = null
+        try { connection?.close() } catch (_: Throwable) { }
+        try { synth?.close(); config?.close() } catch (_: Throwable) { }
+        synth = null; config = null; tokenInUse = null; connection = null
     }
 
-    override fun play(prepared: Any, cancel: CancelToken) = player.play(prepared as ByteArray, cancel)
+    override fun play(prepared: Any, cancel: CancelToken) = player.play(prepared as StreamedAudio, cancel)
 
-    /** 24 kHz mono PCM16: 48 bytes per millisecond. */
-    override fun durationMs(prepared: Any): Long? = (prepared as? ByteArray)?.let { it.size / 48L }
+    /** 24 kHz mono PCM16: 48 bytes per millisecond. Known only when the whole sentence has arrived. */
+    override fun durationMs(prepared: Any): Long? = (prepared as? StreamedAudio)?.takeIf { it.finished() }?.let { it.bytes() / 48L }
 
-    @Synchronized fun close() = reset()
+    @Synchronized fun close() { previous?.awaitDone(500); reset() }
+
+    private companion object { const val FIRST = 4800 /* 100 ms */; const val REST = 9600 }
 }
 
-/** The phone's own text-to-speech, if it has a Khmer voice. Free and unlimited, less natural. */
-class DeviceVoiceEngine(ctx: Context, private val attrs: AudioAttributes, private val volumePercent: () -> Int) : VoiceEngine {
+/**
+ * The phone's own text-to-speech, if it has a Khmer voice. Free and unlimited, less natural.
+ *
+ * 3.4: the sentence is synthesised to a temporary file and played by this app's own player, so it
+ * gets the same normalisation, boost and limiter as the natural voice, follows the media volume and
+ * is excluded from the capture (own uid). The file holds only the synthetic voice and is deleted at
+ * once. If the engine cannot write a file, the old path is used: the engine's own app plays it
+ * (ASSISTANT usage, its own level — the app says so in Diagnostics).
+ */
+class DeviceVoiceEngine(ctx: Context, private val player: PcmPlayer?, private val volumePercent: () -> Int) : VoiceEngine {
     override val name = "device"
+    private val cache = ctx.applicationContext.cacheDir
     private val ready = CountDownLatch(1)
     @Volatile private var ok = false
-    @Volatile private var current: CountDownLatch? = null
+    private val waiting = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
+    private val failed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var fileFailures = 0
     private lateinit var tts: TextToSpeech
+    /** engine package and voice, for Diagnostics */
+    @Volatile var description = ""
+        private set
 
     init {
         tts = TextToSpeech(ctx.applicationContext) { status ->
@@ -172,14 +315,21 @@ class DeviceVoiceEngine(ctx: Context, private val attrs: AudioAttributes, privat
                     val t = tts
                     val km = Locale.forLanguageTag("km-KH")
                     if (t.isLanguageAvailable(km) >= TextToSpeech.LANG_AVAILABLE && t.setLanguage(km) >= TextToSpeech.LANG_AVAILABLE) {
-                        t.setAudioAttributes(attrs)
+                        t.setAudioAttributes(directDeviceAttributes())
+                        // the best Khmer voice the engine has installed (it may default to a compact one)
+                        try {
+                            t.voices?.filter { it.locale.language == "km" && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true }
+                                ?.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired })
+                                ?.firstOrNull()?.let { t.voice = it }
+                        } catch (_: Exception) { }
                         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(id: String?) {}
-                            override fun onDone(id: String?) { current?.countDown() }
-                            @Deprecated("Deprecated in Java") @Suppress("OVERRIDE_DEPRECATION") override fun onError(id: String?) { current?.countDown() }
-                            override fun onError(id: String?, code: Int) { current?.countDown() }
-                            override fun onStop(id: String?, interrupted: Boolean) { current?.countDown() }
+                            override fun onDone(id: String?) { finish(id, false) }
+                            @Deprecated("Deprecated in Java") @Suppress("OVERRIDE_DEPRECATION") override fun onError(id: String?) { finish(id, true) }
+                            override fun onError(id: String?, code: Int) { finish(id, true) }
+                            override fun onStop(id: String?, interrupted: Boolean) { finish(id, true) }
                         })
+                        description = try { (t.defaultEngine ?: "?") + " / " + (t.voice?.name ?: "km") } catch (_: Exception) { "?" }
                         ok = true
                     }
                 }
@@ -187,21 +337,55 @@ class DeviceVoiceEngine(ctx: Context, private val attrs: AudioAttributes, privat
         }
     }
 
+    private fun finish(id: String?, error: Boolean) {
+        if (id == null) return
+        if (error) failed.add(id)
+        waiting[id]?.countDown()
+    }
+
     /** True when the phone has a Khmer voice (waits a few seconds for the engine to start). */
     fun available(): Boolean { ready.await(5, TimeUnit.SECONDS); return ok }
 
     override fun prepare(text: String, rate: Double): Any {
         if (!available()) throw IOException("no Khmer voice on this device")
+        if (player != null && fileFailures < 2) {
+            try {
+                val pcm = toPcm(text, rate)
+                fileFailures = 0; LiveMetrics.deviceDirect = false
+                return pcm
+            } catch (e: Exception) { fileFailures++; LiveMetrics.lastVoiceError = "device file: ${e.javaClass.simpleName}" }
+        }
+        LiveMetrics.deviceDirect = true
         return text to rate
     }
 
-    override fun play(prepared: Any, cancel: CancelToken) {
-        @Suppress("UNCHECKED_CAST") val p = prepared as Pair<String, Double>
+    private fun toPcm(text: String, rate: Double): ByteArray {
+        val id = "klf" + System.nanoTime()
+        val file = java.io.File(cache, "$id.wav")
         val done = CountDownLatch(1)
-        current = done
+        waiting[id] = done
+        try {
+            tts.setSpeechRate(rate.toFloat())
+            if (tts.synthesizeToFile(text, Bundle(), file, id) != TextToSpeech.SUCCESS) throw IOException("refused")
+            if (!done.await(6000 + text.length * 60L, TimeUnit.MILLISECONDS)) { tts.stop(); throw IOException("timeout") }
+            if (failed.remove(id)) throw IOException("engine error")
+            val pcm = Wav.toMono16(Wav.parse(file.readBytes()), 24000)
+            if (pcm.size < 2400) throw IOException("empty audio")
+            return pcm
+        } finally { waiting.remove(id); failed.remove(id); try { file.delete() } catch (_: Exception) { } }
+    }
+
+    override fun durationMs(prepared: Any): Long? = (prepared as? ByteArray)?.let { it.size / 48L }
+
+    override fun play(prepared: Any, cancel: CancelToken) {
+        if (prepared is ByteArray) { (player ?: throw IOException("no player")).play(prepared, cancel); return }
+        @Suppress("UNCHECKED_CAST") val p = prepared as Pair<String, Double>
+        val id = "kl" + System.nanoTime()
+        val done = CountDownLatch(1)
+        waiting[id] = done
         tts.setSpeechRate(p.second.toFloat())
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (volumePercent() / 100f).coerceIn(0f, 1f)) }
-        if (tts.speak(p.first, TextToSpeech.QUEUE_FLUSH, params, "kl" + System.nanoTime()) != TextToSpeech.SUCCESS) throw IOException("device voice refused")
+        if (tts.speak(p.first, TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) { waiting.remove(id); throw IOException("device voice refused") }
         // the phone's TTS plays from another app: its level cannot be measured here (-1 = "speaking, level unknown")
         AppState.voiceLevel = -1f
         val deadline = System.currentTimeMillis() + 20_000 + p.first.length * 200L
@@ -209,7 +393,7 @@ class DeviceVoiceEngine(ctx: Context, private val attrs: AudioAttributes, privat
             while (!done.await(100, TimeUnit.MILLISECONDS)) {
                 if (cancel.cancelled || System.currentTimeMillis() > deadline) { tts.stop(); break }
             }
-        } finally { AppState.voiceLevel = 0f }
+        } finally { AppState.voiceLevel = 0f; waiting.remove(id); failed.remove(id) }
     }
 
     fun close() { try { tts.stop(); tts.shutdown() } catch (_: Exception) { } }
@@ -282,5 +466,20 @@ class FocusController(
     fun outputTypes(): List<Int> = try { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type } } catch (_: Exception) { emptyList() }
 
     fun mediaActive(): Boolean = am.isMusicActive
+
+    /** Where the sound goes now, for Diagnostics: "bluetooth" | "wired" | "usb" | "hearing_aid" | "speaker". */
+    fun route(): String {
+        val t = outputTypes()
+        return when {
+            t.any { it == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it == AudioDeviceInfo.TYPE_BLE_HEADSET } -> "bluetooth"
+            t.any { it == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it == AudioDeviceInfo.TYPE_WIRED_HEADSET } -> "wired"
+            t.any { it == AudioDeviceInfo.TYPE_USB_HEADSET } -> "usb"
+            t.any { it == AudioDeviceInfo.TYPE_HEARING_AID } -> "hearing_aid"
+            else -> "speaker"
+        }
+    }
+
+    /** Media volume as "step/max", for Diagnostics. */
+    fun mediaVolume(): String = try { "${am.getStreamVolume(AudioManager.STREAM_MUSIC)}/${am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}" } catch (_: Exception) { "" }
     fun inCall(): Boolean = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION || am.mode == AudioManager.MODE_RINGTONE
 }

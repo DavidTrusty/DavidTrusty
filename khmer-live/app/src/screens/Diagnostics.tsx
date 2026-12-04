@@ -9,6 +9,7 @@ import { copyText } from '../exporter';
 import { useT, type Strings } from '../i18n';
 import { native } from '../native/bridge';
 import { permissionReportLines, webPermission, type MediaFailure, type NativePermissions } from '../native/permissions';
+import { mediaDiagLines, ms, sec, type MediaDiagnostics } from '../native/mediaDiag';
 import { transcribeWav } from '../tools/client';
 import { useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Section, Segmented, Txt } from '../ui/kit';
@@ -52,6 +53,8 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
     setRefreshing(false);
   }, [api, simulated]);
   useEffect(() => { void refreshPermissions(); return native.on((e) => { if (e.event === 'permissions') setPerm(e.data); }); }, [refreshPermissions]);
+  // ---- 3.4 live media: what the Android service really used and measured
+  const [mdiag, setMdiag] = useState<MediaDiagnostics | null>(() => native.mediaDiagnostics());
   const permLines = permissionReportLines({ native: perm, bridge: native.available, webMic: webPerm.mic, webCam: webPerm.cam, lastMicFailure, problem, backend });
   const khmerSample = useRef(TEST_SENTENCES.km);
   const label = (id: StepId) => t[`dg_s_${id}` as keyof Strings] as string;
@@ -93,7 +96,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const media = native.available ? native.mediaStatus() : null;
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
-    native: info, media, route, providers, permissions: permLines,
+    native: info, media, route, providers, permissions: permLines, liveMedia: native.available ? mediaDiagLines(mdiag) : undefined,
     live: live ? { recognition: live.stats.recognition.median, translation: live.stats.translation.median, voice: live.stats.voice.median, total: live.stats.total.median, n: live.stats.total.n, lagMs: live.lagMs, input: live.input, capture: live.capture } : null,
     voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
   });
@@ -140,6 +143,39 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
             : <Button testID="dg-perm-ask" kind="ghost" icon="mic-outline" label={t.dg_pAskMic} onPress={() => native.requestPermission('microphone')} />)}
           <Button testID="dg-perm-copy" kind="ghost" icon="copy-outline" label={copied ? t.copied : t.d_copy} onPress={() => void copyText(report).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined)} />
         </Section>
+        {native.available && (
+          <Section title={t.dg_nlive} testID="dg-live">
+            {!mdiag ? <Txt testID="dg-live-old" color={th.danger}>{t.dg_lOld}</Txt> : !mdiag.startedAt ? <Txt testID="dg-live-none" color={th.textDim}>{t.dg_lNone}</Txt> : (() => {
+              const part = (total: number | null, own: number | null) => (total == null ? '–' : own == null ? ms(total) : `${ms(total)} (${Math.round(own)} + ${Math.max(0, Math.round(total - own))})`);
+              const voice = mdiag.voiceEngine === 'azure' ? `${t.dg_lAzure} · ${mdiag.voiceName}` : mdiag.voiceEngine === 'device' ? `${t.dg_lDevice} · ${mdiag.voiceName || mdiag.deviceTts}` : t.nm_voiceNone;
+              const routeName = mdiag.route === 'bluetooth' ? t.dg_rBluetooth : mdiag.route === 'wired' ? t.dg_rWired : mdiag.route === 'speaker' ? t.dg_rSpeaker : mdiag.route || '–';
+              const rows: [string, string, boolean, string][] = [
+                ['stt', t.dg_lStt, false, mdiag.sttProvider || '–'],
+                ['translate', t.dg_lTr, false, mdiag.translateProvider || '–'],
+                ['voice', t.dg_lVoice, mdiag.voiceEngine !== 'azure', voice],
+                ['fallback', t.dg_lFallback, !!mdiag.fallback, mdiag.fallback ? `${mdiag.fallback}${mdiag.lastVoiceError ? ` · ${mdiag.lastVoiceError}` : ''}` : t.dg_lNoFallback],
+                ['capture', t.dg_lCapture, false, `${mdiag.frameMs} ms · ${mdiag.captureBufferMs} ms · ${mdiag.pace} (${mdiag.pauseMs} ms)`],
+                ['segment', t.dg_lSegment, false, sec(mdiag.segmentMs)],
+                ['sttms', t.dg_lSttMs, false, part(mdiag.sttMs, mdiag.sttProviderMs)],
+                ['trms', t.dg_lTrMs, false, part(mdiag.translateMs, mdiag.translateProviderMs)],
+                ['voicems', t.dg_lVoiceMs, false, ms(mdiag.voiceFirstAudioMs)],
+                ['queue', t.dg_lQueue, false, ms(mdiag.queueMs)],
+                ['total', t.dg_lTotal, false, mdiag.totalMs == null ? '–' : `${ms(mdiag.totalMs)} (max ${ms(mdiag.totalWorstMs)})`],
+                ['samples', t.dg_lSamples, false, String(mdiag.samples)],
+                ['volume', t.dg_lVolume, false, `${mdiag.volumePercent} % · ${mdiag.mediaVolume || '–'}`],
+                ['boost', t.dg_lBoost, false, `+${mdiag.boostDb} dB (${mdiag.boost})`],
+                ['route', t.dg_lRoute, false, `${routeName} · ${mdiag.channel}`],
+              ];
+              return rows.map(([id, k, warn, v]) => (
+                <View key={id} style={{ gap: 2 }}>
+                  <Txt size={14} color={th.textDim}>{k}</Txt>
+                  <Txt testID={`dg-live-${id}`} size={15} weight="semibold" color={warn ? th.danger : th.text}>{v}</Txt>
+                </View>
+              ));
+            })()}
+            <Button testID="dg-live-refresh" kind="ghost" icon="refresh" label={t.dg_lRefresh} onPress={() => setMdiag(native.mediaDiagnostics())} />
+          </Section>
+        )}
         <Button testID="dg-run" icon="pulse-outline" label={busy === 'run' ? t.dg_running : t.dg_run} disabled={!!busy || simulated} onPress={() => void run()} />
         {steps.length > 0 && (
           <Glass style={{ padding: 14, gap: 12 }} testID="dg-steps">
@@ -157,7 +193,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
         )}
 
         {live && (
-          <Section title={t.dg_live} testID="dg-live">
+          <Section title={t.dg_nlive} testID="dg-live">
             {([
               [t.u_recognition.split(' (')[0], live.stats.recognition.median], [t.u_translation.split(' (')[0], live.stats.translation.median],
               [t.u_voice.split(' (')[0], live.stats.voice.median], [t.dg_total, live.stats.total.median],

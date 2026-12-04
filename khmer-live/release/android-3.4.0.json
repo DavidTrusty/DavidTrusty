@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30400,
+  "versionName": "3.4.0",
+  "apkUrl": "khmer-live-3.4.0.apk",
+  "sha256": "f41a3d8ab6cd79df428cb68d0b333b43b2d52b1b5d20d97eb5f5e85106ddf00b",
+  "size": 34717603,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "សំឡេងខ្មែរខ្លាំង និងច្បាស់ជាងមុន, ជម្រើសបង្កើនសំឡេង, បកប្រែវីដេអូផ្ទាល់លឿនជាងមុន, ការពិនិត្យល្បឿន និងសំឡេង។",
+  "notesEn": "Louder and clearer Khmer voice, voice boost, faster live media translation, speed and voice diagnostics.",
+  "published": "2026-12-04"
+}

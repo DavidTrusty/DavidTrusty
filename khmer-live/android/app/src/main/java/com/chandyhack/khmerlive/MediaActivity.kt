@@ -33,6 +33,9 @@ import com.chandyhack.khmerlive.core.Langs
 import com.chandyhack.khmerlive.core.UsageMeter
 import com.chandyhack.khmerlive.core.VoiceChain
 import com.chandyhack.khmerlive.core.VoiceEngine
+import com.chandyhack.khmerlive.core.KhmerSpeech
+import com.chandyhack.khmerlive.core.LiveMetrics
+import com.chandyhack.khmerlive.core.VoiceBoost
 import com.chandyhack.khmerlive.core.VoicePreview
 
 /**
@@ -82,6 +85,7 @@ class MediaActivity : Activity() {
         findViewById<View>(R.id.showOverlayButton).setOnClickListener { TranslateService.send(this, TranslateService.ACTION_SHOW_OVERLAY) }
         findViewById<View>(R.id.testFemale).setOnClickListener { testVoice("female") }
         findViewById<View>(R.id.testMale).setOnClickListener { testVoice("male") }
+        findViewById<View>(R.id.testDevice).setOnClickListener { testVoice("device") }
         findViewById<View>(R.id.advancedButton).setOnClickListener { startActivity(Intent(this, AdvancedActivity::class.java)) }
         // started by the web app (bridge startMedia) with "start now": run the start flow once, not again after rotation
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_AUTOSTART, false) && !AppState.snapshot.running) startFlow()
@@ -196,12 +200,12 @@ class MediaActivity : Activity() {
      * token the server grants for the current spending mode (free by default). When it is refused the
      * phone's own voice speaks, with the usual message. Never while a translation is running.
      */
-    private fun testVoice(gender: String) {
+    private fun testVoice(kind: String) {
         if (previewing || AppState.snapshot.running) return
-        if (tokens.get() == null) { askCode { testVoice(gender) }; return }
+        if (tokens.get() == null) { askCode { testVoice(kind) }; return }
         previewing = true
         showLocal(getString(R.string.voice_testing))
-        val sample = getString(R.string.voice_sample)
+        val sample = KhmerSpeech.polish(getString(R.string.voice_sample))
         Thread({
             var msg = ""
             var azure: AzureVoiceEngine? = null; var device: DeviceVoiceEngine? = null; var player: PcmPlayer? = null
@@ -210,22 +214,20 @@ class MediaActivity : Activity() {
                 val info = api.session()
                 if (!VoicePreview.allowed(info)) msg = getString(R.string.m_simulated)
                 else {
-                    val attrs = voiceAttributes(prefs)
-                    val engines = ArrayList<VoiceEngine>()
-                    for (name in VoicePreview.engines(info)) when (name) {
-                        "azure" -> {
-                            val p = PcmPlayer(attrs) { prefs.volume }.also { player = it }
-                            engines.add(AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { VoicePreview.voiceName(info, gender) }, meter, p).also { azure = it })
-                        }
-                        "device" -> DeviceVoiceEngine(this, attrs) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
+                    val focus = FocusController(this, voiceAttributes(prefs))
+                    val p = PcmPlayer(voiceAttributes(prefs), { prefs.volume }, { VoiceBoost.of(prefs.voiceBoost) }, { focus.headphones() }).also { player = it }
+                    // exactly the voice asked for: a preview never plays another voice in its place
+                    val engine: VoiceEngine? = when {
+                        kind == "device" -> DeviceVoiceEngine(this, p) { prefs.volume }.also { device = it }.takeIf { it.available() }
+                        "azure" in VoicePreview.engines(info) -> AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { VoicePreview.voiceName(info, kind) }, meter, p).also { azure = it }
+                        else -> null
                     }
-                    if (engines.isEmpty()) msg = getString(R.string.v_none)
-                    else {
-                        var change = ""
-                        val chain = VoiceChain(engines) { from, to, why -> change = TranslateService.voiceChangeText(this, from, to, why) }
-                        val p = chain.prepare(sample, prefs.speed / 100.0)
-                        if (p != null) chain.play(p, CancelToken())
-                        msg = change.ifEmpty { if (p == null) getString(R.string.v_failed_none) else "" }
+                    if (engine == null) msg = getString(if (kind == "device") R.string.preview_device_none else R.string.preview_azure_off)
+                    else try {
+                        engine.play(engine.prepare(sample, prefs.speed / 100.0), CancelToken())
+                        msg = getString(R.string.preview_played, if (kind == "device") getString(R.string.engine_device) + " · " + (device?.description ?: "") else VoicePreview.voiceName(info, kind))
+                    } catch (e: ApiException) { throw e } catch (e: Exception) {
+                        msg = getString(R.string.preview_failed, LiveMetrics.lastVoiceError.ifEmpty { e.javaClass.simpleName })
                     }
                 }
             } catch (e: ApiException) {
@@ -300,7 +302,7 @@ class MediaActivity : Activity() {
         }
         for (id in intArrayOf(R.id.sourceMedia, R.id.sourceMic)) findViewById<View>(id).isEnabled = !s.running
         findViewById<View>(R.id.sourceLocked).visibility = if (s.running) View.VISIBLE else View.GONE
-        for (id in intArrayOf(R.id.testFemale, R.id.testMale)) findViewById<View>(id).isEnabled = !s.running && !previewing
+        for (id in intArrayOf(R.id.testFemale, R.id.testMale, R.id.testDevice)) findViewById<View>(id).isEnabled = !s.running && !previewing
     }
 
     private fun radio(groupId: Int, current: String, map: Map<Int, String>, onChange: (String) -> Unit) {
@@ -319,6 +321,7 @@ class MediaActivity : Activity() {
         radio(R.id.sourceGroup, prefs.source, mapOf(R.id.sourceMedia to "media", R.id.sourceMic to "mic")) { prefs.source = it }
         radio(R.id.modeGroup, prefs.audioMode, mapOf(R.id.modePriority to "priority", R.id.modeMixed to "mixed", R.id.modeOnly to "only")) { prefs.audioMode = it }
         radio(R.id.voiceGroup, prefs.voice, mapOf(R.id.voiceFemale to "female", R.id.voiceMale to "male")) { prefs.voice = it }
+        radio(R.id.boostGroup, prefs.voiceBoost, mapOf(R.id.boostNormal to "normal", R.id.boostEnhanced to "enhanced", R.id.boostStrong to "strong", R.id.boostMax to "maximum")) { prefs.voiceBoost = it }
 
         val speedLabel = findViewById<TextView>(R.id.speedLabel)
         findViewById<SeekBar>(R.id.speedBar).apply {
