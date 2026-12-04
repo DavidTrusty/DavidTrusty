@@ -10,6 +10,11 @@ export class ApiError extends Error {
 let csrf = 'preview';
 export function setCsrf(token) { csrf = token || csrf; }
 export function getCsrf() { return csrf; }
+// v2.2+: the app's one AI-permission check (classification / project rules) runs in the preview too
+const AI_URL = /api\/(ask|compare|chat|handwriting|overview|search-rank|knowledge|schedule|transcribe|tasks|write)\.php/;
+let aiGuard = null;
+export function setAiGuard(fn) { aiGuard = fn; }
+async function guardAi(url, body) { if (aiGuard && AI_URL.test(url) && !(await aiGuard(url, body || {}))) throw new ApiError('not_allowed', 0); }
 
 const SESSION = {
   authenticated: true,
@@ -20,7 +25,9 @@ const SESSION = {
   wipeLockedAfterMinutes: 60,
   sessionIdleMinutes: 30,
   maxPdfMb: 150,
-  version: '1.7.0-preview',
+  version: '3.0.0-preview',
+  sync: false,
+  recording: false,
   usage: { day_cost: 0, month_cost: 0, day_requests: 0, daily_budget: 0, monthly_budget: 0 },
 };
 
@@ -48,8 +55,49 @@ function expand(query) {
   return { terms: [...new Set(terms)].slice(0, 10), intent: '(សាកល្បង) ស្វែងរកពាក្យពាក់ព័ន្ធ៖ ' + (terms.slice(0, 4).join(', ') || query) };
 }
 
+// ---- v2.3–v2.7 simulated Knowledge Centre, task suggestions and writing. Every quote is copied from the text the
+// app sent, so the app's own quote checks pass honestly; every answer is labelled SIMULATED.
+const SIM = '(សាកល្បង · SIMULATED — មិនមែនពី Claude)';
+const sentences = (t) => String(t || '').split(/(?<=[។\n])/).map((x) => x.trim()).filter((x) => x.length > 12);
+const quoteOf = (t, n = 80) => { const x = sentences(t)[0] || String(t || '').trim(); return x.slice(0, n).trim(); };
+function simKnowledge(b) {
+  const src = (b.sources || []).slice(0, 3);
+  if (!src.length) return { answered: false, answer: '', missing: SIM, points: [], mode: b.mode || 'ask' };
+  return { answered: true, mode: b.mode || 'ask', missing: '',
+    answer: `${SIM} កម្មវិធីពិតនឹងឆ្លើយសំណួរ «${String(b.question || '').slice(0, 80)}» ពីប្រភពដែលបានជ្រើស ` + src.map((x) => `[${x.n}]`).join(' '),
+    points: src.map((x) => ({ kind: 'fact', text: `${SIM} ចំណុចពីប្រភព ${x.n}`, date: '', sources: [{ n: x.n, quote: quoteOf(x.text, 60) }] })) };
+}
+function simTasks(b) {
+  const ss = sentences(b.text).filter((x) => /ត្រូវ|សូម|ស្នើ|ចូលរួម/.test(x)).slice(0, 2);
+  return { tasks: ss.map((x) => ({ title: SIM + ' ' + x.slice(0, 60), quote: x.slice(0, 120), due: '', kind: /ឆ្លើយ/.test(x) ? 'reply' : 'task', note: '' })) };
+}
+function simWrite(b) {
+  if (b.op === 'draft') return { title: SIM, missing: ['លេខលិខិត'], body: [b.template || '', SIM, b.instructions || '', b.facts || '', '[សូមបំពេញ៖ លេខលិខិត]'].filter(Boolean).join('\n') };
+  if (b.op === 'review') {
+    const t = String(b.text || ''); const m = t.match(/ {2,}/);
+    return { suggestions: m ? [{ from: m[0], to: ' ', kind: 'punctuation', why: SIM + ' ដកឃ្លាពីរ' }] : [], notes: [SIM + ' កម្មវិធីពិតពិនិត្យអក្ខរាវិរុទ្ធ និងពាក្យផ្លូវការ'] };
+  }
+  if (b.op === 'translate') return { translation: '[SIMULATED translation — the real app uses Claude]\n' + String(b.text || ''), to: b.to, uncertain: [] };
+  if (b.op === 'consistency') {
+    const d = (t) => (String(t || '').match(/ថ្ងៃទី[០-៩0-9]+[^\n។]{0,25}/) || [])[0];
+    const a = d(b.a), c = d(b.b);
+    return { issues: a && c && a !== c ? [{ kind: 'date', a, b: c, note: SIM + ' កាលបរិច្ឆេទខុសគ្នា' }] : [] };
+  }
+  if (b.op === 'minutes') {
+    const L = String(b.record || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const q = (re) => L.filter((x) => re.test(x)).map((x) => ({ text: SIM + ' ' + x.slice(0, 120), quote: x.slice(0, 200) }));
+    return { topics: [{ title: SIM, summary: L.slice(0, 2).join(' ') }], decisions: q(/សម្រេច|អនុម័ត/), proposals: q(/ស្នើ/), questions: [],
+      responsibilities: L.filter((x) => /ទទួលបន្ទុក/.test(x)).map((x) => ({ who: '', what: SIM + ' ' + x.slice(0, 120), quote: x.slice(0, 200), due: '' })) };
+  }
+  throw new ApiError('bad_field', 400);
+}
+
 export async function postJson(url, body) {
+  await guardAi(url, body);
   await new Promise((r) => setTimeout(r, 450));
+  if (url.includes('knowledge')) return simKnowledge(body || {});
+  if (url.includes('api/tasks')) return simTasks(body || {});
+  if (url.includes('api/write')) return simWrite(body || {});
   if (url.includes('search-expand')) return expand(body.query || '');
   if (url.includes('search-rank')) {
     const c = body.candidates || [];
@@ -215,6 +263,7 @@ function simulateChat(p) {
 /** Same interface as the production askStream(): streams the simulated answer. */
 export function askStream(payload, h, url = 'api/ask.php') {
   let aborted = false;
+  const allowed = aiGuard && AI_URL.test(url) ? Promise.resolve(aiGuard(url, payload || {})) : Promise.resolve(true);
   const timers = [];
   const answer = url.includes('chat') ? simulateChat(payload) : url.includes('compare') ? simulateCompare(payload) : url.includes('overview') ? simulateOverview(payload) : simulate(payload);
   const chunks = answer.match(/[\s\S]{1,14}/g) || [];
@@ -229,6 +278,6 @@ export function askStream(payload, h, url = 'api/ask.php') {
       h.onDone({ stopReason: 'end_turn', ms: Math.round(performance.now() - t0), model: 'simulated' });
     }
   };
-  timers.push(setTimeout(tick, payload.mode === 'detail' ? 900 : 700));
+  allowed.then((ok) => { if (aborted) return; if (!ok) { h.onError(new ApiError('not_allowed', 0)); return; } timers.push(setTimeout(tick, payload.mode === 'detail' ? 900 : 700)); });
   return { abort() { aborted = true; timers.forEach(clearTimeout); } };
 }

@@ -1,5 +1,14 @@
 # Standalone UX preview (testing only)
 
+**v3.0:** `dist/chandydocument-preview-v3.0.html` (≈ 5 MB, one file). Real: library, encrypted saving in the browser,
+reading and pen tools, notes, calendar and reminders, Work → Today / projects / tasks / writing (drafts, templates,
+versions, tracked changes, Word export), redaction, advanced search. **Simulated and labelled** (`preview/mock-ai.js`,
+quotes copied from the text the app sent so the app's own checks run): every AI answer, comparison, Knowledge Centre,
+task suggestions, drafting, wording check, translation, consistency check, minutes, schedule reading. Not included:
+sign-in and server limits, sync, meeting recording, OCR (needs the hosted engine files), offline install.
+
+---
+
 `dist/meeting-assistant-preview-v1.4.html` (v1.4) is ONE self-contained file (about 3.8 MB) with the real v1.4.0
 app code, the document libraries (docx-preview, JSZip, CFB, libheif for HEIC — the HEIC worker is created from an inlined Blob), PDF.js (running on the main thread, no worker file), CSS, Khmer fonts and icons inlined.
 

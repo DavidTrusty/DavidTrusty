@@ -9,7 +9,7 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Repository | `davidtrusty/davidtrusty`, folder `pdf-meeting-assistant/`, branch `claude/pdf-meeting-assistant-uqxz2r` (push only there; no PR unless asked) |
 | Live site | https://chandyhack.com — **runs v1.x/v2.0 as deployed by the owner; never deploy without written approval** |
 | Released / approved | v1.9.0 deployed (by the owner). **v2.0.0 = release candidate, not deployed** (commit `8828987`, package `dist/archive/pdf-meeting-assistant-v2.0.0.zip`, SHA-256 `e385a9ef…93a3bc`) |
-| Current work | v2.1 secure sync (see docs/ROADMAP-TRACKER.md) |
+| Current work | **v3.0.0 release candidate prepared, not deployed** (v2.1 – v2.9 integrated). Waiting for the owner's decisions listed in §6 and `docs/V3.0-FEATURE-COMPLETION.md` |
 | Never touch | live.chandyhack.com, vb.chandyhack.com, dnethmanagement.com, any other site; account-wide PHP settings |
 
 ## 2. Architecture (short)
@@ -23,7 +23,7 @@ Keep this file current at the end of every phase. It is the single place that sa
 - **Local storage**: IndexedDB `mas-vault` (stores meta/docs/blobs/state/kv), AES-GCM-256 with a random data key
   wrapped by PBKDF2-SHA-256 (600k) from the app password (`vault.js`). Documents are written in one transaction.
   **DB_VERSION stays 1** so older versions can still open it after a roll-back (new data goes into `kv`).
-- **v2.1 sync** (in development): see docs/V2.1-SYNC-ARCHITECTURE.md and §5 below.
+- **v2.1 sync**: see docs/V2.1-SYNC-ARCHITECTURE.md and §5 below. Security overview for v3.0: docs/SECURITY-ARCHITECTURE.md.
 
 ## 3. Rules that always apply (from the owner)
 
@@ -96,7 +96,26 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Advanced search | `workcore.advMatch` over details + stored text + saved state text, on the device | no register of people or institutions exists, so those are text matches and are labelled as such |
 | Test runs | targeted by changed files, snapshot copy, full regression only at checkpoints | owner's instruction; docs/TESTING-STRATEGY.md |
 
+## 5d. v2.5 – v3.0 — decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Briefings (Today / evening / weekly) | built on the device from saved items, no AI | free, instant, nothing invented |
+| AI task suggestions, minutes, consistency | every item carries a quote checked on the device; unverifiable items unticked; nothing added without confirmation | no invented decisions or tasks |
+| Writing | drafts/templates in the encrypted `kv:write` record, synced like projects; Word export is a minimal 3-part .docx made in the browser | no Word library needed; not claimed as full Word compatibility |
+| Redaction | pages re-rendered to pictures with black boxes, new picture-only PDF, re-opened and checked for text/metadata | removes the underlying text for real |
+| Recording | off by default (`allow_recording`), consent each time, indicator on every screen, encrypted on the device, never synced or uploaded | privacy; transcription needs a separate approved service |
+| Text on second devices | extracted text is not synced; `library.ensureText` downloads a cloud-only document and reads its text when a feature needs it | keeps sync small; found by the v2.9 working-day test |
+| Version | 3.0.0 (release candidate). The release-zip script reads only digits, so no "-rc" suffix | — |
+
 ## 6. Status, open items and known limitations
+
+**v3.0 (latest):** all roadmap phases that need no approval are implemented and tested in emulated browsers with
+simulated AI; release documents are in `docs/` (feature completion, security architecture, cost report, Khmer user
+guide, deployment & rollback plan, testing report). Open owner decisions: deployment; real-API test key; enabling
+sync with real documents; recording; pdf-lib (PDF tools); Word-editing / PowerPoint libraries; speech service;
+v2.8 integrations; Cambodian holiday list. Outstanding physical-device tests: docs/DEVICE-CHECKLIST.md.
+
 
 v2.1 state (this session): sync, pairing, conflicts, migration, two-step sign-in, fingerprint/face unlock and key
 change are implemented and tested on local lanes with synthetic data. **Requires physical-device testing:**

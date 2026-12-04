@@ -1,7 +1,7 @@
 // PREVIEW ONLY — entry point of the standalone, single-file preview.
 // Runs PDF.js on the main thread (no separate worker file is needed, so it
 // works from a single HTML file), disables the service worker, then starts
-// the unmodified application code (v2.0.0, ChandyDocument).
+// the unmodified application code (v3.0.0, ChandyDocument).
 import * as pdfjsWorker from '../public/assets/vendor/pdfjs/pdf.worker.min.js';
 
 import { overrideStrings } from '../public/assets/js/i18n.js';
@@ -59,9 +59,9 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃ <b>ChandyDocument v2.0.0</b> — ទំព័រដើមថ្មី ប្រតិទិន (ប្រតិទិន) និងការអានកាលវិភាគពីលិខិតអញ្ជើញ («ស្កេនកាលវិភាគ»)។ ការគូស «ការកំណត់ប៊ិច» ការកត់ត្រា ប្រតិទិន ការរំលឹក ការរក្សាទុក និងការប្រៀបធៀប ដំណើរការពិតប្រាកដ។</p>
-    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ «សួរ AI» ការអានអក្សរដៃ ការប្រៀបធៀប ការស្វែងរក AI និង<u>ការអានកាលវិភាគ</u>) គឺជាការសាកល្បង (simulated)</b> — មិនមែនពី Claude ទេ។ <b>កំណែនេះមិនអានអក្សរដៃពិតទេ ហើយក៏មិនអានលិខិតពិតដែរ</b>៖ វាបង្ហាញតែគំរូដែលមានស្លាក។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។</p>
-    <p class="en">Test version of <b>ChandyDocument v2.0.0</b> — new home dashboard, a calendar, and reading meeting invitations into the calendar ("scan a schedule"). Drawing, pen settings, notes, the calendar, reminders, saving and comparison are real; the live camera only works on the hosted site. All AI features — answers, Ask AI, handwriting reading, comparisons, AI search and <u>schedule reading</u> — are <b>simulated</b> locally and labelled; <b>this preview does not actually read handwriting or letters</b> (it shows labelled samples). Nothing leaves this device.</p>
+    <p>នេះជាកំណែសាកល្បងនៃ <b>ChandyDocument v3.0.0</b>៖ បណ្ណាល័យឯកសារ ប្រតិទិន «ការងារ» (ថ្ងៃនេះ គម្រោង កិច្ចការ ការសរសេរ) និង «ចំណេះដឹង»។ ការអាន ការគូស កំណត់ត្រា ប្រតិទិន ការរំលឹក ការរក្សាទុកដោយអ៊ិនគ្រីប សេចក្តីសង្ខេបប្រចាំថ្ងៃ គម្រោង កិច្ចការ ការលុបព័ត៌មានសម្ងាត់ និងការនាំចេញ Word ដំណើរការពិតប្រាកដ។</p>
+    <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការប្រៀបធៀប មជ្ឈមណ្ឌលចំណេះដឹង ការស្នើកិច្ចការ ការព្រាងលិខិត ការពិនិត្យពាក្យ ការបកប្រែ កំណត់ហេតុប្រជុំ ការអានកាលវិភាគ) គឺជាការសាកល្បង (SIMULATED)</b> — មិនមែនពី Claude ទេ ហើយមានស្លាក។ គ្មាន Sync គ្មានការថតសំឡេង និងគ្មាន OCR ក្នុងកំណែនេះ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។ សូមប្រើតែឯកសារសាកល្បង។</p>
+    <p class="en">Test version of <b>ChandyDocument v3.0.0</b>: library, calendar, Work (Today, projects, tasks, writing) and the Knowledge Centre. Reading, pen, notes, calendar, reminders, encrypted saving, briefings, projects, tasks, redaction and Word export are real. <b>All AI features are simulated</b> locally and labelled (answers, comparisons, Knowledge Centre, task suggestions, drafting, wording check, translation, minutes, schedule reading). No sync, no recording and no OCR in this single-file preview. Nothing leaves this device — please use test documents only.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);
