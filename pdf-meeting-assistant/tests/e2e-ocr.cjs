@@ -13,6 +13,8 @@ const DEVICE = process.env.DEVICE || 'Galaxy Tab S4 landscape';
 const FIX = path.join(__dirname, 'fixtures');
 const OCR = path.join(FIX, 'ocr');
 const TRUTH = JSON.parse(fs.readFileSync(path.join(OCR, 'truth.json'), 'utf8'));
+// the text of the synthetic letters in fixtures/schedule (drawn by tests/make-schedule-fixtures.cjs), for the small-print scans
+const LETTERS = JSON.parse(fs.readFileSync(path.join(OCR, 'letters-truth.json'), 'utf8'));
 const PW = 'meeting-pass-2026';
 let fails = 0, n = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
@@ -39,6 +41,7 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (process.env.DEBUG) console.log('CONSOLE', m.text().slice(0, 400)); });
   const reqs = []; page.on('request', (r) => reqs.push({ url: r.url(), post: r.postData() || '' }));
+  const failedReqs = []; page.on('requestfailed', (r) => failedReqs.push(r.url().replace(/^https?:\/\/[^/]+/, '')));
   const M = (fn, a) => page.evaluate(fn, a);
   const step = async (name, fn) => { n++; try { const i = await fn(); console.log(`PASS  ${name}${i ? '  — ' + i : ''}`); } catch (e) { fails++; console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); } };
   const rec = (id) => M((id) => window.__mas.library.textRecord(id), id);
@@ -177,6 +180,69 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
     const r = await rec(ids.scan);
     assert(r && r.source === 'ocr' && r.ocrPages.join() === '1,2', JSON.stringify(r && { ...r, t: r.t.slice(0, 40) }));
     return mid === null ? 'stopped before storing; read again afterwards' : 'text layer stored without OCR; OCR completed afterwards';
+  });
+
+  const importOne = async (file) => {
+    await page.setInputFiles('#bulk-files', [file]);
+    await page.waitForSelector('#dialog:not([hidden])'); await page.click('#dialog-ok');
+    await page.waitForFunction(() => { const s = window.__mas.importState(); return s && !s.running && s.endedAt; }, null, { timeout: 60000 });
+    await page.click('#bulk-close').catch(() => {});
+    return M((n) => window.__mas.library.all.find((d) => d.name === n).id, path.basename(file));
+  };
+  const reread = async (id) => { await details(id); await page.check('#dm-reread'); await page.click('#dialog-ok'); await page.waitForSelector('#dialog', { state: 'hidden' }); };
+
+  await step('Small print (a low-resolution phone scan of a whole letter) is enlarged automatically and read better', async () => {
+    const id = await importOne(path.join(FIX, 'schedule', 'invite-letter-scan.jpg'));
+    ids.letter = id;
+    await waitQueue(async () => (await ocrDone()) && (await idle()));
+    const r = await rec(id);
+    const acc = charAcc(LETTERS['invite-letter-scan'], r.t);
+    // measured: 93.9 % read as it is, 97.0 % enlarged (Chromium). The letter has a "handwritten" date and a number.
+    assert(r.source === 'ocr' && r.ocrEnlarged > 1.5 && acc >= 0.95, JSON.stringify({ acc, enl: r.ocrEnlarged, conf: r.ocrConf }));
+    return `enlarged ×${r.ocrEnlarged}, accuracy ${(acc * 100).toFixed(1)}%, confidence ${r.ocrConf}%`;
+  });
+
+  await step('Pause on the progress line stops reading scans (nothing stored for the page in progress); Continue finishes', async () => {
+    await reread(ids.scan);
+    await page.waitForSelector('#lib-ocr-btn[data-act="pause"]:not([hidden])', { timeout: 30000 });
+    await page.click('#lib-ocr-btn');
+    await page.waitForSelector('#lib-ocr-btn[data-act="resume"]:not([hidden])', { timeout: 30000 });
+    await waitQueue(idle, 60000);
+    await page.waitForTimeout(2500);   // the queue looks again: the text layer may be read, the scan must wait
+    const mid = await rec(ids.scan);
+    assert(mid === null || (mid.source === 'none' && !mid.ocrAt), 'OCR result stored while paused: ' + JSON.stringify(mid && { ...mid, t: mid.t.slice(0, 30) }));
+    const line = await page.textContent('#lib-text-msg');
+    await page.click('#lib-ocr-btn');
+    await waitQueue(async () => (await ocrDone()) && (await idle()));
+    const r = await rec(ids.scan);
+    assert(r.source === 'ocr' && r.ocrPages.join() === '1,2', 'not completed after Continue');
+    return `“${line.trim()}” → continued, 2 pages read`;
+  });
+
+  await step('Offline: the kept engine reads without a connection (Chromium); where the browser cannot (WebKit worker), the app says so and Try again works once online', async () => {
+    const hasSw = await M(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller));
+    if (!hasSw) return 'SKIPPED — no service worker controls the page in this run';
+    await waitQueue(async () => !(await M(() => window.__mas.ocrLoaded())), 20000);   // engine unloaded: it must load again from the cache
+    await ctx.setOffline(true);
+    let offlineOk = false;
+    try {
+      await reread(ids.side);
+      const retryShown = () => page.isVisible('#lib-ocr-btn[data-act="retry"]');
+      await waitQueue(async () => ((await ocrDone()) && (await idle())) || (await retryShown()), 150000);
+      offlineOk = !(await retryShown());
+    } finally { await ctx.setOffline(false); }
+    if (!offlineOk) {
+      // Playwright's WebKit does not serve a worker's own script from the service-worker cache. The document is
+      // left unread (no text invented), the line offers "Try again", and it succeeds with the connection back.
+      assert(ENGINE === 'webkit', 'offline OCR failed on ' + ENGINE);
+      const mid = await rec(ids.side);
+      assert(mid === null || !mid.ocrAt, 'something stored for a failed reading');
+      await page.click('#lib-ocr-btn[data-act="retry"]');
+      await waitQueue(async () => (await ocrDone()) && (await idle()), 150000);
+    }
+    const r = await rec(ids.side);
+    assert(r && r.source === 'ocr' && r.ocrAngle === 270, JSON.stringify(r && { ...r, t: r.t.slice(0, 30) }));
+    return offlineOk ? 'sideways photo read again with the network off' : 'NOT available offline in this engine: reported, nothing stored, read after "Try again" online — requires a real iPad to confirm';
   });
 
   await step('The engine is unloaded when the queue is finished (memory freed); no extra IndexedDB copy of the language files', async () => {

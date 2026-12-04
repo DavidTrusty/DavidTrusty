@@ -298,7 +298,7 @@ $v = rawurlencode(APP_VERSION);
                 <button type="button" class="link-btn" id="bulk-close" hidden data-i18n="bulkClose">បិទ</button>
               </div>
             </div>
-            <p class="muted lib-text-line" id="lib-text-line" hidden></p>
+            <p class="muted lib-text-line" id="lib-text-line" hidden><span id="lib-text-msg"></span> <button class="link-btn" id="lib-ocr-btn" type="button" hidden></button></p>
             <ul class="lib-list" id="lib-list"></ul>
             <p class="lib-empty muted" id="lib-empty" hidden data-i18n="libEmpty">មិនទាន់មានឯកសារដែលបានរក្សាទុកទេ។ បញ្ចូល ឬស្កេនឯកសារ ដើម្បីចាប់ផ្តើម។</p>
             <p class="lib-foot muted" id="lib-foot"></p>

@@ -59,7 +59,7 @@ setAiGuard(async (url, body) => {
 // ------------------------------------------------------------------ v2.2: importing many documents
 const fmtMB = (b) => (b / 1048576 >= 10 ? Math.round(b / 1048576) : Math.round(b / 104857.6) / 10) + ' MB';
 let importQ = null, textQ = null, textTimer = 0;
-const textFailed = new Set();   // documents whose text could not be read: not retried in this session
+const textFailed = new Set();   // documents whose text could not be read: not retried until «Try again» or the next session
 async function pdfPageCount(file) {
   try { const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, isImageDecoderSupported: false }).promise; const n = pdf.numPages; await pdf.destroy(); return n; } catch (_) { return 0; }
 }
@@ -137,9 +137,29 @@ $('bulk-errors').addEventListener('click', () => {
 // ocr.js in this browser. Nothing is sent anywhere; the original file is never changed.
 const OCR_MAX_PAGES = 150;         // per document; pages beyond this are not read and are counted (ocrSkipped), never guessed
 let ocrMod = null;
-const ocrOn = () => settings.ocr === 'on';
+let ocrPaused = false;             // paused from the progress line, for this session
+let lowBattery = false;            // below 20 % and not charging (where the browser reports it): OCR waits
+const ocrOn = () => settings.ocr === 'on' && !ocrPaused && !lowBattery;
+if (navigator.getBattery) navigator.getBattery().then((b) => {
+  const upd = () => { const low = !b.charging && b.level < 0.2; if (low !== lowBattery) { lowBattery = low; if (!low) scheduleTextQueue(1500); } };
+  upd(); b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd);
+}).catch(() => {});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const loadOcr = () => (ocrMod = ocrMod || import('./ocr.js').catch((e) => { ocrMod = null; throw e; }));
-function textLine(msg) { const line = $('lib-text-line'); if (line) { line.hidden = !msg; line.textContent = msg || ''; } }
+/** The small status line above the library list; act = 'pause' | 'resume' | 'retry' shows a button. */
+function textLine(msg, act = '') {
+  const line = $('lib-text-line'), btn = $('lib-ocr-btn');
+  if (!line) return;
+  line.hidden = !msg; $('lib-text-msg').textContent = msg || '';
+  btn.hidden = !act; btn.dataset.act = act;
+  btn.textContent = act ? t({ pause: 'ocrPause', resume: 'ocrResume', retry: 'ocrRetry' }[act]) : '';
+}
+async function ocrIdleLine() {   // what to show when nothing is being read
+  if (settings.ocr !== 'on' || !library.active || state.doc) return textLine('');
+  if (ocrPaused || lowBattery) { const n = (await library.ocrPending()).length; return n ? textLine(t(lowBattery && !ocrPaused ? 'ocrLowBattery' : 'ocrPausedLine', { n: num(n) }), ocrPaused ? 'resume' : '') : textLine(''); }
+  if (textFailed.size) return textLine(t('ocrFailedLine', { n: num(textFailed.size) }), 'retry');
+  textLine('');
+}
 async function ocrImageFile(blob, info, stop, name) {
   const ocr = await loadOcr();
   const f = new File([blob], name || 'image', { type: blob.type || '' });   // detect() reads the name as well as the bytes
@@ -164,10 +184,15 @@ async function extractText(doc, file, stop) {
     const name = doc.title || doc.name || '';
     textLine(t('ocrPreparing'));
     await ocr.ready((f) => textLine(t('ocrPreparing') + ` ${Math.round(f * 100)}%`));
+    textLine(t('ocrReading', { name, n: num(0), total: num(todo.length) }), 'pause');
     let k = 0;
     const o = await ocr.ocrPdfPages(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), todo, {   // a fresh copy: PDF.js takes the first
       shouldStop: stop,
-      onPage: () => { k++; textLine(t('ocrReading', { name, n: num(k), total: num(todo.length) })); },
+      onPage: async () => {
+        k++; textLine(t('ocrReading', { name, n: num(k), total: num(todo.length) }), 'pause');
+        // keep the device cool and responsive: a short breath after every page, a longer rest every 10 pages
+        await sleep(k % 10 === 0 ? 2500 : 120);
+      },
     });
     if (stop()) return r;
     const texts = r.pageTexts.slice();
@@ -184,12 +209,12 @@ async function extractText(doc, file, stop) {
   if (doc.kind === 'image' && ocrOn()) {
     textLine(t('ocrPreparing'));
     await (await loadOcr()).ready((f) => textLine(t('ocrPreparing') + ` ${Math.round(f * 100)}%`));
-    textLine(t('ocrReading', { name: doc.title || doc.name || '', n: num(1), total: num(1) }));
+    textLine(t('ocrReading', { name: doc.title || doc.name || '', n: num(1), total: num(1) }), 'pause');
     const o = await ocrImageFile(blob, file.info, stop, file.name || doc.name);
     if (stop()) return { text: '', source: 'none', pages: 1 };
     const has = o.text.replace(/\s/g, '').length >= 3;
     return { text: o.text, source: has ? 'ocr' : 'none', pages: 1, empty: has ? [] : [1],
-      ocr: { ocrAt: Date.now(), ocrPages: has ? [1] : [], uncertain: has && o.uncertain ? [1] : [], unreadable: o.unreadable ? [1] : [], ocrConf: o.conf, ocrAngle: o.angle } };
+      ocr: { ocrAt: Date.now(), ocrPages: has ? [1] : [], uncertain: has && o.uncertain ? [1] : [], unreadable: o.unreadable ? [1] : [], ocrConf: o.conf, ocrAngle: o.angle, ocrEnlarged: o.enlarged || 0 } };
   }
   if (doc.kind === 'txt') { const text = decodeText(await blob.arrayBuffer()); return { text, source: 'doc', pages: 0 }; }
   if (['docx', 'odt', 'rtf', 'doc'].includes(doc.kind)) {
@@ -201,7 +226,8 @@ async function extractText(doc, file, stop) {
   }
   return { text: '', source: 'none', pages: doc.pageCount || 0 };
 }
-const textCanRun = () => library.active && !state.doc && state.locked === false && !(importQ && importQ.state.running);
+const textCanRun = () => library.active && !state.doc && state.locked === false && !(importQ && importQ.state.running) && !document.hidden;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.doc) scheduleTextQueue(1500); });   // no reading in a background tab
 function stopTextQueue() { clearTimeout(textTimer); if (textQ) textQ.stop(); }
 function scheduleTextQueue(ms = 4000) {
   clearTimeout(textTimer);
@@ -219,10 +245,10 @@ function scheduleTextQueue(ms = 4000) {
       store: (id, text, source, info) => library.storeText(id, text, source, info), canRun: textCanRun,
     });
     const line = $('lib-text-line');
-    textQ.addEventListener('progress', (e) => { const s = e.detail; line.hidden = !s.total || !s.running; line.textContent = t('textReading', { n: num(s.done), total: num(s.total) }); });
+    textQ.addEventListener('progress', (e) => { const s = e.detail; if (!s.total || !s.running) line.hidden = true; else textLine(t('textReading', { n: num(s.done), total: num(s.total) })); });
     textQ.addEventListener('done', async (e) => {
-      line.hidden = true;
       const s = e.detail;
+      ocrIdleLine();
       if (ocrMod && !(s.total && !s.cancelled)) ocrMod.then((m) => m.unload()).catch(() => {});   // free the engine's memory
       if (s.ocrDocs && s.done === s.total) toast(t(s.uncertain ? 'ocrDoneUncertain' : 'ocrDone', { n: num(s.ocrDocs), u: num(s.uncertain) }), 7000);
       else if (s.total && s.done === s.total && (s.needsOcr || s.partial)) toast(t(ocrOn() ? 'ocrNothing' : 'textDoneOcr', { n: num(s.needsOcr + s.partial) }), 6000);
@@ -231,6 +257,13 @@ function scheduleTextQueue(ms = 4000) {
     await textQ.run();
   }, ms);
 }
+
+$('lib-ocr-btn').addEventListener('click', () => {
+  const act = $('lib-ocr-btn').dataset.act;
+  if (act === 'pause') { ocrPaused = true; stopTextQueue(); ocrIdleLine(); scheduleTextQueue(1500); }   // text layers are still read; scans wait
+  else if (act === 'resume') { ocrPaused = false; textLine(''); scheduleTextQueue(300); }
+  else if (act === 'retry') { textFailed.clear(); textLine(''); scheduleTextQueue(300); }
+});
 
 // ------------------------------------------------------------------ settings
 const store = {
@@ -1608,6 +1641,7 @@ library = new Library({
   notesSet: (html) => notes.setHtml(html),
   onChange: () => { notes.setVaultMode(library.active); updateDocUI(); },
   readSchedule: () => setTimeout(() => schedule.read(), 200),
+  readTexts: () => { textFailed.clear(); scheduleTextQueue(300); },   // «Read the text again» in Details
   // v2.1 sync
   saved: () => { if (syncui) syncui.soon(); },
   onUnlocked: () => { if (syncui) syncui.onUnlock(); },

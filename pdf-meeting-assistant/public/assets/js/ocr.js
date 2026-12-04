@@ -16,6 +16,9 @@
 export const UNCERTAIN_CONF = 70;   // page mean confidence (0–100) below which the page is flagged as uncertain
 export const UNREADABLE_CONF = 45;  // below this the reading is mostly wrong characters: it is NOT kept (page = unreadable)
 const LOW_WORD_CONF = 50;
+const LOAD_TIMEOUT_MS = 90000;       // engine + language files (≈ 8 MB) on a slow connection
+const MAX_IN = 9e6;                  // a page image larger than this is reduced before reading
+const MAX_PIXELS = 12e6;              // largest page image handed to the engine (memory: ≈ 4 bytes per pixel, several copies)
 const BASE = new URL('../vendor/tesseract/', import.meta.url);
 
 let libP = null, workerP = null, progressCb = null, busy = Promise.resolve();
@@ -31,17 +34,24 @@ export async function ready(onProgress) {
   if (!workerP) {
     workerP = (async () => {
       const T = await lib();
+      const workerPath = new URL('worker.min.js', BASE).href;
       return T.createWorker(['khm', 'eng'], 1 /* LSTM only */, {
-        workerPath: new URL('worker.min.js', BASE).href,
+        workerPath,
         corePath: new URL('core/', BASE).href,
         langPath: new URL('lang', BASE).href,
-        workerBlobURL: false,   // the worker is a file from this site (CSP: no blob: scripts needed)
+        workerBlobURL: false,   // the worker is a plain file from this site (a blob: worker hangs in WebKit)
         gzip: true,
         cacheMethod: 'none',    // the service worker keeps these files (sw.js OCR_CACHE); no second copy in IndexedDB
         logger: (m) => { if (progressCb && m && typeof m.progress === 'number') progressCb(m.progress, m.status || ''); },
         errorHandler: () => {},
       });
-    })().catch((e) => { workerP = null; throw e; });
+    })();
+    // a load that never finishes (e.g. offline before the files were kept) must not stall the reading queue
+    const mine = workerP;
+    let timer;
+    const guard = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error('ocr_load_timeout'), { code: 'ocr_load' })), LOAD_TIMEOUT_MS); });
+    workerP = Promise.race([mine, guard]).finally(() => clearTimeout(timer))
+      .catch((e) => { workerP = null; mine.then((w) => w.terminate()).catch(() => {}); throw e; });
   }
   return workerP;
 }
@@ -109,6 +119,27 @@ export function removeRules(canvas) {
   return lines;
 }
 
+/** A working copy of the page image: optionally enlarged (small text) and with its grey levels stretched. */
+function prepare(src, { up = 0, norm = false } = {}) {
+  const k = up > 0 ? up : 1;
+  const c = document.createElement('canvas');
+  c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  if (norm) {
+    const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data, hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) { const g = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; d[i] = g; hist[g]++; }
+    const n = d.length / 4; let lo = 0, hi = 255, acc = 0;
+    for (let g = 0; g < 256; g++) { acc += hist[g]; if (acc >= n * 0.01) { lo = g; break; } }
+    acc = 0; for (let g = 255; g >= 0; g--) { acc += hist[g]; if (acc >= n * 0.4) { hi = g; break; } }   // paper level (median-ish of the bright side)
+    const span = Math.max(40, hi - lo);
+    for (let i = 0; i < d.length; i += 4) { const v = Math.max(0, Math.min(255, Math.round((d[i] - lo) * 255 / span))); d[i] = d[i + 1] = d[i + 2] = v; }
+    ctx.putImageData(img, 0, 0);
+  }
+  return c;
+}
+
 function copyOf(src) {
   const c = document.createElement('canvas');
   c.width = src.width; c.height = src.height;
@@ -121,7 +152,11 @@ function summarise(data) {
   for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const w of l.words || []) words.push(w);
   const text = String(data.text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const low = words.filter((w) => (w.confidence || 0) < LOW_WORD_CONF).length;
-  return { text, conf: Math.round(data.confidence || 0), words: words.length, lowWords: low };
+  // median height of a text line, in pixels of the image that was read
+  const hs = [];
+  for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) if (l.bbox && (l.text || '').trim().length > 3) hs.push(l.bbox.y1 - l.bbox.y0);
+  hs.sort((a, b) => a - b);
+  return { text, conf: Math.round(data.confidence || 0), words: words.length, lowWords: low, lineH: hs.length ? hs[hs.length >> 1] : 0 };
 }
 const score = (r) => r.conf * Math.min(1, r.text.replace(/\s/g, '').length / 200);
 
@@ -131,13 +166,30 @@ const score = (r) => r.conf * Math.min(1, r.text.replace(/\s/g, '').length / 200
  * 90°, 180° and 270°, and the best-scoring reading is kept (its angle is reported).
  * @returns {{text, conf, uncertain, unreadable, angle, words, lowWords}}  (text is '' when unreadable)
  */
-export async function recognize(image, { tryRotations = true, shouldStop = () => false } = {}) {
+export async function recognize(image, { tryRotations = true, shouldStop = () => false, up = 0, norm = false, psm = 0, auto = true } = {}) {
   const run = async () => {
     const w = await ready(progressCb);
+    if (psm) await w.setParameters({ tessedit_pageseg_mode: String(psm) });
     const read = async (img) => summarise((await w.recognize(img, {}, { text: true, blocks: true })).data);
-    const page = copyOf(image);
-    const rules = removeRules(page);
+    // ruling lines are removed at the original size (thin, sharp lines), then the copy is enlarged if asked
+    // very large photos (12 MP and more) are reduced first: no gain in accuracy, several times the memory
+    const fit = image.width * image.height > MAX_IN ? Math.sqrt(MAX_IN / (image.width * image.height)) : 0;
+    const base = prepare(image, { norm, up: fit });
+    const rules = removeRules(base);
+    let page = base;
+    if (up > 0 && up !== 1) { page = prepare(base, { up }); base.width = base.height = 0; }
     let best = { ...(await read(page)), angle: 0 };
+    // Small print (a phone photo of a whole page, a low-resolution scan): the engine reads best when a text line is
+    // about 40 px tall. If the lines found are much smaller, the page is read once more enlarged and the reading
+    // the engine is more confident about is kept.
+    if (auto && best.lineH && best.lineH < 30 && best.text.replace(/\s/g, '').length >= 20 && !shouldStop()) {
+      const k = Math.min(2.5, 42 / best.lineH);
+      if (page.width * k * page.height * k <= MAX_PIXELS) {
+        const big = prepare(page, { up: k });
+        const r = { ...(await read(big)), angle: 0, enlarged: Math.round(k * 100) / 100 };
+        if (r.conf >= best.conf + 2) { best = r; page.width = page.height = 0; page = big; } else big.width = big.height = 0;
+      }
+    }
     const tried = [[0, best.conf, best.text.replace(/\s/g, '').length]];
     // a page read the right way up scores clearly higher; only weak first readings are tried turned
     if (tryRotations && (best.conf < 60 || best.text.replace(/\s/g, '').length < 40)) {
@@ -188,7 +240,7 @@ export async function ocrPdfPages(pdfjsLib, data, pages, { scale = 2.2, shouldSt
       c.width = c.height = 0;
       texts.set(n, r.text); conf.set(n, r.conf); angles.set(n, r.angle);
       if (r.unreadable) unreadable.push(n); else if (r.uncertain) uncertain.push(n);
-      if (onPage) onPage(n, r);
+      if (onPage) await onPage(n, r);
     }
   } finally {
     try { await pdf.destroy(); } catch (_) { /* ignore */ }

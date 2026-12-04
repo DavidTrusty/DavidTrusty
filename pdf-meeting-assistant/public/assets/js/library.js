@@ -654,7 +654,8 @@ export class Library {
     const reread = document.getElementById('dm-reread');
     if (reread && reread.checked) {   // forget the stored text: it is read again (with OCR if switched on) on the library screen
       await this.vault.kvDel('text:' + id).catch(() => {});
-      this._grams.delete(id); if (this._ocrNeed) this._ocrNeed.delete(id);
+      this._grams.delete(id); if (this._ocrNeed) this._ocrNeed.delete(id); this._textHits = null;
+      if (this.c.readTexts) this.c.readTexts();
     }
     const v = (k) => ($(k) ? $(k).value : '');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(v('dm-date')) ? v('dm-date') : '';
