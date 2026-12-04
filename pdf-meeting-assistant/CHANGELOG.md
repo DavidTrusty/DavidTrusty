@@ -1,5 +1,35 @@
 # Changelog
 
+## v2.7.0 (in development) — minutes and recording
+
+- **Minutes from a meeting record** (Writing): paste notes or a transcript; the AI drafts topics, decisions,
+  proposals, responsibilities and open questions from the record only. Each decision / responsibility shows the
+  words it rests on; an item whose words are not in the record is left unticked; a proposal is not listed as a
+  decision. The result is an editable draft headed "prepared by AI — not approved"; ticked responsibilities can be
+  added to Tasks. Simulated AI only so far.
+- **Meeting audio recording — off by default.** With `allow_recording` set by the owner: a Record button in
+  Writing, a confirmation before anything is recorded, a red indicator with the time on every screen, pause /
+  resume / stop / delete, storage in encrypted pieces on the device only, retention choice, Lock stops and saves
+  first. Without the setting the site forbids the microphone as before. **No speech-to-text**: that needs a
+  speech service and the owner's approval.
+
+## v2.6.0 (in development) — official writing
+
+- **Writing** (Work → សរសេរ): drafts and templates, encrypted and synced like projects.
+- **AI first draft** from instructions, stated facts and an optional template; missing facts stay as `[ … ]`.
+- **Check spelling and wording**: suggestions quote the exact words, are checked against the text, and are applied
+  only when accepted; the earlier wording is kept as a version; **Changes** shows what was added and removed.
+- **Translate** (Khmer, English, French, Chinese) beside the original, with uncertain terms listed.
+- **Check against another document** for dates, figures, names and terms that do not match.
+- **Edit a copy** of a library document's text (the original is never changed).
+- **Export**: Word (.docx — paragraphs, font, spacing, margins; not full Word compatibility), plain text, print /
+  save as PDF, or a Word copy into the library.
+- **Redacted copy for sharing** (PDF, scan, photo): marked areas are painted black into page pictures and exported
+  as a new picture-only PDF; the app re-opens the file and checks it holds no text or properties before handing it
+  out.
+- New endpoint `api/write.php` (same sign-in, CSRF, limits and budget checks as the other AI endpoints; content is
+  wrapped as data; nothing logged but metadata).
+
 ## v2.5.0 (in development) — personal secretary
 
 - **Work → Today**: a morning briefing (today's meetings, overdue items, deadlines of the next 7 days, documents

@@ -532,6 +532,8 @@ export class Library {
     if (M.inBin(d)) return this._binMenu(d);
     const a = await this.c.actionSheet(d.title || d.name, [
       ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['details', t('libDetails')], ['suggest', t('libSuggest')], ['related', t('libRelated')], ...(this.c.fileDoc ? [['project', t('wAddToProject')], ['followup', t('wFollowUp')], ['sugtasks', t('wSugMenu')]] : []),
+      ...(this.c.editCopy ? [['editcopy', t('dFromDocMenu')]] : []),
+      ...(this.c.redact ? [['redact', t('rdMenu')]] : []),
       ...(d.versions > 1 ? [['versions', t('libVersions')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
       ...(d.remote && this.c.download ? [['keep', t('libKeep')]] : []), ...(!d.remote && this.c.release && this.c.syncEnabled && this.c.syncEnabled() ? [['free', t('libFree')]] : []),
       ['fav', t(d.fav ? 'libUnfav' : 'libFavAdd')], ['export', t('libExport')], ['delete', t('libDelete'), 'danger'],
@@ -545,6 +547,8 @@ export class Library {
     if (a === 'project') return this.c.fileDoc(id);
     if (a === 'followup') return this.c.followUp(id);
     if (a === 'sugtasks') return this.c.suggestTasks(id);
+    if (a === 'editcopy') return this.c.editCopy(id);
+    if (a === 'redact') return this.c.redact(id);
     if (a === 'versions') return this.showVersions(id);
     if (a === 'keep') return this.keepOnDevice([id]);
     if (a === 'free') return this.freeSpace(id);

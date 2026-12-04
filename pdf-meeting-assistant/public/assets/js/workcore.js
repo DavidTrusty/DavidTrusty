@@ -55,7 +55,8 @@ export function normTask(k = {}, now = Date.now()) {
     createdAt: Number(k.createdAt) || now, updatedAt: Number(k.updatedAt) || now,
   };
   // where a suggested task came from (document + the exact words), so it can always be checked
-  if (k.src && typeof k.src === 'object' && k.src.doc) o.src = { doc: str(k.src.doc, 80), quote: str(k.src.quote, 400), page: Number(k.src.page) || 0 };
+  // where the task came from: a document (doc) and/or the exact words it rests on (a document or a meeting record)
+  if (k.src && typeof k.src === 'object' && (k.src.doc || k.src.quote)) o.src = { doc: str(k.src.doc, 80), quote: str(k.src.quote, 400), page: Number(k.src.page) || 0 };
   if (!o.due) { o.repeat = ''; }
   return o;
 }

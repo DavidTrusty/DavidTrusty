@@ -205,14 +205,14 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   await step('Pause on the progress line stops reading scans (nothing stored for the page in progress); Continue finishes', async () => {
     await reread(ids.scan);
     await page.waitForSelector('#lib-ocr-btn[data-act="pause"]:not([hidden])', { timeout: 30000 });
-    await page.click('#lib-ocr-btn');
+    await page.click('#lib-ocr-btn[data-act="pause"]').catch(async (e) => { throw new Error('Pause click: ' + e.message.split('\n')[0] + ' · line: ' + await page.evaluate(() => document.getElementById('lib-text-line').outerHTML)); });
     await page.waitForSelector('#lib-ocr-btn[data-act="resume"]:not([hidden])', { timeout: 30000 });
     await waitQueue(idle, 60000);
     await page.waitForTimeout(2500);   // the queue looks again: the text layer may be read, the scan must wait
     const mid = await rec(ids.scan);
     assert(mid === null || (mid.source === 'none' && !mid.ocrAt), 'OCR result stored while paused: ' + JSON.stringify(mid && { ...mid, t: mid.t.slice(0, 30) }));
     const line = await page.textContent('#lib-text-msg');
-    await page.click('#lib-ocr-btn');
+    await page.click('#lib-ocr-btn[data-act="resume"]').catch(async (e) => { throw new Error('Continue click: ' + e.message.split('\n')[0] + ' · line: ' + await page.evaluate(() => document.getElementById('lib-text-line').outerHTML)); });
     await waitQueue(async () => (await ocrDone()) && (await idle()));
     const r = await rec(ids.scan);
     assert(r.source === 'ocr' && r.ocrPages.join() === '1,2', 'not completed after Continue');

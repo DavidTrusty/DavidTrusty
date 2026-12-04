@@ -27,6 +27,7 @@ http.createServer((req, res) => {
       const props = (((b.output_config || {}).format || {}).schema || {}).properties || {};
       const userText = JSON.stringify(b.messages || []);
       let out = {};
+      const tag = (name) => { const m = userText.match(new RegExp('<' + name + '>\\\\n([\\s\\S]*?)\\\\n</' + name + '>')); try { return m ? JSON.parse('"' + m[1] + '"') : ''; } catch (_) { return ''; } };
       if (props.terms) out = { terms: ['របាយការណ៍', 'រាយការណ៍', 'ទីស្តីការគណៈរដ្ឋមន្ត្រី', 'កាលកំណត់'], intent_km: 'ស្វែងរកកាតព្វកិច្ចដាក់របាយការណ៍' };
       else if (props.events && props.is_schedule !== undefined) {
         // v2.0 schedule reading: answer with the ground truth of the SYNTHETIC test document (tests/fixtures/schedule)
@@ -54,6 +55,41 @@ http.createServer((req, res) => {
             { kind: 'fact', text_km: 'ចំណុចដែលមានសម្រង់មិនពិត។', date: '', sources: [{ n: srcs[0].n, quote: 'ពាក្យនេះមិនមានក្នុងប្រភពទេ ៩៩៩ លានរៀល' }] },
             { kind: 'fact', text_km: 'ចំណុចយោងប្រភពដែលមិនបានផ្តល់។', date: '', sources: [{ n: 99, quote: 'គ្មាន' }] },
           ] };
+      }
+      else if (props.body && props.missing) {
+        // v2.6 first draft: follows the template's first lines, uses the instruction, leaves a placeholder for a missing fact
+        const tpl = tag('template').split('\n').filter(Boolean), ins = tag('instructions');
+        out = { title_km: 'សេចក្តីព្រាង៖ ' + ins.slice(0, 30), missing: ['លេខលិខិត'],
+          body: [...tpl.slice(0, 2), 'លេខ៖ [សូមបំពេញ៖ លេខលិខិត]', 'កម្មវត្ថុ៖ ' + ins.slice(0, 80), 'ក្រសួងសូមជំរាបជូនថា ' + (tag('facts') || 'ព័ត៌មានលម្អិតនឹងជូនដំណឹងតាមក្រោយ') + '។', 'សូមជួយពិនិត្យ និងផ្តល់យោបល់។'].join('\n') };
+      }
+      else if (props.suggestions && props.notes_km) {
+        // v2.6 wording review: two real suggestions when the words are in the text, plus one whose "from" is not in the text
+        const text = tag('text');
+        out = /NOSUGGEST/.test(text) ? { suggestions: [], notes_km: [] } : { notes_km: ['សូមផ្ទៀងផ្ទាត់លេខលិខិត និងកាលបរិច្ឆេទដោយខ្លួនឯង។'], suggestions: [
+          ...(text.includes('ជំរាបជូន') ? [{ from: 'ជំរាបជូន', to: 'ជម្រាបជូន', kind: 'spelling', why_km: 'អក្ខរាវិរុទ្ធតាមវចនានុក្រម' }] : []),
+          ...(text.includes('សូមជួយពិនិត្យ') ? [{ from: 'សូមជួយពិនិត្យ', to: 'សូមមេត្តាពិនិត្យ', kind: 'formal', why_km: 'ពាក្យសមរម្យសម្រាប់លិខិតផ្លូវការ' }] : []),
+          { from: 'ពាក្យដែលគ្មានក្នុងអត្ថបទនេះ ៩៩៩', to: 'អ្វីមួយ', kind: 'grammar', why_km: 'សំណើមិនពិត' },
+        ] };
+      }
+      else if (props.translation && props.uncertain) {
+        const lang = (JSON.stringify(b.system).match(/documents into ([A-Za-z]+)/) || [])[1] || '?';
+        out = { translation: tag('text').split('\n').map((l) => (l.trim() ? `[${lang}] ${l}` : l)).join('\n'), uncertain: [{ term: `[${lang}]`, note_km: 'ពាក្យបច្ចេកទេស សូមផ្ទៀងផ្ទាត់' }] };
+      }
+      else if (props.issues) {
+        // v2.6 consistency: the first line with a day number in each text, plus one issue with an invented quote
+        const pickLine = (t) => (t.split('\n').find((l) => /ថ្ងៃទី/.test(l)) || '').slice(0, 80);
+        const qa = pickLine(tag('text_a')), qb = pickLine(tag('text_b'));
+        out = { issues: [...(qa && qb && qa !== qb ? [{ kind: 'date', a_quote: qa, b_quote: qb, note_km: 'កាលបរិច្ឆេទខុសគ្នា' }] : []), ...(qa ? [{ kind: 'figure', a_quote: qa, b_quote: 'ពាក្យនេះមិនមានក្នុងឯកសារ ខ ទេ ៩៩៩', note_km: 'មិនពិត' }] : [])] };
+      }
+      else if (props.decisions && props.responsibilities) {
+        // v2.7 minutes: lines of the record by keyword, plus one "decision" whose quote is not in the record
+        const lines = tag('record').split('\n').map((l) => l.trim()).filter(Boolean);
+        const has = (w) => lines.filter((l) => l.includes(w)).map((l) => l.slice(0, 120));
+        out = { topics: lines.length ? [{ title_km: 'ប្រធានបទពិភាក្សា', summary_km: lines[0].slice(0, 100) }] : [],
+          decisions: [...has('សម្រេច').map((q) => ({ text_km: 'សេចក្តីសម្រេច៖ ' + q.slice(0, 40), quote: q })), ...(lines.length ? [{ text_km: 'សេចក្តីសម្រេចដែលគ្មានក្នុងកំណត់ត្រា', quote: 'ពាក្យនេះមិនមានក្នុងកំណត់ត្រាទេ ៩៩៩' }] : [])],
+          proposals: has('ស្នើ').map((q) => ({ text_km: 'សំណើ៖ ' + q.slice(0, 40), quote: q })),
+          responsibilities: has('ទទួលបន្ទុក').map((q) => ({ who: 'នាយកដ្ឋានច្បាប់', what_km: 'រៀបចំរបាយការណ៍', due: '2026-12-20', quote: q })),
+          questions: has('?').concat(has('៖?')).slice(0, 1) };
       }
       else if (props.tasks) {
         // v2.5 task suggestions: built from the document text sent — two real quotes (one with a date) and one

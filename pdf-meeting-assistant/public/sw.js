@@ -19,7 +19,7 @@ const SHELL = [
   'assets/js/app.js?v=2.1.0',
   'assets/js/update.js?v=2.1.0',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
-  'assets/js/ai.js', 'assets/js/klib.js', 'assets/js/workcore.js', 'assets/js/work.js', 'assets/js/refpane.js', 'assets/js/briefcore.js', 'assets/js/knowledge.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
+  'assets/js/ai.js', 'assets/js/klib.js', 'assets/js/workcore.js', 'assets/js/work.js', 'assets/js/refpane.js', 'assets/js/briefcore.js', 'assets/js/writecore.js', 'assets/js/write.js', 'assets/js/redact.js', 'assets/js/recorder.js', 'assets/js/knowledge.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
   'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js', 'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js', 'assets/js/synccrypto.js', 'assets/js/syncmerge.js', 'assets/js/sync.js', 'assets/js/syncui.js', 'assets/js/totpui.js', 'assets/js/biometric.js', 'assets/js/docmeta.js', 'assets/js/docintel.js', 'assets/js/bulkimport.js', 'assets/js/ocr.js',
   'assets/vendor/doclibs/doclibs.min.js', 'assets/vendor/heic/heic-worker.js', 'assets/vendor/heic/libheif-bundle.js',
   'assets/vendor/pdfjs/pdf.min.js', 'assets/vendor/pdfjs/pdf.worker.min.js',

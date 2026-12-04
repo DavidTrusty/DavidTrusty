@@ -419,6 +419,7 @@ $v = rawurlencode(APP_VERSION);
   <!-- v2.3 Knowledge Centre (search and ask across the saved library) -->
   <section class="calview kview" id="kview" hidden aria-labelledby="k-title"></section>
   <section class="calview kview wview" id="wview" hidden aria-labelledby="w-title"></section>
+  <section class="calview kview wview dview" id="dview" hidden aria-labelledby="d-title-h"></section>
 
   <!-- v2.0 main navigation (home screen and calendar; the document reader keeps its own toolbar) -->
   <nav class="appnav" id="appnav" aria-label="ChandyDocument">

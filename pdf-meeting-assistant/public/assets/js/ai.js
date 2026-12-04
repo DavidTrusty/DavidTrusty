@@ -17,7 +17,7 @@ export function getCsrf() { return csrf; }
 // (restricted: never; confidential: asks). The guard is set by the app; it resolves true (go) or false (stop).
 // only requests that carry the open document's pages or text (meeting audio, calendar images and query words do not)
 // Every endpoint that can carry document content (text, passages or page images). search-expand carries only the typed query.
-const AI_URL = /api\/(ask|compare|chat|handwriting|overview|search-rank|knowledge|schedule|transcribe|tasks)\.php/;
+const AI_URL = /api\/(ask|compare|chat|handwriting|overview|search-rank|knowledge|schedule|transcribe|tasks|write)\.php/;
 let aiGuard = null;
 export function setAiGuard(fn) { aiGuard = fn; }
 async function guardAi(url, body) {

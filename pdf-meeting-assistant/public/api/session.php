@@ -15,6 +15,7 @@ json_out([
     'sessionIdleMinutes' => (int) $cfg['session_idle_minutes'],
     'maxPdfMb' => (int) $cfg['max_pdf_mb'],
     'version' => APP_VERSION,
+    'recording' => $authed && !empty($cfg['allow_recording']),      // v2.7: meeting audio recording switched on by the owner
     'usage' => $authed ? Limits::summary() : null,
     'google' => ($authed && $cfg['google_client_id'] !== '') ? ['clientId' => (string) $cfg['google_client_id'], 'apiKey' => (string) $cfg['google_api_key'], 'appId' => (string) $cfg['google_app_id']] : null,
     // v2.1 two-step sign-in status for Settings (signed-in only; no secret, just on/off and how many backup codes are left)

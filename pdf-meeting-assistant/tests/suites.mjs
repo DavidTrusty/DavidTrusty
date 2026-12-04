@@ -75,6 +75,12 @@ export const SUITES = [
   S('e2e-work-ipad', 'e2e-work.cjs', ['work'], wk('iPad Pro 11 landscape')),
   S('e2e-secretary', 'e2e-secretary.cjs', ['work', 'secretary', 'aiguard']),
   S('e2e-secretary-ipad', 'e2e-secretary.cjs', ['secretary'], wk('iPad Pro 11 landscape')),
+  S('e2e-redact', 'e2e-redact.cjs', ['redact', 'reader']),
+  S('e2e-redact-ipad', 'e2e-redact.cjs', ['redact'], wk('iPad Pro 11 landscape')),
+  S('e2e-record', 'e2e-record.cjs', ['record', 'write'], {}, { serverEnv: { MAS_EXTRA_CONFIG: '"allow_recording":true' } }),
+  S('e2e-write', 'e2e-write.cjs', ['write', 'aiguard']),
+  S('e2e-write-ipad', 'e2e-write.cjs', ['write'], wk('iPad Pro 11 landscape')),
+  S('e2e-write-iphone', 'e2e-write.cjs', ['write'], wk('iPhone 15')),
 ];
 
 // Suites that start their own servers on fixed ports (8098 / 8099 / 8787): run one after another as one chain,
@@ -100,6 +106,10 @@ export const FILE_AREAS = [
   [/^public\/assets\/js\/(klib|knowledge)\.js$|^public\/api\/knowledge\.php$/, ['knowledge']],
   [/^public\/assets\/js\/(work|workcore)\.js$/, ['work', 'knowledge']],
   [/^public\/assets\/js\/briefcore\.js$/, ['secretary']],
+  [/^public\/assets\/js\/(write|writecore)\.js$/, ['write']],
+  [/^public\/api\/write\.php$/, ['write', 'aiguard']],
+  [/^public\/assets\/js\/redact\.js$/, ['redact']],
+  [/^public\/assets\/js\/recorder\.js$/, ['record']],
   [/^public\/api\/tasks\.php$/, ['secretary', 'aiguard']],
   [/^public\/assets\/js\/refpane\.js$/, ['multidoc']],
   [/^public\/assets\/js\/(ink|input|penui|gestures|annotations)\.js$/, ['pen', 'compare']],

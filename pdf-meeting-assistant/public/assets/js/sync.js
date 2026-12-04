@@ -3,7 +3,7 @@
 // What is synced (each one an encrypted record on the server, named by an opaque HMAC):
 //   doc:<id>     document details (title, folder, favourite, reading position…) + the list of encrypted file pieces
 //   state:<id>   the document's working state (pen marks, selections, answers, comparisons…)
-//   kv:notes · kv:chats · kv:calendar · kv:work   meeting notes, general AI conversations, calendar, projects and tasks
+//   kv:notes · kv:chats · kv:calendar · kv:work · kv:write   meeting notes, general AI conversations, calendar, projects and tasks, drafts and templates
 // Device-only settings live under kv "sync:" keys (never synced, never in backup files).
 //
 // Safety rules carried out here:
@@ -17,7 +17,7 @@
 import { LibraryKeys, b64, unb64, b64u, unb64u, fingerprint } from './synccrypto.js';
 import { merge3 } from './syncmerge.js';
 
-const KV_SYNCED = ['notes', 'chats', 'calendar', 'work'];     // 'work' (v2.4): projects and tasks
+const KV_SYNCED = ['notes', 'chats', 'calendar', 'work', 'write'];     // 'work' (v2.4): projects and tasks
 // fields of a stored document that belong to this device only
 const LOCAL_ONLY = new Set(['id', 'files', 'size', 'gen', 'openedAt', 'remote', 'damaged', 'syncFiles']);
 const PART_MAX = 4 << 20;

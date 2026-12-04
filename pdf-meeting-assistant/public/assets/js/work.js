@@ -94,7 +94,7 @@ export class Work {
   render() {
     const root = $('wview'); if (!root) return;
     const head = `<header class="k-head"><h2 id="w-title">${esc(t('wTitle'))}</h2>
-      <div class="seg w-tabs" role="tablist">${['today', 'projects', 'tasks'].map((k) => `<button type="button" role="tab" data-wtab="${k}" aria-selected="${this.tab === k}"${this.tab === k ? ' class="on"' : ''}>${esc(t('wTab_' + k))}${k === 'tasks' ? this._badge() : ''}</button>`).join('')}</div></header>`;
+      <div class="seg w-tabs" role="tablist">${['today', 'projects', 'tasks', ...(this.c.openWriter ? ['write'] : [])].map((k) => `<button type="button" role="tab" data-wtab="${k}" aria-selected="${this.tab === k}"${this.tab === k ? ' class="on"' : ''}>${esc(t('wTab_' + k))}${k === 'tasks' ? this._badge() : ''}</button>`).join('')}</div></header>`;
     let body;
     if (this.failed) body = `<p class="k-warn">${esc(t('wLoadFailed'))}</p>`;
     else if (this.tab === 'tasks') body = this._tasksHtml();
@@ -354,7 +354,7 @@ export class Work {
       <label>${esc(t('wSubtasks'))}<textarea id="wt-sub" rows="3" placeholder="${esc(t('wSubtasksPh'))}">${esc(subs)}</textarea></label>
       <label>${esc(t('wNote'))}<textarea id="wt-note" rows="2" maxlength="4000">${esc(k.note)}</textarea></label>
       ${k.sub.length ? `<fieldset class="w-subs"><legend>${esc(t('wSubDone'))}</legend>${k.sub.map((s) => `<label class="k-check"><input type="checkbox" class="wt-subdone" data-id="${esc(s.id)}"${s.done ? ' checked' : ''}> ${esc(s.title)}</label>`).join('')}</fieldset>` : ''}
-      ${k.src ? `<p class="k-quote">${esc(t('wFromDoc'))} «${esc(k.src.quote)}» <button type="button" class="link-btn" id="wt-src">${esc((this._doc(k.src.doc) || {}).title || t('libOpen'))}</button></p>` : ''}
+      ${k.src ? `<p class="k-quote">${esc(t('wFromDoc'))} «${esc(k.src.quote)}»${k.src.doc ? ` <button type="button" class="link-btn" id="wt-src">${esc((this._doc(k.src.doc) || {}).title || t('libOpen'))}</button>` : ''}</p>` : ''}
       ${k.docs.length ? `<p class="muted">📄 ${k.docs.map((id) => esc((this._doc(id) || {}).title || '?')).join(', ')}</p>` : ''}
       <label class="k-check"><input type="checkbox" id="wt-del"> ${esc(t('wDeleteTask'))}</label></div>` });
     if (!r.ok) return;
@@ -433,6 +433,7 @@ export class Work {
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const p = this.pid ? this.project(this.pid) : null;
+      if (b.dataset.wtab === 'write') return this.c.openWriter();
       if (b.dataset.wtab) { this.tab = b.dataset.wtab; return this.render(); }
       if (b.dataset.part) { this.part = b.dataset.part; return this.render(); }
       if (b.id === 'w-week') return this.showWeekly();

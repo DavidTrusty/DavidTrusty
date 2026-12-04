@@ -12,9 +12,9 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Tested (targeted; **simulated AI**) · answer quality with the real API **Blocked** (no key) · voice questions **Needs approval** |
 | v2.4 | Project workspaces, multi-document reading, PDF tools | Projects, tasks, advanced search, multi-document reading Tested (targeted; emulated) · PDF tools **Require approval** (PDF-writing library) |
 | v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Core Tested (targeted; emulated; **simulated AI**) — task reminders, holidays, third-party calendar links open (see table) |
-| v2.6 | Official document writing and editing | Planned |
-| v2.7 | Meeting intelligence (recording, transcription, minutes) | Planned |
-| v2.8 | Integrations and device expansion | Planned |
+| v2.6 | Official document writing and editing | Core Tested (targeted; emulated; **simulated AI**): drafts, templates, AI draft, wording check, tracked changes, translation, consistency, Word export, redaction · Word *editing in place* and PowerPoint **not built** (see table) |
+| v2.7 | Meeting intelligence (recording, transcription, minutes) | Minutes from a typed/pasted record Tested (**simulated AI**) · audio recording Tested (Chromium, fake microphone; **off by default**, needs approval to switch on) · speech-to-text, speakers, live translation **Require approval** (third-party speech service) |
+| v2.8 | Integrations and device expansion | **Requires approval** — every item sends data to a third party or needs accounts / app-store work (see table). Not started |
 | v2.9 | Full quality and security review | Planned |
 | v3.0 | Integrated release | Planned |
 
@@ -120,6 +120,57 @@ memory on the device. AI answers below are from the **mock** AI.
 | Calendar: Cambodian public holidays | Planned | needs an official list per year supplied or approved by the owner (dates of lunar holidays are announced yearly; they are not guessed) |
 | Calendar: conflicts, cancellation / reschedule detection, history, recurring events, cross-device sync | Tested earlier (v2.0 / v2.1) | unchanged |
 | Calendar: location navigation, travel reminders, meeting outcomes | Planned | a maps link sends the address to a maps service → to be an explicit tap |
+
+## v2.6 — official document writing and editing
+
+| Spec item | Status | Notes |
+|---|---|---|
+| 1 Word (DOCX) editing | **Not built as specified** | What exists: *Edit a copy* takes a document's **text** into a draft (original file untouched) and exports a new, simply formatted .docx. Editing an existing Word file in place while keeping its tables, images, headers and numbering needs a Word-editing component (third-party library, large) → owner's decision. Not claimed as Word compatibility |
+| 2 AI official letter drafting | Tested (**simulated AI**) | Work → *Writing* → *AI first draft*: instructions + stated facts + optional template; facts not given become `[សូមបំពេញ៖ …]`; the draft is labelled as AI wording until marked checked. Quality of real Khmer drafting **Blocked** (no API key here) |
+| 3 Template library | Tested | templates (text + format) pasted or copied from a library document; kinds: letter, memo, report, minutes, proposal, briefing, presentation |
+| 4 Formatting rules | Tested (export) | per template / draft: font, size, line spacing, margins, alignment, centred top lines, first-line indent. Headers/footers, numbering, logos: Planned. Nothing "official" is assumed — the rules are whatever the owner sets |
+| 5 Khmer spelling and grammar | Tested (**simulated AI**) | suggestions quote the exact words; only wording found in the text can be applied; names, dates, numbers are not corrected (listed as "check yourself") |
+| 6 Formal language refinement | Tested (**simulated AI**) | accept / reject each suggestion; nothing changes until *Apply* |
+| 7 Track changes | Tested | changes against the starting text (added / removed marked), up to 12 earlier versions, restore. Side-by-side: translation panel only. Word-native tracked changes in the exported file: Planned |
+| 8 Cross-document consistency | Tested (**simulated AI**) | draft vs one library document; both quotes verified; the app does not say which is right |
+| 9 Reference checking | Implemented (partly) | covered by item 8 and the "check yourself" notes; no register of names/titles exists to check against |
+| 10 Approval status | Tested | draft / under review / approved / final, with the notice that it is this app's label, not an official approval |
+| 11 Word and PDF export | Tested (Word, text) · Implemented (print) | .docx validated (ZIP + XML) and read back by the app's Word reader with identical text. **Not verified in Microsoft Word itself** (not available here). PDF = the browser's print dialog ("Save as PDF"): not automatically tested; Khmer rendering depends on fonts on the device |
+| 12 AI PowerPoint | **Requires approval** / Planned | needs a presentation-file writer (library) and approved templates |
+| 13 Translation | Tested (**simulated AI**) | Khmer / English / French / Chinese; original kept beside it; uncertain terms listed; translation can be kept as a new draft |
+| 14 Secure redaction | Tested (emulated) | library menu → *Redacted copy for sharing* (PDF, scan, photo): a new picture-only PDF; tests confirm no text, fonts, annotations or properties in the file, black pixels where marked, original byte-identical, and that the app's own check rejects a file that still has text. Result is not searchable; pen marks are not included; Word/text files are refused with an explanation |
+
+## v2.7 — meeting intelligence
+
+| Spec item | Status | Notes |
+|---|---|---|
+| 1 Audio recording | Tested (Chromium, fake microphone) · **Requires approval to switch on** | off by default (`allow_recording` in the config; the site otherwise sends `Permissions-Policy: microphone=()`). Starts only after a confirmation; red indicator with time on every screen; pause / resume / stop / delete; stored encrypted on the device in pieces; never uploaded or synced; retention 7 / 30 / 90 days or until deleted; Lock stops and saves first. While recording the app does not auto-lock (stated in the confirmation) — a decision for the owner to review. **Not tested on WebKit / a real iPad or phone** (no fake microphone there); iOS may stop a recording when the app is in the background |
+| 2 Khmer speech transcription | **Requires approval** | needs a speech-recognition service or model; the AI model used by this app does not accept audio. Sending meeting audio to a third party is the owner's decision. Not started |
+| 3 Speaker separation | **Requires approval** | depends on item 2 |
+| 4 AI meeting minutes | Tested (**simulated AI**) | Writing → *Minutes from a meeting record* (typed notes or a pasted transcript): topics, decisions, proposals, responsibilities, open questions; becomes an editable draft headed "prepared by AI — not approved" |
+| 5 Decision extraction | Tested (**simulated AI**) | decisions and proposals are separate lists; every item shows its source words; an unverifiable item is unticked |
+| 6 Responsibility extraction | Tested (**simulated AI**) | reviewed before use; optional: add the ticked ones to Tasks |
+| 7 Deadline extraction | Implemented (partly) | a stated date becomes the task's due date; calendar entries from minutes: Planned |
+| 8 Transcript search · 9 Audio timestamps | Planned | minutes drafts are not yet part of library search; timestamps depend on item 2 |
+| 10 Live translation | **Requires approval** | must not touch live.chandyhack.com; separate design |
+| 11 Meeting report generation | Tested (as item 4) | uses the draft editor and templates |
+
+## v2.8 — external integrations and device expansion
+
+Nothing in this phase has been started: each item needs the owner's approval because it sends documents or meeting
+details to another company's service, needs accounts and keys to be created, or (apps) needs a paid developer
+account and store review.
+
+| Item | Status | What approval is needed for |
+|---|---|---|
+| Google Drive import | Exists since v1.3 (optional, off unless keys are configured) | — |
+| OneDrive, Dropbox | **Requires approval** | app registration with Microsoft / Dropbox; documents pass through their picker |
+| Telegram (reminders, sending) | **Requires approval** | a bot token; reminder text would be readable by Telegram |
+| Gmail / Outlook integration | **Requires approval** | OAuth app verification; mail content leaves the device |
+| Google / Outlook calendar | **Requires approval** | as above; `.ics` export already works with any calendar |
+| Windows desktop companion | Planned (PWA installs on Windows today) | a native program would need code signing |
+| Android share target | Planned | can be done inside the PWA manifest; needs testing on a real Android device |
+| iPhone / iPad integration, native notifications | **Requires approval** | background notifications on iOS need a native app or web push with a push service |
 
 ## Deferred tests
 

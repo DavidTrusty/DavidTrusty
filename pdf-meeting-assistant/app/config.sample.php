@@ -109,6 +109,12 @@ return [
     'google_api_key'   => '',
     'google_app_id'    => '',   // Google Cloud project number
 
+    // v2.7 meeting audio recording. OFF by default: the site then forbids microphone use altogether
+    // (Permissions-Policy: microphone=()). Set to true only if the owner wants to record meetings; the sound is
+    // kept encrypted on the device, never uploaded. On Apache also change the same header in public/.htaccess
+    // to microphone=(self) — that line otherwise keeps the microphone blocked.
+    'allow_recording' => false,
+
     // Where runtime data (password hash, counters) is stored. Must be
     // writable by PHP and NOT inside the public web folder.
     'storage_dir' => dirname(__DIR__) . '/storage',

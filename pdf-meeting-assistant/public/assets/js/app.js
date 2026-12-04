@@ -22,6 +22,9 @@ import { Compare } from './compare.js';
 import { Calendar } from './calendar.js';
 import { Knowledge } from './knowledge.js';
 import { Work } from './work.js';
+import { Writer } from './write.js';
+import { Redactor } from './redact.js';
+import { MeetingRecorder } from './recorder.js';
 import { RefPane } from './refpane.js';
 import { strictest } from './workcore.js';
 import { ScheduleReader } from './schedule.js';
@@ -202,7 +205,7 @@ async function extractText(doc, file, stop) {
     const o = await ocr.ocrPdfPages(pdfjsLib, new Uint8Array(await blob.arrayBuffer()), todo, { worker: pdfWorker(),   // a fresh copy: PDF.js takes the first
       shouldStop: stop,
       onPage: async () => {
-        k++; textLine(t('ocrReading', { name, n: num(k), total: num(todo.length) }), 'pause');
+        k++; if (!stop()) textLine(t('ocrReading', { name, n: num(k), total: num(todo.length) }), 'pause');   // after Pause the line already says "paused"
         // keep the device cool and responsive: a short breath after every page, a longer rest every 10 pages
         await sleep(k % 10 === 0 ? 2500 : 120);
       },
@@ -332,7 +335,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 
 // v1.2: background indexing + search / navigation drawer (created further below).
 let compare = null, penui = null, chat = null, syncui = null;
-let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null, knowledge = null, work = null;
+let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null, knowledge = null, work = null, writer = null, redactor = null, recorder = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -556,6 +559,8 @@ function showLock(message, disabled = false) {
   state.locked = true;
   if (knowledge) knowledge.drop();
   if (work) work.drop();
+  if (writer) writer.drop();
+  if (redactor) redactor.stop();
   if (refpane) refpane.close();
   sessionTabs.length = 0;          // decrypted texts are not kept while locked
   if (!state.lockedAt) state.lockedAt = Date.now();
@@ -616,8 +621,11 @@ async function lockNow() {
   state.lockedAt = Date.now();
   showLock(t('lockedPrompt'));
   $('settings').hidden = true;
+  // a running recording is stopped and stored before the key leaves memory
+  if (recorder && recorder.recording) { try { await recorder.stop(); } catch (_) { /* nothing more can be saved */ } }
   // Everything is written to the library first; then the key is dropped from memory.
   await library.lock();
+  if (recorder) recorder.drop();
   // only after the final save: the calendar leaves memory with the key
   if (calendar) calendar.onLock();
 }
@@ -1667,6 +1675,8 @@ library = new Library({
   fileDoc: (id) => work.fileDoc(id),
   followUp: (id) => work.addFollowUp(id),
   suggestTasks: (id) => work.suggestTasks(id),
+  redact: async (id) => { await openLinkedDoc(id, 0); for (let i = 0; i < 100 && !viewer.pages.length; i++) await new Promise((r) => setTimeout(r, 100)); redactor.start(); },
+  editCopy: (id) => { knowledge.close(); calendar.close(); work.close(); setNav('work'); writer.fromDocument(id); },
   projects: () => (work ? work.projects : []),
   onLocked: () => { if (syncui) syncui.onLock(); },
   download: (id) => syncui.download(id),
@@ -1701,6 +1711,7 @@ knowledge = new Knowledge({
 const sessionTabs = [];
 let refpane = null;
 function renderTabs() {
+  if (redactor) redactor.check();
   const el = $('doc-tabs'); if (!el) return;
   const cur = state.doc && state.doc.libId;
   if (cur && !sessionTabs.includes(cur)) { sessionTabs.push(cur); if (sessionTabs.length > 6) sessionTabs.shift(); }
@@ -1749,6 +1760,22 @@ work = new Work({
   openEvent: (id, date) => { work.close(); calendar.open({ date, eventId: id }); setNav('calendar'); },
   // questions about one project: the Knowledge Centre limited to the project's documents
   askProject: (p, mode) => { work.close(); setNav('know'); knowledge.open({ only: { ids: p.docs, name: p.name }, mode }); },
+  openWriter: () => { work.close(); writer.open(); },
+});
+
+// ------------------------------------------------------------------ v2.6 secure redaction (a new picture-only PDF; the original is untouched)
+redactor = new Redactor({ viewer, dialog, actionSheet, toast, busy, importFiles: (files) => startImport(files, false), title: () => (state.doc ? state.doc.title : ''), key: () => (state.doc ? state.doc.docId : null) });
+
+// ------------------------------------------------------------------ v2.6 official writing, v2.7 minutes from a record
+recorder = new MeetingRecorder({ library, dialog, toast, actionSheet, activity: () => { state.lastActivity = Date.now(); } });
+writer = new Writer({
+  recorder, recorderOn: () => !!(state.session && state.session.recording),
+  library, dialog, toast, actionSheet, busy, postJson, withAiDocs, aiPerm,
+  errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
+  saved: () => { if (syncui) syncui.soon(); },
+  back: () => { setNav('work'); work.open(); },
+  importFiles: (files) => startImport(files, false),
+  addTask: (k) => work.saveTask({ id: 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...k }),
 });
 
 // ------------------------------------------------------------------ v2.0 schedule reading
@@ -1787,6 +1814,7 @@ syncui = new SyncUI({
     if (k === 'kv:chats') return !!library.chatsDirty || state.requests.size > 0;
     if (k === 'kv:calendar') return !!library.calDirty || !!document.querySelector('#cal-form, #cal-defrem');
     if (k === 'kv:work') return !!(work && work.busy);
+    if (k === 'kv:write') return !!(writer && writer.busy);
     return false;
   },
   applied: (k, v) => {
@@ -1795,6 +1823,7 @@ syncui = new SyncUI({
     else if (k === 'kv:chats' && chat) chat.replaceGeneral(Array.isArray(v.list) ? v.list : []);
     else if (k === 'kv:calendar' && calendar) calendar.load(v);
     else if (k === 'kv:work' && work) work.setData(v);
+    else if (k === 'kv:write' && writer) writer.setData(v);
   },
 });
 
@@ -1881,6 +1910,7 @@ $('appnav').addEventListener('click', (e) => {
   const k = b.dataset.nav;
   if (k === 'settings') { $('btn-settings').click(); return; }
   if (k === 'scan') { openScanner(); return; }
+  if (writer) writer.close();
   if (k === 'calendar') { knowledge.close(); work.close(); calendar.open(); setNav('calendar'); return; }
   calendar.close();
   if (k === 'work') { if (!library.active) { toast(t('wNeedLib'), 6000); return; } knowledge.close(); setNav('work'); work.open(); return; }
@@ -2247,7 +2277,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, work, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, work, writer, redactor, recorder, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

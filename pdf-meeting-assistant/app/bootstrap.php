@@ -109,7 +109,9 @@ function send_security_headers(bool $html = false): void
     header('Cross-Origin-Opener-Policy: same-origin');
     header('Cross-Origin-Resource-Policy: same-origin');
     // camera=(self): the built-in document scanner (v1.4) may use the camera on this site only — never in frames from other sites.
-    header('Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    // microphone: forbidden unless the owner switched on meeting recording (config 'allow_recording'), then this site only
+    $mic = !empty(app_config()['allow_recording']) ? '(self)' : '()';
+    header('Permissions-Policy: camera=(self), microphone=' . $mic . ', geolocation=(), payment=(), usb=(), interest-cohort=()');
     header('Cache-Control: no-store, max-age=0');
     header('Pragma: no-cache');
     if (is_https()) {
