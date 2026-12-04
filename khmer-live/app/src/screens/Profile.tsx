@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { Library } from '../docs/library';
 import { useT } from '../i18n';
 import { native, type UpdateInfo } from '../native/bridge';
 import { enrolLock, lockSupport, type LockSupport } from '../security/lock';
 import { termsToGlossary, type AppSettings, type Term } from '../store';
-import { PALETTE, RADIUS, TOUCH, font, useTheme, type Appearance } from '../theme';
+import { RADIUS, TOUCH, monoDarkTheme, monoTheme, font, glacierTheme, hybridTheme, titaniumTheme, useTheme, type Appearance, type Theme } from '../theme';
 import { tap } from '../ui/haptics';
-import { Banner, Button, Glass, Label, Row, ScreenHeader, Section, Segmented, ToggleRow, Txt } from '../ui/kit';
+import { Banner, Button, Glass, Label, Row, ScreenHeader, Section, Segmented, ToggleRow, Txt, LangSwitch, pageBackground, glassStyle } from '../ui/kit';
+import { BrandMark, orbFill } from '../ui/Orb';
 import { useNavInset } from '../ui/Nav';
 import { APP_VERSION } from '../version';
 import { pickFile, readText, saveOrShare } from '../web';
@@ -52,23 +53,28 @@ function Page({ title, onBack, children, testID }: { title: string; onBack: () =
   );
 }
 
-function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiagnostics, openSync, settings }: Props) {
+function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiagnostics, openSync, settings, update }: Props) {
   const th = useTheme();
   const { t } = useT();
   const inset = useNavInset();
-  const apName: Record<Appearance, string> = { hybrid: t.ap_hybrid, glacier: t.ap_glacier, titanium: t.ap_titanium, system: t.ap_system };
+  const apName: Record<Appearance, string> = { mono: t.ap_mono, monoDark: t.ap_monoDark, hybrid: t.ap_hybrid, glacier: t.ap_glacier, titanium: t.ap_titanium, system: t.ap_system };
   return (
     <ScrollView testID="profile" contentContainerStyle={{ padding: 18, paddingBottom: inset + 10, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
       <Txt size={26} weight="bold">{t.p_title}</Txt>
-      <Glass tone="hero" style={{ padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: th.hero.raised, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="language" size={30} color={th.hero.accent} />
-        </View>
+      <Glass tone="hero" radius={RADIUS.xl} style={{ padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <BrandMark size={58} />
         <View style={{ flex: 1 }}>
           <Txt size={20} weight="bold" color={th.hero.text}>Khmer Live</Txt>
           <Txt size={13} color={th.hero.textDim}>{t.up_current}: {APP_VERSION}</Txt>
         </View>
       </Glass>
+      <Section title={t.s_language} testID="profile-language">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingVertical: 4 }}>
+          <Ionicons name="language-outline" size={22} color={th.text} />
+          <Txt size={15} color={th.textDim} style={{ flex: 1, minWidth: 160 }}>{t.s_languageHint}</Txt>
+          <LangSwitch testID="profile-ui-switch" value={settings.ui} onChange={(ui) => update({ ui })} label={t.s_language} />
+        </View>
+      </Section>
       <Section title={t.p_general}>
         <Row testID="profile-appearance" icon="color-palette-outline" title={t.p_appearance} subtitle={apName[settings.appearance]} onPress={() => setPage('appearance')} />
         <Row testID="profile-general" icon="options-outline" title={t.settings} onPress={openGeneral} />
@@ -89,42 +95,50 @@ function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiag
   );
 }
 
-/** Four appearances with a live miniature of each (colours from the approved palette only). */
+/** Glass Light, Glass Dark and System (primary), then the 3.0 designs as optional legacy appearances. */
 function AppearancePage({ settings, update }: Props) {
   const th = useTheme();
   const { t } = useT();
-  const opts: { id: Appearance; name: string; hint: string; page: string; panel: string; card: string }[] = [
-    { id: 'hybrid', name: t.ap_hybrid, hint: t.ap_hybridHint, page: PALETTE.bg, panel: PALETTE.heroTitanium, card: PALETTE.surface },
-    { id: 'glacier', name: t.ap_glacier, hint: t.ap_glacierHint, page: PALETTE.bg, panel: PALETTE.ice, card: PALETTE.surface },
-    { id: 'titanium', name: t.ap_titanium, hint: t.ap_titaniumHint, page: PALETTE.charcoal, panel: PALETTE.heroTitanium, card: PALETTE.darkSurface },
-    { id: 'system', name: t.ap_system, hint: t.ap_systemHint, page: PALETTE.bg, panel: PALETTE.charcoal, card: PALETTE.darkSurface },
+  type Opt = { id: Appearance; name: string; hint: string; preview: Theme; split?: Theme };
+  const primary: Opt[] = [
+    { id: 'mono', name: t.ap_mono, hint: t.ap_monoHint, preview: monoTheme },
+    { id: 'monoDark', name: t.ap_monoDark, hint: t.ap_monoDarkHint, preview: monoDarkTheme },
+    { id: 'system', name: t.ap_system, hint: t.ap_systemHint, preview: monoTheme, split: monoDarkTheme },
   ];
+  const legacy: Opt[] = [
+    { id: 'hybrid', name: t.ap_hybrid, hint: t.ap_hybridHint, preview: hybridTheme },
+    { id: 'glacier', name: t.ap_glacier, hint: t.ap_glacierHint, preview: glacierTheme },
+    { id: 'titanium', name: t.ap_titanium, hint: t.ap_titaniumHint, preview: titaniumTheme },
+  ];
+  const mini = (o: Opt, h: number) => {
+    const bgOf = (x: Theme) => (Platform.OS === 'web' ? ({ backgroundImage: pageBackground(x) } as object) : {});
+    return (
+      <View style={[{ height: h, borderRadius: 18, backgroundColor: o.preview.bg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 8 }, bgOf(o.preview)]}>
+        {o.split && <View style={[{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '50%', backgroundColor: o.split.bg }, bgOf(o.split)]} />}
+        <View style={[{ width: h * 0.34, height: h * 0.34, borderRadius: h * 0.17 }, orbFill(o.preview)]} />
+        <View style={{ width: '56%', height: 12, borderRadius: 6, backgroundColor: o.preview.accent }} />
+      </View>
+    );
+  };
+  const card = (o: Opt, big: boolean) => {
+    const on = settings.appearance === o.id;
+    return (
+      <Pressable key={o.id} testID={`ap-${o.id}`} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on, selected: on }} onPress={() => { tap(); update({ appearance: o.id }); }}
+        style={({ pressed }) => [glassStyle(th), { width: big ? '31.5%' : '31.5%', minWidth: 100, flexGrow: 1, borderRadius: RADIUS.lg, padding: 8, gap: 8, borderWidth: on ? 2 : StyleSheet.hairlineWidth * 2, borderColor: on ? th.accent : th.blur ? th.border : th.solidBorder, opacity: pressed ? 0.8 : 1 }]}>
+        {mini(o, big ? 112 : 72)}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 }}>
+          <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={on ? th.accentStrong : th.textFaint} />
+          <Txt size={big ? 15 : 14} weight="semibold" style={{ flex: 1 }}>{o.name}</Txt>
+        </View>
+        {big && <Txt size={12} color={th.textDim} style={{ paddingHorizontal: 4 }}>{o.hint}</Txt>}
+      </Pressable>
+    );
+  };
   return (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
-        {opts.map((o) => {
-          const on = settings.appearance === o.id;
-          return (
-            <Pressable key={o.id} testID={`ap-${o.id}`} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => { tap(); update({ appearance: o.id }); }}
-              style={{ width: '48%', borderRadius: RADIUS.lg, borderWidth: 2, borderColor: on ? th.accentStrong : th.border, backgroundColor: th.surface, padding: 10, gap: 8 }}>
-              <View style={{ height: 96, borderRadius: 14, backgroundColor: o.page, padding: 8, gap: 6, overflow: 'hidden' }}>
-                {o.id === 'system' && <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '50%', backgroundColor: PALETTE.charcoal }} />}
-                <View style={{ height: 44, borderRadius: 10, backgroundColor: o.panel, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: PALETTE.steel }} />
-                </View>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 26, borderRadius: 8, backgroundColor: o.card, borderWidth: 1, borderColor: PALETTE.glassBorder }} />)}
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? th.accentStrong : th.textFaint} />
-                <Txt size={16} weight="semibold">{o.name}</Txt>
-              </View>
-              <Txt size={12} color={th.textDim}>{o.hint}</Txt>
-            </Pressable>
-          );
-        })}
-      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{primary.map((o) => card(o, true))}</View>
+      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.6, paddingHorizontal: 6, marginTop: 4, textTransform: 'uppercase' }}>{t.ap_legacy}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{legacy.map((o) => card(o, false))}</View>
       <Section title={t.p_general}>
         <ToggleRow testID="ap-solid" label={t.ap_solid} hint={t.ap_solidHint} value={settings.solidSurfaces} onChange={(solidSurfaces) => update({ solidSurfaces })} />
         <ToggleRow testID="ap-motion" label={t.ap_motion} value={settings.reduceMotion} onChange={(reduceMotion) => update({ reduceMotion })} />

@@ -10,7 +10,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class UpdateLogicTest {
-    private val base = "https://translate.chandyhack.com/"
+    private val base = "https://live.chandyhack.com/"
     private val releaseCert = "release-certificate-DER".toByteArray()
     private val debugCert = "debug-certificate-DER".toByteArray()
     private val apk = "apk bytes".toByteArray()
@@ -27,16 +27,16 @@ class UpdateLogicTest {
     @Test fun parsesAValidManifestAndResolvesTheApkUrl() {
         val m = UpdateManifest.parse(manifest(), base)
         assertEquals(301, m.versionCode)
-        assertEquals("https://translate.chandyhack.com/updates/khmer-live-3.0.1.apk", m.apkUrl)
+        assertEquals("https://live.chandyhack.com/updates/khmer-live-3.0.1.apk", m.apkUrl)
         assertEquals(UpdateVerifier.sha256Hex(releaseCert), m.certSha256) // "AB:CD:…" normalised
         assertEquals("កែលម្អ", m.notesKm)
-        assertEquals("https://translate.chandyhack.com/api/update.php?platform=android", UpdateManifest.manifestUrl(base))
+        assertEquals("https://live.chandyhack.com/api/update.php?platform=android", UpdateManifest.manifestUrl(base))
     }
 
     @Test fun rejectsAnythingDoubtful() {
         val bad = listOf(
             "platform" to "ios", "versionCode" to 0, "versionName" to "", "sha256" to "abc", "certSha256" to "zz", "size" to 0,
-            "size" to 400L * 1024 * 1024, "apkUrl" to "http://translate.chandyhack.com/x.apk", "apkUrl" to "", "apkUrl" to "https://a@b.com/x.apk",
+            "size" to 400L * 1024 * 1024, "apkUrl" to "http://live.chandyhack.com/x.apk", "apkUrl" to "", "apkUrl" to "https://a@b.com/x.apk",
             "sha256" to null, "certSha256" to null,
         )
         for (b in bad) try { UpdateManifest.parse(manifest(b), base); fail("accepted $b") } catch (_: UpdateManifest.Invalid) { }

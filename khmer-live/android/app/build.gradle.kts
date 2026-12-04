@@ -26,8 +26,8 @@ val haveReleaseKey = releaseStoreFile != null && signingValue("storePassword", "
 // Version: raised for every published update (the updater only installs a HIGHER versionCode).
 // Scheme: major*10000 + minor*100 + patch (3.0.0 → 30000, 3.0.1 → 30001), as in server-php/updates/android.json.sample.
 // CI may override with -PklVersionCode=… -PklVersionName=…
-val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 30100
-val klVersionName = (findProperty("klVersionName") as String?) ?: "3.1.0"
+val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 30200
+val klVersionName = (findProperty("klVersionName") as String?) ?: "3.2.0"
 
 android {
     namespace = "com.chandyhack.khmerlive"
@@ -43,7 +43,7 @@ android {
         // Samsung phones and tablets are ARM; leaving out x86 halves the size of the Azure Speech libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // The web app the shell hosts. Changeable on the phone in the native "advanced" screen.
-        buildConfigField("String", "DEFAULT_WEB_URL", "\"https://translate.chandyhack.com/\"")
+        buildConfigField("String", "DEFAULT_WEB_URL", "\"https://live.chandyhack.com/\"")
     }
 
     signingConfigs {

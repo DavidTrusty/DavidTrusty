@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HYBRID GLASS — Titanium variant (dark system mode) -->
+<!-- MONOCHROME GLASS — dark (system dark mode) -->
 <resources>
-    <color name="bg">#111317</color>
-    <color name="bg2">#171A1F</color>
-    <color name="surface">#22262B</color>
-    <color name="glass">#D922262B</color>
-    <color name="glass_border">#29DDE3EB</color>
-    <color name="text">#F2F5F9</color>
-    <color name="text2">#A7B3C3</color>
-    <color name="steel_strong">#A9C1E3</color>
-    <color name="ice">#29475E80</color>
-    <color name="raised">#14FFFFFF</color>
+    <color name="bg">#0F1113</color>
+    <color name="bg2">#16191C</color>
+    <color name="surface">#1A1D21</color>
+    <color name="glass">#0FFFFFFF</color>
+    <color name="glass_border">#1AFFFFFF</color>
+    <color name="text">#F5F5F5</color>
+    <color name="text2">#A1A7B0</color>
+    <color name="steel_strong">#F5F5F5</color>
+    <color name="ice">#14FFFFFF</color>
+    <color name="raised">#12FFFFFF</color>
     <color name="danger">#FF7A7F</color>
     <color name="danger_soft">#24FF7A7F</color>
     <color name="warn">#F2C46B</color>

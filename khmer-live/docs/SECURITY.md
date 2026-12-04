@@ -70,7 +70,7 @@ What the app does to protect confidential meetings and the owner's API keys, wha
 
 Khmer Live keeps to its own folder: relative paths only, its own `data/` folder, its own optional database, no cookies, a service worker limited to its folder, caches named `khmer-live-*`, browser storage keys prefixed `khmerlive`. It reads and writes nothing outside its folder.
 
-**3.0 address: https://translate.chandyhack.com/** — its own subdomain, chosen by the owner. A subdomain is a separate browser origin, so Khmer Live's storage, service worker, documents and token are isolated from the PDF Meeting Assistant and every other application on `chandyhack.com`. (On a shared folder such as `chandyhack.com/khmerlive/`, all pages of the domain would share browser storage.)
+**3.0 address: https://live.chandyhack.com/** — its own subdomain, chosen by the owner. A subdomain is a separate browser origin, so Khmer Live's storage, service worker, documents and token are isolated from the PDF Meeting Assistant and every other application on `chandyhack.com`. (On a shared folder such as `chandyhack.com/khmerlive/`, all pages of the domain would share browser storage.)
 
 ## Android app
 

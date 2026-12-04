@@ -1,6 +1,6 @@
 # Khmer Live for Android — release signing, publishing updates, moving from the test build
 
-3 December 2026 · for app version 3.1.0 (versionCode 30100) · source in `android/`
+4 December 2026 · for app version 3.2.0 (versionCode 30200) · source in `android/` · address https://live.chandyhack.com/
 
 > **Status:** the signing configuration, the GitHub workflow and the update checks are written and the
 > update logic is unit-tested on a computer. **No release key exists yet, no release APK was ever
@@ -12,6 +12,20 @@ already on the phone. The APK in `release/khmer-live-android-debug.apk` is signe
 *debug* key that differs on every build computer. Before the father uses the app every day, the owner
 creates ONE release key, keeps it safe for as long as the app exists, and signs every future version
 with it. Lose the key = no more updates for installed phones (they must uninstall and reinstall).
+
+## 0. The short version for the father's phone (3.2)
+
+1. **Do not give the father the debug APK.** It is only for your own testing. Moving him from it to a
+   release build later means one uninstall, which deletes the documents on his phone (section 5).
+2. On your Windows PC, create the permanent key once (section 1). I did not create one: a key made in
+   this build sandbox would be thrown away with the sandbox, which is exactly the problem to avoid.
+3. Back the key up in two places (section 1, "Back it up"). Never put it, or its password, in GitHub,
+   e-mail or chat. Only the GitHub *Secrets* store, which is encrypted, may hold a copy (section 3).
+4. Build the 3.2.0 release APK (section 2 on your PC, or section 3 on GitHub with the Secrets).
+5. Write the release APK's `sha256`, `size` and `certSha256` into `updates/android.json` (section 4),
+   upload both, and send the father `https://live.chandyhack.com/download/`.
+6. Every later update: same key, same application id (`com.chandyhack.khmerlive`), higher versionCode.
+   It then installs over the top and keeps his documents.
 
 ## 1. Create the release key (once, on Windows)
 
@@ -64,7 +78,7 @@ Then, raising the version every time (the phone only installs a **higher** versi
 
 ```powershell
 cd khmer-live\android
-.\gradlew.bat test assembleRelease -PklVersionCode=30001 -PklVersionName=3.0.1
+.\gradlew.bat test assembleRelease -PklVersionCode=30200 -PklVersionName=3.2.0
 # → app\build\outputs\apk\release\app-release.apk
 ```
 
@@ -72,7 +86,7 @@ Instead of the file you may set the environment variables `KL_KEYSTORE_FILE`, `K
 `KL_KEY_ALIAS`, `KL_KEY_PASSWORD`. With neither, `assembleRelease` stops with
 "No release key …" — it never produces an unsigned or debug-signed "release".
 
-Version scheme: `major*10000 + minor*100 + patch` (3.0.0 → 30000, 3.0.1 → 30001, 3.1.0 → 30100).
+Version scheme: `major*10000 + minor*100 + patch` (3.0.0 → 30000, 3.0.1 → 30001, 3.1.0 → 30100, 3.2.0 → 30200).
 
 ## 3. Or build it on GitHub (no Android tools on your computer)
 
@@ -104,16 +118,16 @@ user presses "Check now"). That endpoint (owned by the PHP package) returns the 
 
 On the hosting (cPanel → File Manager), in the Khmer Live folder:
 
-1. Upload the APK to `updates/`, e.g. `updates/khmer-live-3.0.1.apk`.
+1. Upload the APK to `updates/`, e.g. `updates/khmer-live-3.2.0.apk`.
 2. Create or edit `updates/android.json` (start from `server-php/updates/android.json.sample`):
 
 ```json
 {
   "platform": "android",
-  "versionCode": 30001,
-  "versionName": "3.0.1",
-  "apkUrl": "khmer-live-3.0.1.apk",
-  "sha256": "<sha256 from SHA256SUMS.txt, or: certutil -hashfile khmer-live-3.0.1.apk SHA256>",
+  "versionCode": 30200,
+  "versionName": "3.2.0",
+  "apkUrl": "khmer-live-3.2.0.apk",
+  "sha256": "<sha256 from SHA256SUMS.txt, or: certutil -hashfile khmer-live-3.2.0.apk SHA256>",
   "size": 34263933,
   "certSha256": "<certificate SHA-256 from step 1 / SHA256SUMS.txt>",
   "minSdk": 29,

@@ -63,7 +63,7 @@ Also: while media dubbing runs, **everything the phone plays goes to the free re
 ```
  iPhone / iPad — KhmerLive.app (SwiftUI shell)                         Server (unchanged PHP API)
  ┌─────────────────────────────────────────────────────────────┐
- │ WKWebView ── https://translate.chandyhack.com/ (the PWA) ───┼──▶ auth, session, transcribe,
+ │ WKWebView ── https://live.chandyhack.com/ (the PWA) ───┼──▶ auth, session, transcribe,
  │   window.KhmerLiveNative  (JS shim, only on that origin)    │    translate, token, vision, …
  │        │ postMessage (async)         ▲ __klNative.emit       │
  │        ▼                             │ (+ cache for getters) │

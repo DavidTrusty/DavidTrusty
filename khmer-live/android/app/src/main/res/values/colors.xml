@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HYBRID GLASS (Khmer Live 3.0) — Glacier variant (light system mode). Same tokens as app/src/theme.ts.
-     No turquoise / neon. Semantic colours only for recording / error / warning / success. -->
+<!-- MONOCHROME GLASS (Khmer Live 3.2) — light. Pearl/grey pages, black canopy, pearl fill with black text on
+     black panels, black floating controller. Semantic colours only for recording / error / warning / success. -->
 <resources>
-    <color name="bg">#EDF1F6</color>
-    <color name="bg2">#F5F7FA</color>
+    <color name="bg">#F6F7F9</color>
+    <color name="bg2">#EEF1F4</color>
     <color name="surface">#FFFFFF</color>
-    <color name="glass">#B8FFFFFF</color>
-    <color name="glass_border">#D5DDE7</color>
-    <color name="text">#171D26</color>
-    <color name="text2">#728094</color>
-    <color name="steel">#8EAAD3</color>
-    <color name="steel_strong">#3D5F8F</color>
-    <color name="ice">#E0EAF9</color>
-    <color name="on_steel">#111317</color>
-    <color name="raised">#0D171D26</color>
+    <color name="glass">#B3FFFFFF</color>
+    <color name="glass_border">#14000000</color>
+    <color name="text">#111111</color>
+    <color name="text2">#636A76</color>
+    <color name="steel">#F5F5F5</color>
+    <color name="steel_strong">#111111</color>
+    <color name="ice">#EEF1F4</color>
+    <color name="on_steel">#111111</color>
+    <color name="raised">#0B000000</color>
     <!-- titanium interpreter panel: dark in both variants -->
-    <color name="titanium">#1C2533</color>
-    <color name="titanium_nav">#1B2430</color>
-    <color name="hero_text">#F2F5F9</color>
-    <color name="hero_dim">#A7B3C3</color>
-    <color name="hero_raised">#14FFFFFF</color>
-    <color name="charcoal">#111317</color>
+    <color name="titanium">#111111</color>
+    <color name="titanium_nav">#111111</color>
+    <color name="hero_text">#F5F5F5</color>
+    <color name="hero_dim">#A1A7B0</color>
+    <color name="hero_raised">#17FFFFFF</color>
+    <color name="charcoal">#111111</color>
     <color name="dark_surface">#22262B</color>
     <color name="platinum">#DDE3EB</color>
     <!-- semantic -->
@@ -30,12 +30,12 @@
     <color name="warn_soft">#24D69600</color>
     <color name="success">#1F7A4D</color>
     <color name="recording">#D63A3A</color>
-    <!-- floating controller: always titanium glass over videos -->
-    <color name="overlay_bg">#E61C2533</color>
-    <color name="overlay_border">#73DDE3EB</color>
-    <color name="overlay_text">#F2F5F9</color>
-    <color name="overlay_text_dim">#A7B3C3</color>
-    <color name="overlay_live">#6CD3A0</color>
+    <!-- floating controller (Monochrome Glass): black glass over videos, pearl text; white dot = live, amber = waiting -->
+    <color name="overlay_bg">#E6111111</color>
+    <color name="overlay_border">#40FFFFFF</color>
+    <color name="overlay_text">#F5F5F5</color>
+    <color name="overlay_text_dim">#A1A7B0</color>
+    <color name="overlay_live">#F5F5F5</color>
     <color name="overlay_wait">#F2C46B</color>
     <color name="danger_on_dark">#FF7A7F</color>
 </resources>

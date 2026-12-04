@@ -1,10 +1,10 @@
 # Khmer Live — project handover
 
-Version 3.1.0 (streamlined translator, on the 3.0 "Hybrid Glass" design) · 4 December 2026
+Version 3.2.0 (Monochrome Glass edition; awaiting the owner's design approval, not deployed) · 4 December 2026
 
 ## What it is
 
-A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (intended address **`https://translate.chandyhack.com/`**, not deployed), plus a native Android app (system-wide media dubbing, share intake, verified updates) and an uncompiled native iOS project. Guiding rule: **open → press the one big Start button (or tap one of six translation sections).** Since 3.1 Khmer Live is a **specialised translator only**; document analysis, scheduling, reminders and administrative work belong to the owner's separate PDF Meeting Assistant.
+A personal AI interpreter for the owner's father: two-way conversation, a meeting assistant that produces Khmer documents, live translation of television and media, and a library of saved documents. A PWA on the owner's GoDaddy cPanel PHP hosting (intended address **`https://live.chandyhack.com/`**, not deployed), plus a native Android app (system-wide media dubbing, share intake, verified updates) and an uncompiled native iOS project. Guiding rule: **open → press the one big Start button (or tap one of six translation sections).** Since 3.1 Khmer Live is a **specialised translator only**; document analysis, scheduling, reminders and administrative work belong to the owner's separate PDF Meeting Assistant.
 
 ## Owner's standing requirements (do not lose these)
 
@@ -28,14 +28,14 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 15. **Saved-document library:** search, date filter, rename, favourite, delete, reopen, regenerate, export; private local storage by default, optional authenticated sync, secure backup. Media history optional, not automatic.
 16. **Speed:** target the Khmer voice starting about 1–2 seconds after enough speech under good conditions (a goal, not a promise), without sacrificing meaning. Measure before optimising. In media mode outdated translations may be cancelled at a reliable video change; in meetings and conversations nothing is dropped.
 17. **Security:** confidential government meetings — encryption of saved documents, clear recording indicators, consent, raw audio recording off by default, no confidential material to unapproved providers, no silent provider switch for confidential sessions, investigate local-only processing, say plainly when safe processing is not available.
-18. **Hosting and money:** keep PHP 8.3 / cPanel; deploy address (since 3.0) `https://translate.chandyhack.com/`; do not interfere with the owner's PDF Meeting Assistant, other sites, databases, sessions or files; keep folders, cookies, service workers, caches and credentials isolated; buy nothing (hosting, domain, VPS, API credit) without approval; do not deploy without approval.
+18. **Hosting and money:** keep PHP 8.3 / cPanel; deploy address (since 3.0) `https://live.chandyhack.com/`; do not interfere with the owner's PDF Meeting Assistant, other sites, databases, sessions or files; keep folders, cookies, service workers, caches and credentials isolated; buy nothing (hosting, domain, VPS, API credit) without approval; do not deploy without approval.
 19. **Testing honesty:** distinguish automated, simulated, emulator, real-API and physical-device tests; never claim a phone, AirPods or a live media app was tested unless it was.
 
 **Added with 3.0 (4 December 2026) — permanent:**
 
-20. **Hybrid Glass design** with only the approved palette (#EDF1F6, #F5F7FA, #FFFFFF, #D5DDE7, #171D26, #728094, #1C2533, #1B2430, #8EAAD3, #E0EAF9, #111317, #22262B, #DDE3EB); no turquoise, no neon. Appearances Hybrid (default), Glacier, Titanium, System; glass always has a solid fallback; the orb shows only real states and the real microphone level.
+20. ~~Hybrid Glass design~~ (replaced by rule 32 in 3.2; kept as an optional legacy appearance) with the 3.0 palette (#EDF1F6, #F5F7FA, #FFFFFF, #D5DDE7, #171D26, #728094, #1C2533, #1B2430, #8EAAD3, #E0EAF9, #111317, #22262B, #DDE3EB); no turquoise, no neon. Appearances Hybrid (default), Glacier, Titanium, System; glass always has a solid fallback; the orb shows only real states and the real microphone level.
 21. **Layout:** home = branding, heading, orb, language indicators, one big Start, headphone status, six primary features (Conversation, Live Media, Meetings, AI Assistant, Camera, Documents) + More (Calendar, audio/voice messages, Text, Screenshot, Travel, Briefing). Floating navigation Home / Activity / Library / Profile.
-22. **Hosting:** `https://translate.chandyhack.com/` (own subdomain = own browser origin). Deploying needs the owner's go-ahead. Optional isolated MySQL (`kl_` tables) only for accounts, devices, encrypted sync and update metadata; the core works without it.
+22. **Hosting:** `https://live.chandyhack.com/` (own subdomain = own browser origin). Deploying needs the owner's go-ahead. Optional isolated MySQL (`kl_` tables) only for accounts, devices, encrypted sync and update metadata; the core works without it.
 23. **Never interfere** with the PDF Meeting Assistant, Dneth Apartment, KH GoPay, other sites or databases. The PDF Meeting Assistant integration is a proposal only.
 24. **Native apps:** no permanent key in an APK or iOS app; never commit signing keys; APK updates verified (SHA-256 + certificate) and installed only through the system installer with the user's confirmation; never bypass DRM; "Khmer only" is labelled as ducking.
 25. **Privacy defaults:** no hidden microphone (voice commands only after a tap); clipboard only on Paste; other apps' content only via the user's Share; no access to notifications/messages/screen contents; confidential documents synced only with per-document approval; raw audio off.
@@ -44,19 +44,30 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 **Added with 3.1 (4 December 2026) — permanent:**
 
 27. **Khmer Live is a specialised premium AI translator, not an office-productivity application.** Removed from the interface and background: standalone calendar, appointments, tasks, deadline reminders, daily/weekly briefings, AI questions about previous meetings, advanced administrative reports, the general-purpose assistant. They are archived behind `app/src/features.ts` (server: `'legacy_assistant'`); the code and saved data are kept. Never modify the PDF Meeting Assistant.
-28. **Home sections:** Live interpreter, Two-way conversation, Live media translation, Meeting translator, Camera and image, Voice messages and audio; secondary: Text, Travel, Translation history, Language assistant, Saved documents, Settings. Hybrid Glass and the four appearances stay.
+28. **Home sections:** Live interpreter, Two-way conversation, Live media translation, Meeting translator, Camera and image, Voice messages and audio; secondary: Text, Travel, Translation history, Language assistant, Saved documents, Settings. Since 3.2 in Monochrome Glass (rule 32).
 29. **The AI assistant is a language assistant** (words, sentences, Khmer wording, formal terminology, pronunciation, alternatives, formal/conversational, contextual translation questions).
 30. **Meeting translator** keeps capture and translation (live interpretation, silent transcription, auto-save, original + Khmer transcript, speaker labels, timestamps, basic summaries, Word/PDF/TXT, history) and a manual **Send to PDF Meeting Assistant**; no automatic cross-app access without approval.
 31. **Development priority now:** real Khmer voice, real recognition, real two-way translation, YouTube/TikTok capture, original + Khmer playback with ducking, Bluetooth, speed, long-session stability. Always separate compiled from tested (`docs/VOICE_PIPELINE_KEYS.md`). No more large simulated overhauls.
 
-## Current state (3.1)
+**Added with 3.2 (4 December 2026) — permanent:**
+
+32. **Monochrome Glass is the design direction.** Premium black-and-white glass: pearl #F6F7F9 / #EEF1F4, frosted white glass rgba(255,255,255,0.70), rgba(0,0,0,0.08) borders, text #111111, black buttons with white text; dark #0F1113, rgba(255,255,255,0.06) surfaces, #F5F5F5 text; only very subtle silver light. No pink, aurora, rainbow, pastel or teal (the owner rejected the pink Aurora draft). Secondary text #636A76 instead of #6B7280 for WCAG AA. Appearances: Glass Light (default), Glass Dark, System; Hybrid, Glacier, Titanium optional.
+33. **The production address is https://live.chandyhack.com/** (not translate.chandyhack.com) in the web app, Android, iOS, docs and cPanel guides.
+34. **Interface language switch «ខ្មែរ | English»** on the home screen (top right, next to the profile button), in Profile → Language and in Profile → Settings. Khmer is the default; the switch is instant, persistent, reaches the Android shell (`uiLang`) and never changes the translation languages, voice, source or direction.
+35. **Android release signing** happens on the owner's Windows PC with a permanent key (`docs/ANDROID_RELEASE.md` §0–1). The debug APK in `release/` is signed with a throw-away debug key and must not be given to the father; moving from it to the release build needs one uninstall.
+
+## Current state (3.2)
+
+3.2 is visual plus the domain and the interface-language switch; no feature was added or removed. Targeted tests: app 250 (+8 theme), server 113, e2e 114 (full run before the last layout fixes), `tools/e2e-lang.mjs` 20/20 (language switch and layout at 360/390 px), Android 128 with APK 3.2.0 / 30200 rebuilt (debug-signed). Screenshots: `docs/screenshots/3.2/`. **Not deployed; nothing run on the real server, with real keys or on a phone; the Android floating controller was restyled but not seen (no emulator).**
+
+## Previous state (3.1)
 
 3.1 changes only the scope (above); everything in the table below is unchanged except that the calendar, briefings and meeting-memory assistant rows are now **archived** (off, code kept), and the AI language assistant is new (fake-provider tests; SIMULATED in the preview). Targeted regression: app 236, server 108, e2e 110; APK rebuilt as 3.1.0 / 30100. Deployment preparation (same day): Profile → Diagnostics, the `/download/` APK page, `azure.recognition` on in the sample, `docs/GO_LIVE.md` and `docs/REAL_WORLD_TEST_PLAN.md`; app 242, server 113, e2e 112. **Not deployed; nothing run on the real server or a phone.**
 
 
 | Part | State |
 |---|---|
-| Hybrid Glass UI: home, Activity, Library, Profile, all feature screens, onboarding, lock screen | Complete; 108 e2e checks in headless Chromium; screenshots in `docs/screenshots/` |
+| Monochrome Glass UI (3.2; Hybrid Glass before): home, Activity, Library, Profile, all feature screens, onboarding, lock screen | Complete; 108 e2e checks in headless Chromium; screenshots in `docs/screenshots/` |
 | Conversation (auto direction, push-to-talk, face-to-face), Travel | Complete; scripted recognisers |
 | Meeting assistant, minutes, speaker names, moments/bookmarks | Complete; stand-in model |
 | Camera / image / screenshot / audio / text translators (`src/tools`, `vision.php`, `text.php`) | Complete; fake providers |
@@ -65,7 +76,7 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 | Documents: Word, real PDF (HarfBuzz), TXT, owner's templates, read-aloud; library with folders/tags/bin/versions | Complete; .docx validated, PDF generated in Node; never opened on a phone or in Microsoft Word |
 | Accounts, devices, E2E sync (`src/sync`, `sync.php`, `devices.php`, `install.php`) | Complete; real PHP against a throwaway local MariaDB |
 | App lock (WebAuthn / BiometricPrompt) | Written; never used with a real fingerprint or face |
-| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30100; it loads the hosted web app, so 3.1's interface changes come from the server); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
+| Android app (`android/`) | Builds (debug APK `release/khmer-live-android-debug.apk`, versionCode 30200 / 3.2.0; it loads the hosted web app, so interface changes come from the server); 128 JVM/Robolectric tests reported by the build; **never run on a device or emulator** (no KVM here) |
 | iOS (`ios/`, `.github/workflows/khmer-live-ios.yml`) | Source + XcodeGen project; core logic tests run on Linux Swift (39); **never compiled by Xcode, never run** |
 | Real services, real phones, real headphones | **Never tested.** No API keys, no devices, no emulator, no Mac |
 
@@ -111,7 +122,7 @@ android/             native Kotlin app (WebView shell, MediaProjection dubbing, 
 ios/                 native iOS project (XcodeGen, WKWebView, ScreenCaptureKit 27.2+), never compiled
 docs/examples/       sample generated documents (fictional meeting)
 server-node/         optional relay (Fastify + ws) running core/session.ts; all engine + PHP tests
-tools/               build-pwa.mjs, e2e.mjs, make-icons.mjs
+tools/               build-pwa.mjs, e2e.mjs, e2e-lang.mjs, make-icons.mjs
 ```
 
 ### Data flow (PWA, FREE mode — the default)
@@ -197,7 +208,7 @@ Raw audio recording (deliberately off) · voice-biometric speaker identification
 
 ## Next steps, in order
 
-1. Owner: create the subdomain `translate.chandyhack.com` (+ AutoSSL); create free keys **Groq, Gemini and Azure Speech F0** (Azure is required for Khmer speech recognition and the natural Khmer voice, see `docs/VOICE_PIPELINE_KEYS.md`); follow `docs/GO_LIVE.md` (upload `release/khmer-live-cpanel.zip`, `config.php`, `api/check.php`, then Profile → Diagnostics and `docs/REAL_WORLD_TEST_PLAN.md`). Deploying needs the owner's go-ahead.
+1. Owner: create the subdomain `live.chandyhack.com` (+ AutoSSL); create free keys **Groq, Gemini and Azure Speech F0** (Azure is required for Khmer speech recognition and the natural Khmer voice, see `docs/VOICE_PIPELINE_KEYS.md`); follow `docs/GO_LIVE.md` (upload `release/khmer-live-cpanel.zip`, `config.php`, `api/check.php`, then Profile → Diagnostics and `docs/REAL_WORLD_TEST_PLAN.md`). Deploying needs the owner's go-ahead.
 2. First real tests, in this order: Khmer voice (Device test page) → TV/room interpretation → two-way conversation → Android app with YouTube and TikTok (capture, original + Khmer, ducking, Bluetooth) → a 2-hour meeting and a 2-hour media session. Record the timing panel's numbers in `TESTING_REPORT.md`. Expect fixes.
 3. Fix what those runs show, before any new feature.
 4. iPhone: GitHub Actions iOS workflow + sideloading from Windows (`docs/IOS_BUILD_WINDOWS.md`).

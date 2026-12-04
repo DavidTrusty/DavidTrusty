@@ -4,7 +4,11 @@ import type { Snapshot } from '../engine/TranslatorClient';
 import { langLabel, useT } from '../i18n';
 import type { Mode } from '../core/protocol';
 import type { AppSettings } from '../store';
-import { TOUCH, useTheme } from '../theme';
+import { Platform } from 'react-native';
+import { RADIUS, TOUCH, useTheme } from '../theme';
+import { Orb } from '../ui/Orb';
+import { orbState } from './Hub';
+import { glassStyle } from '../ui/kit';
 import { BigButton } from '../ui/BigButton';
 import { Button, Chip, IconButton, ScreenHeader, Segmented, Txt, type IconName } from '../ui/kit';
 import { Subtitles } from '../ui/Subtitles';
@@ -37,6 +41,8 @@ export interface HomeProps {
   /** Android app: translate other apps' audio (YouTube, TikTok…) with the native capture */
   onNativeMedia?: () => void;
   fileName?: string;
+  /** 3.2: which home section opened this screen (the live interpreter, or live media translation) */
+  variant?: 'interpreter' | 'media';
 }
 
 export function Home(p: HomeProps) {
@@ -48,6 +54,7 @@ export function Home(p: HomeProps) {
   const on = snap.phase !== 'off';
   const compact = height < 720 && !wide;
   const narrow = width < 380;
+  const variant = p.variant ?? 'media';
 
   const stateLabel =
     snap.phase === 'listening' ? t.listening
@@ -90,7 +97,7 @@ export function Home(p: HomeProps) {
 
   const header = p.onBack ? (
     <View style={{ marginHorizontal: -18 }}>
-      <ScreenHeader title={t.hubMedia} onBack={p.onBack} />
+      <ScreenHeader title={variant === 'interpreter' ? t.f_interpreter : t.f_media} onBack={p.onBack} />
     </View>
   ) : (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -112,9 +119,11 @@ export function Home(p: HomeProps) {
 
   const status = (
     <View style={{ gap: 8 }}>
-      <View testID="lang-card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: th.surface, borderColor: th.border, borderWidth: 1, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14 }}>
-        <Ionicons name="globe-outline" size={22} color={th.accentStrong} />
-        <Txt size={20} weight="semibold" testID="lang-label">{source}</Txt>
+      <View testID="lang-card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <View style={[glassStyle(th), { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: RADIUS.pill, paddingVertical: 7, paddingHorizontal: 16 }]}>
+          <Ionicons name={snap.lang && snap.lang !== 'km' ? 'globe' : 'sparkles-outline'} size={18} color={th.text} />
+          <Txt size={18} weight="semibold" testID="lang-label" style={{ lineHeight: 26 }}>{source}</Txt>
+        </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
         <Chip testID="route-chip" icon={routeChip.icon} label={routeChip.label} tone={on ? routeChip.tone : 'neutral'} onPress={p.setOutputHint ? () => p.setOutputHint!(out === 'bluetooth' || out === 'wired' ? 'speaker' : 'bluetooth') : undefined} />
@@ -135,7 +144,7 @@ export function Home(p: HomeProps) {
   );
 
   const subtitles = (
-    <Pressable testID="subtitles-area" onPress={() => p.open('fullscreen')} accessibilityLabel={t.fullscreen} style={{ flex: 1, minHeight: 110, backgroundColor: th.surface, borderColor: th.border, borderWidth: 1, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 8 }}>
+    <Pressable testID="subtitles-area" onPress={() => p.open('fullscreen')} accessibilityLabel={t.fullscreen} style={[glassStyle(th), { flex: 1, minHeight: 110, borderRadius: RADIUS.lg, paddingHorizontal: 18, paddingVertical: 8 }]}>
       <Subtitles
         testID="subtitles"
         lines={snap.lines}
@@ -153,28 +162,62 @@ export function Home(p: HomeProps) {
 
   const notice = snap.notice ? t[`n_${snap.notice}` as const] : on && out === 'speaker' && settings.speak ? t.speakerHint : null;
 
-  const controls = (
-    <View style={{ alignItems: 'center', gap: compact || on ? 4 : 10 }}>
-      <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 2 }}>
-        <Waveform testID="waveform" subscribe={p.onLevel} active={on && snap.phase !== 'paused'} height={compact ? 36 : on ? 44 : 56} />
-        <Txt testID="state-label" size={18} weight="semibold" color={on ? th.accentStrong : th.textDim}>{stateLabel}</Txt>
-      </View>
-      <BigButton phase={snap.phase} onPress={p.onToggle} size={wide ? 180 : on ? (compact ? 96 : 116) : compact ? 128 : 156} />
+  const transport = on && (
+    <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>
+      {snap.phase === 'paused'
+        ? <IconButton testID="resume" icon="play" label={t.resume} onPress={p.onResume} active />
+        : <IconButton testID="pause" icon="pause" label={t.pause} onPress={p.onPause} />}
+      <IconButton testID="replay" icon="refresh" label={t.replay} onPress={p.onReplay} disabled={!snap.canReplay} />
+      {p.onBookmark && <IconButton testID="bookmark" icon={p.lastBookmarked ? 'bookmark' : 'bookmark-outline'} label={p.lastBookmarked ? t.bm_added : t.bm_add} onPress={p.onBookmark} active={p.lastBookmarked} disabled={!snap.lines.some((l) => l.done && l.text)} />}
+      <IconButton testID="open-transcript" icon="document-text-outline" label={t.transcript} onPress={() => p.open('transcript')} />
+    </View>
+  );
+  const pill = (
+    <Pressable
+      testID="main-button"
+      accessibilityRole="button"
+      accessibilityLabel={on ? t.stop : t.start}
+      onPress={p.onToggle}
+      style={({ pressed }) => [{ alignSelf: 'stretch', minHeight: 64, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: on ? th.recording : th.accent, opacity: pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        Platform.OS === 'web' ? ({ boxShadow: on ? '0 10px 26px rgba(214,58,58,0.28)' : `0 12px 28px ${th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(17,19,21,0.22)'}` } as object) : null]}
+    >
+      <Ionicons name={on ? 'stop' : variant === 'media' ? 'play' : 'mic'} size={26} color={on ? '#FFFFFF' : th.accentText} />
+      <Txt testID="main-button-label" size={19} weight="bold" color={on ? '#FFFFFF' : th.accentText}>{on ? t.stop : t.start}</Txt>
+    </Pressable>
+  );
+
+  // LIVE INTERPRETER: the pearl orb follows the real microphone level and the real engine state
+  const interpreterControls = (
+    <View style={{ alignItems: 'center', gap: compact ? 2 : 6 }}>
+      <Orb state={orbState(snap, 'idle')} subscribe={p.onLevel} size={wide ? 230 : on ? (compact ? 120 : 150) : compact ? 150 : 190} onPress={p.onToggle} testID="orb" label={on ? t.stop : t.start} />
+      <Txt testID="state-label" size={18} weight="semibold" color={on ? th.text : th.textDim} style={{ marginTop: -6 }}>{stateLabel}</Txt>
       {notice ? <Txt testID="notice" size={13} color={th.warn} center>{notice}</Txt> : null}
-      {on && (
-        <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>
-          {snap.phase === 'paused'
-            ? <IconButton testID="resume" icon="play" label={t.resume} onPress={p.onResume} active />
-            : <IconButton testID="pause" icon="pause" label={t.pause} onPress={p.onPause} />}
-          <IconButton testID="replay" icon="refresh" label={t.replay} onPress={p.onReplay} disabled={!snap.canReplay} />
-          {p.onBookmark && <IconButton testID="bookmark" icon={p.lastBookmarked ? 'bookmark' : 'bookmark-outline'} label={p.lastBookmarked ? t.bm_added : t.bm_add} onPress={p.onBookmark} active={p.lastBookmarked} disabled={!snap.lines.some((l) => l.done && l.text)} />}
-          <IconButton testID="open-transcript" icon="document-text-outline" label={t.transcript} onPress={() => p.open('transcript')} />
-        </View>
-      )}
+      <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 4 }}>
+        {pill}
+        {transport}
+      </View>
     </View>
   );
 
-  const modes = p.onBack ? sources : (
+  // LIVE MEDIA: an audio-player panel — real level as sound waves, what is heard, and one play/stop
+  const mediaControls = (
+    <View testID="media-player" style={[glassStyle(th), { borderRadius: RADIUS.xl, padding: compact ? 12 : 16, gap: compact ? 6 : 10 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on && snap.phase !== 'paused' ? th.recording : th.textFaint }} />
+        <Txt testID="state-label" size={16} weight="semibold" color={on ? th.text : th.textDim} style={{ flex: 1 }} numberOfLines={1}>{stateLabel}</Txt>
+        <Ionicons name={settings.speak ? 'volume-high-outline' : 'volume-mute-outline'} size={20} color={th.textDim} />
+      </View>
+      <Waveform testID="waveform" subscribe={p.onLevel} active={on && snap.phase !== 'paused'} height={compact ? 40 : 56} />
+      {notice ? <Txt testID="notice" size={13} color={th.warn} center>{notice}</Txt> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+        <BigButton phase={snap.phase} onPress={p.onToggle} size={wide ? 132 : compact ? 84 : on ? 92 : 108} icon={variant === 'media' ? 'play' : 'mic'} />
+      </View>
+      {transport}
+    </View>
+  );
+  const controls = variant === 'interpreter' && p.onBack ? interpreterControls : mediaControls;
+
+  const modes = p.onBack ? (variant === 'interpreter' ? null : sources) : (
     <Segmented<Mode>
       testID="mode"
       value={settings.mode}

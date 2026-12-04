@@ -1,7 +1,7 @@
 KHMER LIVE 3.0 — INSTALLATION ON cPANEL (GoDaddy Linux hosting, PHP 8.x, HTTPS)
 ===============================================================================
 
-Planned address:  https://translate.chandyhack.com/
+Planned address:  https://live.chandyhack.com/
 
 Everything stays inside ONE new folder. Nothing else on your hosting is read,
 changed or deleted. No cookies are set. A database is OPTIONAL (only for
@@ -19,11 +19,11 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
 0. CREATE THE SUBDOMAIN (free in cPanel)
 ----------------------------------------
  a. cPanel > "Domains" (or "Subdomains") > Create a new domain/subdomain.
- b. Subdomain:  translate      Domain:  chandyhack.com
- c. Document root:  translate.chandyhack.com   (cPanel suggests a NEW folder,
-    e.g. /home/<you>/translate.chandyhack.com — keep it separate from
+ b. Subdomain:  live           Domain:  chandyhack.com
+ c. Document root:  live.chandyhack.com   (cPanel suggests a NEW folder,
+    e.g. /home/<you>/live.chandyhack.com — keep it separate from
     public_html so nothing mixes with your main site).
- d. cPanel > "SSL/TLS Status" > select translate.chandyhack.com > "Run AutoSSL".
+ d. cPanel > "SSL/TLS Status" > select live.chandyhack.com > "Run AutoSSL".
     Wait until it shows a valid certificate (minutes to a few hours).
     The app needs HTTPS for the microphone.
 
@@ -37,12 +37,12 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
     "Show Hidden Files" first, so .htaccess is included), "Move" it one level
     up into the subdomain folder, then delete the empty  khmerlive  folder and
     the zip.  (Alternative: leave it in  khmerlive  and use
-    https://translate.chandyhack.com/khmerlive/ — the app works from any
+    https://live.chandyhack.com/khmerlive/ — the app works from any
     folder name.)
  e. Check that  .htaccess  and  data/.htaccess  exist. They protect your
     configuration. If they are missing, extract again.
 
- Below, YOUR-SITE means  translate.chandyhack.com  (add /khmerlive if you
+ Below, YOUR-SITE means  live.chandyhack.com  (add /khmerlive if you
  kept the folder).
 
 
@@ -92,7 +92,7 @@ Time needed: about 15 minutes (plus DNS/SSL waiting time for a new subdomain).
 
 4. CHECK
 --------
- Open  https://translate.chandyhack.com/api/check.php , type your access code and
+ Open  https://live.chandyhack.com/api/check.php , type your access code and
  press "Run the check". Every line should be green. It makes one tiny real
  call to each service and shows the Khmer translation of a test sentence.
  Then, on the phone: Profile > Diagnostics > Run the check (server, sign-in,

@@ -1,13 +1,14 @@
 import { createContext, useContext } from 'react';
 
 /**
- * HYBRID GLASS design tokens (approved direction, Khmer Live 3.0).
+ * MONOCHROME GLASS (3.2, permanent primary direction): pearl-white and soft-grey pages, frosted
+ * white glass with thin dark hairlines in the light appearance, charcoal glass in the dark one,
+ * black primary buttons with white text (pearl with black text at night), and only very subtle
+ * silver / cool-grey light. No pastel or rainbow colour; colour is reserved for meaning
+ * (recording, error, warning, success). `MONO` holds the owner's palette.
  *
- * Glacier white + Titanium graphite + subtle steel-blue. Every colour used by a screen comes from
- * here. The approved palette is in `PALETTE`; the few extra shades below it exist only to keep text
- * readable (steel-blue #8EAAD3 is a fill colour — as text on a light background it is too faint,
- * so text and icons use the deeper `accentStrong`). Semantic colours (recording, error, warning,
- * success) are reserved for those meanings.
+ * The 3.0 HYBRID GLASS tokens below are kept as optional legacy appearances (Hybrid, Glacier,
+ * Titanium); they are not the default.
  */
 export const PALETTE = {
   bg: '#EDF1F6', // primary background
@@ -25,9 +26,45 @@ export const PALETTE = {
   platinum: '#DDE3EB',
 } as const;
 
-export type Appearance = 'hybrid' | 'glacier' | 'titanium' | 'system';
+/** The owner's Monochrome Glass palette (3.2). */
+export const MONO = {
+  bg: '#F6F7F9',
+  bg2: '#EEF1F4',
+  glass: 'rgba(255,255,255,0.70)',
+  border: 'rgba(0,0,0,0.08)',
+  text: '#111111',
+  text2: '#6B7280',
+  button: '#111111',
+  buttonText: '#FFFFFF',
+  darkBg: '#0F1113',
+  darkSurface: 'rgba(255,255,255,0.06)',
+  darkText: '#F5F5F5',
+} as const;
 
-/** A panel style: the dark titanium interpreter panel in Hybrid, a frosted one in Glacier. */
+export type Appearance = 'mono' | 'monoDark' | 'system' | 'hybrid' | 'glacier' | 'titanium';
+
+/** The default appearance (3.2). */
+export const DEFAULT_APPEARANCE: Appearance = 'mono';
+
+/**
+ * One-time move of stored settings to 3.2: the old default (Hybrid) becomes Monochrome Glass; a
+ * later deliberate choice of Hybrid is kept. 'aurora'/'auroraDark' existed only in an unreleased 3.2
+ * draft and are mapped in case a test phone kept them.
+ */
+export function migrateAppearance(saved: { appearance?: string; monoSeen?: boolean }): { appearance: Appearance; monoSeen: true } {
+  let ap = saved.appearance;
+  if (ap === 'aurora') ap = 'mono'; else if (ap === 'auroraDark') ap = 'monoDark';
+  if (!saved.monoSeen && (!ap || ap === 'hybrid')) ap = DEFAULT_APPEARANCE;
+  const known: Appearance[] = ['mono', 'monoDark', 'system', 'hybrid', 'glacier', 'titanium'];
+  return { appearance: known.includes(ap as Appearance) ? (ap as Appearance) : DEFAULT_APPEARANCE, monoSeen: true };
+}
+
+/** Silver light for the backdrop, glass reflections and the orb (null = legacy appearance). */
+export interface Sheen {
+  /** 0..1, how strongly the soft silver highlights show */
+  strength: number;
+}
+
 export interface Panel {
   bg: string;
   glass: string;
@@ -41,6 +78,13 @@ export interface Panel {
 
 export interface Theme {
   name: Exclude<Appearance, 'system'>;
+  /** monochrome silver light; null for the legacy Hybrid/Glacier/Titanium appearances */
+  sheen: Sheen | null;
+  /** selected segment / chip (a lifted white pill in Monochrome Glass, the accent fill in legacy) */
+  segOn: string;
+  segOnText: string;
+  /** hairline used when glass is replaced by solid surfaces */
+  solidBorder: string;
   /** true when the PAGE is dark (status bar, keyboard) */
   dark: boolean;
   bg: string;
@@ -125,7 +169,7 @@ const base = { blur: true, reduceMotion: false, textScale: 1 };
 /** Hybrid (default): Glacier page and cards, Titanium interpreter panel and navigation. */
 export const hybridTheme: Theme = {
   ...base, ...semanticLight,
-  name: 'hybrid', dark: false,
+  name: 'hybrid', dark: false, sheen: null, segOn: PALETTE.steel, segOnText: PALETTE.charcoal, solidBorder: PALETTE.glassBorder,
   bg: PALETTE.bg, bgTop: PALETTE.bg2, surface: PALETTE.surface, glass: 'rgba(255,255,255,0.70)',
   border: PALETTE.glassBorder, raised: 'rgba(23,29,38,0.05)',
   text: PALETTE.text, textDim: PALETTE.text2, textFaint: '#8E9AAB',
@@ -146,7 +190,7 @@ export const glacierTheme: Theme = {
 /** Titanium: entirely dark metallic glass. */
 export const titaniumTheme: Theme = {
   ...base, ...semanticDark,
-  name: 'titanium', dark: true,
+  name: 'titanium', dark: true, sheen: null, segOn: PALETTE.steel, segOnText: PALETTE.charcoal, solidBorder: 'rgba(221,227,235,0.13)',
   bg: PALETTE.charcoal, bgTop: '#171B21', surface: PALETTE.darkSurface, glass: 'rgba(34,38,43,0.74)',
   border: 'rgba(221,227,235,0.13)', raised: 'rgba(255,255,255,0.06)',
   text: '#EEF2F7', textDim: '#A7B3C3', textFaint: '#7D899A',
@@ -156,9 +200,53 @@ export const titaniumTheme: Theme = {
   shadow: 'rgba(0,0,0,0.45)',
 };
 
-/** Pick the theme for an appearance. `system` follows the device: Glacier by day, Titanium by night. */
+/** Monochrome Glass Light (default since 3.2). */
+export const monoTheme: Theme = {
+  ...base, ...semanticLight,
+  name: 'mono', dark: false, sheen: { strength: 1 },
+  bg: MONO.bg, bgTop: MONO.bg2, surface: '#FFFFFF', glass: MONO.glass,
+  border: MONO.border, solidBorder: MONO.border, raised: 'rgba(0,0,0,0.045)',
+  // #6B7280 (the palette's secondary text) reaches 4.5:1 on #F6F7F9 but only 4.3:1 on #EEF1F4; small
+  // text needs 4.5:1 (WCAG AA), so readable secondary text uses the next shade of the same cool grey
+  text: MONO.text, textDim: '#636A76', textFaint: '#9CA3AF',
+  accent: MONO.button, accentText: MONO.buttonText,
+  accentStrong: MONO.text, accentSoft: 'rgba(0,0,0,0.05)', turquoise: MONO.text,
+  segOn: '#FFFFFF', segOnText: MONO.text,
+  hero: {
+    bg: '#FFFFFF', glass: 'rgba(255,255,255,0.62)', border: MONO.border,
+    text: MONO.text, textDim: '#636A76', accent: MONO.button, accentText: MONO.buttonText, raised: 'rgba(0,0,0,0.05)',
+  },
+  nav: { bg: 'rgba(255,255,255,0.80)', border: MONO.border, text: '#636A76', active: MONO.button, activeText: MONO.buttonText },
+  shadow: 'rgba(17,17,17,0.08)',
+};
+
+/** Monochrome Glass Dark: charcoal glass, pearl primary buttons with black text. */
+export const monoDarkTheme: Theme = {
+  ...base, ...semanticDark,
+  name: 'monoDark', dark: true, sheen: { strength: 1 },
+  bg: MONO.darkBg, bgTop: '#16191C', surface: '#1A1D21', glass: MONO.darkSurface,
+  border: 'rgba(255,255,255,0.10)', solidBorder: 'rgba(255,255,255,0.10)', raised: 'rgba(255,255,255,0.07)',
+  text: MONO.darkText, textDim: '#A1A7B0', textFaint: '#6E747C',
+  accent: MONO.darkText, accentText: MONO.text,
+  accentStrong: MONO.darkText, accentSoft: 'rgba(255,255,255,0.08)', turquoise: MONO.darkText,
+  segOn: 'rgba(255,255,255,0.16)', segOnText: '#FFFFFF',
+  hero: {
+    bg: '#1A1D21', glass: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.10)',
+    text: MONO.darkText, textDim: '#A1A7B0', accent: MONO.darkText, accentText: MONO.text, raised: 'rgba(255,255,255,0.08)',
+  },
+  nav: { bg: 'rgba(22,24,27,0.82)', border: 'rgba(255,255,255,0.10)', text: '#A1A7B0', active: MONO.darkText, activeText: MONO.text },
+  shadow: 'rgba(0,0,0,0.45)',
+};
+
+/**
+ * Pick the theme for an appearance. `system` follows the device: Glass Light by day, Glass Dark by
+ * night. Hybrid, Glacier and Titanium are the optional 3.0 legacy appearances.
+ */
 export function themeFor(appearance: Appearance, systemDark: boolean, opts: { blur?: boolean; reduceMotion?: boolean; textScale?: number } = {}): Theme {
-  const t = appearance === 'glacier' ? glacierTheme : appearance === 'titanium' ? titaniumTheme : appearance === 'system' ? (systemDark ? titaniumTheme : glacierTheme) : hybridTheme;
+  const t = appearance === 'monoDark' ? monoDarkTheme
+    : appearance === 'system' ? (systemDark ? monoDarkTheme : monoTheme)
+    : appearance === 'hybrid' ? hybridTheme : appearance === 'glacier' ? glacierTheme : appearance === 'titanium' ? titaniumTheme
+    : monoTheme;
   return { ...t, blur: opts.blur ?? true, reduceMotion: opts.reduceMotion ?? false, textScale: opts.textScale ?? 1 };
 }
 
@@ -166,7 +254,7 @@ export function themeFor(appearance: Appearance, systemDark: boolean, opts: { bl
 export const lightTheme = hybridTheme;
 export const darkTheme = titaniumTheme;
 
-export const ThemeContext = createContext<Theme>(hybridTheme);
+export const ThemeContext = createContext<Theme>(monoTheme);
 export const useTheme = () => useContext(ThemeContext);
 
 /** Kantumruy Pro (SIL Open Font License): a modern Khmer typeface with matching Latin letters. */
@@ -184,7 +272,7 @@ export const lh = (size: number) => Math.round(size * 1.75);
 export const TOUCH = 56;
 
 /** One radius scale for the whole app. */
-export const RADIUS = { sm: 12, md: 18, lg: 24, xl: 32, pill: 999 } as const;
+export const RADIUS = { sm: 12, md: 18, lg: 26, xl: 34, pill: 999 } as const;
 
 /** One spacing scale. */
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 18, xl: 24, xxl: 32 } as const;

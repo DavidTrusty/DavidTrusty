@@ -66,7 +66,7 @@ class Prefs(ctx: Context) {
 
     companion object {
         /** API base of the media service until the web app hands over its own (setSession). */
-        const val DEFAULT_BASE = "https://translate.chandyhack.com"
+        const val DEFAULT_BASE = "https://live.chandyhack.com"
 
         /** The app speaks Khmer whatever the phone's language is (or English, if chosen in the advanced area). */
         fun localized(base: Context): Context {

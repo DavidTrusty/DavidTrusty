@@ -1,4 +1,4 @@
-# Khmer Live 3.1 — what works, what is limited, what still needs a real device
+# Khmer Live 3.2 — what works, what is limited, what still needs a real device
 
 Three levels are used throughout, and they are not interchangeable:
 
@@ -7,6 +7,19 @@ Three levels are used throughout, and they are not interchangeable:
 - **Not built** = investigated or designed only.
 
 No feature in this project has yet been used with real speech, a real API key or a physical device.
+
+## 0. 3.2: Monochrome Glass, live.chandyhack.com, interface language
+
+No feature was added or removed in 3.2.
+
+| Change | Level |
+|---|---|
+| Monochrome Glass on every screen (home, interpreter, conversation, media, meeting, camera, audio, text, travel, language assistant, library, profile, settings, diagnostics); Glass Light / Glass Dark / System, legacy Hybrid / Glacier / Titanium | Built and tested here (unit theme tests, e2e, screenshots in `docs/screenshots/3.2/`) |
+| Orb: silver sphere, real states, rings driven by the real microphone level; CSS animations on the web, nothing animates while idle except a slow drift (off with reduced motion) | Built and tested here (fake microphone) |
+| Interface language «ខ្មែរ \| English» on the home screen, Profile → Language, Profile → Settings; instant, persistent, independent of the translation languages and voice | Built and tested here (`tools/e2e-lang.mjs`, 20 checks) |
+| Interface language passed to the Android shell (`uiLang`, so the floating controller and native screens follow) | Built, not run (no emulator); the Android parser is covered by JVM tests |
+| Android floating controller and native screens in monochrome colours | Built (APK 3.2.0), not run |
+| Address https://live.chandyhack.com/ everywhere | Built; not deployed |
 
 ## 0a. 3.1: a specialised translator
 

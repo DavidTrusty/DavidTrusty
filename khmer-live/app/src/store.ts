@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { UiLang } from './i18n';
 import { DEFAULT_SETTINGS, type SessionSettings } from './core/protocol';
-import type { Appearance } from './theme';
+import { DEFAULT_APPEARANCE, migrateAppearance, type Appearance } from './theme';
 import { deviceLabel } from './sync/device';
 
 /** One entry of the personal terminology dictionary. */
@@ -19,8 +19,10 @@ export interface AppSettings extends SessionSettings {
   volume: number; // 0.2 – 1.5
   textSize: number; // subtitle size multiplier 0.8 – 2.0
   showSource: boolean;
-  /** Hybrid Glass appearance (3.0). 'hybrid' is the approved default. */
+  /** Appearance. 'mono' (Monochrome Glass Light) is the default since 3.2; Hybrid/Glacier/Titanium are legacy. */
   appearance: Appearance;
+  /** set once the 3.2 move from the old Hybrid default to Monochrome Glass has happened */
+  monoSeen: boolean;
   /** solid surfaces instead of frosted glass (saves battery; also used automatically on request) */
   solidSurfaces: boolean;
   reduceMotion: boolean;
@@ -82,7 +84,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   volume: 1,
   textSize: 1,
   showSource: false,
-  appearance: 'hybrid',
+  appearance: DEFAULT_APPEARANCE,
+  monoSeen: true,
   solidSurfaces: false,
   reduceMotion: false,
   largeText: false,
@@ -117,6 +120,7 @@ export async function loadSettings(): Promise<AppSettings> {
     const saved = raw ? (JSON.parse(raw) as Partial<AppSettings>) : {};
     // 2.x stored `theme: 'dark'|'light'`; 3.0 starts everyone on the approved Hybrid appearance
     delete (saved as { theme?: unknown }).theme;
+    Object.assign(saved, migrateAppearance(saved)); // 3.2: Monochrome Glass becomes the default once
     return { ...DEFAULT_APP_SETTINGS, ...saved, serverUrl: (FIXED_SERVER ? '' : saved.serverUrl) || DEFAULT_APP_SETTINGS.serverUrl };
   } catch { return DEFAULT_APP_SETTINGS; }
 }

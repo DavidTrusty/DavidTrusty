@@ -1,4 +1,22 @@
-# Regression and test report — Khmer Live 3.1.0 (4 December 2026)
+# Regression and test report — Khmer Live 3.2.0 (4 December 2026)
+
+## 3.2 — targeted tests (4 Dec 2026)
+
+All automated, all with simulated or fake services, in headless Chromium and the JVM. **No real phone, emulator, API key or server was used.**
+
+| Suite | Result | Notes |
+|---|---|---|
+| App unit tests (`vitest`) | **250/250** | +8 `theme.test.ts`: default appearance, migration from older saved appearances, system light/dark, owner palette, every non-semantic colour grey, WCAG AA contrast |
+| TypeScript (`tsc --noEmit`) | clean | |
+| Server/PHP tests | **113/113** | unchanged code; run once during 3.2 |
+| Browser e2e (`tools/e2e.mjs`) | **114/114** | full run during the redesign, **before** the last changes (language switch, home brand row, two-line button/row labels). Not re-run afterwards, on the owner's request to avoid another long regression |
+| Interface language + layout (`tools/e2e-lang.mjs`) | **20/20** | Khmer default; switch on home → English instantly with no reload; no Khmer left on the English home; navigation follows; voice, partner language and direction unchanged after three switches; English kept after reload; Profile → Language and Profile → Settings in sync; no clipped text and no overlap in the home brand row at 360 and 390 px in both languages, Profile and Settings; no page errors |
+| Android (`./gradlew test assembleDebug`) | **128/128**, APK built | 3.2.0 / 30200, debug-signed (cert SHA-256 05d3eef2…), after the domain and colour changes. The web app's new `uiLang` field needs no Kotlin change (already parsed by `BridgeJson`) |
+
+Found and fixed by these targeted runs: the app name clipped at 360 px (brand mark now hidden below 380 px), "Test microphone and headphones" cut off in English (button and row titles may wrap to two lines), the "Automatic → Khmer" pills wrapping in English (now one row with the microphone button), the interface language never reaching the Android shell (now sent as `uiLang`), the Settings choice not exposed to assistive technology (`aria-pressed`).
+
+Not tested: real devices, real providers, the Android floating controller's appearance (no emulator), iOS.
+
 
 ## 3.1 deployment preparation — targeted tests (4 Dec 2026)
 

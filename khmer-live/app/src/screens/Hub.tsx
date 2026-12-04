@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import type { Snapshot, TranslatorClient } from '../engine/TranslatorClient';
 import { langLabel, useT } from '../i18n';
-import { RADIUS, TOUCH, useTheme } from '../theme';
+import { RADIUS, useTheme } from '../theme';
 import { tap } from '../ui/haptics';
-import { Banner, Button, Glass, Txt, glassStyle, type IconName } from '../ui/kit';
+import { Banner, Button, Glass, LangSwitch, Txt, glassStyle, bubbleFill, type IconName } from '../ui/kit';
 import { useNavInset } from '../ui/Nav';
-import { Orb, type OrbState } from '../ui/Orb';
+import { BrandMark, Orb, type OrbState } from '../ui/Orb';
 
 export type Section =
   | 'interpreter' | 'conversation' | 'media' | 'meeting' | 'camera' | 'audio'
@@ -30,13 +30,28 @@ export function orbState(snap: Snapshot, voice: 'speaking' | 'generating' | 'idl
   }
 }
 
+/** Online/offline from the browser (the WebView in the native apps). */
+function useOnline(): boolean {
+  const [on, setOn] = useState(() => (Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const up = () => setOn(true), down = () => setOn(false);
+    window.addEventListener('online', up); window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  return on;
+}
+
+type Feature = { id: Section; icon: IconName; label: string; sub?: string };
+
 /**
- * HOME — Hybrid Glass. Brand, one sentence, the interpreter orb on the titanium panel with the one
- * big Start button (it listens and translates any foreign speech into Khmer, right here), the six
- * translation sections, and six small secondary tiles. Since 3.1 only translation features live
- * here; office-productivity features belong to the owner's separate PDF Meeting Assistant.
+ * HOME — Monochrome Glass (3.2). Minimal brand row with a discreet connection dot, the heading, the
+ * interpreter stage (language pill, the pearl orb, the state, the latest Khmer line and ONE large
+ * Start button), then the six translation sections in three proportions (two large, one wide,
+ * three compact) and the six secondary features in a single glass tray. Only translation features
+ * live here; office-productivity features belong to the owner's separate PDF Meeting Assistant.
  */
-export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onContinue, onFinish, onVoiceCommand }: {
+export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onContinue, onFinish, onVoiceCommand, onUi }: {
   open: (s: Section) => void;
   snap: Snapshot;
   client: TranslatorClient;
@@ -46,11 +61,14 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
   onContinue: () => void;
   onFinish: () => void;
   onVoiceCommand?: () => void;
+  /** interface language only: never the translation languages or voice */
+  onUi?: (v: 'km' | 'en') => void;
 }) {
   const th = useTheme();
   const { t, ui } = useT();
   const { width } = useWindowDimensions();
   const inset = useNavInset();
+  const online = useOnline();
   const wide = width >= 760;
   const [voice, setVoice] = useState<'speaking' | 'generating' | 'idle'>('idle');
   const on = snap.phase !== 'off';
@@ -72,16 +90,19 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
   const greeting = hour < 12 ? t.h_greetingMorning : hour < 17 ? t.h_greetingDay : t.h_greetingEvening;
   const lastLine = [...snap.lines].reverse().find((l) => l.text);
   const out = snap.route?.output;
+  const webS = (x: object) => (Platform.OS === 'web' ? (x as ViewStyle) : null);
 
-  const main: { id: Section; icon: IconName; label: string }[] = [
-    { id: 'interpreter', icon: 'ear-outline', label: t.f_interpreter },
-    { id: 'conversation', icon: 'chatbubbles-outline', label: t.f_conversation2 },
-    { id: 'media', icon: 'play-circle-outline', label: t.f_media },
+  const large: Feature[] = [
+    { id: 'interpreter', icon: 'ear-outline', label: t.f_interpreter, sub: t.hs_interpreter },
+    { id: 'conversation', icon: 'chatbubbles-outline', label: t.f_conversation2, sub: t.hs_conversation },
+  ];
+  const media: Feature = { id: 'media', icon: 'play', label: t.f_media, sub: t.hs_media };
+  const compact: Feature[] = [
     { id: 'meeting', icon: 'people-outline', label: t.f_meetingTr },
-    { id: 'camera', icon: 'camera-outline', label: t.f_cameraImage },
+    { id: 'camera', icon: 'scan-outline', label: t.f_cameraImage },
     { id: 'audio', icon: 'mic-circle-outline', label: t.f_audioMsg },
   ];
-  const extra: { id: Section; icon: IconName; label: string }[] = [
+  const extra: Feature[] = [
     { id: 'text', icon: 'text-outline', label: t.f_text },
     { id: 'travel', icon: 'airplane-outline', label: t.f_travel },
     { id: 'history', icon: 'time-outline', label: t.f_trHistory },
@@ -89,43 +110,44 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
     { id: 'library', icon: 'document-text-outline', label: t.f_saved },
     { id: 'settings', icon: 'settings-outline', label: t.f_settings },
   ];
-  const tile = (it: { id: Section; icon: IconName; label: string }, small = false) => (
-    <Pressable
-      key={it.id}
-      testID={`hub-${it.id}`}
-      accessibilityRole="button"
-      accessibilityLabel={it.label}
-      onPress={() => { tap(); open(it.id); }}
-      style={({ pressed }) => [glassStyle(th), {
-        width: small ? (wide ? '15.5%' : '31%') : wide ? '31.6%' : '31%', minHeight: small ? 92 : 112, borderRadius: RADIUS.lg,
-        alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10, opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
-      }]}
-    >
-      <View style={{ width: small ? 40 : 50, height: small ? 40 : 50, borderRadius: small ? 14 : 17, backgroundColor: th.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={it.icon} size={small ? 21 : 26} color={th.accentStrong} />
-      </View>
-      <Txt size={small ? 13 : 15} weight="semibold" center numberOfLines={2}>{it.label}</Txt>
+  const press = (id: Section) => () => { tap(); open(id); };
+  const bubble = (icon: IconName, key: string, d: number) => (
+    <View style={[{ width: d, height: d, borderRadius: d / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accentSoft }, webS({ backgroundImage: bubbleFill(th), boxShadow: th.sheen ? (th.dark ? 'inset 0 1px 0 rgba(255,255,255,0.08)' : 'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(0,0,0,0.06)') : undefined })]}>
+      <Ionicons name={icon} size={d * 0.46} color={th.accentStrong} />
+    </View>
+  );
+  const card = (it: Feature, style: ViewStyle, children: ReactNode) => (
+    <Pressable key={it.id} testID={`hub-${it.id}`} accessibilityRole="button" accessibilityLabel={it.label} onPress={press(it.id)}
+      style={({ pressed }) => [glassStyle(th), { borderRadius: RADIUS.lg, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
+      {children}
     </Pressable>
+  );
+  const heading = (text: string) => (
+    <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.6, paddingHorizontal: 6, textTransform: 'uppercase' }}>{text}</Txt>
   );
 
   return (
-    <ScrollView testID="home" contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: inset + 10, gap: 16, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
-      {/* brand */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: th.hero.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: th.hero.border }}>
-          <Ionicons name="language" size={22} color={th.accent} />
+    <ScrollView testID="home" contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: inset + 12, gap: 18, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
+      {/* brand row: mark, name, discreet connection dot, interface-language switch, profile */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: width < 380 ? 8 : 10 }}>
+        {width >= 380 && <BrandMark size={36} />}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt size={19} weight="bold" testID="app-name" numberOfLines={1} style={{ lineHeight: 25 }}>Khmer Live</Txt>
+          <View testID="conn" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: online ? th.success : th.warn }} />
+            <Txt size={12} color={th.textDim} style={{ lineHeight: 18 }} numberOfLines={1}>{online ? t.h_online : t.h_offline}</Txt>
+          </View>
         </View>
-        <View style={{ flex: 1 }}>
-          <Txt size={22} weight="bold" testID="app-name" style={{ lineHeight: 28 }}>Khmer Live</Txt>
-          <Txt size={13} color={th.textDim} style={{ lineHeight: 20 }}>{greeting}</Txt>
-        </View>
-        {onVoiceCommand && (
-          <Pressable testID="voice-command" accessibilityRole="button" accessibilityLabel={t.vc_button} onPress={() => { tap(); onVoiceCommand(); }} style={[{ width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' }, glassStyle(th)]}>
-            <Ionicons name="mic-outline" size={24} color={th.accentStrong} />
-          </Pressable>
-        )}
+        {onUi && <LangSwitch value={ui} onChange={onUi} label={t.s_language} />}
+        <Pressable testID="hub-profile" accessibilityRole="button" accessibilityLabel={t.nav_profile} onPress={press('settings')} style={({ pressed }) => [glassStyle(th), { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1 }]}>
+          <Ionicons name="person-outline" size={22} color={th.text} />
+        </Pressable>
       </View>
-      <Txt testID="home-heading" size={26} weight="bold" style={{ marginTop: -4 }}>{t.h_heading}</Txt>
+
+      <View style={{ gap: 2, paddingHorizontal: 2 }}>
+        <Txt size={15} color={th.textDim}>{greeting}</Txt>
+        <Txt testID="home-heading" size={wide ? 32 : 28} weight="bold" style={{ letterSpacing: -0.3 }}>{t.h_heading}</Txt>
+      </View>
 
       {unfinished && (
         <Banner testID="unfinished" tone="warn" text={`${t.unfinished}: ${unfinished}`}>
@@ -136,26 +158,34 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
         </Banner>
       )}
 
-      {/* the interpreter panel */}
-      <Glass tone="hero" radius={RADIUS.xl} testID="interpreter" style={{ padding: 18, alignItems: 'center', gap: 12, overflow: 'hidden' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <View testID="lang-detected" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: p.raised, borderRadius: RADIUS.pill, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Ionicons name="globe-outline" size={16} color={p.accent} />
-            <Txt size={14} weight="semibold" color={p.text} testID="lang-label">{snap.lang && snap.lang !== 'km' ? langLabel(snap.lang, ui) : t.auto}</Txt>
+      {/* the interpreter stage */}
+      <Glass tone="hero" radius={RADIUS.xl} testID="interpreter" style={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 18, alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: onVoiceCommand ? 'flex-start' : 'center', flexWrap: 'wrap', minHeight: 44 }}>
+          <View testID="lang-detected" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: p.raised, borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: 6 }}>
+            <Ionicons name={snap.lang && snap.lang !== 'km' ? 'globe' : 'sparkles-outline'} size={16} color={p.text} />
+            <Txt size={15} weight="semibold" color={p.text} testID="lang-label" style={{ lineHeight: 22 }}>{snap.lang && snap.lang !== 'km' ? langLabel(snap.lang, ui) : t.auto}</Txt>
           </View>
           <Ionicons name="arrow-forward" size={16} color={p.textDim} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: p.accent, borderRadius: RADIUS.pill, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Txt size={14} weight="bold" color={p.accentText}>{t.khmer}</Txt>
+          <View testID="lang-target" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: p.accent, borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: 6 }}>
+            <Txt size={15} weight="bold" color={p.accentText} style={{ lineHeight: 22 }}>{t.khmer}</Txt>
           </View>
           {out === 'bluetooth' || out === 'wired' ? (
             <View testID="route-chip" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8 }}>
-              <Ionicons name="headset-outline" size={16} color={p.accent} />
+              <Ionicons name="headset-outline" size={16} color={p.text} />
               <Txt size={12} color={p.textDim} numberOfLines={1}>{snap.route?.outputName || t.headphonesOn}</Txt>
             </View>
           ) : null}
         </View>
-        <Orb state={state} subscribe={onLevel} size={wide ? 230 : 196} onPress={onToggle} testID="orb" label={on ? t.stop : t.start} />
-        <Txt testID="state-label" size={17} weight="semibold" color={state === 'error' ? th.danger : p.accent}>{stateLabel[state]}</Txt>
+          {onVoiceCommand && (
+            <Pressable testID="voice-command" accessibilityRole="button" accessibilityLabel={t.vc_button} onPress={() => { tap(); onVoiceCommand(); }}
+              style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: p.raised, opacity: pressed ? 0.75 : 1 }]}>
+              <Ionicons name="mic-outline" size={20} color={p.text} />
+            </Pressable>
+          )}
+        </View>
+        <Orb state={state} subscribe={onLevel} size={wide ? 250 : 220} onPress={onToggle} testID="orb" label={on ? t.stop : t.start} />
+        <Txt testID="state-label" size={17} weight="semibold" color={state === 'error' ? th.danger : p.textDim} style={{ marginTop: -8 }}>{stateLabel[state]}</Txt>
         {on && lastLine ? (
           <Txt testID="home-subtitle" size={20} weight="semibold" color={p.text} center numberOfLines={3} style={{ paddingHorizontal: 6 }}>{lastLine.text}</Txt>
         ) : null}
@@ -169,10 +199,10 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
           accessibilityRole="button"
           accessibilityLabel={on ? t.stop : t.start}
           onPress={onToggle}
-          style={({ pressed }) => ({
-            alignSelf: 'stretch', maxWidth: 440, width: '100%', minHeight: 64, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-            backgroundColor: on ? th.recording : p.accent, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }],
-          })}
+          style={({ pressed }) => [{
+            alignSelf: 'center', maxWidth: 460, width: '100%', minHeight: 66, marginTop: 10, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+            backgroundColor: on ? th.recording : p.accent, opacity: pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.985 : 1 }],
+          }, webS({ boxShadow: on ? '0 10px 26px rgba(214,58,58,0.30)' : th.sheen ? `0 12px 28px ${th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(17,17,17,0.22)'}` : undefined })]}
         >
           <Ionicons name={on ? 'stop' : 'mic'} size={26} color={on ? '#FFFFFF' : p.accentText} />
           <Txt testID="main-button-label" size={19} weight="bold" color={on ? '#FFFFFF' : p.accentText}>{on ? t.stop : t.start}</Txt>
@@ -183,11 +213,61 @@ export function Hub({ open, snap, client, onToggle, onLevel, unfinished, onConti
         <Banner testID="problem" tone="error" text={t[`p_${snap.problem}` as const]} />
       )}
 
-      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, paddingHorizontal: 4 }}>{t.h_main}</Txt>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{main.map((m) => tile(m))}</View>
+      {heading(t.h_main)}
+      <View style={{ gap: 12 }}>
+        {/* two large sections */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {large.map((it) => card(it, { flex: 1, minHeight: 150, padding: 16, justifyContent: 'space-between', gap: 10 }, (
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                {bubble(it.icon, it.id, 50)}
+                <Ionicons name="arrow-forward" size={18} color={th.textFaint} />
+              </View>
+              <View>
+                <Txt size={17} weight="bold" style={{ lineHeight: 28 }}>{it.label}</Txt>
+                <Txt size={13} color={th.textDim} style={{ lineHeight: 21 }}>{it.sub}</Txt>
+              </View>
+            </>
+          )))}
+        </View>
+        {/* live media: one wide card with a small sound-wave, the most used feature */}
+        {card(media, { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 96 }, (
+          <>
+            <View style={[{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accent }, webS({ boxShadow: th.sheen ? `0 8px 18px ${th.dark ? 'rgba(0,0,0,0.4)' : 'rgba(17,17,17,0.20)'}` : undefined })]}>
+              <Ionicons name="play" size={26} color={th.accentText} style={{ marginLeft: 3 }} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt size={17} weight="bold" style={{ lineHeight: 28 }}>{media.label}</Txt>
+              <Txt size={13} color={th.textDim} style={{ lineHeight: 21 }} numberOfLines={2}>{media.sub}</Txt>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 34 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {[10, 22, 14, 30, 18, 26, 12].map((h, i) => (
+                <View key={i} style={[{ width: 4, height: h, borderRadius: 2, backgroundColor: th.accentStrong, opacity: 0.25 + (i % 3) * 0.18 }]} />
+              ))}
+            </View>
+          </>
+        ))}
+        {/* three compact sections */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {compact.map((it) => card(it, { flex: 1, minHeight: 118, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', gap: 8 }, (
+            <>
+              {bubble(it.icon, it.id, 46)}
+              <Txt size={14} weight="semibold" center style={{ lineHeight: 23 }}>{it.label}</Txt>
+            </>
+          )))}
+        </View>
+      </View>
 
-      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, paddingHorizontal: 4 }}>{t.h_more}</Txt>
-      <View testID="hub-extra" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{extra.map((m) => tile(m, true))}</View>
+      {heading(t.h_more)}
+      <Glass testID="hub-extra" radius={RADIUS.lg} style={{ flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 10, paddingHorizontal: 6 }}>
+        {extra.map((it) => (
+          <Pressable key={it.id} testID={`hub-${it.id}`} accessibilityRole="button" accessibilityLabel={it.label} onPress={press(it.id)}
+            style={({ pressed }) => ({ width: wide ? '16.66%' : '33.33%', minHeight: 96, alignItems: 'center', justifyContent: 'flex-start', gap: 6, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 18, opacity: pressed ? 0.7 : 1 })}>
+            {bubble(it.icon, it.id, 44)}
+            <Txt size={13} weight="medium" center style={{ lineHeight: 21 }}>{it.label}</Txt>
+          </Pressable>
+        ))}
+      </Glass>
     </ScrollView>
   );
 }

@@ -84,6 +84,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const [unfinished, setUnfinished] = useState<{ id: string; title: string } | null>(null);
   const [source, setSource] = useState<'mic' | 'file' | 'tab'>('mic');
   const [fileName, setFileName] = useState('');
+  const [mediaVariant, setMediaVariant] = useState<'interpreter' | 'media'>('media');
   const [ceiling, setCeiling] = useState<SpendMode | null>(PREVIEW ? 'free' : null);
   const st = app.settings;
   const stRef = useRef(st); stRef.current = st;
@@ -105,7 +106,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   // keep a running meeting alive with the screen off; Stop in the notification ends the meeting
   useEffect(() => {
     if (!native.available || !app.loaded) return;
-    void getToken().then((tk) => { if (tk) native.setSession(tk, st.serverUrl || location.origin + new URL('.', location.href).pathname, sessionSettings(st)); });
+    void getToken().then((tk) => { if (tk) native.setSession(tk, st.serverUrl || location.origin + new URL('.', location.href).pathname, { ...sessionSettings(st), uiLang: st.ui }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.loaded, st]);
   useEffect(() => {
@@ -188,8 +189,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const openSection = (s: Section) => {
     if (s === 'conversation') { app.update({ mode: 'conversation', direction: 'auto' }); setScreen('conversation'); }
     else if (s === 'meeting') { app.update({ mode: 'meeting' }); setScreen('meeting'); }
-    else if (s === 'interpreter') { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); setScreen('media'); }
-    else if (s === 'media') { app.update({ mode: 'tv' }); setScreen('media'); }
+    else if (s === 'interpreter') { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); setMediaVariant('interpreter'); setScreen('media'); }
+    else if (s === 'media') { app.update({ mode: 'tv' }); setMediaVariant('media'); setScreen('media'); }
     else if (s === 'library') { setTab('library'); setScreen('tabs'); }
     else if (s === 'history') { setTab('activity'); setScreen('tabs'); }
     else if (s === 'settings') { setProfilePage('root'); setTab('profile'); setScreen('tabs'); }
@@ -285,7 +286,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   else if (screen === 'tabs') {
     body = tab === 'home' ? (
       <Hub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel} unfinished={unfinished?.title ?? null}
-        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} />
+        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })} />
     ) : tab === 'activity' ? (
       <Activity library={app.library} version={app.libVersion} snap={app.snap} onOpen={openDoc} onOpenLive={() => setScreen(app.settings.mode === 'meeting' ? 'meeting' : app.settings.mode === 'conversation' ? 'conversation' : 'media')} onUsage={() => go('usage')} />
     ) : tab === 'library' ? (
@@ -333,7 +334,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
           onReplay={() => app.client.replay()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
           setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
           source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName}
-          onNativeMedia={native.available ? () => { if (app.client.snapshot.phase !== 'off') app.toggle(); native.startMedia(sessionSettings(st)); } : undefined} />
+          variant={mediaVariant}
+          onNativeMedia={native.available ? () => { if (app.client.snapshot.phase !== 'off') app.toggle(); native.startMedia({ ...sessionSettings(st), uiLang: st.ui }); } : undefined} />
       )}
       {screen === 'doc' && docId && app.library && (
         <DocView library={app.library} id={docId} api={app.api} spend={app.settings.spend} glossary={app.settings.glossary} header={app.settings.docHeader} fontUrl={fontUrl}

@@ -4,7 +4,7 @@
 // App/AppSettings.swift — target: KhmerLive.
 //
 // The only native setting: the address of the Khmer Live web app. Default from Info.plist key
-// KLDefaultBaseURL (build setting KL_BASE_URL, "https://translate.chandyhack.com/"), so a build for
+// KLDefaultBaseURL (build setting KL_BASE_URL, "https://live.chandyhack.com/"), so a build for
 // another server needs no code change. A value typed in the Settings screen overrides it.
 
 import Foundation

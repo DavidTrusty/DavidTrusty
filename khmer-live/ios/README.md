@@ -9,7 +9,7 @@ This replaces the proof of concept `ios-poc/` (3 Dec 2026; still in git history)
 
 ## What it is
 
-A SwiftUI app that shows the Khmer Live web app (`https://translate.chandyhack.com/` by default) in a `WKWebView` and adds, through the same `window.KhmerLiveNative` contract the Android app implements (`app/src/native/bridge.ts`, bridge version 1), what a browser cannot do on iPhone: live translation of other apps' video sound (iOS/iPadOS 27.2+), Face ID, saving/sharing/printing files, a meeting keep-alive, and receiving shared screenshots, voice messages and text.
+A SwiftUI app that shows the Khmer Live web app (`https://live.chandyhack.com/` by default) in a `WKWebView` and adds, through the same `window.KhmerLiveNative` contract the Android app implements (`app/src/native/bridge.ts`, bridge version 1), what a browser cannot do on iPhone: live translation of other apps' video sound (iOS/iPadOS 27.2+), Face ID, saving/sharing/printing files, a meeting keep-alive, and receiving shared screenshots, voice messages and text.
 
 ```
 ios/

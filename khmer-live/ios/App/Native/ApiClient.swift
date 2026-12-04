@@ -11,7 +11,7 @@
 import Foundation
 
 final class KLApi: @unchecked Sendable {
-    private let base: URL                 // web app address, e.g. https://translate.chandyhack.com/
+    private let base: URL                 // web app address, e.g. https://live.chandyhack.com/
     private let token: String
     private let session: URLSession
 

@@ -7,7 +7,7 @@ import { useTheme } from '../theme';
 import { Txt } from './kit';
 
 /** The one button: start / stop. Large enough to hit without looking for it. */
-export function BigButton({ phase, onPress, size = 168 }: { phase: Phase; onPress: () => void; size?: number }) {
+export function BigButton({ phase, onPress, size = 168, icon = 'mic' }: { phase: Phase; onPress: () => void; size?: number; icon?: 'mic' | 'play' }) {
   const th = useTheme();
   const { t } = useT();
   const on = phase !== 'off';
@@ -38,7 +38,7 @@ export function BigButton({ phase, onPress, size = 168 }: { phase: Phase; onPres
             transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.26] }) }],
           }}
         />
-        <View style={{ position: 'absolute', width: size + 22, height: size + 22, borderRadius: (size + 22) / 2, borderWidth: 2, borderColor: color, opacity: 0.25 }} />
+        <View style={{ position: 'absolute', width: size + 22, height: size + 22, borderRadius: (size + 22) / 2, borderWidth: 1.5, borderColor: on ? color : th.textFaint, opacity: on ? 0.25 : 0.18 }} />
         <Pressable
           testID="main-button"
           accessibilityRole="button"
@@ -47,10 +47,10 @@ export function BigButton({ phase, onPress, size = 168 }: { phase: Phase; onPres
           style={({ pressed }) => ({
             width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center',
             transform: [{ scale: pressed ? 0.96 : 1 }],
-            shadowColor: color, shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 10,
+            shadowColor: on ? color : th.shadow, shadowOpacity: on ? 0.45 : 1, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 10,
           })}
         >
-          <Ionicons name={on ? 'stop' : 'mic'} size={size * 0.42} color={on ? '#FFFFFF' : th.accentText} />
+          <Ionicons name={on ? 'stop' : icon} size={size * 0.4} color={on ? '#FFFFFF' : th.accentText} style={!on && icon === 'play' ? { marginLeft: size * 0.06 } : undefined} />
         </Pressable>
       </View>
       <Txt testID="main-button-label" size={size < 140 ? 20 : 24} weight="bold" center>{label}</Txt>

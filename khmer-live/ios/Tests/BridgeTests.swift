@@ -13,8 +13,8 @@ final class BridgeCallTests: XCTestCase {
     }
 
     func testEveryActionDecodes() throws {
-        XCTAssertEqual(try call("setSession", ["tok", "https://translate.chandyhack.com/", "{}"]),
-                       .setSession(token: "tok", serverUrl: "https://translate.chandyhack.com/", settingsJson: "{}"))
+        XCTAssertEqual(try call("setSession", ["tok", "https://live.chandyhack.com/", "{}"]),
+                       .setSession(token: "tok", serverUrl: "https://live.chandyhack.com/", settingsJson: "{}"))
         XCTAssertEqual(try call("clearSession", []), .clearSession)
         XCTAssertEqual(try call("startMedia", [#"{"lang":"en"}"#]), .startMedia(optionsJson: #"{"lang":"en"}"#))
         XCTAssertEqual(try call("startMedia", []), .startMedia(optionsJson: "{}"))
@@ -59,21 +59,21 @@ final class BridgeCallTests: XCTestCase {
 }
 
 final class BridgeOriginTests: XCTestCase {
-    let base = URL(string: "https://translate.chandyhack.com/")!
+    let base = URL(string: "https://live.chandyhack.com/")!
 
     func testSameOriginOnly() {
-        XCTAssertTrue(BridgeOrigin.allows(URL(string: "https://translate.chandyhack.com/app/#/x"), base: base))
-        XCTAssertTrue(BridgeOrigin.allows(URL(string: "https://TRANSLATE.chandyhack.com:443/"), base: base))
-        XCTAssertFalse(BridgeOrigin.allows(URL(string: "http://translate.chandyhack.com/"), base: base))
+        XCTAssertTrue(BridgeOrigin.allows(URL(string: "https://live.chandyhack.com/app/#/x"), base: base))
+        XCTAssertTrue(BridgeOrigin.allows(URL(string: "https://LIVE.chandyhack.com:443/"), base: base))
+        XCTAssertFalse(BridgeOrigin.allows(URL(string: "http://live.chandyhack.com/"), base: base))
         XCTAssertFalse(BridgeOrigin.allows(URL(string: "https://chandyhack.com/"), base: base))
-        XCTAssertFalse(BridgeOrigin.allows(URL(string: "https://translate.chandyhack.com.evil.example/"), base: base))
-        XCTAssertFalse(BridgeOrigin.allows(URL(string: "https://translate.chandyhack.com:8443/"), base: base))
+        XCTAssertFalse(BridgeOrigin.allows(URL(string: "https://live.chandyhack.com.evil.example/"), base: base))
+        XCTAssertFalse(BridgeOrigin.allows(URL(string: "https://live.chandyhack.com:8443/"), base: base))
         XCTAssertFalse(BridgeOrigin.allows(URL(string: "about:blank"), base: base))
         XCTAssertFalse(BridgeOrigin.allows(nil, base: base))
     }
 
     func testWebKitOriginComponents() {
-        XCTAssertTrue(BridgeOrigin.allows(protocol: "https", host: "translate.chandyhack.com", port: 0, base: base))
+        XCTAssertTrue(BridgeOrigin.allows(protocol: "https", host: "live.chandyhack.com", port: 0, base: base))
         XCTAssertFalse(BridgeOrigin.allows(protocol: "https", host: "evil.example", port: 0, base: base))
     }
 }
@@ -92,7 +92,7 @@ final class JSLiteralTests: XCTestCase {
 
 final class BaseURLTests: XCTestCase {
     func testNormalize() {
-        XCTAssertEqual(BaseURL.normalize("translate.chandyhack.com")?.absoluteString, "https://translate.chandyhack.com/")
+        XCTAssertEqual(BaseURL.normalize("live.chandyhack.com")?.absoluteString, "https://live.chandyhack.com/")
         XCTAssertEqual(BaseURL.normalize(" https://Example.com/khmerlive ")?.absoluteString, "https://example.com/khmerlive/")
         XCTAssertEqual(BaseURL.normalize("https://example.com/k/?x=1#y")?.absoluteString, "https://example.com/k/")
         XCTAssertNil(BaseURL.normalize("http://example.com/"))
@@ -100,13 +100,13 @@ final class BaseURLTests: XCTestCase {
         XCTAssertNil(BaseURL.normalize("ftp://example.com/"))
         XCTAssertNil(BaseURL.normalize(""))
         XCTAssertNil(BaseURL.normalize("not a url"))
-        XCTAssertEqual(BaseURL.normalize(BaseURL.productionDefault)?.absoluteString, "https://translate.chandyhack.com/")
+        XCTAssertEqual(BaseURL.normalize(BaseURL.productionDefault)?.absoluteString, "https://live.chandyhack.com/")
     }
 
     func testTokenOnlyGoesToTheConfiguredSite() {
-        let base = URL(string: "https://translate.chandyhack.com/")!
-        XCTAssertNotNil(BaseURL.sameSite("https://translate.chandyhack.com/", base: base))
-        XCTAssertNotNil(BaseURL.sameSite("https://translate.chandyhack.com/sub", base: base))
+        let base = URL(string: "https://live.chandyhack.com/")!
+        XCTAssertNotNil(BaseURL.sameSite("https://live.chandyhack.com/", base: base))
+        XCTAssertNotNil(BaseURL.sameSite("https://live.chandyhack.com/sub", base: base))
         XCTAssertNil(BaseURL.sameSite("https://other.example/", base: base))
     }
 

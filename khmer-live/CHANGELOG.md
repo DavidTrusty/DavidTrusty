@@ -1,5 +1,18 @@
 # Changelog — Khmer Live
 
+## 3.2.0 — 2026-12-04 (Monochrome Glass; awaiting design approval, not deployed)
+
+**Nothing here has been run on the real server, with real keys, on a phone or on an Android emulator.** New APK (3.2.0 / 30200) because the default address and native colours changed.
+
+- **Address:** the production address is **https://live.chandyhack.com/** (was translate.chandyhack.com) in the web app, Android (default URL, origin guard, update check), iOS project, download page, cPanel and go-live guides.
+- **Monochrome Glass** replaces the 3.0 Hybrid Glass and the rejected pink "Aurora" draft: pearl/white frosted glass, charcoal dark mode, black buttons with white text, silver orb, floating glass navigation, redesigned home (brand row, white-glass interpreter stage, two large + one wide + three compact feature cards, a tray of six), interpreter, conversation (bubbles, copy, push-to-talk dock), media (player panel), meeting, camera, audio, text, library, profile, appearance, settings and diagnostics. Teal switch knobs and green "good" chips removed. Secondary text #636A76 instead of #6B7280 so it passes WCAG AA on #EEF1F4.
+- **Appearances:** Glass Light (default), Glass Dark, System; Hybrid, Glacier, Titanium kept as optional legacy. Saved Hybrid/Aurora choices are migrated once to Glass Light/Dark.
+- **Interface language «ខ្មែរ | English»** at the top right of the home screen, a Language section in Profile and the existing control in Settings (now with a note). Instant, persistent, Khmer default, and independent of the translation languages, voice and source. Now also sent to the Android shell (`uiLang`), which it never received before. The voice-command button moved into the interpreter stage.
+- Button and row titles may wrap to two lines instead of being cut off.
+- **Android:** monochrome colours for native screens and the floating controller (not seen: no emulator); versionCode 30200. `docs/ANDROID_RELEASE.md` §0: create the permanent release key on the owner's Windows PC; the debug APK is not for the father's phone (switching from it to the release build needs one uninstall).
+- Tests: app 250 (+8), server 113, e2e 114 (before the last layout fixes), new `tools/e2e-lang.mjs` 20, Android 128. Screenshots in `docs/screenshots/3.2/`.
+
+
 ## 3.1.0 deployment preparation — 2026-12-04 (same version; not yet deployed)
 
 **Nothing here has been run on the real server, with real keys or on a phone.** Web and PHP only; the Android app is unchanged (it already loads https://translate.chandyhack.com/ and already starts media translation in Khmer priority mode), so no new APK is needed.

@@ -122,7 +122,7 @@ Khmer Live ស្តាប់តែសំឡេងប៉ុណ្ណោះ។ �
     <string name="code_cleared">បានលុបលេខកូដ។ ពេលចាប់ផ្តើមលើកក្រោយ កម្មវិធីនឹងសួរម្តងទៀត។</string>
     <string name="open_media">បើកអេក្រង់បកប្រែវីដេអូផ្ទាល់</string>
     <string name="web_title">អាសយដ្ឋាន Khmer Live</string>
-    <string name="web_note">ទំព័រដែលកម្មវិធីបើក (https ប៉ុណ្ណោះ)។ លំនាំដើម៖ https://translate.chandyhack.com/</string>
+    <string name="web_note">ទំព័រដែលកម្មវិធីបើក (https ប៉ុណ្ណោះ)។ លំនាំដើម៖ https://live.chandyhack.com/</string>
     <string name="web_reset">ត្រឡប់ទៅលំនាំដើម</string>
     <string name="server_note">ទំព័រ Khmer Live ផ្ញើអាសយដ្ឋាននេះមកដោយខ្លួនឯងពេលចូល។ ប្តូរតែពេលចាំបាច់។</string>
     <string name="lang_km_native" translatable="false">ខ្មែរ</string>

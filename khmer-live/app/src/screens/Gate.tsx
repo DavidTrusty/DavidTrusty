@@ -3,7 +3,7 @@ import { Component, useState, type ReactNode } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useT, strings } from '../i18n';
 import { unlock } from '../security/lock';
-import { RADIUS, hybridTheme, useTheme } from '../theme';
+import { RADIUS, monoTheme, useTheme } from '../theme';
 import { Button, Glass, Txt, type IconName } from '../ui/kit';
 
 /** Lock screen: the device's own fingerprint / face / PIN check (see security/lock.ts). */
@@ -68,7 +68,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; ui: 'km' | '
   render() {
     if (!this.state.error) return this.props.children;
     const t = strings[this.props.ui];
-    const th = hybridTheme;
+    const th = monoTheme;
     return (
       <View testID="error-screen" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, backgroundColor: th.bg }}>
         <Ionicons name="alert-circle-outline" size={56} color={th.accentStrong} />

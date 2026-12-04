@@ -1,20 +1,20 @@
 # Khmer Live
 
-**A specialised AI translator in Khmer — 3.1.** Live interpretation, two-way conversation, live media, meeting translation, camera/image, voice-message, text and travel translation, an AI language assistant, and an encrypted library of saved translations. (Scheduling, reminders and administrative work belong to the separate PDF Meeting Assistant.)
+**A specialised AI translator in Khmer — 3.2 (Monochrome Glass).** Live interpretation, two-way conversation, live media, meeting translation, camera/image, voice-message, text and travel translation, an AI language assistant, and an encrypted library of saved translations. (Scheduling, reminders and administrative work belong to the separate PDF Meeting Assistant.)
 
-Built for an older user: open the app → press the one big Start button → listen in Khmer. Six translation sections are one tap away (Live interpreter, Two-way conversation, Live media, Meeting translator, Camera and image, Voice messages and audio), plus six small tiles (Text, Travel, History, Language assistant, Saved documents, Settings). Floating navigation: Home · Activity · Library · Profile. Four appearances: Hybrid (default), Glacier, Titanium, System.
+Built for an older user: open the app → press the one big Start button → listen in Khmer. Six translation sections are one tap away (Live interpreter, Two-way conversation, Live media, Meeting translator, Camera and image, Voice messages and audio), plus six small tiles (Text, Travel, History, Language assistant, Saved documents, Settings). Floating navigation: Home · Activity · Library · Profile. Appearances: Glass Light (default), Glass Dark, System, plus the legacy Hybrid, Glacier and Titanium. Interface language «ខ្មែរ | English» at the top right of the home screen (Khmer default).
 
-It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker or VPS; a MySQL database is **optional**, only for accounts and encrypted sync). The planned address is **https://translate.chandyhack.com/** (not deployed). A native **Android app** hosts the same interface and adds system-wide media dubbing, a floating controller, share intake, fingerprint lock and verified in-app updates. An **iOS project** (with a Windows-friendly build path) exists but has never been compiled by Xcode.
+It is a web app (PWA) for iPhone, iPad, Android and Samsung tablets that installs on **ordinary PHP shared hosting** (GoDaddy cPanel, PHP 8.x, HTTPS; no Node.js, Docker or VPS; a MySQL database is **optional**, only for accounts and encrypted sync). The planned address is **https://live.chandyhack.com/** (not deployed). A native **Android app** hosts the same interface and adds system-wide media dubbing, a floating controller, share intake, fingerprint lock and verified in-app updates. An **iOS project** (with a Windows-friendly build path) exists but has never been compiled by Xcode.
 
-> **Status — read this first.** 3.1 passes 242 app unit tests, 113 server/PHP tests and 112 browser checks (targeted regression; the Android tests, 128 in 3.0, and the 39 iOS-core tests were not re-run because their code did not change). **All of them use simulated or fake speech, translation and AI services.** No API key, no phone, no Android emulator (no virtualisation) and no Mac were available: **no real speech has been recognised, translated or spoken, and nothing has run on a physical iPhone, Android phone, tablet, emulator or headphones.** `docs/RELEASE_REPORT_3.0.md` has the reports and the device checklist; `docs/TESTING_REPORT.md` has the detail.
+> **Status — read this first.** 3.2 passes 250 app unit tests, 113 server/PHP tests, 114 browser checks (last full run before the final layout fixes) plus 20 targeted interface-language/layout checks, and 128 Android JVM tests (the 39 iOS-core tests were not re-run). 3.2 is waiting for the owner's design approval and is **not deployed**. **All of them use simulated or fake speech, translation and AI services.** No API key, no phone, no Android emulator (no virtualisation) and no Mac were available: **no real speech has been recognised, translated or spoken, and nothing has run on a physical iPhone, Android phone, tablet, emulator or headphones.** `docs/RELEASE_REPORT_3.0.md` has the reports and the device checklist; `docs/TESTING_REPORT.md` has the detail.
 
 ![Home](docs/screenshots/00-home.png)
 
 ## Install on your hosting
 
-1. In cPanel create the subdomain **translate.chandyhack.com** (own folder, AutoSSL), upload **`release/khmer-live-cpanel.zip`** there and extract it.
+1. In cPanel create the subdomain **live.chandyhack.com** (own folder, AutoSSL), upload **`release/khmer-live-cpanel.zip`** there and extract it.
 2. Copy `config.sample.php` to `config.php`, add an access code and your free API keys (Groq and Gemini need no bank card).
-3. Open `https://translate.chandyhack.com/api/check.php` to verify, then add the site to the phone's home screen.
+3. Open `https://live.chandyhack.com/api/check.php` to verify, then add the site to the phone's home screen.
 
 Step by step: [`docs/INSTALL_CPANEL.txt`](docs/INSTALL_CPANEL.txt) · keys, free tiers and costs: [`docs/API_SETUP.md`](docs/API_SETUP.md) · optional database: [`docs/DATABASE.md`](docs/DATABASE.md)
 
@@ -54,8 +54,9 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 - Live subtitles with adjustable size, full-screen subtitle view, pause/resume, replay last sentence, copy / share, export TXT or PDF.
 - Optional history (off by default; text only, on the device only). **Audio is never stored anywhere.**
 - Reconnects by itself after a network interruption; keeps the screen awake; clear internet and headphone indicators.
-- Hybrid Glass design with four appearances, solid-surface fallback, reduced motion, large text; Khmer (default) and English interface; phone and tablet layouts.
+- Monochrome Glass design (3.2; Hybrid Glass kept as a legacy appearance), solid-surface fallback, reduced motion, large text; Khmer (default) and English interface; phone and tablet layouts.
 - **3.1:** streamlined to translation only: calendar, tasks, reminders, briefings, meeting Q&A and the general assistant archived (code kept, off); AI language assistant; Send to PDF Meeting Assistant (manual share); which keys a real voice pipeline needs (`docs/VOICE_PIPELINE_KEYS.md`). Deployment prep: Profile → Diagnostics, `/download/` APK page, `docs/GO_LIVE.md`.
+- **3.2:** Monochrome Glass redesign of every screen (the pink Aurora draft was dropped), address https://live.chandyhack.com/, Khmer/English interface switch on the home screen and in Profile, Android colours, APK 3.2.0 / 30200.
 - **3.0:** camera / screenshot / voice-message / text / travel translators; AI assistant with meeting memory and citations; daily/weekly briefings; calendar and tasks (user-confirmed, .ics); instant replay and bookmarks; read-aloud; face-to-face and push-to-talk; voice commands; folders, tags, recycle bin, versions; real Khmer PDF and Word templates; terminology dictionary; app lock; optional end-to-end encrypted sync; verified Android updates.
 - **Spending modes** FREE (default) / AUTOMATIC / PREMIUM, with the server's setting as the ceiling.
 - **Provider switching in PHP** across free tiers, with hold-off, daily counters and provider-reported limits.
@@ -76,9 +77,9 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 | `android/` | Native Kotlin app: hosts the web app, system-wide media dubbing, floating controller, share intake, biometrics, verified updates. |
 | `ios/` | Native iOS project (XcodeGen; WKWebView shell, share extension, ScreenCaptureKit for iOS 27.2+). Never compiled by Xcode. Built by `.github/workflows/khmer-live-ios.yml` (manual). |
 | `server-node/` | Optional WebSocket relay running the same engine on a server (for a future native app or non-PHP hosting). Also holds the test suites for the engine and for the PHP backend. |
-| `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `make-icons.mjs`. |
+| `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `e2e-lang.mjs` (interface-language and layout checks), `make-icons.mjs`. |
 | `release/khmer-live-cpanel.zip` | The package to upload. |
-| `release/khmer-live-android-debug.apk` | The Android app 3.1.0, versionCode 30100 (debug-signed, for testing on your own phone; release signing in `docs/ANDROID_RELEASE.md`). |
+| `release/khmer-live-android-debug.apk` | The Android app 3.2.0, versionCode 30200 (debug-signed, for testing on your own phone only, not for your father's phone; release signing in `docs/ANDROID_RELEASE.md`). |
 | `release/preview/` | (not committed) the interface preview built by `npm run build:preview`: simulated engines, no server. |
 | `docs/` | Installation, API setup, browser limits, research, testing report, native-app notes. |
 

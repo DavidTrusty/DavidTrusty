@@ -1,4 +1,4 @@
-# Going live: translate.chandyhack.com (Khmer Live 3.1)
+# Going live: live.chandyhack.com (Khmer Live 3.2)
 
 This is a step-by-step guide for the owner. Steps marked **YOU** happen in your own accounts: I do not have, and should not have, your cPanel, Google, Groq or Azure passwords. Do the steps in order. Each part ends with a check, so you know it worked before going on.
 
@@ -8,7 +8,7 @@ Isolation from your other sites (PDF Meeting Assistant, Dneth Apartment, KH GoPa
 - Khmer Live gets its **own subdomain and its own folder**, outside the main site's `public_html`.
 - It writes only inside that folder's `data/`.
 - It uses no database unless you add one later (its own, `kl_` tables).
-- It sets no cookies. Its service worker and browser storage belong to `translate.chandyhack.com` only, which is a separate browser origin.
+- It sets no cookies. Its service worker and browser storage belong to `live.chandyhack.com` only, which is a separate browser origin.
 - Nothing in it reads or writes another site's files or databases.
 
 ---
@@ -18,27 +18,27 @@ Isolation from your other sites (PDF Meeting Assistant, Dneth Apartment, KH GoPa
 1. Log in to GoDaddy → **My Products** → your cPanel hosting → **cPanel Admin**.
 2. In cPanel, open **Domains** (newer cPanel). Older cPanel has **Subdomains** instead.
 3. Press **Create A New Domain**:
-   - **Domain:** `translate.chandyhack.com`
+   - **Domain:** `live.chandyhack.com`
    - **Untick "Share document root"** (important: this gives it its own folder).
-   - **Document root:** cPanel suggests `translate.chandyhack.com` in your home folder. Keep that, so the path is `/home/<your-user>/translate.chandyhack.com`, **not** inside `public_html`.
+   - **Document root:** cPanel suggests `live.chandyhack.com` in your home folder. Keep that, so the path is `/home/<your-user>/live.chandyhack.com`, **not** inside `public_html`.
    - Press **Submit**.
 
-   With the older **Subdomains** page: Subdomain `translate`, Domain `chandyhack.com`, Document root `translate.chandyhack.com` → **Create**.
-4. DNS: when chandyhack.com's DNS is managed by GoDaddy for this hosting, cPanel creates the DNS record itself. If your DNS is somewhere else (e.g. Cloudflare), add an **A record** `translate` pointing to the hosting's IP. cPanel shows the IP on the right under **General Information → Shared IP Address**.
+   With the older **Subdomains** page: Subdomain `live`, Domain `chandyhack.com`, Document root `live.chandyhack.com` → **Create**.
+4. DNS: when chandyhack.com's DNS is managed by GoDaddy for this hosting, cPanel creates the DNS record itself. If your DNS is somewhere else (e.g. Cloudflare), add an **A record** `live` pointing to the hosting's IP. cPanel shows the IP on the right under **General Information → Shared IP Address**.
 
-**Check:** after 5–30 minutes, open `http://translate.chandyhack.com/` on your phone. A blank page, "Index of /" or a cPanel default page are all fine at this stage. "Site can't be reached" means DNS is not ready: wait, or check step 4.
+**Check:** after 5–30 minutes, open `http://live.chandyhack.com/` on your phone. A blank page, "Index of /" or a cPanel default page are all fine at this stage. "Site can't be reached" means DNS is not ready: wait, or check step 4.
 
 ## Part 2 — HTTPS (YOU, cPanel, 5–60 minutes)
 
 The microphone only works over HTTPS, and Khmer Live refuses to run without it.
 
 1. cPanel → **SSL/TLS Status**.
-2. Tick `translate.chandyhack.com` (and `www.translate.chandyhack.com` if it is listed) → **Run AutoSSL**.
+2. Tick `live.chandyhack.com` (and `www.live.chandyhack.com` if it is listed) → **Run AutoSSL**.
 3. Wait until the line shows a green padlock / "AutoSSL Domain Validated". This can take up to an hour.
 
 **If SSL/TLS Status says AutoSSL is not available on your plan, stop here and tell me. Do not buy a certificate.** Some GoDaddy plans include a free certificate only for the main domain. We would then decide together, and nothing is bought without your approval.
 
-**Check:** `https://translate.chandyhack.com/` opens with a padlock and no warning.
+**Check:** `https://live.chandyhack.com/` opens with a padlock and no warning.
 
 ## Part 3 — API keys (YOU, about 30 minutes in total)
 
@@ -88,17 +88,17 @@ Two terms to be aware of (your decision, not a technical blocker):
 ## Part 4 — Upload the package (YOU, after you approve the deployment)
 
 1. On your PC, download **`khmer-live/release/khmer-live-cpanel.zip`** from the GitHub branch `claude/khmer-live-translator-gp30lf`.
-2. cPanel → **File Manager** → open the folder **`translate.chandyhack.com`** (the subdomain's own folder; **not** `public_html`).
+2. cPanel → **File Manager** → open the folder **`live.chandyhack.com`** (the subdomain's own folder; **not** `public_html`).
 3. **Upload** → choose the ZIP → wait for 100% → back.
-4. Right-click the ZIP → **Extract** → into `/translate.chandyhack.com`. It creates a folder **`khmerlive`**.
-5. Open `khmerlive`, **select all** → **Move** → to `/translate.chandyhack.com` (one level up). Delete the now-empty `khmerlive` folder and the ZIP.
-6. You should now see `index.html`, `api/`, `data/`, `download/`, `updates/`, `.htaccess` directly in `translate.chandyhack.com`. Tick **Settings → Show Hidden Files** to see `.htaccess`.
+4. Right-click the ZIP → **Extract** → into `/live.chandyhack.com`. It creates a folder **`khmerlive`**.
+5. Open `khmerlive`, **select all** → **Move** → to `/live.chandyhack.com` (one level up). Delete the now-empty `khmerlive` folder and the ZIP.
+6. You should now see `index.html`, `api/`, `data/`, `download/`, `updates/`, `.htaccess` directly in `live.chandyhack.com`. Tick **Settings → Show Hidden Files** to see `.htaccess`.
 
-**Check:** `https://translate.chandyhack.com/` shows the Khmer Live welcome screen.
+**Check:** `https://live.chandyhack.com/` shows the Khmer Live welcome screen.
 
 ## Part 5 — Put the keys on the server (YOU, cPanel File Manager, 10 minutes)
 
-1. In `translate.chandyhack.com`: right-click **`config.sample.php` → Copy** → new name **`config.php`** (same folder).
+1. In `live.chandyhack.com`: right-click **`config.sample.php` → Copy** → new name **`config.php`** (same folder).
 2. Right-click `config.php` → **Edit**.
 3. Make these changes (the file explains every line):
 
@@ -125,25 +125,25 @@ Two terms to be aware of (your decision, not a technical blocker):
 `config.php` can never be downloaded: `.htaccess` blocks it, and PHP never shows its own source.
 
 **Check:**
-- **The two security URLs:** `https://translate.chandyhack.com/config.php` must show a blank page or "Forbidden" (never your keys), and `https://translate.chandyhack.com/data/` must show "Forbidden".
-- **`https://translate.chandyhack.com/api/check.php`:** type your access code → **Run the check**. Every line should be green. It makes one tiny real call to each service and shows a real French → Khmer translation. Copy the page (or a screenshot) for me if anything is red.
+- **The two security URLs:** `https://live.chandyhack.com/config.php` must show a blank page or "Forbidden" (never your keys), and `https://live.chandyhack.com/data/` must show "Forbidden".
+- **`https://live.chandyhack.com/api/check.php`:** type your access code → **Run the check**. Every line should be green. It makes one tiny real call to each service and shows a real French → Khmer translation. Copy the page (or a screenshot) for me if anything is red.
 
 ## Part 6 — The Android app for your father
 
 **Signing: decide this once, before your father uses the app every day.** The APK in the repository is signed with a temporary *debug* key from my build machine. That machine is deleted after the session, so a later update signed with a different key **cannot install over it**. Android would ask to uninstall first, which deletes the documents saved on the phone.
 
-- **For your own testing now:** the debug APK (`release/khmer-live-android-debug.apk`, 3.1.0) is fine.
+- **For your own testing now:** the debug APK (`release/khmer-live-android-debug.apk`, 3.2.0) is fine. Do not install it on your father's phone: see `ANDROID_RELEASE.md` §0.
 - **For your father's everyday phone:** create your own release key once (`ANDROID_RELEASE.md` §1: one `keytool` command on your Windows PC; Java needed). Then build the APK on GitHub (`ANDROID_RELEASE.md` §3, **Actions → Run workflow**; the key goes into GitHub *Secrets*, never into the repository). All future updates use the same key.
 
 **Publish the APK and the download page:**
-1. cPanel File Manager → `translate.chandyhack.com/updates/` → **Upload** the APK, renamed to e.g. `khmer-live-3.1.0.apk`.
+1. cPanel File Manager → `live.chandyhack.com/updates/` → **Upload** the APK, renamed to e.g. `khmer-live-3.2.0.apk`.
 2. In `updates/`, copy `android.json.sample` to **`android.json`** and edit it. Use the values from GitHub's `SHA256SUMS.txt`, or from the table in my reply for the debug build:
    - `versionCode`, `versionName`
    - `apkUrl` (just the file name)
    - `sha256`, `size`, `certSha256`, `published`
-3. Open **`https://translate.chandyhack.com/download/`** on the phone. It shows the version, checks on the server that the file matches the SHA-256, and gives the **Download** button plus Khmer install steps. If the file does not match, it shows "do not install" and no button.
+3. Open **`https://live.chandyhack.com/download/`** on the phone. It shows the version, checks on the server that the file matches the SHA-256, and gives the **Download** button plus Khmer install steps. If the file does not match, it shows "do not install" and no button.
 
-**What your father does:** open the download page → Download → Install (allow "unknown apps" once) → open Khmer Live → type his access code. The APK already points at `https://translate.chandyhack.com/`; there are **no API keys on the phone** and nothing else to set. In the Android app, media translation starts in **Khmer priority** mode (the original is lowered while the Khmer voice speaks).
+**What your father does:** open the download page → Download → Install (allow "unknown apps" once) → open Khmer Live → type his access code. The APK already points at `https://live.chandyhack.com/`; there are **no API keys on the phone** and nothing else to set. In the Android app, media translation starts in **Khmer priority** mode (the original is lowered while the Khmer voice speaks).
 
 ## Part 7 — First real tests and diagnostics
 

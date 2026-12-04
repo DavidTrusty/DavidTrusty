@@ -4,7 +4,7 @@
 `android/app/src/main/java/com/chandyhack/khmerlive/web/` (`NativeBridge.kt`, `BridgeJson.kt`, `WebActivity.kt`)
 
 The Android app (3.0) is a shell: its main screen is a WebView showing the hosted web app
-(default `https://translate.chandyhack.com/`, changeable in the native Advanced screen). It adds what a
+(default `https://live.chandyhack.com/`, changeable in the native Advanced screen). It adds what a
 browser cannot do: capture other apps' audio, receive files shared from other apps, biometrics,
 background meetings, saving/sharing/printing files, and verified updates.
 

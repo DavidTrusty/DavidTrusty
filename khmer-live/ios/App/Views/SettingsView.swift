@@ -3,7 +3,7 @@
 //
 // App/Views/SettingsView.swift — target: KhmerLive.
 //
-// The one native setting: the web app's address (default https://translate.chandyhack.com/).
+// The one native setting: the web app's address (default https://live.chandyhack.com/).
 // Only https is accepted. Changing it clears the media session token (it belonged to the old site).
 
 import SwiftUI

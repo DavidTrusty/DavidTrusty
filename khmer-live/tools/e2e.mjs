@@ -114,7 +114,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   check('home has the interpreter orb and one Start button', !!(await page.$(id('orb'))) && (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
   check('floating navigation: Home, Activity, Library, Profile', !!(await page.$(id('nav-home'))) && !!(await page.$(id('nav-activity'))) && !!(await page.$(id('nav-library'))) && !!(await page.$(id('nav-profile'))));
   await page.screenshot({ path: join(shots, '00-home.png') });
-  await page.click(id('hub-interpreter'));
+  await page.click(id('hub-media'));
   check('media section has the one Start button', (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
   check('media section says plainly that a website cannot hear other apps', (await page.textContent(id('android-note')))?.includes('Android'));
   check('Khmer font is loaded', await page.evaluate(() => document.fonts.check('16px KantumruyPro_700Bold')));
@@ -200,7 +200,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector(id('hub-media'));
   check('settings are remembered after closing the app (Titanium appearance)', await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="backdrop"]')).backgroundColor === 'rgb(17, 19, 23)'));
-  await page.click(id('nav-profile')); await page.click(id('profile-appearance')); await page.click(id('ap-hybrid')); await page.click(id('nav-home'));
+  await page.click(id('nav-profile')); await page.click(id('profile-appearance')); await page.click(id('ap-mono')); await page.click(id('nav-home'));
 
   // installable + offline shell
   await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 10000 });
@@ -442,8 +442,12 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     check('3.0 Library tab with search and recycle bin', !!(await page.waitForSelector(id('library-search'), { timeout: 5000 }).catch(() => null)) && !!(await page.$(id('library-bin'))));
     await page.click(id('nav-profile'));
     await page.click(id('profile-appearance'));
-    for (const ap of ['glacier', 'titanium', 'system', 'hybrid']) { await page.click(id(`ap-${ap}`)); await page.screenshot({ path: join(shots, `31-appearance-${ap}.png`) }); }
-    check('3.0 four appearances can be chosen', true);
+    const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="backdrop"]')).backgroundColor);
+    check('3.2 Monochrome Glass Light is the default appearance (pearl page, selected)', (await bg()) === 'rgb(246, 247, 249)' && (await page.getAttribute(id('ap-mono'), 'aria-checked')) === 'true');
+    await page.click(id('ap-monoDark'));
+    check('3.2 Glass Dark switches to the charcoal page', (await bg()) === 'rgb(15, 17, 19)');
+    for (const ap of ['monoDark', 'system', 'glacier', 'titanium', 'hybrid', 'mono']) { await page.click(id(`ap-${ap}`)); await page.screenshot({ path: join(shots, `31-appearance-${ap}.png`) }); }
+    check('3.2 Glass Light, Glass Dark, System and the three legacy appearances can be chosen', (await bg()) === 'rgb(246, 247, 249)');
     await page.click(id('appearance-back'));
     await page.click(id('profile-security'));
     check('3.0 security page: lock, recycle bin, privacy text', !!(await page.$(id('bin-days-30'))) && (await page.textContent(id('privacy-text')))?.includes('សំឡេង'));
@@ -650,7 +654,7 @@ console.log('\n6. Khmer Live 2.0: two-way conversation, meeting assistant, saved
   await page.click(id('nav-home'));
 
   // ---- translate a media file from the device
-  await page.click(id('hub-interpreter'));
+  await page.click(id('hub-media'));
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click(id('source-file'))]);
   await chooser.setFiles(join(tmp, 'mic.wav'));
   check('a chosen media file is shown as the source', (await page.textContent(id('source-file-name')))?.includes('mic.wav'));

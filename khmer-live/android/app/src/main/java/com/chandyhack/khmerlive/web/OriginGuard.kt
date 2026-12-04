@@ -10,7 +10,7 @@ import java.net.URI
  * other origin leaves the app (external browser).
  */
 object OriginGuard {
-    /** "https://translate.chandyhack.com:443" or null when [url] is not an http(s) URL. */
+    /** "https://live.chandyhack.com:443" or null when [url] is not an http(s) URL. */
     fun origin(url: String?): String? {
         if (url.isNullOrBlank()) return null
         val u = try { URI(url.trim()) } catch (_: Exception) { return null }

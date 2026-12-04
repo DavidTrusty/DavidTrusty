@@ -100,7 +100,7 @@ None of these exercise MediaProjection, real audio, the overlay window, the inst
 6. Fingerprint lock.
 7. Battery and data use after 1 hour.
 
-**Server (translate.chandyhack.com)**
+**Server (live.chandyhack.com)**
 1. `api/check.php` all green.
 2. `.htaccess` protections (two URLs in `INSTALL_CPANEL.txt`).
 3. Optional: `install.php`, then sync two devices; revoke one.
@@ -135,4 +135,4 @@ Test totals for this release are in `TESTING_REPORT.md`.
 - Camera mode does not overlay the translation on the picture.
 - Word templates: the placeholder is looked for only in the document body.
 - iOS sideloading with a free Apple Account must be redone every 7 days.
-- Nothing has been deployed; translate.chandyhack.com still needs the owner's go-ahead.
+- Nothing has been deployed; live.chandyhack.com still needs the owner's go-ahead.

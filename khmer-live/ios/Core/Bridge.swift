@@ -200,7 +200,7 @@ enum JS {
 // MARK: - the address of the web app
 
 enum BaseURL {
-    static let productionDefault = "https://translate.chandyhack.com/"
+    static let productionDefault = "https://live.chandyhack.com/"
 
     /// Accepts "translate.example.com", "https://x/y", "https://x/y/"; returns "https://x/y/".
     /// Only https is accepted (the PHP API refuses plain http too), except http://localhost and

@@ -108,6 +108,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
 
         <Section title={t.p_general}>
           <Label>{t.s_language}</Label>
+          <Txt size={14} color={th.textDim}>{t.s_languageHint}</Txt>
           <Segmented testID="ui" value={settings.ui} onChange={(v) => update({ ui: v })} options={[{ value: 'km', label: 'ខ្មែរ' }, { value: 'en', label: 'English' }]} />
           <ToggleRow testID="keepawake" label={t.s_keepAwake} value={settings.keepAwake} onChange={(keepAwake) => update({ keepAwake })} />
           <ToggleRow testID="datasaver" label={t.s_data} hint={t.s_dataHint} value={settings.audioOut === 'mp3'} onChange={(v) => update({ audioOut: v ? 'mp3' : 'pcm' })} />

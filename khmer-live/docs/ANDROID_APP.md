@@ -20,7 +20,7 @@ Version 3.0.0 (versionCode 30000) · 4 December 2026 · source in `android/` · 
 
 ## What is in the app
 
-The main screen is the **Khmer Live web app** (`https://translate.chandyhack.com/` by default) in a
+The main screen is the **Khmer Live web app** (`https://live.chandyhack.com/` by default) in a
 WebView — the same Home, six features, glass navigation, documents and meetings as the website.
 The native part adds what a website cannot do (CLAUDE.md rule 16): translating **other apps' audio**
 (YouTube, TikTok …), receiving files shared from Telegram and other apps, fingerprint/face lock,

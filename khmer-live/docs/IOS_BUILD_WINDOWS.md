@@ -19,7 +19,7 @@ Nothing is bought. Apple's free account signs the app for **your own iPhone for 
 
 1. Open the repository on github.com → tab **Actions** → on the left **"Khmer Live iOS (manual)"**.
    (GitHub shows the "Run workflow" button only when the workflow file is on the repository's default branch [M].)
-2. Press **Run workflow**. Leave the address `https://translate.chandyhack.com/` unless you use another server. Keep "Run the unit tests" ticked. Press the green **Run workflow**.
+2. Press **Run workflow**. Leave the address `https://live.chandyhack.com/` unless you use another server. Keep "Run the unit tests" ticked. Press the green **Run workflow**.
 3. Wait until the run shows a green tick (estimate 10–20 minutes; not measured). A red cross: open the run, then the "build-logs" download, and send it to whoever maintains the app.
 4. In the finished run, under **Artifacts**, download **KhmerLive-unsigned-ipa**. Windows saves a `.zip`; open it and take out `KhmerLive-3.0.0-unsigned.ipa` (and `SHA256.txt`, the file's fingerprint, if you want to check it).
 
@@ -40,7 +40,7 @@ The workflow **never starts by itself** — not on a push, a pull request or a t
 5. On the iPhone, first time only:
    - **Developer Mode**: Settings → Privacy & Security → Developer Mode → on → Restart → after the restart swipe up, tap **Enable**, enter the passcode [V]. (Apple: it is needed for development-signed apps and appears in Settings once the phone has been paired with a computer [V]; with a Windows tool it is expected to appear after step 4 [M].)
    - **Trust the developer**: Settings → General → VPN & Device Management → your Apple Account → **Trust** [M].
-6. Open **Khmer Live**. It loads `https://translate.chandyhack.com/`. Allow the microphone, camera and Face ID when the web app asks.
+6. Open **Khmer Live**. It loads `https://live.chandyhack.com/`. Allow the microphone, camera and Face ID when the web app asks.
 
 ### Every 7 days
 

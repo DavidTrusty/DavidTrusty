@@ -5,7 +5,8 @@ import { RADIUS, TOUCH, font, lh, useTheme, type Theme } from '../theme';
 import { tap } from './haptics';
 
 /**
- * HYBRID GLASS component kit. Every screen is built from these, so the look stays consistent and
+ * MONOCHROME GLASS component kit (3.2; the legacy Hybrid/Glacier/Titanium appearances use the same
+ * components with their own tokens). Every screen is built from these, so the look stays consistent and
  * the design tokens in theme.ts are the only place colours live.
  */
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -32,43 +33,87 @@ export function Txt({ size = 17, weight = 'regular', color, center, style, ...re
 /** Web-only style keys (blur). React Native ignores them on other platforms. */
 type WebStyle = ViewStyle & { backdropFilter?: string; WebkitBackdropFilter?: string; boxShadow?: string; backgroundImage?: string; transition?: string };
 
+/**
+ * The page light as CSS layers: pearl to soft grey with two very faint silver highlights (charcoal
+ * at night). Static on purpose: a moving background costs battery and adds nothing to reading.
+ */
+export function pageBackground(th: Theme): string {
+  if (!th.sheen) return th.dark
+    ? `radial-gradient(120% 70% at 15% 0%, rgba(142,170,211,0.10) 0%, rgba(17,19,23,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 70%)`
+    : `radial-gradient(110% 60% at 10% 0%, #FFFFFF 0%, rgba(255,255,255,0) 55%), radial-gradient(90% 60% at 100% 10%, rgba(224,234,249,0.9) 0%, rgba(224,234,249,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 80%)`;
+  return th.dark
+    ? [
+      'radial-gradient(80% 45% at 18% 0%, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 70%)',
+      'radial-gradient(70% 45% at 100% 38%, rgba(180,188,200,0.05) 0%, rgba(180,188,200,0) 70%)',
+      `linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 60%)`,
+    ].join(', ')
+    : [
+      'radial-gradient(85% 45% at 12% 0%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 70%)',
+      'radial-gradient(70% 50% at 100% 30%, rgba(214,220,228,0.55) 0%, rgba(214,220,228,0) 70%)',
+      `linear-gradient(180deg, ${th.bg} 0%, ${th.bgTop} 100%)`,
+    ].join(', ');
+}
+
+/** '#RRGGBB' + alpha → rgba() */
+export function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+}
+
 /** Frosted-glass style for a surface, or a solid one when blur is off. */
 export function glassStyle(th: Theme, tone: 'page' | 'hero' = 'page', strength = 18): WebStyle {
   const panel = tone === 'hero' ? th.hero : null;
   const bg = panel ? (th.blur ? panel.glass : panel.bg) : th.blur ? th.glass : th.surface;
-  const s: WebStyle = { backgroundColor: bg, borderColor: panel ? panel.border : th.border, borderWidth: StyleSheet.hairlineWidth * 2 };
+  const border = th.blur ? (panel ? panel.border : th.border) : th.solidBorder;
+  const s: WebStyle = { backgroundColor: bg, borderColor: border, borderWidth: StyleSheet.hairlineWidth * 2 };
   if (Platform.OS === 'web') {
-    if (th.blur) { s.backdropFilter = `blur(${strength}px) saturate(160%)`; s.WebkitBackdropFilter = s.backdropFilter; }
-    s.boxShadow = tone === 'hero' ? `0 18px 40px ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.08)` : `0 10px 30px ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.6)`;
+    if (th.blur) { s.backdropFilter = `blur(${th.sheen ? strength + 6 : strength}px) saturate(${th.sheen ? 140 : 160}%)`; s.WebkitBackdropFilter = s.backdropFilter; }
+    if (th.sheen) {
+      // a soft shadow, a crisp top highlight and a faint monochrome reflection instead of a heavy border
+      s.boxShadow = th.dark
+        ? `0 12px 32px ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.08)`
+        : `0 8px 28px ${th.shadow}, 0 1px 2px rgba(17,17,17,0.04), inset 0 1px 0 rgba(255,255,255,0.95)`;
+      if (th.blur) s.backgroundImage = th.dark
+        ? 'linear-gradient(150deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 45%)'
+        : 'linear-gradient(150deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.18) 45%, rgba(255,255,255,0) 100%)';
+    } else {
+      s.boxShadow = tone === 'hero' ? `0 18px 40px ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.08)` : `0 10px 30px ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.6)`;
+    }
   } else {
     Object.assign(s, { shadowColor: th.shadow, shadowOpacity: 1, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 });
   }
   return s;
 }
 
-/** A frosted card. `tone="hero"` is the dark Titanium interpreter panel (light in Glacier). */
+/** A frosted card. `tone="hero"` is the interpreter stage (white glass in Monochrome Glass, titanium in Hybrid). */
 export function Glass({ children, style, tone = 'page', testID, radius = RADIUS.lg }: { children: ReactNode; style?: StyleProp<ViewStyle>; tone?: 'page' | 'hero'; testID?: string; radius?: number }) {
   const th = useTheme();
   return <View testID={testID} style={[glassStyle(th, tone), { borderRadius: radius }, style]}>{children}</View>;
 }
 
-/** The page background: glacier gradient (or titanium) with a faint light reflection. */
+/** The page background: pearl/grey light (or the legacy glacier/titanium gradient). */
 export function Backdrop({ children }: { children: ReactNode }) {
   const th = useTheme();
-  const web: WebStyle = Platform.OS === 'web'
-    ? { backgroundImage: th.dark
-        ? `radial-gradient(120% 70% at 15% 0%, rgba(142,170,211,0.10) 0%, rgba(17,19,23,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 70%)`
-        : `radial-gradient(110% 60% at 10% 0%, #FFFFFF 0%, rgba(255,255,255,0) 55%), radial-gradient(90% 60% at 100% 10%, rgba(224,234,249,0.9) 0%, rgba(224,234,249,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 80%)` }
-    : {};
-  return <View testID="backdrop" style={[{ flex: 1, backgroundColor: th.bg }, web]}>{children}</View>;
+  if (Platform.OS === 'web') {
+    return <View testID="backdrop" style={[{ flex: 1, backgroundColor: th.bg }, { backgroundImage: pageBackground(th) } as WebStyle]}>{children}</View>;
+  }
+  // native fallback: the plain page colour with one soft highlight at the top
+  return (
+    <View testID="backdrop" style={{ flex: 1, backgroundColor: th.bg, overflow: 'hidden' }}>
+      {th.sheen && <View pointerEvents="none" style={{ position: 'absolute', top: -160, left: -120, width: 420, height: 420, borderRadius: 210, backgroundColor: th.dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.8)' }} />}
+      {children}
+    </View>
+  );
 }
 
 export function Chip({ icon, label, tone = 'neutral', testID, onPress }: { icon: IconName; label: string; tone?: 'neutral' | 'good' | 'warn' | 'bad'; testID?: string; onPress?: () => void }) {
   const th = useTheme();
-  const fg = tone === 'good' ? th.success : tone === 'warn' ? th.warn : tone === 'bad' ? th.danger : th.textDim;
-  const bg = tone === 'good' ? th.successSoft : tone === 'warn' ? th.warnSoft : tone === 'bad' ? th.dangerSoft : th.raised;
+  // Monochrome Glass: calm states (good network, headphones on) stay grey; only warnings and errors get colour
+  const t2 = th.sheen && tone === 'good' ? 'neutral' : tone;
+  const fg = t2 === 'good' ? th.success : t2 === 'warn' ? th.warn : t2 === 'bad' ? th.danger : th.text;
+  const bg = t2 === 'good' ? th.successSoft : t2 === 'warn' ? th.warnSoft : t2 === 'bad' ? th.dangerSoft : th.raised;
   return (
-    <Pressable testID={testID} disabled={!onPress} onPress={onPress && (() => { tap(); onPress(); })} accessibilityRole={onPress ? 'button' : undefined} style={[styles.chip, { backgroundColor: bg, borderColor: tone === 'neutral' ? th.border : 'transparent', minHeight: onPress ? 44 : undefined }]}>
+    <Pressable testID={testID} disabled={!onPress} onPress={onPress && (() => { tap(); onPress(); })} accessibilityRole={onPress ? 'button' : undefined} style={[styles.chip, { backgroundColor: bg, borderColor: t2 === 'neutral' ? th.border : 'transparent', minHeight: onPress ? 44 : undefined }]}>
       <Ionicons name={icon} size={17} color={fg} />
       <Txt size={14} weight="medium" color={fg} numberOfLines={1} style={{ flexShrink: 1 }}>{label}</Txt>
       {onPress && <Ionicons name="swap-horizontal" size={14} color={fg} />}
@@ -101,21 +146,22 @@ export function Segmented<T extends string>({ options, value, onChange, testID, 
   const th = useTheme();
   const p = tone === 'hero' ? th.hero : null;
   return (
-    <View style={[styles.segmented, { backgroundColor: p ? p.raised : th.raised, borderColor: p ? p.border : th.border }]}>
+    <View style={[styles.segmented, { backgroundColor: p ? p.raised : th.raised, borderColor: th.sheen ? 'transparent' : p ? p.border : th.border }]}>
       {options.map((o) => {
         const on = o.value === value;
-        const fg = on ? th.accentText : p ? p.textDim : th.textDim;
+        const fg = on ? th.segOnText : p ? p.textDim : th.textDim;
         return (
           <Pressable
             key={o.value}
             testID={testID ? `${testID}-${o.value}` : undefined}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
+            {...({ 'aria-pressed': on } as object)}
             onPress={() => { tap(); onChange(o.value); }}
-            style={[styles.segment, on && { backgroundColor: th.accent }]}
+            style={[styles.segment, on && { backgroundColor: th.segOn }, on && th.sheen && !th.dark && Platform.OS === 'web' ? ({ boxShadow: `0 3px 10px ${th.shadow}, 0 1px 2px rgba(17,17,17,0.08)` } as WebStyle) : null]}
           >
             {o.icon && <Ionicons name={o.icon} size={19} color={fg} />}
-            <Txt size={15} weight={on ? 'semibold' : 'medium'} color={fg} numberOfLines={1}>{o.label}</Txt>
+            <Txt size={15} weight={on ? 'semibold' : 'medium'} color={fg} numberOfLines={2} center style={{ flexShrink: 1, lineHeight: 22 }}>{o.label}</Txt>
           </Pressable>
         );
       })}
@@ -158,7 +204,7 @@ export function ToggleRow({ label, hint, value, onChange, testID }: { label: str
         <Txt size={17} weight="medium">{label}</Txt>
         {hint ? <Txt size={13} color={th.textDim}>{hint}</Txt> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: th.accent, false: th.raised }} thumbColor="#FFFFFF" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: th.accent, false: th.dark ? 'rgba(255,255,255,0.18)' : 'rgba(17,19,21,0.14)' }} thumbColor={th.dark && value ? DARK_THUMB : '#FFFFFF'} {...({ activeThumbColor: th.dark ? DARK_THUMB : '#FFFFFF', activeTrackColor: th.accent } as object)} />
     </Pressable>
   );
 }
@@ -168,8 +214,8 @@ export function Section({ title, children, style, testID }: { title: string; chi
   const th = useTheme();
   return (
     <View style={[{ gap: 8 }, style]} testID={testID}>
-      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, paddingHorizontal: 4 }}>{title}</Txt>
-      <Glass style={{ padding: 16, gap: 14 }}>{children}</Glass>
+      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.6, paddingHorizontal: 6, textTransform: 'uppercase' }}>{title}</Txt>
+      <Glass style={{ paddingHorizontal: 18, paddingVertical: 14, gap: 12 }}>{children}</Glass>
     </View>
   );
 }
@@ -203,9 +249,9 @@ export function Button({ label, icon, onPress, kind = 'primary', testID, disable
   const fg = kind === 'primary' ? th.accentText : kind === 'danger' ? th.danger : p ? p.text : th.text;
   return (
     <Pressable testID={testID} accessibilityRole="button" disabled={disabled} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, borderColor: kind === 'ghost' ? (p ? p.border : th.border) : 'transparent', opacity: disabled ? 0.4 : pressed ? 0.75 : 1 }]}>
+      style={({ pressed }) => [styles.button, kind === 'ghost' && th.sheen && !p ? glassStyle(th) : null, kind === 'ghost' && th.sheen && !p ? null : { backgroundColor: bg, borderColor: kind === 'ghost' ? (p ? p.border : th.border) : 'transparent' }, { opacity: disabled ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
       {icon && <Ionicons name={icon} size={20} color={fg} />}
-      <Txt size={16} weight="semibold" color={fg} numberOfLines={1}>{label}</Txt>
+      <Txt size={16} weight="semibold" color={fg} numberOfLines={2} center style={{ flexShrink: 1 }}>{label}</Txt>
     </Pressable>
   );
 }
@@ -263,11 +309,11 @@ export function Row({ icon, title, subtitle, onPress, right, testID }: { icon: I
   return (
     <Pressable testID={testID} disabled={!onPress} onPress={onPress && (() => { tap(); onPress(); })} accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH, opacity: pressed ? 0.7 : 1 }]}>
-      <View style={{ width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accentSoft }}>
+      <View style={[{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accentSoft }, th.sheen && Platform.OS === 'web' ? ({ backgroundImage: bubbleFill(th) } as WebStyle) : null]}>
         <Ionicons name={icon} size={21} color={th.accentStrong} />
       </View>
       <View style={{ flex: 1 }}>
-        <Txt size={16} weight="semibold" numberOfLines={1}>{title}</Txt>
+        <Txt size={16} weight="semibold" numberOfLines={2}>{title}</Txt>
         {subtitle ? <Txt size={13} color={th.textDim} numberOfLines={2}>{subtitle}</Txt> : null}
       </View>
       {right ?? (onPress ? <Ionicons name="chevron-forward" size={20} color={th.textFaint} /> : null)}
@@ -275,16 +321,54 @@ export function Row({ icon, title, subtitle, onPress, right, testID }: { icon: I
   );
 }
 
+/** The icon bubble: a small brushed white (light) or smoked glass (dark) disc. Monochrome everywhere. */
+export function bubbleFill(th: Theme): string {
+  if (!th.sheen) return 'none';
+  return th.dark
+    ? 'linear-gradient(150deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%)'
+    : 'linear-gradient(150deg, #FFFFFF 0%, #ECEFF3 100%)';
+}
+
+const DARK_THUMB = '#111111';
+
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, flexShrink: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth * 2, flexShrink: 1 },
   iconBtn: { alignItems: 'center', gap: 2, minHeight: TOUCH },
   iconCircle: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  segmented: { flexDirection: 'row', borderRadius: 18, padding: 4, gap: 4, borderWidth: 1 },
-  segment: { flex: 1, minHeight: TOUCH - 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 6 },
+  segmented: { flexDirection: 'row', borderRadius: 999, padding: 4, gap: 4, borderWidth: 1 },
+  segment: { flex: 1, minHeight: TOUCH - 6, borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 6 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   stepBtn: { width: TOUCH, height: TOUCH, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   track: { height: 6, borderRadius: 3, alignSelf: 'stretch', overflow: 'hidden' },
   trackFill: { height: 6, borderRadius: 3 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH },
-  button: { minHeight: TOUCH - 4, borderRadius: 16, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1 },
+  button: { minHeight: TOUCH - 4, borderRadius: 999, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1 },
 });
+
+/**
+ * Compact interface-language switch ("ខ្មែរ | English"). Changes only the interface language (settings.ui);
+ * it never touches the translation languages, the Khmer voice or the audio source.
+ * The labels stay in their own script in both languages, so a user can always find their way back.
+ */
+export function LangSwitch({ value, onChange, label, testID = 'ui-switch' }: { value: 'km' | 'en'; onChange: (v: 'km' | 'en') => void; label: string; testID?: string }) {
+  const th = useTheme();
+  const opts: { v: 'km' | 'en'; text: string }[] = [{ v: 'km', text: 'ខ្មែរ' }, { v: 'en', text: 'English' }];
+  return (
+    <View testID={testID} accessibilityRole="radiogroup" accessibilityLabel={label}
+      style={[glassStyle(th), { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.pill, padding: 3, gap: 2 }]}>
+      {opts.map((o) => {
+        const on = o.v === value;
+        return (
+            <Pressable key={o.v} testID={`ui-${o.v}`} accessibilityRole="radio" accessibilityLabel={o.text} accessibilityState={{ checked: on, selected: on }}
+              {...({ 'aria-checked': on, lang: o.v } as object)}
+              hitSlop={{ top: 4, bottom: 4 }}
+              onPress={() => { if (!on) { tap(); onChange(o.v); } }}
+              style={({ pressed }) => [{ minHeight: 38, minWidth: 52, paddingHorizontal: 12, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1 },
+                on && { backgroundColor: th.accent }]}>
+              <Txt size={14} weight={on ? 'semibold' : 'medium'} color={on ? th.accentText : th.textDim} numberOfLines={1} style={{ lineHeight: 20 }}>{o.text}</Txt>
+            </Pressable>
+        );
+      })}
+    </View>
+  );
+}

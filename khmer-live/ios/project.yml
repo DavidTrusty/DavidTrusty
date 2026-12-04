@@ -10,7 +10,7 @@
 #   KhmerLiveCoreTests  unit tests of the Foundation-only code in Core/ (no UIKit, no host app)
 #
 # Build settings meant to be changed without touching code:
-#   KL_BASE_URL   address of the web app (default https://translate.chandyhack.com/)
+#   KL_BASE_URL   address of the web app (default https://live.chandyhack.com/)
 #   KL_APP_GROUP  App Group shared by app and extension
 #   KL_SCREEN_CAPTURE in SWIFT_ACTIVE_COMPILATION_CONDITIONS: compiles the ScreenCaptureKit media
 #                 route; needs the iOS 27 SDK (Xcode 27). Remove it to build with an older Xcode.
@@ -28,11 +28,11 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "3.1.0"
-    CURRENT_PROJECT_VERSION: "30100"
+    MARKETING_VERSION: "3.2.0"
+    CURRENT_PROJECT_VERSION: "30200"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    KL_BASE_URL: "https://translate.chandyhack.com/"
+    KL_BASE_URL: "https://live.chandyhack.com/"
     KL_APP_GROUP: group.com.chandyhack.khmerlive
     TARGETED_DEVICE_FAMILY: "1,2"
 

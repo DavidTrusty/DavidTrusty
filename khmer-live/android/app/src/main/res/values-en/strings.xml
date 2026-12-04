@@ -121,7 +121,7 @@ Khmer Live only listens to the sound. It does not look at the screen, does not r
     <string name="code_cleared">Access code removed. The app asks again at the next start.</string>
     <string name="open_media">Open live video translation</string>
     <string name="web_title">Khmer Live address</string>
-    <string name="web_note">The page the app opens (https only). Default: https://translate.chandyhack.com/</string>
+    <string name="web_note">The page the app opens (https only). Default: https://live.chandyhack.com/</string>
     <string name="web_reset">Back to default</string>
     <string name="server_note">The Khmer Live page sends this address by itself when you sign in. Change it only if needed.</string>
     <string name="offline_title">Khmer Live cannot be opened</string>
