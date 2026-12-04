@@ -231,14 +231,17 @@ export class Writer {
       ${sec(t('dMinProposals'), pro.map((x, i) => row('pro', i, x, x.text)))}
       ${sec(t('dMinResp'), res.map((x, i) => row('res', i, x, `${x.who ? x.who + ' — ' : ''}${x.what}${x.due ? ' (' + x.due + ')' : ''}`)))}
       ${!dec.length && !pro.length && !res.length ? `<p>${esc(t('dMinNothing'))}</p>` : ''}
-      ${res.length ? `<label class="k-check"><input type="checkbox" id="dm-tasks"> <span>${esc(t('dMinTasks'))}</span></label>` : ''}</div>` });
+      ${res.length ? `<label class="k-check"><input type="checkbox" id="dm-tasks"> <span>${esc(t('dMinTasks'))}</span></label>` : ''}
+      ${res.some((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.due || '')) && this.c.addDeadline ? `<label class="k-check"><input type="checkbox" id="dm-cal"> <span>${esc(t('dMinCal'))}</span></label>` : ''}</div>` });
     if (!r2.ok) return;
     const ticked = (g, list) => [...document.querySelectorAll(`#dm-review input[data-g="${g}"]:checked`)].map((x) => list[+x.value]);
-    const D = ticked('dec', dec), P = ticked('pro', pro), R = ticked('res', res), asTasks = !!($('dm-tasks') && $('dm-tasks').checked);
+    const D = ticked('dec', dec), P = ticked('pro', pro), R = ticked('res', res), asTasks = !!($('dm-tasks') && $('dm-tasks').checked), toCal = !!($('dm-cal') && $('dm-cal').checked);
     const L = (title, items) => (items.length ? [`${title}៖`, ...items.map((x, i) => `${num(i + 1)}. ${x}`), ''] : []);
     const text = [t('dMinHead'), info, '', ...L(t('dMinTopics'), (data.topics || []).map((x) => `${x.title} — ${x.summary}`)), ...L(t('wDecisions'), D.map((x) => x.text)), ...L(t('dMinProposals'), P.map((x) => x.text)),
       ...L(t('dMinResp'), R.map((x) => `${x.who ? x.who + ' — ' : ''}${x.what}${x.due ? ' (' + x.due + ')' : ''}`)), ...L(t('dMinQuestions'), data.questions || [])].join('\n').trim();
     if (asTasks && this.c.addTask) for (const x of R) await this.c.addTask({ title: `${x.who ? x.who + ' — ' : ''}${x.what}`, due: x.due || '', src: { quote: x.quote } });
+    // v3.1: stated deadlines become calendar entries (category "deadline", with the words they rest on); already there → skipped
+    if (toCal) { let n = 0; for (const x of R) if (/^\d{4}-\d{2}-\d{2}$/.test(x.due || '') && this.c.addDeadline({ title: `${x.who ? x.who + ' — ' : ''}${x.what}`, date: x.due, quote: x.quote, info })) n++; if (n) this.c.toast(t('dMinCalDone', { n: num(n) }), 5000); }
     return this.newDraft({ title: info || t('dMinHead'), text, kind: 'minutes', ai: true, base: text, record });
   }
 
@@ -298,6 +301,8 @@ export class Writer {
     this.render();
   }
   _fmtFields(f) {
+    this._logo = f.logo || null;
+    if (!this._logoBound) { this._logoBound = true; document.addEventListener('change', (e) => { if (e.target && e.target.id === 'df-logo') this._takeLogo(e.target.files[0]); }); }
     return `<fieldset class="d-fmt"><legend>${esc(t('dFormat'))}</legend><p class="muted">${esc(t('dFormatNote'))}</p>
       <label>${esc(t('dFont'))}<input type="text" id="df-font" maxlength="80" value="${esc(f.font)}" list="df-fonts"><datalist id="df-fonts">${['Khmer OS Siemreap', 'Khmer OS Battambang', 'Khmer OS Muol Light', 'Khmer OS Content', 'Khmer MEF1', 'Khmer MEF2', 'Noto Sans Khmer', 'Times New Roman'].map((n) => `<option value="${n}">`).join('')}</datalist></label>
       <label>${esc(t('dSize'))}<input type="number" id="df-size" min="8" max="28" step="0.5" value="${f.size}"></label>
@@ -305,9 +310,29 @@ export class Writer {
       <label>${esc(t('dMargin'))}<input type="number" id="df-margin" min="1" max="5" step="0.1" value="${f.margin}"></label>
       <label>${esc(t('dAlign'))}<select id="df-align">${['both', 'left', 'center'].map((a) => `<option value="${a}"${a === f.align ? ' selected' : ''}>${esc(t('dAlign_' + a))}</option>`).join('')}</select></label>
       <label>${esc(t('dCenterTop'))}<input type="number" id="df-top" min="0" max="12" step="1" value="${f.centerTop}"></label>
-      <label class="k-check"><input type="checkbox" id="df-indent"${f.indent ? ' checked' : ''}> <span>${esc(t('dIndent'))}</span></label></fieldset>`;
+      <label class="k-check"><input type="checkbox" id="df-indent"${f.indent ? ' checked' : ''}> <span>${esc(t('dIndent'))}</span></label>
+      <label>${esc(t('dHeader'))}<input type="text" id="df-header" maxlength="300" value="${esc(f.header || '')}"></label>
+      <label>${esc(t('dFooter'))}<input type="text" id="df-footer" maxlength="300" value="${esc(f.footer || '')}"></label>
+      <label>${esc(t('dPageNum'))}<select id="df-pnum">${['none', 'center', 'right'].map((a) => `<option value="${a}"${a === f.pageNum ? ' selected' : ''}>${esc(t('dPageNum_' + a))}</option>`).join('')}</select></label>
+      <label>${esc(t('dLogo'))}<input type="file" id="df-logo" accept="image/png,image/jpeg"><small class="muted" id="df-logo-msg">${esc(f.logo ? t('dLogoSet', { w: f.logo.w, h: f.logo.h }) : t('dLogoNone'))}</small></label>
+      ${f.logo ? `<label class="k-check"><input type="checkbox" id="df-logo-rm"> <span>${esc(t('dLogoRemove'))}</span></label>` : ''}</fieldset>`;
   }
-  _readFmt() { return C.normFmt({ font: $('df-font').value, size: +$('df-size').value, line: +$('df-line').value, margin: +$('df-margin').value, align: $('df-align').value, centerTop: +$('df-top').value, indent: $('df-indent').checked }); }
+  /** v3.1: a logo for the top of every page of the Word file (PNG / JPEG, ≤ 200 KB), kept with the draft or template. */
+  async _takeLogo(file) {
+    const msg = $('df-logo-msg');
+    if (!file) return;
+    if (file.size > 200 * 1024) { if (msg) msg.textContent = t('dLogoBig'); return; }
+    const u = new Uint8Array(await file.arrayBuffer()), sz = C.imageSize(u);
+    if (!sz || !sz.w || !sz.h) { if (msg) msg.textContent = t('dLogoBad'); return; }
+    let bin = ''; for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode(...u.subarray(i, i + 8192));
+    this._logo = { ...sz, b64: btoa(bin) };
+    if (msg) msg.textContent = t('dLogoSet', { w: sz.w, h: sz.h });
+  }
+  _readFmt() {
+    const logo = $('df-logo-rm') && $('df-logo-rm').checked ? null : this._logo || null;
+    return C.normFmt({ font: $('df-font').value, size: +$('df-size').value, line: +$('df-line').value, margin: +$('df-margin').value, align: $('df-align').value, centerTop: +$('df-top').value, indent: $('df-indent').checked,
+      header: $('df-header') ? $('df-header').value : '', footer: $('df-footer') ? $('df-footer').value : '', pageNum: $('df-pnum') ? $('df-pnum').value : 'none', logo });
+  }
   /** Choose a library document and take a copy of its text (the document itself is not changed). */
   async _pickDocText() {
     const lib = this.c.library, docs = lib.all.filter((x) => !x.binnedAt);

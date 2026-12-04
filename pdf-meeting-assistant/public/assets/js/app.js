@@ -1782,6 +1782,12 @@ redactor = new Redactor({ viewer, dialog, actionSheet, toast, busy, importFiles:
 // ------------------------------------------------------------------ v2.6 official writing, v2.7 minutes from a record
 recorder = new MeetingRecorder({ library, dialog, toast, actionSheet, activity: () => { state.lastActivity = Date.now(); } });
 writer = new Writer({
+  // v3.1 deadlines from minutes → calendar (never replaces an existing entry; same title and date → skipped)
+  addDeadline: ({ title, date, quote, info }) => {
+    if (!calendar || !calendar.loaded) return false;
+    if (calendar.events.some((e) => e.date === date && e.title === title)) return false;
+    return !!calendar.upsert({ title, date, category: 'deadline', reminders: [1440], ai: true, uncertain: ['date'], source: { quote }, notes: info || '' }, 'h_created');
+  },
   recorder, recorderOn: () => !!(state.session && state.session.recording),
   library, dialog, toast, actionSheet, busy, postJson, withAiDocs, aiPerm,
   errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },

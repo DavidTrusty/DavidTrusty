@@ -101,3 +101,35 @@ test('v3.1 transcript search: drafts by title, text and kept meeting record; spa
   assert.equal(W.searchDrafts(drafts, 'x').length, 0, 'one character is not searched');
   assert.equal(W.normDraft({ record: 5 }).record, '', 'record must be text');
 });
+
+test('v3.1 Word export: header text, logo, footer text and page numbers — opened by python-docx and rendered by LibreOffice', () => {
+  // 1×1 PNG (synthetic logo)
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const u = Uint8Array.from(Buffer.from(png, 'base64'));
+  const size = W.imageSize(u);
+  assert.deepEqual(size, { type: 'png', w: 1, h: 1 });
+  const fmt = W.normFmt({ header: 'SYNTHETIC MINISTRY HEADER', footer: 'SYNTHETIC footer line', pageNum: 'center', logo: { ...size, b64: png } });
+  assert.equal(W.normFmt({ logo: { type: 'gif', b64: 'AAAA', w: 1, h: 1 } }).logo, null, 'only PNG / JPEG');
+  const text = Array.from({ length: 90 }, (_, i) => 'Paragraph ' + (i + 1) + ' of the synthetic letter.').join('\n');
+  const dir = mkdtempSync(join(tmpdir(), 'docxhf-')), f = join(dir, 'hf.docx');
+  writeFileSync(f, W.docx(text, fmt, 't'));
+  const out = execFileSync('python3', ['-c', `
+import sys, docx
+d = docx.Document(sys.argv[1]); s = d.sections[0]
+print(' | '.join(p.text for p in s.header.paragraphs))
+print(len(s.header.part.element.xpath('.//pic:pic')))
+print(' | '.join(p.text for p in s.footer.paragraphs))
+print('PAGE' in s.footer.part.element.xml)
+`, f], { encoding: 'utf8' }).trim().split('\n');
+  assert.equal(out[0].trim(), '| SYNTHETIC MINISTRY HEADER', 'logo paragraph (no text) then the header text');
+  assert.equal(out[1], '1', 'one picture in the header');
+  assert.ok(out[2].startsWith('SYNTHETIC footer line'), out[2]);
+  assert.equal(out[3], 'True', 'page number field');
+  // LibreOffice renders it: header and footer on every page, page numbers counted
+  execFileSync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', dir, f], { stdio: 'ignore', timeout: 120000 });
+  const txt = execFileSync('pdftotext', ['-layout', join(dir, 'hf.pdf'), '-'], { encoding: 'utf8' });
+  const pages = txt.split('\f').filter((p) => p.trim());
+  assert.ok(pages.length >= 2, 'pages ' + pages.length);
+  assert.ok(pages.every((p) => p.includes('SYNTHETIC MINISTRY HEADER') && p.includes('SYNTHETIC footer line')), 'header and footer on every page');
+  assert.ok(/\b2\b/.test(pages[1]), 'page number 2 on the second page');
+});

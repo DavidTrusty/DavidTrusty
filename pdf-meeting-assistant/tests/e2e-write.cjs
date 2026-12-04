@@ -200,6 +200,7 @@ const RECORD = 'កិច្ចប្រជុំបានពិភាក្ស�
     assert(pro.length === 1 && pro[0].t.includes('ស្នើ') && !dec.some((r) => r.t.includes('តំណាងក្រសួងបរិស្ថានស្នើ')), 'proposal kept apart');
     assert(res.length === 1 && res[0].on, 'responsibility');
     await page.check('#dm-tasks');
+    await page.check('#dm-cal');            // v3.1: the stated deadline also goes into the calendar
     const tasksBefore = await M(() => window.__mas.work.tasks.length);
     await okDialog(); await page.waitForSelector('#d-text');
     const tx = await text();
@@ -209,7 +210,9 @@ const RECORD = 'កិច្ចប្រជុំបានពិភាក្ស�
     assert(d.record === RECORD, 'v3.1: the meeting record is kept with the minutes (for transcript search)');
     const tasks = await M(() => window.__mas.work.tasks);
     assert(tasks.length === tasksBefore + 1 && tasks[tasks.length - 1].due === '2026-12-20' && tasks[tasks.length - 1].src.quote.includes('ទទួលបន្ទុក'), 'task added from the confirmed responsibility');
-    return '1 decision, 1 proposal, 1 responsibility → 1 task';
+    const ev = await M(() => window.__mas.calendar.events.filter((e) => e.category === 'deadline' && e.date === '2026-12-20').map((e) => ({ ai: e.ai, q: e.source && e.source.quote, unc: e.uncertain })));
+    assert(ev.length === 1 && ev[0].ai && ev[0].q.includes('ទទួលបន្ទុក') && ev[0].unc.includes('date'), 'deadline in the calendar: ' + JSON.stringify(ev));
+    return '1 decision, 1 proposal, 1 responsibility → 1 task + 1 calendar deadline';
   });
 
   let docxText;
@@ -242,6 +245,36 @@ const RECORD = 'កិច្ចប្រជុំបានពិភាក្ស�
     assert(/\.docx$/.test(rec.name), 'a .docx in the library: ' + rec.name);
     assert(norm(rec.t) === norm(docxText), 'read-back text differs: ' + rec.t.length + ' vs ' + docxText.length);
     return 'round trip identical (ignoring line spacing)';
+  });
+
+  await step('Format: header, footer, page numbers and a logo (synthetic PNG) appear in the Word export; plain exports stay unchanged in structure', async () => {
+    // a 40x20 synthetic PNG made here (no real letterhead)
+    const zlib = require('zlib');
+    const crc = (b) => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const v of b) x = t[(x ^ v) & 255] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+    const chunk = (ty, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(ty), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+    const ih = Buffer.alloc(13); ih.writeUInt32BE(40, 0); ih.writeUInt32BE(20, 4); ih[8] = 8; ih[9] = 2;
+    const raw = Buffer.alloc(20 * (1 + 40 * 3)); for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) raw[y * 121 + 1 + x * 3] = 200;
+    const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+    const logoFile = path.join(TMP, 'synthetic-logo.png'); fs.writeFileSync(logoFile, png);
+    await page.click('#d-more'); await sheet('format');
+    await page.waitForSelector('#df-header');
+    await page.fill('#df-header', 'SYNTHETIC MINISTRY HEADER');
+    await page.fill('#df-footer', 'SYNTHETIC footer line');
+    await page.selectOption('#df-pnum', 'center');
+    await page.setInputFiles('#df-logo', logoFile);
+    await page.waitForFunction(() => /40/.test(document.getElementById('df-logo-msg').textContent), null, { timeout: 5000 });
+    await okDialog();
+    const fmt = await M(() => { const w = window.__mas.writer; return w.drafts.find((d) => d.id === w.id).fmt; });
+    assert(fmt.header === 'SYNTHETIC MINISTRY HEADER' && fmt.pageNum === 'center' && fmt.logo && fmt.logo.w === 40 && fmt.logo.h === 20, JSON.stringify({ ...fmt, logo: fmt.logo && { w: fmt.logo.w, h: fmt.logo.h } }));
+    const n0 = await M(() => window.__saved.length);
+    await page.click('#d-export'); await sheet('docx');
+    await page.waitForFunction((n) => window.__saved.length === n + 1, n0);
+    const saved = await M(() => window.__saved);
+    const f = path.join(TMP, 'out-fmt.docx'); fs.writeFileSync(f, Buffer.from(saved[saved.length - 1].b64, 'base64'));
+    const out = execFileSync('python3', ['-c', 'import sys,docx\nd=docx.Document(sys.argv[1]);s=d.sections[0]\nh=" ".join(p.text for p in s.header.paragraphs)\nft=s.footer._element.xml\nprint(h);print(len(s.header._element.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/picture}pic")));print("SYNTHETIC footer line" in ft, "PAGE" in ft)', f], { encoding: 'utf8' });
+    const [h, pics, ftr] = out.trim().split('\n');
+    assert(h.includes('SYNTHETIC MINISTRY HEADER') && pics === '1' && ftr === 'True True', out);
+    return 'header text, 1 logo picture, footer text and PAGE field (python-docx)';
   });
 
   await step('Status is a label of this app (not an approval); locking clears drafts from memory and signing in brings them back', async () => {
