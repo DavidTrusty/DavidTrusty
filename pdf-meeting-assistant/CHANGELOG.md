@@ -5,6 +5,8 @@
 Nothing that was off is switched on: sync, recording, Google Drive keys and signed updates stay off until the owner
 enables them. Live site: still v1.8.2.
 
+- **Fix found in the release regression:** the wrong-attempts warning no longer replaces a dialog that is already open
+  (the first-run privacy notice); it waits until that dialog is answered.
 - **Security:** sign-in and access history with a warning after wrong attempts, signed-in sessions with sign-out and
   "sign out all other devices"; every new backup is decrypted and checked before it is saved; any backup file can be
   checked with its password; a sync recovery code can be checked against the current key.

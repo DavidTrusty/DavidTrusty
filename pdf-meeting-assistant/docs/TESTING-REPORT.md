@@ -1,5 +1,44 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.1.0 release candidate: full regression (Chromium), targeted follow-up, preview, package
+
+Local PHP 8.2, **mock AI** (no API key here), **emulated** devices (Playwright Chromium), **synthetic** documents
+only. No physical device, no real Claude API, no live website; **nothing deployed**.
+
+**WebKit (iPhone / iPad / Safari) was not run for v3.1.** This development container has only Chromium installed;
+the 35 WebKit variants of the suites were skipped by the runner (`--chromium`) and are listed as *deferred*, not as
+passed. They should be run on a machine with Playwright WebKit (`node tests/run.mjs --full`), and Safari is covered
+by the real-device step of `docs/STAGING-PLAN.md` §4.
+
+| Run | Result |
+|---|---|
+| Full regression `node tests/run.mjs --full --chromium` on 26e4f14 (53 Chromium suites + unit tests, 3 lanes) | **48/53 in 16 min 25 s** — 5 failures, one cause, investigated (below) |
+| Each failed suite re-run alone after the fix (`e2e-meeting`, `e2e-totp`, `e2e-robustness`, `e2e-bio`, `e2e`), plus `e2e-sechistory` | 24/24, 8/8, 10/10, 7/7, 24/24, 7/7 |
+| Targeted run `node tests/run.mjs --changed=26e4f14 --chromium` (suites affected by the fix) | RUN32 |
+| Upgrade matrix (`e2e-upgrade-matrix`, part of the full run) | 31/31 |
+| `tests/security.sh` (part of the full run) | 81/81 |
+| Unit tests | 135/135 |
+| Preview test against `chandydocument-preview-v3.1.html` (Chromium) | 5/5 |
+| Live site, public read-only checks `tools/verify-live.sh https://chandyhack.com` (no password, no AI request) | 38 OK, 0 failed, 1 warning (http→https redirect not checkable from this network) — the live site is **v1.8.2** |
+
+New v3.1 suites (all in the full run): `e2e-sechistory` 7/7, `e2e-backupcheck` 7/7, `e2e-signedupdate` 7/7,
+`e2e-launch` 7/7, `e2e-calplus` 9/9, `e2e-transcript` 7/7, `e2e-syncchip` 7/7, `e2e-gdrive` 6/6, `e2e-syncwork` 4/4,
+`e2e-hostcheck` 5/5, plus new steps in `e2e-write`, `e2e-work` and the unit tests.
+
+### Failures found, and what they were
+
+All five had one cause: the new v3.1 alert *"wrong passwords or codes since your last sign-in"* (shown after a
+successful sign-in when wrong attempts were recorded, `secui.js`).
+
+1. **Application bug, fixed.** On a first sign-in the alert replaced the first-run privacy notice that was already
+   open, so the notice could no longer be answered (`e2e`, sign-in step). The alert now waits until any open dialog
+   has been answered; `e2e` checks that the notice comes first and the alert after it.
+2. **Older tests, updated (justified).** `e2e-meeting` (password change), `e2e-totp` (wrong code), `e2e-robustness`
+   (wrong password), `e2e-bio` (wrong password; stale fingerprint password) all make deliberate wrong attempts and
+   then sign in. The alert is correct there and its content is tested in `e2e-sechistory`; the tests were written
+   before it existed and their next taps were blocked by it. They now **assert that the alert appears** and dismiss
+   it — no assertion was removed or loosened.
+
 ## v3.0.0 release candidate: full regression, targeted follow-up, working day, preview, sweep, package
 
 Local PHP 8.2, **mock AI** (no API key here), **emulated** devices (Playwright Chromium and WebKit),

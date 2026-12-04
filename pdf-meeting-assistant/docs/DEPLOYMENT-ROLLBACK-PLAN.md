@@ -4,8 +4,8 @@
 approval. Nothing in this plan touches dnethmanagement.com, live.chandyhack.com, vb.chandyhack.com or any other site,
 database or account-wide PHP/hosting setting.
 
-Package: `dist/archive/pdf-meeting-assistant-v3.0.0.zip` (release candidate) (built by `tools/make-release-zip.sh`; contains no `config.php`, no
-`storage/`, no keys, no test fixtures). Its SHA-256 is in `dist/archive/pdf-meeting-assistant-v3.0.0.zip.sha256`; check it with `sha256sum -c` before uploading.
+Package: `dist/archive/pdf-meeting-assistant-v3.1.0.zip` (release candidate) (built by `tools/make-release-zip.sh`; contains no `config.php`, no
+`storage/`, no keys, no test fixtures). Its SHA-256 is in `dist/archive/pdf-meeting-assistant-v3.1.0.zip.sha256`; check it with `sha256sum -c` before uploading.
 
 ## 0. Before the day (owner + helper, ≈ 30 min)
 
@@ -51,7 +51,7 @@ with annotations (open it, check the marks and AI cards). After the update the s
    stays untouched for rollback.
 4. Open the site on the tablet: the app shows "a new version is ready" and updates **when the owner chooses** (it
    never reloads during reading or a meeting). No browser data needs to be cleared.
-5. Sign in; check the version (3.0.0), the document and meeting counts from step 2, the sample document.
+5. Sign in; check the version (3.1.0), the document and meeting counts from step 2, the sample document.
 
 ## 5. Security checks after the switch
 
