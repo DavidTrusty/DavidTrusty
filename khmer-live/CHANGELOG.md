@@ -1,5 +1,15 @@
 # Changelog — Khmer Live
 
+## 3.3.3 — 2026-12-04 (Live Media = internal device audio; NOT yet confirmed on a device)
+
+Reported on a Samsung tablet: Live Media translated the microphone, not the YouTube video. **New APK 3.3.3 / 30303 (same signature, updates in place) and new website ZIP; install both.** Details, Android limits and test steps: `docs/LIVE_MEDIA_INTERNAL_AUDIO.md`.
+
+- Root cause: in the Android app the Live media section opened the web media screen, whose Start button ran the web engine on the microphone; the native AudioPlaybackCapture service (correct) was only behind a secondary button.
+- Android app: Live media now has ONE Start button that starts the native internal capture (`screens/NativeMedia.tsx`); status, detected language, Khmer subtitle, Pause/Resume, Skip, Replay from the Android service.
+- Live Media never uses the microphone: the native source choice is removed, a saved "microphone" source is reset, the bridge ignores it. No silent fallback; a source that delivers no sound gets an explanation. Microphone translation stays in Live interpreter, Two-way conversation and Meeting translator.
+- No redesign, no provider or settings change. Browser (non-app) media screen unchanged.
+- Tests: Android 188 (2 new + 1 changed), `tools/e2e-33.mjs` 61 (12 new, simulated bridge), app 270. Not re-run for this change: `tools/e2e.mjs`, `tools/e2e-lang.mjs`, server tests (code they cover was not touched). None on a device.
+
 ## 3.3.2 — 2026-12-04 (Android compatibility hotfix: permissions; NOT yet confirmed on a phone)
 
 Reported on a Samsung Galaxy Z Fold: the app said "enable the permission in Settings" although it was already enabled, and could not be used. **New APK 3.3.2 / 30302 and new website ZIP; install both.** Verified on simulated Android only; details, test steps and log collection in `docs/ANDROID_PERMISSIONS_HOTFIX.md`.

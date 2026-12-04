@@ -26,6 +26,7 @@ import { Briefing as BriefingScreen } from './src/screens/Briefing';
 import { Calendar } from './src/screens/Calendar';
 import { LanguageAssistant } from './src/screens/LanguageAssistant';
 import { Diagnostics } from './src/screens/Diagnostics';
+import { NativeMedia } from './src/screens/NativeMedia';
 import { FEATURES } from './src/features';
 import { startReminders } from './src/calendar/reminders';
 import { briefingConfidential, briefingText } from './src/intel/briefing';
@@ -330,13 +331,17 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
           onStart={(m) => startMeeting(m.title, m.location, m.participants)} onStop={stopMeeting} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
           onLevel={app.onLevel} onBack={home} onNotes={(notes) => app.patchRecording({ notes })} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')} />
       )}
-      {screen === 'media' && (
+      {/* Android app: Live Media = the device's internal sound through the native capture; the web engine (microphone) is never used for it */}
+      {screen === 'media' && mediaVariant === 'media' && native.available && (
+        <NativeMedia options={{ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }} onBack={leave} stopWeb={() => { if (app.client.snapshot.phase !== 'off') app.toggle(); }} />
+      )}
+      {screen === 'media' && !(mediaVariant === 'media' && native.available) && (
         <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
           onReplay={() => app.client.replay()} onSkip={() => app.client.skipAhead()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
           setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
           source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName}
           variant={mediaVariant}
-          onNativeMedia={native.available ? () => { if (app.client.snapshot.phase !== 'off') app.toggle(); native.startMedia({ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }); } : undefined} />
+          />
       )}
       {screen === 'doc' && docId && app.library && (
         <DocView library={app.library} id={docId} api={app.api} spend={app.settings.spend} glossary={app.settings.glossary} header={app.settings.docHeader} fontUrl={fontUrl}

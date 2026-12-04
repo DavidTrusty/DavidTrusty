@@ -44,7 +44,7 @@
         <LinearLayout style="@style/GlassCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings" android:textColor="@color/text" android:textSize="22sp" android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_title" />
+            <TextView android:id="@+id/sourceTitle" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_title" />
             <RadioGroup android:id="@+id/sourceGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
                 <RadioButton android:id="@+id/sourceMedia" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_media" />
                 <RadioButton android:id="@+id/sourceMic" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/source_mic" />

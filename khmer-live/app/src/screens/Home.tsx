@@ -41,8 +41,6 @@ export interface HomeProps {
   source?: 'mic' | 'file' | 'tab';
   onSource?: (s: 'mic' | 'file' | 'tab') => void;
   canTab?: boolean;
-  /** Android app: translate other apps' audio (YouTube, TikTok…) with the native capture */
-  onNativeMedia?: () => void;
   fileName?: string;
   /** 3.2: which home section opened this screen (the live interpreter, or live media translation) */
   variant?: 'interpreter' | 'media';
@@ -92,9 +90,7 @@ export function Home(p: HomeProps) {
         options={[{ value: 'mic', label: t.m_mic, icon: 'mic-outline' }, { value: 'file', label: t.m_file, icon: 'film-outline' }, ...(p.canTab ? [{ value: 'tab' as const, label: t.m_tab, icon: 'browsers-outline' as const }] : [])]}
       />
       {p.source === 'file' && p.fileName ? <Txt testID="source-file-name" size={13} color={th.textDim} center numberOfLines={1}>{p.fileName}</Txt> : null}
-      {p.onNativeMedia ? (
-        <Button testID="native-media" icon="phone-portrait-outline" label={t.m_nativeMedia} onPress={p.onNativeMedia} />
-      ) : (p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
+      {(p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
     </View>
   ) : null;
 
@@ -192,7 +188,7 @@ export function Home(p: HomeProps) {
         options={[{ value: 'slow', label: t.md_slow }, { value: 'normal', label: t.md_normal }, { value: 'fast', label: t.md_fast }]} />
       <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>{t.md_volume}</Txt>
       <Stepper testID="voice-volume" value={settings.volume} min={0.2} max={1.5} step={0.1} format={(v) => `${Math.round(v * 100)}%`} onChange={(volume) => p.update({ volume })} />
-      {!p.onNativeMedia && <Txt testID="mix-note" size={12} color={th.textFaint} center>{t.md_mixNote}</Txt>}
+      {<Txt testID="mix-note" size={12} color={th.textFaint} center>{t.md_mixNote}</Txt>}
     </View>
   ) : null;
 

@@ -1,4 +1,21 @@
-# Regression and test report — Khmer Live 3.3.2 (4 December 2026)
+# Regression and test report — Khmer Live 3.3.3 (4 December 2026)
+
+## 3.3.3 — Live Media internal audio (4 Dec 2026)
+
+Found by the owner on a physical Samsung tablet: Live Media translated the microphone. No earlier test checked *which capture path* the Start button of the Live media section takes inside the Android app. Targeted tests only, as requested. **All simulated; no emulator, tablet or phone. Real capture of YouTube sound is unverified.**
+
+| Suite | What it covers | Result |
+|---|---|---|
+| `tools/e2e-33.mjs` block 5 (headless Chromium, simulated Android bridge) | Live media opens the internal-audio screen without a source choice; Start calls `startMedia` with source `playback`; the page's microphone is not opened and the web engine does not start; status/subtitle from the service; Pause/Resume/Skip/Replay/Stop; a blocked source is explained with no microphone fallback; layout at tablet and split-screen sizes; the separate microphone mode still works | **61 / 61 passed** (12 new) |
+| Android JVM/Robolectric | new: the real `MediaActivity` resets a saved microphone source, hides the source choice, never starts the service on the microphone; messages do not suggest the microphone source; bridge ignores `source: microphone` | **188 / 188 passed**; `lintDebug` no errors |
+| App unit tests + typecheck | regression | **270 / 270 passed** |
+| Not re-run for this change | `tools/e2e.mjs` (114), `tools/e2e-lang.mjs` (20), server tests (122): last run for 3.3.2, code they cover untouched | not run |
+| APK | 3.3.3 / 30303, same debug certificate as 3.3.2 (verified with apksigner) | built, **not installed on any device** |
+
+Owner's physical test: `docs/LIVE_MEDIA_INTERNAL_AUDIO.md`. Result: **pending**.
+
+# Previous: 3.3.2
+
 
 ## 3.3.2 — Android permission hotfix (4 Dec 2026)
 

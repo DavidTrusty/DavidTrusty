@@ -141,7 +141,7 @@ class NativeBridge(private val host: Host) {
         s.volume?.let { p.volume = it }
         s.audioMode?.let { p.audioMode = it }
         s.pace?.let { p.pace = it }
-        if (!AppState.snapshot.running) s.source?.let { p.source = it } // the source cannot change while running
+        p.source = "media" // 3.3.3: the native service captures the device's internal sound only; whatever the page asks
         s.overlay?.let { p.overlay = it }
         s.overlaySubtitle?.let { p.overlaySubtitle = it }
         s.detectTransitions?.let { p.detectTransitions = it }

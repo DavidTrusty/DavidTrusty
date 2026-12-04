@@ -65,7 +65,12 @@ class MediaActivity : Activity() {
         api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend })
         setContentView(R.layout.activity_media)
         EdgeToEdge.apply(this, findViewById(R.id.scroll))
+        // 3.3.3: Live Media is the device's internal sound only. The microphone source that this screen offered is
+        // gone (microphone translation is the separate Live interpreter), and a saved "mic" choice is reset.
+        prefs.source = "media"
         bindSettings()
+        findViewById<View>(R.id.sourceGroup).visibility = View.GONE
+        findViewById<View>(R.id.sourceTitle).visibility = View.GONE
         findViewById<View>(R.id.backButton).setOnClickListener { finish() }
         findViewById<Button>(R.id.startButton).setOnClickListener { if (AppState.snapshot.running) TranslateService.send(this, TranslateService.ACTION_STOP) else startFlow() }
         findViewById<Button>(R.id.pauseButton).setOnClickListener {
@@ -125,7 +130,6 @@ class MediaActivity : Activity() {
             if (Manifest.permission.RECORD_AUDIO !in need) { prefs.notificationsAsked = true; requestPermissions(need.toTypedArray(), REQ_NOTIFICATIONS_ONLY); return } // whatever the answer, the start continues
             else { prefs.notificationsAsked = true; permAskedAt = android.os.SystemClock.elapsedRealtime(); askedPermissions = need; requestPermissions(need.toTypedArray(), REQ_PERMISSIONS); return }
         }
-        if (prefs.source == "mic") { TranslateService.start(this, "mic"); return }
         if (!prefs.captureExplained) {
             AlertDialog.Builder(this).setTitle(R.string.explain_title).setMessage(R.string.explain_capture)
                 .setPositiveButton(R.string.ok) { _, _ -> prefs.captureExplained = true; requestCapture() }

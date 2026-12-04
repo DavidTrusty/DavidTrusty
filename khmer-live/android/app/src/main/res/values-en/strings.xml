@@ -63,7 +63,7 @@
     <string name="explain_title">Permission to listen</string>
     <string name="explain_capture">Next, the phone asks whether Khmer Live may capture what is playing. Please accept.
 
-Khmer Live only listens to the sound. It does not look at the screen, does not read messages and keeps nothing.</string>
+Khmer Live only listens to this device’s internal sound, not the microphone. It does not look at the screen, does not read messages and keeps nothing.</string>
     <string name="perm_audio_needed">The “record audio” permission is needed to listen. Please allow it in the phone\'s settings.</string>
     <string name="perm_capture_denied">Capture was not allowed. Press Start again to retry.</string>
     <string name="overlay_perm_needed">Please allow “display over other apps” for Khmer Live, then come back.</string>
@@ -76,9 +76,9 @@ Khmer Live only listens to the sound. It does not look at the screen, does not r
     <string name="m_simulated">The server has no real services configured yet (simulated mode). This app does not show made-up translations.</string>
     <string name="m_https">The server address must start with https://</string>
     <string name="m_projection_ended">Android ended the audio capture. Press Start again.</string>
-    <string name="m_capture_failed">Could not capture audio. Try again, or use the microphone.</string>
+    <string name="m_capture_failed">Could not capture this device’s internal sound. Press Start translation again. The app never switches to the microphone by itself.</string>
     <string name="m_start_failed">Could not start. Open the app and press Start again.</string>
-    <string name="hint_blocked">No sound is arriving from the app that is playing. Some apps do not allow their audio to be captured. You can switch to “Microphone” and play the sound through the speaker.</string>
+    <string name="hint_blocked">No sound is arriving from the app that is playing. That app may not allow its audio to be captured (for example protected video), or the sound is muted. Khmer Live does not switch to the microphone by itself. For a television or outside sound, use “Live interpreter” on the home screen.</string>
     <string name="hint_quiet">Nothing heard yet. Please play a video.</string>
     <string name="v_quota_device">The free natural voice is used up — switched to the phone\'s own voice.</string>
     <string name="v_quota_none">The free natural voice is used up and this phone has no Khmer voice — subtitles only.</string>

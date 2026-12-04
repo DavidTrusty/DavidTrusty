@@ -283,9 +283,81 @@ try {
     check('no page errors in the permission chain', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
+  // ---- 5. (3.3.3) Live Media inside the Android app = the device's INTERNAL sound through the native capture.
+  //         SIMULATED bridge in headless Chromium: proves which path the Start button takes (native capture, source
+  //         "playback", the page's microphone never opened). The real capture is Android code, not exercised here.
+  {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
+    await ctx.addInitScript(() => {
+      const st = (window.__android = { gum: 0, started: [], sent: [], media: { running: false, paused: false, source: 'playback', lang: '', lastKhmer: '', error: '' } });
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
+      const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
+      window.KhmerLiveNative = {
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.3.3', versionCode: 30303, sdk: 35, bridge: 2 }),
+        permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
+          captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'samsung SM-X710', sdk: 35, multiWindow: false, lastWebRequest: '' }),
+        openAppSettings: () => {}, requestPermission: () => {},
+        startMedia: (json) => { st.started.push(JSON.parse(json)); },
+        stopMedia: () => { st.sent.push('stop'); st.media = { ...st.media, running: false, paused: false }; push(); },
+        pauseMedia: () => { st.sent.push('pause'); st.media = { ...st.media, paused: true }; push(); },
+        resumeMedia: () => { st.sent.push('resume'); st.media = { ...st.media, paused: false }; push(); },
+        skipMedia: () => { st.sent.push('skip'); }, replayMedia: () => { st.sent.push('replay'); },
+        mediaStatus: () => JSON.stringify(st.media),
+        pendingShares: () => '[]', canAuthenticate: () => 'unavailable', updateStatus: () => '', setSession: () => {}, keepScreenOn: () => {},
+      };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(php.url + '/', { waitUntil: 'networkidle' });
+    for (let i = 0; i < 4; i++) await page.click(id('ob-next'));
+    await page.click(id('ob-finish'));
+    await page.waitForSelector(id('hub-media'), { timeout: 10000 });
+    await signIn(page);
+    await page.click(id('hub-media'));
+    await page.waitForSelector(id('native-media-screen'), { timeout: 8000 });
+    check('Android app: Live media opens the internal-audio screen, with no microphone/file source choice',
+      await visible(page, 'capture-source') && !(await page.$(id('native-media'))) && !(await page.$(id('source'))) && /មិនប្រើមីក្រូហ្វូន/.test(await page.textContent(id('capture-source'))));
+    const before = await page.evaluate(() => window.__android.gum);
+    await page.click(id('main-button'));
+    await page.waitForTimeout(600);
+    const a1 = await page.evaluate(() => ({ started: window.__android.started, gum: window.__android.gum }));
+    check('the ONE Start button starts the native capture with source "playback"', a1.started.length === 1 && a1.started[0].source === 'playback', JSON.stringify(a1.started));
+    check('Start does not open the page’s microphone and does not start the web (microphone) engine', a1.gum === before && !(await page.$(id('simulated-banner'))) && !(await page.$(id('problem'))));
+    // the Android service reports: capturing, a detected language, a Khmer subtitle
+    await page.evaluate(() => { const s = window.__android; s.media = { ...s.media, running: true, lang: 'en', lastKhmer: 'សួស្តី ពិភពលោក' }; window.__klNative.emit('media', JSON.stringify(s.media)); });
+    await page.waitForSelector(id('home-subtitle'), { timeout: 5000 }).catch(() => null);
+    check('status from the Android service: listening to internal sound, Khmer subtitle, Stop button',
+      (await page.textContent(id('state-label'))) === 'កំពុងស្តាប់សំឡេងក្នុងឧបករណ៍' && (await page.textContent(id('home-subtitle'))) === 'សួស្តី ពិភពលោក' && (await page.textContent(id('main-button'))).includes('បញ្ឈប់'));
+    await page.click(id('nm-pause')); await page.waitForTimeout(200);
+    const pausedLabel = await page.textContent(id('state-label'));
+    await page.click(id('nm-pause')); await page.click(id('nm-skip')); await page.click(id('nm-replay'));
+    check('Pause / Resume / Skip / Replay drive the Android service', pausedLabel !== 'កំពុងស្តាប់សំឡេងក្នុងឧបករណ៍' && (await page.evaluate(() => window.__android.sent.join())) === 'pause,resume,skip,replay');
+    // an app that blocks capture: the service's own explanation is shown; nothing falls back to the microphone
+    await page.evaluate(() => { const s = window.__android; s.media = { ...s.media, error: 'កម្មវិធីនោះមិនអនុញ្ញាតឱ្យចាប់យកសំឡេង' }; window.__klNative.emit('media', JSON.stringify(s.media)); });
+    await page.waitForSelector(id('nm-error'), { timeout: 5000 }).catch(() => null);
+    const a2 = await page.evaluate(() => ({ started: window.__android.started.length, gum: window.__android.gum }));
+    check('a blocked source is explained and there is no silent fallback to the microphone', await visible(page, 'nm-error') && a2.gum === before && a2.started === 1);
+    await page.click(id('main-button')); await page.waitForTimeout(200);
+    check('Stop stops the Android service', (await page.evaluate(() => window.__android.sent.at(-1))) === 'stop' && (await page.textContent(id('main-button'))).includes('ចាប់ផ្តើម'));
+    for (const [w, h] of [[800, 1280], [1280, 800], [640, 800]]) { // tablet portrait, landscape, split screen
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+      const pr = await layoutProblems(page);
+      check(`Live media screen at ${w}×${h} (tablet / split screen): nothing clipped`, pr.length === 0, pr.join('; '));
+    }
+    // the microphone mode stays separate: the home Start (live interpreter) still uses the microphone engine
+    await page.click(id('back'));
+    await page.waitForSelector(id('hub-media'), { timeout: 8000 });
+    await page.click(id('main-button'));
+    await page.waitForFunction(() => window.__android.gum > 0, null, { timeout: 10000 }).catch(() => null);
+    check('the separate microphone mode (Live interpreter on home) still works and does not start the capture', (await page.evaluate(() => window.__android.gum)) > before && (await page.evaluate(() => window.__android.started.length)) === 1);
+    check('no page errors in Live media', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   php.proc.kill();
 }
-console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.3 / 3.3.1 / 3.3.2 checks passed');
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nall 3.3.x checks passed');
 process.exit(failed ? 1 : 0);
