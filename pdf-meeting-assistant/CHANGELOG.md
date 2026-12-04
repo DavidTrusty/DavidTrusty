@@ -9,7 +9,11 @@
   briefing, preparation, pen notes and an AI answer, minutes → tasks, sync to the second device, drafting with a
   consistency check and Word export, changes merged both ways, nothing readable on the server.
 - Fixes found in the review: OCR progress line overwrote "paused" after Pause (button state race); a recording's
-  saved length became 0 when the last audio piece arrived after Stop.
+  saved length became 0 when the last audio piece arrived after Stop; on a second device, task suggestions, the
+  consistency check and copy-for-editing now read the text of a cloud-only document on the device; on the
+  smallest phones (iPhone SE) the home screen keeps the bottom bar's real height free ("Continue reading" was
+  hidden behind it).
+- Preview v3.0: says Ask AI is simulated and that handwriting is not really read; no server calls.
 - Release documents: `docs/V3.0-FEATURE-COMPLETION.md`, `docs/SECURITY-ARCHITECTURE.md`, `docs/COST-REPORT.md`,
   `docs/USER-GUIDE-KM.md`, `docs/DEPLOYMENT-ROLLBACK-PLAN.md`; testing report updated.
 - Test runner: a reused output folder no longer crashes the snapshot step; `e2e-record` and `e2e-workday` added.

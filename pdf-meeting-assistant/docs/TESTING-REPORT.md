@@ -15,7 +15,7 @@ Local PHP 8.2, **mock AI** (no API key here), **emulated** devices (Playwright C
 | Unit tests | 129/129 |
 | Preview tests against `chandydocument-preview-v3.0.html` (v30, v20, v18, v17, v16, v13, library, scan, search, base) | 10/10, 8/8, 15/15, 11/11, 11/11, 22/22, 8/8, 10/10, 8/8, 14/14 |
 | 28-profile browser sweep `bash tests/run-sweep.sh` | **27/28** profiles 7/7; **iPhone SE (1st gen)** failed the layout audit → fixed (below) → 7/7, and iPhone SE, Galaxy S24, Android PWA re-run 7/7 |
-| Release ZIP smoke test (unpacked copy served by PHP, sign-in page, assets, no config) | ZIP_RESULT |
+| Release ZIP `dist/pdf-meeting-assistant-v3.0.0.zip` (39 MB) unpacked into an empty folder and run as a fresh install (own storage and mock API; the test harness copied beside it, not into the package) | no `config.php`, no stored data, no key or real password; `public/` identical file for file to the tested tree; service-worker cache `mas-v3.0.0`. API smoke all 10 checks as expected; tablet 24/24; working day 11/11; writing 15/15; iPhone 15 13/13. SHA-256 in `dist/archive/pdf-meeting-assistant-v3.0.0.zip.sha256` |
 
 ### Failures found, and what they were
 

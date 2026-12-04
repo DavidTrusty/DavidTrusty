@@ -9,7 +9,7 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Repository | `davidtrusty/davidtrusty`, folder `pdf-meeting-assistant/`, branch `claude/pdf-meeting-assistant-uqxz2r` (push only there; no PR unless asked) |
 | Live site | https://chandyhack.com — **runs v1.x/v2.0 as deployed by the owner; never deploy without written approval** |
 | Released / approved | v1.9.0 deployed (by the owner). **v2.0.0 = release candidate, not deployed** (commit `8828987`, package `dist/archive/pdf-meeting-assistant-v2.0.0.zip`, SHA-256 `e385a9ef…93a3bc`) |
-| Current work | **v3.0.0 release candidate prepared, not deployed** (v2.1 – v2.9 integrated). Waiting for the owner's decisions listed in §6 and `docs/V3.0-FEATURE-COMPLETION.md` |
+| Current work | **v3.0.0 release candidate prepared, not deployed** (v2.1 – v2.9 integrated). Package `dist/archive/pdf-meeting-assistant-v3.0.0.zip` (SHA-256 in the `.sha256` file beside it) and preview `dist/archive/chandydocument-preview-v3.0.html`. Waiting for the owner's decisions listed in §6 and `docs/V3.0-FEATURE-COMPLETION.md` |
 | Never touch | live.chandyhack.com, vb.chandyhack.com, dnethmanagement.com, any other site; account-wide PHP settings |
 
 ## 2. Architecture (short)

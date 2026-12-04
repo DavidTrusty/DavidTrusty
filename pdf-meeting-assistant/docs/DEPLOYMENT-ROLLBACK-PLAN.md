@@ -4,8 +4,8 @@
 approval. Nothing in this plan touches dnethmanagement.com, live.chandyhack.com, vb.chandyhack.com or any other site,
 database or account-wide PHP/hosting setting.
 
-Package: `dist/pdf-meeting-assistant-v3.0.0.zip` (release candidate) (built by `tools/make-release-zip.sh`; contains no `config.php`, no
-`storage/`, no keys, no test fixtures). Its SHA-256 is written next to it in `.sha256`.
+Package: `dist/archive/pdf-meeting-assistant-v3.0.0.zip` (release candidate) (built by `tools/make-release-zip.sh`; contains no `config.php`, no
+`storage/`, no keys, no test fixtures). Its SHA-256 is in `dist/archive/pdf-meeting-assistant-v3.0.0.zip.sha256`; check it with `sha256sum -c` before uploading.
 
 ## 0. Before the day (owner + helper, ≈ 30 min)
 
