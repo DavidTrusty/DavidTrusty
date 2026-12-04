@@ -182,8 +182,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await step('Palm rejection in the writing area: a resting hand while the stylus is in use leaves no ink', async () => {
     const before = (await chat()).strokes;
-    await write({ type: 'touch', n: 1, size: 64, id: 31, lines: [0.7] });          // wide contact right after pen use
-    await write({ type: 'touch', n: 1, size: 20, id: 32, lines: [0.7] });          // small touch right after pen use (stylus in use → not ink)
+    // "the stylus is in use" lasts 2.5 s after the pen was last seen (PALM_LEVELS.normal.navOnlyMs); on a loaded CI
+    // runner the previous step can end longer ago than that, after which fingers may draw again (by design). So the pen
+    // hovers over the pad first (no ink) and the touches follow 0.9 s later — past the 0.7 s grace period, inside the
+    // stylus-in-use window — which is the situation this step is about.
+    await M(() => new Promise((res) => {
+      const el = document.querySelector('.hw-canvas'); const r = el.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'pen', pointerId: 5, isPrimary: true, clientX: r.left + 40, clientY: r.top + 20, buttons: 0, pressure: 0, bubbles: true }));
+      setTimeout(res, 900);
+    }));
+    await write({ type: 'touch', n: 1, size: 64, id: 31, lines: [0.7] });          // wide contact while the stylus is in use
+    await write({ type: 'touch', n: 1, size: 20, id: 32, lines: [0.7] });          // small touch while the stylus is in use → not ink
     const after = (await chat()).strokes;
     assert(after === before, `palm/finger ink while the pen is in use: ${after - before}`);
     return 'wide contact and stray finger ignored';

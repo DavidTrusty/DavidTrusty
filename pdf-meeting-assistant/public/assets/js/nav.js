@@ -454,6 +454,9 @@ export class Nav {
       ${title ? `<p class="toc-doc">${esc(title.title)}</p>` : ''}
       <div class="toc-tree" id="toc-tree">${rows.join('') || `<p class="nav-msg">${esc(t('tocNoMatch'))}</p>`}</div>
       <p class="nav-note">${esc(src)}${this.indexer.complete ? '' : ' ' + esc(t('partialIndex', { d: num(this.indexer.done), p: num(this.indexer.total) }))}${this.tocEdit ? ' ' + esc(t('tocEditHelp')) : ''}</p>`;
+    // the rows were rebuilt: mark the current section again (its folded parent if needed) and remember it, so the
+    // next scroll compares against what is really shown (v3.2: a stale value left no row marked)
+    this.updateTocCurrent(true, false);
     box.scrollTop = keepScroll;
     const inp = $('toc-search');
     if (inp) {
@@ -471,16 +474,16 @@ export class Nav {
     return e ? toc.indexOf(e) : -1;
   }
   /** Keep the highlighted "current section" in step with scrolling (cheap: only when the outline is visible). */
-  updateTocCurrent() {
+  updateTocCurrent(force = false, scroll = true) {
     if (!this.isOpen || this.tab !== 'toc' || !this._toc) return;
     const cur = this._currentTocIndex(this._toc);
-    if (cur === this._tocCur) return;
+    if (cur === this._tocCur && !force) return;
     this._tocCur = cur;
     const tree = $('toc-tree'); if (!tree) return;
     tree.querySelectorAll('.toc-item.cur').forEach((el) => el.classList.remove('cur'));
     // if the section itself is folded away, mark its nearest visible ancestor
     const parents = treeOf(this._toc);
-    for (let k = cur; k >= 0; k = parents[k]) { const el = tree.querySelector(`.toc-item[data-i="${k}"]`); if (el) { el.classList.add('cur'); el.scrollIntoView({ block: 'nearest' }); break; } }
+    for (let k = cur; k >= 0; k = parents[k]) { const el = tree.querySelector(`.toc-item[data-i="${k}"]`); if (el) { el.classList.add('cur'); if (scroll) el.scrollIntoView({ block: 'nearest' }); break; } }
   }
 
   /** Jump to a heading: exact position, heading line highlighted briefly; Back returns. */

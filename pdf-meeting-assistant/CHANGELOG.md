@@ -12,8 +12,12 @@ Nothing that was off is switched on. Live site: still v1.8.2.
 - **Read aloud** for Knowledge Centre answers, Ask AI answers and Writing drafts — device voices only, sentence by
   sentence, stop at any time; ⚙ shows the Khmer / English voices with a *Test* button; no fallback to an English voice
   for Khmer.
-- **Testing:** WebKit (iPhone / iPad) suites run on a GitHub-hosted Linux runner (test-only, mock AI, no secrets);
-  runner option `--webkit`.
+- **Check the server** now shows whether PHP's opcache **JIT** is on. The WebKit CI found that PHP 8.2 with JIT on
+  crashes (segfault in a resumed generator) while streaming AI answers; with JIT off — the usual shared-hosting
+  default — and on PHP 8.3 the same tests pass. The staging plan asks for JIT off on the staging subdomain only.
+- **Testing:** WebKit (iPhone / iPad) suites run on a GitHub-hosted Linux runner (test-only, mock AI, no secrets),
+  on PHP 8.2 and 8.3; runner option `--webkit`; each suite keeps its server logs. `e2e-library-ipad` acknowledges
+  the v3.1 wrong-password alert like the Chromium suites.
 - **Docs:** staging plan for v3.2 with a cPanel capacity sheet, device checklist (`docs/STAGING-DEVICE-CHECKLIST.md`),
   every remaining feature explained (`docs/REMAINING-FEATURES.md`).
 

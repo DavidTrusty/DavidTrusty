@@ -189,7 +189,9 @@ const pct = (x) => (x * 100).toFixed(1) + '%';
     const seen = [];
     for (const frac of [0.18, 0.45, 0.8]) {
       await M((f) => { const v = document.getElementById('viewer'); v.scrollTop = (v.scrollHeight - v.clientHeight) * f; }, frac);
-      await page.waitForTimeout(450);
+      // the highlight follows scrolling after a short pause (150 ms throttle); wait for it rather than a fixed 450 ms,
+      // which a loaded CI runner can exceed — the comparison below is unchanged
+      await page.waitForFunction(() => { const n = window.__mas.nav; const i = n._currentTocIndex(n._toc); const el = document.querySelector('#toc-tree .toc-item.cur .toc-label'); const sq = (x) => String(x || '').normalize('NFC').replace(/[\s\u200b\u200c\u200d.\-–—:៖។]+/g, ''); return i >= 0 && el && sq(el.textContent).startsWith(sq(`${n._toc[i].label} ${n._toc[i].title}`).slice(0, 12)); }, null, { timeout: 3000 }).catch(() => {});
       const cur = await M(() => { const el = document.querySelector('#toc-tree .toc-item.cur .toc-label'); return el ? el.textContent.trim() : ''; });
       const want = await M(() => { const n = window.__mas.nav; const i = n._currentTocIndex(n._toc); return i >= 0 ? `${n._toc[i].label} ${n._toc[i].title}`.trim() : ''; });
       assert(cur && squash(cur).startsWith(squash(want).slice(0, 12)), `at ${frac}: shown “${cur}” expected “${want}”`);
