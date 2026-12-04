@@ -610,6 +610,24 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
     return `2 strokes byte-identical after reopen (${before.length} chars); old-format stroke rendered; saved state has the same fields as v1.6`;
   });
 
+  // v2.2: root cause of an intermittent failure of the step above under heavy load — saved handwriting was drawn only
+  // once the page IMAGE was ready (about 1 s on a busy device). It is now drawn as soon as the page is near the screen.
+  // Made deterministic here by holding the page image back for 3 seconds.
+  await step('Reopening on a slow device: saved handwriting is shown before the page image is ready', async () => {
+    await page.click('#btn-new'); await page.waitForSelector('.lib-item');
+    await M(() => { const v = window.__mas.viewer; if (!v.__slow) { const orig = v._renderPage.bind(v); v._renderPage = async (...a) => { await new Promise((r) => setTimeout(r, 3000)); return orig(...a); }; v.__slow = orig; } });
+    await page.click('.lib-item .lib-open');
+    await page.waitForFunction(() => window.__mas.state.doc && window.__mas.viewer.pages.length && window.__mas.annotations.count === 2, null, { timeout: 30000 });
+    const t0 = Date.now();
+    await page.waitForFunction(() => { const pg = window.__mas.viewer.pages[0]; const c = pg.ink; if (!c.width) return false; const d = c.getContext('2d').getImageData(Math.round(0.4 * c.width) - 3, Math.round(0.3 * c.height) - 3, 7, 7).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) return true; return false; }, null, { timeout: 2500, polling: 50 });
+    const ms = Date.now() - t0;
+    const st = await M(() => { const pg = window.__mas.viewer.pages[0]; return { image: !!pg.canvas }; });
+    assert(!st.image, 'the page image was not held back — the check proved nothing');
+    await M(() => { const v = window.__mas.viewer; v._renderPage = v.__slow; v.__slow = null; });
+    await page.waitForFunction(() => !!window.__mas.viewer.pages[0].canvas, null, { timeout: 15000 });
+    return `handwriting visible ${ms} ms after reopening, page image still pending`;
+  });
+
   await step('Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved', async () => {
     const t = await M(async () => {
       const m = window.__mas; const list = [];

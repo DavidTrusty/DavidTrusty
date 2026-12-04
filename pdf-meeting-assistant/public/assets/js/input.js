@@ -100,6 +100,7 @@ export class InputController extends EventTarget {
     }, { passive: false });
     viewer.addEventListener('layout', () => this.redrawAll());
     viewer.addEventListener('rendered', (e) => this.redrawPage(e.detail.index));
+    viewer.addEventListener('near', (e) => this.redrawPage(e.detail.index));   // ink does not wait for the page image
   }
 
   _drawMode() { return DRAW_MODES.includes(this.mode); }

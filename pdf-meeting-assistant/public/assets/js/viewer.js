@@ -454,7 +454,12 @@ export class Viewer extends EventTarget {
     this._io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         const p = this.pages[+e.target.dataset.index];
-        if (p) p.near = e.isIntersecting;
+        if (!p) continue;
+        const was = p.near;
+        p.near = e.isIntersecting;
+        // v2.2: saved handwriting and highlights are drawn as soon as a page comes near the screen — not only once
+        // its (slower) page image is ready. On a busy device the page image can take a second or more.
+        if (p.near && !was) this._emit('near', { index: p.index });
       }
       this._scheduleRender();
     }, { root: this.viewerEl, rootMargin: IOS ? '80% 40% 80% 40%' : '120% 60% 120% 60%' });

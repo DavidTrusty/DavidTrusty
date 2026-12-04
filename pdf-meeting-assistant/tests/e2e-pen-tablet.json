@@ -108,19 +108,24 @@
    "info": "2 strokes byte-identical after reopen (2118 chars); old-format stroke rendered; saved state has the same fields as v1.6"
   },
   {
+   "name": "Reopening on a slow device: saved handwriting is shown before the page image is ready",
+   "ok": true,
+   "info": "handwriting visible 3093 ms after reopening, page image still pending"
+  },
+  {
    "name": "Many annotations: 1,500 strokes on a page — writing a new one costs the same, and it is saved",
    "ok": true,
-   "info": "stroke 1,501 drawn and committed in 11 ms (cached layer in use); saved"
+   "info": "stroke 1,501 drawn and committed in 10 ms (cached layer in use); saved"
   },
   {
    "name": "Writing while an AI answer is streaming: every stroke is kept, the answer still arrives",
    "ok": true,
-   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 1.3 ms; answer completed"
+   "info": "6 strokes during the answer (6 started while it was loading / streaming), slowest input event 0.9 ms; answer completed"
   },
   {
    "name": "Scanned document and a 219-page document: handwriting and marking work the same",
    "ok": true,
-   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 8 ms, 9 live canvases (18.9 megapixels in total)"
+   "info": "scan: 1 stroke + 1 region request; 219-page law, page 150: 81-point stroke handled in 5 ms, 9 live canvases (18.9 megapixels in total)"
   },
   {
    "name": "No JavaScript errors; AI requests made only by confirmed or clear marks",
