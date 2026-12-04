@@ -2182,9 +2182,9 @@ html.fx-lite .lx-folder { background: var(--surface); }
 .v-small .nw-h { font-size: 1.02rem; }
 /* full article page */
 .nw-page { background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px 18px; max-width: 900px; margin: 0 auto; width: 100%; box-sizing: border-box; }
-.nw-page .nw-fig.page { margin: 10px -18px 6px; }
-.nw-page .nw-fig.page .nw-photo, .nw-page .nw-illus.page { aspect-ratio: 16 / 9; max-height: 520px; }
-.nw-page .nw-illus.page { aspect-ratio: 21 / 9; }
+.nw-page .nw-fig.article { margin: 10px -18px 6px; }
+.nw-page .nw-fig.article .nw-photo, .nw-page .nw-illus.article { aspect-ratio: 16 / 9; max-height: 520px; }
+.nw-page .nw-illus.article { aspect-ratio: 21 / 9; }
 .nw-page .nw-credit { padding: 4px 18px 0; }
 .nw-ph { font-size: 1.6rem; line-height: 1.6; margin: 8px 0 4px; overflow-wrap: anywhere; }
 .nw-lede { font-size: 1.1rem; line-height: 1.95; margin: 6px 0 10px; overflow-wrap: anywhere; }
@@ -2205,7 +2205,7 @@ html.fx-lite .lx-folder { background: var(--surface); }
   .v-feature .nw-h { font-size: 1.25rem; }
   .v-feature .nw-cbody { padding: 8px 12px 12px; }
   .nw-page { padding: 10px 12px 14px; }
-  .nw-page .nw-fig.page { margin: 8px -12px 4px; }
+  .nw-page .nw-fig.article { margin: 8px -12px 4px; }
   .nw-ph { font-size: 1.3rem; }
   .nw-card.v-small.has-photo { grid-template-columns: 88px 1fr; gap: 10px; }
   .v-small .nw-fig { width: 88px; height: 66px; }

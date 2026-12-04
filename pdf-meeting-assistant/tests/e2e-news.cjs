@@ -101,6 +101,70 @@ const cron = (t, ...a) => execFileSync('php', ['app/bin/news-cron.php', ...a], {
     await page.waitForFunction((n) => document.querySelectorAll('.nw-card').length === n, ed.stories.length);
   });
 
+  // ---------------------------------------------------------------- v3.4.1 photographs and premium layout
+  const imgLog = path.join(STORE, 'mock.json.img');
+  const imgHits = () => (fs.existsSync(imgLog) ? fs.readFileSync(imgLog, 'utf8').trim().split('\n').filter(Boolean).length : 0);
+  await step('v3.4.1 featured story with the publisher\'s photograph, credit and source link; served by this server only', async () => {
+    const hitsBefore = imgHits();
+    const withImg = ed.stories.filter((s) => s.image).length;
+    assert(withImg >= 1, 'edition has no pictures');
+    await page.waitForSelector('.nw-card.v-feature');
+    await page.waitForFunction(() => [...document.querySelectorAll('.nw-card .nw-photo')].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 });
+    const f = await M(() => {
+      const imgs = [...document.querySelectorAll('#nview .nw-photo')];
+      const cards = [...document.querySelectorAll('.nw-card.has-photo')];
+      const c = cards[0];
+      return { srcs: imgs.map((i) => i.getAttribute('src')), loaded: imgs.filter((i) => i.naturalWidth > 0).length, n: cards.length,
+        credit: c && c.querySelector('.nw-credit') ? c.querySelector('.nw-credit').textContent : '', link: c && c.querySelector('.nw-credit a') ? c.querySelector('.nw-credit a').href : '',
+        lazy: imgs.filter((i) => !i.closest('.v-feature')).every((i) => i.loading === 'lazy'), feature: !!document.querySelector('.nw-card.v-feature') };
+    });
+    assert(f.n === withImg, `photo cards ${f.n} vs ${withImg}`);
+    assert(f.srcs.every((u) => /^api\/news-img\.php\?id=[a-f0-9]{40}&s=[ft]$/.test(u)), 'picture addresses: ' + f.srcs.join(' '));
+    assert(/Test Wire/.test(f.credit) && /^https:\/\/wire-[ab]\.test\//.test(f.link), 'credit ' + f.credit + ' / ' + f.link);
+    assert(f.lazy, 'cards below the featured story load lazily');
+    assert(imgHits() === hitsBefore, 'the browser contacted the publisher for a picture');
+    const h = await M(() => document.querySelector('.nw-card.v-feature .nw-fig').getBoundingClientRect().height);
+    assert(h > 120, 'featured photo collapsed: ' + h);
+    await page.$eval('.nw-card.v-feature', (el) => el.scrollIntoView({ block: 'start' }));
+    await shot('news-featured');
+    return `${f.n} photos, ${f.loaded} loaded, credit "${f.credit.trim()}"`;
+  });
+
+  await step('stories without a photograph show a labelled illustration (never presented as a photo of the event)', async () => {
+    const r = await M(() => [...document.querySelectorAll('.nw-card:not(.has-photo)')].map((c) => ({ ill: !!c.querySelector('.nw-illus'), small: c.classList.contains('v-small'), label: (c.querySelector('.nw-illus') || {}).textContent || '', img: !!c.querySelector('img') })));
+    assert(r.length >= 1, 'every story has a photo — fixture changed?');
+    assert(r.every((x) => !x.img), 'an image shown for a story without a picture');
+    const ill = r.filter((x) => x.ill);
+    assert(ill.every((x) => /រូបតំណាង/.test(x.label) && /មិនមែនរូបថត/.test(x.label)), 'illustration label: ' + ill.map((x) => x.label).join(' | '));
+    assert(r.every((x) => x.ill || x.small), 'large card without picture or illustration');
+    return `${ill.length} labelled illustrations, ${r.length - ill.length} text-only small cards`;
+  });
+
+  await step('full article page: photo, headline, facts, sources and related stories; back returns to the briefing', async () => {
+    const lead = await page.$eval('.nw-card.v-feature', (c) => c.dataset.id);
+    await page.click(`.nw-card.v-feature .nw-hlink`);
+    await page.waitForSelector(`#nw-body .nw-page[data-id="${lead}"]`);
+    await page.waitForFunction(() => { const i = document.querySelector('.nw-page .nw-photo'); return !i || (i.complete && i.naturalWidth > 0); });
+    const p = await M(() => { const a = document.querySelector('.nw-page'); const f = a.querySelector('.nw-fig'); return { photo: !!f && f.getBoundingClientRect().height > 100, h: (a.querySelector('h2, .nw-h') || {}).textContent || '', src: a.querySelectorAll('a[href^="https://"]').length, wide: document.documentElement.scrollWidth > window.innerWidth + 1 }; });
+    assert(p.photo && /ចំណងជើងសាកល្បង/.test(p.h) && p.src >= 1 && !p.wide, JSON.stringify(p));
+    await shot('news-article');
+    await page.click('#nw-sback');
+    await page.waitForSelector('#nview .nw-card.v-feature');
+    return `article ${lead}, ${p.src} source links`;
+  });
+
+  await step('a photograph that fails to load is replaced by the labelled illustration (no broken image)', async () => {
+    await page.route('**/api/news-img.php*', (r) => r.fulfill({ status: 404, body: '' }));
+    await page.click('#appnav [data-nav="docs"]').catch(() => {});
+    await M(() => { for (const i of document.querySelectorAll('#nview .nw-photo')) i.src = i.getAttribute('src') + '&x=' + Date.now(); });
+    await page.waitForFunction(() => !document.querySelector('#nview .nw-card .nw-photo'), null, { timeout: 10000 });
+    const r = await M(() => ({ ill: document.querySelectorAll('#nview .nw-card .nw-illus').length, broken: [...document.querySelectorAll('#nview img')].filter((i) => i.complete && i.naturalWidth === 0).length }));
+    await page.unroute('**/api/news-img.php*');
+    await openNews();
+    assert(r.ill >= 1 && r.broken === 0, JSON.stringify(r));
+    return `${r.ill} illustrations after the failure`;
+  });
+
   await step('detail: facts with source numbers, analysis marked, sources with links and dates', async () => {
     await page.click('.nw-card [data-act="toggle"]');
     await page.waitForSelector('.nw-card .nw-detail');

@@ -286,7 +286,7 @@ export class NewsCentre {
     const pub = s.last_ts ? N.whenOf(s.last_ts, this.now, L) : t('nwNotGiven');
     $('nw-body').innerHTML = `<article class="nw-page" data-id="${esc(s.id)}">
       <div class="nw-arch-head"><button type="button" class="btn-secondary" id="nw-sback">‹ ${esc(t('nwBackBrief'))}</button></div>
-      ${this._figure(s, 'page')}
+      ${this._figure(s, 'article')}
       <div class="nw-meta"><span class="nw-cat cat-${esc(s.cat)}">${esc(t('nwCat_' + s.cat))}</span><span>${esc(t('nwPublished'))} ${esc(pub)}</span>
         ${e ? `<span>· ${esc(t('nwEdition'))} ${esc(N.dateShort(e.date, L))}</span>` : ''}<span>· ${esc(t('nwOutlets', { n: num(s.outlets) }))}</span></div>
       <h2 class="nw-ph">${esc(showKm ? km.headline : s.title)}</h2>
@@ -672,7 +672,7 @@ export class NewsCentre {
       const th = img.closest('.nw-thumb');
       if (th) { th.outerHTML = this._thumb('', img.dataset.cat); return; }
       const fig = img.closest('.nw-fig'); if (!fig) return;
-      const variant = ['feature', 'large', 'small', 'page'].find((v) => fig.classList.contains(v)) || 'large';
+      const variant = ['feature', 'large', 'small', 'article'].find((v) => fig.classList.contains(v)) || 'large';
       if (variant === 'small') { fig.remove(); return; }
       fig.outerHTML = this._illus(img.dataset.cat || 'top', variant);
     }, true);
