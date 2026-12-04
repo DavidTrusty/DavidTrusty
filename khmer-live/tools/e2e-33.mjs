@@ -294,7 +294,7 @@ try {
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.5.0', versionCode: 30500, sdk: 35, bridge: 4 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.5.1', versionCode: 30501, sdk: 35, bridge: 4 }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
           captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'samsung SM-X710', sdk: 35, multiWindow: false, lastWebRequest: '' }),
         openAppSettings: () => {}, requestPermission: () => {},
@@ -357,6 +357,12 @@ try {
     const a3 = await page.evaluate(() => ({ options: window.__android.options, sent: window.__android.sent.at(-1), started: window.__android.started.length }));
     check('3.4: voice boost +6 dB is sent to the Android service; voice settings open without starting a capture',
       a3.options.length === 1 && a3.options[0].voiceBoost === 'strong' && a3.sent === 'settings' && a3.started === 1, JSON.stringify(a3));
+    // 3.5.1: the boost is ONE app-wide saved setting; a choice made on the Android voice-settings screen is taken over
+    check('3.5.1: the boost chosen on the Live media screen is the saved app-wide setting', (await settings(page)).voiceBoost === 'strong');
+    await page.evaluate(() => { window.__android.boost = 'maximum'; window.__klNative.emit('resume', {}); });
+    await page.waitForTimeout(300);
+    check('3.5.1: a boost chosen on the Android settings screen is adopted by the app (one setting, not two)',
+      (await settings(page)).voiceBoost === 'maximum' && (await page.getAttribute(id('nm-boost-maximum'), 'aria-checked').catch(() => null)) !== 'false');
     for (const [w, h] of [[800, 1280], [1280, 800], [640, 800]]) { // tablet portrait, landscape, split screen
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
       const pr = await layoutProblems(page);
@@ -378,7 +384,7 @@ try {
       (await g('stt')) === 'groq-whisper-turbo' && (await g('translate')) === 'gemini-flash-lite' && /km-kh-x-khm-local/.test(await g('voice')) && /Azure/.test(await g('fallback')));
     check('3.4 Diagnostics: capture buffer, recognition, translation, first audio, queue and total delay',
       /100 ms/.test(await g('capture')) && /620 ms \(310 \+ 310\)/.test(await g('sttms')) && /900 ms/.test(await g('trms')) && (await g('voicems')) === '180 ms' && (await g('queue')) === '40 ms' && /1750 ms/.test(await g('total')));
-    check('3.4 Diagnostics: voice volume, applied boost and output route', /100 %/.test(await g('volume')) && /\+6 dB/.test(await g('boost')) && /media/.test(await g('route')));
+    check('3.4 Diagnostics: voice volume, applied boost and output route', /100 %/.test(await g('volume')) && /\+9 dB/.test(await g('boost')) && /media/.test(await g('route')));
     const rep34 = await page.textContent(id('dg-report'));
     check('3.4 report: live media section present, no access code, token or key',
       /Live media \(measured by the Android app\)/.test(rep34) && /Voice provider: phone text-to-speech/.test(rep34) && /median 1750 ms/.test(rep34) && !/000000|api[_-]?key|Bearer/i.test(rep34));

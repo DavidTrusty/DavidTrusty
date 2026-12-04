@@ -355,7 +355,8 @@ class DeviceVoiceEngine(ctx: Context, private val player: PcmPlayer?, private va
                 return pcm
             } catch (e: Exception) { fileFailures++; LiveMetrics.lastVoiceError = "device file: ${e.javaClass.simpleName}" }
         }
-        LiveMetrics.deviceDirect = true
+        // 3.5.1: the phone's engine plays this sentence itself: no boost, normalisation or limiter was applied, and none is reported
+        LiveMetrics.deviceDirect = true; LiveMetrics.boostDb = 0.0; LiveMetrics.normDb = 0.0; LiveMetrics.limiterDb = 0.0
         return text to rate
     }
 

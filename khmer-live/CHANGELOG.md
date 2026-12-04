@@ -1,5 +1,17 @@
 # Changelog — Khmer Live
 
+## 3.5.1 — 2026-12-04 (one voice boost for the whole app; NOT yet heard on a device)
+
+**New APK 3.5.1 / 30501 (same signature, updates in place) and new website ZIP; install both. Contains everything of 3.5.0** (which was never deployed). Details and limits: `docs/RELEASE_3.5.md` section 10.
+
+- **One saved setting "Translated voice boost": Normal, +3 dB, +6 dB, +9 dB**, in Settings → Voice, on the Live media screen and on the Android internal-audio screen. All three write the same setting; a choice made earlier in the Android app (3.4) or on its voice-settings screen is taken over.
+- **The 3.4 loudness stage now covers every mode.** New `app/src/audio/loudness.ts` (same algorithm as the Android `VoiceLeveler`): loudness normalisation, volume, boost and a look-ahead peak limiter for every voice the web engine plays itself — two-way conversations, meetings, replay, Live media on the website, read-aloud, saved documents, travel phrases, voice previews — with Azure voices and with Gemini Live. Before 3.5.1 these had only a plain volume (which could clip above 100 %).
+- Read-aloud and saved-document playback now go through Web Audio so the same stage applies; if a browser cannot, the plain audio player is used with volume only, and Diagnostics says so.
+- Kept: +9 dB is held at +6 dB on headphones; Android media-channel playback, normalisation, limiter and ducking unchanged. Gemini Live on Android already used the same player; on the website it now gets the same stage.
+- **Honest limits**: a voice the device speaks by itself (browser `speechSynthesis`; on Android the rare direct fallback of the phone engine) cannot be amplified, normalised or limited by the app — its volume can only be lowered. The app never reports a boost for it: the picker shows a warning, Diagnostics shows "NOT boosted", and the Android service now reports 0 dB for that path. On the website, headphones are only known when the browser reveals them or the user sets the output, so the +6 dB headphone limit cannot be guaranteed there.
+- Diagnostics → Translation engine: "Translated voice boost" and "Last sentence was played by" (what was really applied).
+- Tests: app 300 (8 new, `audio/loudness.test.ts`), `tools/e2e-35.mjs` 33 (6 new), `tools/e2e-33.mjs` 71 (2 new, 1 updated), `tools/e2e.mjs` 114, `tools/e2e-lang.mjs` 20, server/PHP 129, Android 210. **All simulated: no loudness was measured or heard on any device.**
+
 ## 3.5.0 — 2026-12-04 (two engines + Windows computer sound; NOT yet tested with a real key, phone or Windows PC)
 
 **New APK 3.5.0 / 30500 (same signature, updates in place) and new website ZIP; install both.** Reports, setup, checklist and rollback: `docs/RELEASE_3.5.md`, `docs/GEMINI_LIVE_SETUP.md`.

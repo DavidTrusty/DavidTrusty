@@ -184,6 +184,24 @@ try {
   await page.screenshot({ path: join(shots, 'media-desktop-fallback-km.png') });
   await page.click(id('main-button')); await page.waitForTimeout(500);
 
+  // ---- 6b. (3.5.1) one voice boost for the whole app
+  check('3.5.1: the Live media screen has the voice boost (Normal, +3, +6, +9 dB)', await visible(page, 'media-boost-normal') && await visible(page, 'media-boost-enhanced') && await visible(page, 'media-boost-strong') && await visible(page, 'media-boost-maximum'));
+  await page.locator(id('media-boost-strong')).scrollIntoViewIfNeeded();
+  await page.click(id('media-boost-strong'));
+  check('3.5.1: the choice is saved', (await settings(page)).voiceBoost === 'strong');
+  await page.screenshot({ path: join(shots, 'media-boost-km.png') });
+  await page.goto(php.url + '/', { waitUntil: 'networkidle' });
+  await page.waitForSelector(id('home'));
+  await page.click(id('nav-profile')); await page.click(id('profile-general'));
+  await page.locator(id('voice-boost-strong')).scrollIntoViewIfNeeded();
+  check('3.5.1: after a reload, Settings shows the same boost (+6 dB) with the note about the device voice', (await settings(page)).voiceBoost === 'strong' && (await text(page, 'voice-boost-note')).length > 40, await text(page, 'voice-boost-note'));
+  await page.click(id('voice-boost-maximum'));
+  check('3.5.1: changing it in Settings saves +9 dB', (await settings(page)).voiceBoost === 'maximum');
+  pr = await layoutProblems(page);
+  check('Settings with the boost at 1280×800: nothing clipped', pr.length === 0, pr.join('; '));
+  await page.screenshot({ path: join(shots, 'settings-boost-km.png') });
+  await page.click(id('settings-close'));
+
   // ---- 7. Diagnostics
   await page.goto(php.url + '/', { waitUntil: 'networkidle' });
   await page.waitForSelector(id('home'));
@@ -191,6 +209,7 @@ try {
   await page.waitForSelector(id('dg-engine'));
   check('Diagnostics has the engine section', await visible(page, 'dg-engine'));
   const report = await text(page, 'dg-report');
+  check('3.5.1 Diagnostics: the boost setting and what was really applied to the last sentence', /maximum \(\+9 dB\)/.test(await text(page, 'dg-engine-vboost')) && (await text(page, 'dg-engine-vpath')).length > 5, `${await text(page, 'dg-engine-vboost')} | ${await text(page, 'dg-engine-vpath')}`);
   check('the report has the engine facts and no access code, key or token', /engine/i.test(report) && !/000000|api[_-]?key|token|Bearer/i.test(report));
   pr = await layoutProblems(page);
   check('Diagnostics at 1280×800: nothing clipped', pr.length === 0, pr.join('; '));

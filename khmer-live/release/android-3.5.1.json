@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30501,
+  "versionName": "3.5.1",
+  "apkUrl": "khmer-live-3.5.1.apk",
+  "sha256": "15d6d35820e34017cf016759b3c9ac640107812bd01c81943dd952845476bdf3",
+  "size": 34534741,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "បង្កើនសំឡេងបកប្រែសម្រាប់គ្រប់មុខងារ (ធម្មតា, +3, +6, +9 dB)។ ជម្រើសម៉ាស៊ីនបកប្រែ៖ ស្តង់ដារ ឬ Gemini Live (សាកល្បង)។ បកប្រែសំឡេងកុំព្យូទ័រ Windows តាម Chrome/Edge។",
+  "notesEn": "Translated voice boost for every mode (Normal, +3, +6, +9 dB). Choice of engine: Standard or Gemini Live (experimental). Computer-sound translation on Windows in Chrome/Edge.",
+  "published": "2026-12-04"
+}

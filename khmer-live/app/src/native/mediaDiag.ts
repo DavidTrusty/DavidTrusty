@@ -37,9 +37,7 @@ export function split(total: number | null, provider: number | null): string {
   return `${ms(total)} (service ${Math.round(provider)} ms + network/server ${Math.max(0, Math.round(total - provider))} ms)`;
 }
 
-export const BOOSTS = ['normal', 'enhanced', 'strong', 'maximum'] as const;
-export type Boost = (typeof BOOSTS)[number];
-export const boostDb = (b: string): number => ({ normal: 0, enhanced: 3, strong: 6, maximum: 9 } as Record<string, number>)[b] ?? 0;
+export { BOOSTS, boostDb, type Boost } from '../audio/loudness';
 
 /** Lines for the copyable report (English, like the rest of the report). */
 export function mediaDiagLines(d: MediaDiagnostics | null): string[] {

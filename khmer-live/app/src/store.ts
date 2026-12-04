@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isBoost, type Boost } from './audio/loudness';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { UiLang } from './i18n';
@@ -61,6 +62,8 @@ export interface AppSettings extends SessionSettings {
   docHeader: string;
   /** 3.5, Live media only: 'standard' (recognise → translate → voice) or 'gemini' (Gemini Live, experimental) */
   liveEngine: 'standard' | 'gemini';
+  /** 3.5.1: boost of the translated voice, every mode: normal | enhanced (+3 dB) | strong (+6 dB) | maximum (+9 dB) */
+  voiceBoost: Boost;
 }
 
 /** 'php' = the engine runs in the app with the PHP backend (the PWA). 'relay' = Node WebSocket relay. */
@@ -111,6 +114,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pace: 'balanced',
   meetingKind: 'silent',
   docHeader: '',
+  voiceBoost: 'normal',
   liveEngine: 'standard', // stays the default until real-device tests say otherwise
   partnerLang: 'auto', // conversation: recognise the other person's language by itself
 };
@@ -129,6 +133,7 @@ export async function loadSettings(): Promise<AppSettings> {
     Object.assign(saved, migrateAppearance(saved)); // 3.2: Monochrome Glass becomes the default once
     // 3.3.1: Simple/Full mode was removed (one unified home); drop the old choice, keep every other setting
     delete (saved as { uiMode?: unknown }).uiMode;
+    if (!isBoost(saved.voiceBoost)) delete saved.voiceBoost; // 3.5.1: unknown value → Normal
     return { ...DEFAULT_APP_SETTINGS, ...saved, serverUrl: (FIXED_SERVER ? '' : saved.serverUrl) || DEFAULT_APP_SETTINGS.serverUrl };
   } catch { return DEFAULT_APP_SETTINGS; }
 }

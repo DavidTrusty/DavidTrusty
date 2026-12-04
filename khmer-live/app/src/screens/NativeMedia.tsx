@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { langLabel, useT } from '../i18n';
 import { native, type MediaStatus } from '../native/bridge';
-import { BOOSTS, type Boost } from '../native/mediaDiag';
+import { type Boost } from '../native/mediaDiag';
+import { VoiceBoostPicker } from './VoiceBoostPicker';
 import { RADIUS, useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
 import { EnginePicker, type LiveEngine } from './EnginePicker';
@@ -18,7 +19,9 @@ export function nativeMediaOptions(base: object): object & { source: 'playback' 
  * device's internal sound (MediaProjection + AudioPlaybackCapture). The web engine, which can only
  * listen through the microphone, is never used here, and there is no fallback to it.
  */
-export function NativeMedia({ options, onBack, stopWeb }: {
+export function NativeMedia({ options, onBack, stopWeb, boost, onBoost }: {
+  /** 3.5.1: the app-wide voice boost (saved setting); onBoost saves it and sends it to the Android service */
+  boost: Boost; onBoost: (b: Boost) => void;
   /** settings handed to the native service (voice, speed, language of the interface…) */
   options: object;
   onBack: () => void;
@@ -35,12 +38,10 @@ export function NativeMedia({ options, onBack, stopWeb }: {
 
   // 3.4: which voice really speaks, and the boost of the Khmer voice (read from / written to the Android service)
   const [diag, setDiag] = useState(() => native.mediaDiagnostics());
-  const [boost, setBoost] = useState<Boost>(() => (BOOSTS as readonly string[]).includes(native.mediaDiagnostics()?.boost ?? '') ? (native.mediaDiagnostics()!.boost as Boost) : 'normal');
   useEffect(() => { setDiag(native.mediaDiagnostics()); }, [st?.running, st?.lastKhmer, st?.error]);
   // 3.5: Standard (default) or Gemini Live; the Android service stores it and refuses to change it mid-session
   const [engine, setEngine] = useState<LiveEngine>(() => (native.mediaDiagnostics()?.engine === 'gemini' ? 'gemini' : 'standard'));
   const chooseEngine = (e: LiveEngine) => { setEngine(e); native.setMediaOptions({ engine: e }); };
-  const chooseBoost = (b: Boost) => { setBoost(b); native.setMediaOptions({ voiceBoost: b }); };
   const running = !!st?.running;
   const paused = running && !!st?.paused;
   // a session of the native microphone source (older versions offered one) is not Live Media
@@ -92,10 +93,9 @@ export function NativeMedia({ options, onBack, stopWeb }: {
                 </Txt>
               </View>
             )}
-            <Txt size={13} weight="semibold" color={th.textDim}>{t.nm_boost}</Txt>
-            <Segmented<Boost> testID="nm-boost" value={boost} onChange={chooseBoost}
-              options={[{ value: 'normal', label: t.nm_bNormal }, { value: 'enhanced', label: '+3 dB' }, { value: 'strong', label: '+6 dB' }, { value: 'maximum', label: '+9 dB' }]} />
+            <VoiceBoostPicker testID="nm-boost" compact value={boost} onChange={onBoost} />
             <Txt size={12} color={th.textFaint}>{t.nm_boostNote}</Txt>
+            {diag?.voiceEngine === 'device' && diag.deviceDirect && boost !== 'normal' && <Txt testID="nm-boost-limit" size={12} weight="semibold" color={th.warn}>{t.vb_notApplied}</Txt>}
             {!running && <Button testID="nm-voice-settings" kind="ghost" icon="options-outline" label={t.nm_voiceSettings} onPress={() => native.openMediaSettings()} />}
           </Glass>
         )}

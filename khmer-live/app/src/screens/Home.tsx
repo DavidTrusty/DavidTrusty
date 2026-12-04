@@ -5,6 +5,7 @@ import { LAG_BEHIND_MS, type Snapshot } from '../engine/TranslatorClient';
 import { langLabel, useT } from '../i18n';
 import type { Mode } from '../core/protocol';
 import type { AppSettings } from '../store';
+import { VoiceBoostPicker } from './VoiceBoostPicker';
 import { Platform } from 'react-native';
 import { RADIUS, TOUCH, useTheme } from '../theme';
 import { Orb } from '../ui/Orb';
@@ -200,6 +201,7 @@ export function Home(p: HomeProps) {
         options={[{ value: 'slow', label: t.md_slow }, { value: 'normal', label: t.md_normal }, { value: 'fast', label: t.md_fast }]} />
       <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>{t.md_volume}</Txt>
       <Stepper testID="voice-volume" value={settings.volume} min={0.2} max={1.5} step={0.1} format={(v) => `${Math.round(v * 100)}%`} onChange={(volume) => p.update({ volume })} />
+      <VoiceBoostPicker testID="media-boost" compact value={settings.voiceBoost} onChange={(voiceBoost) => p.update({ voiceBoost })} />
       {<Txt testID="mix-note" size={12} color={th.textFaint} center>{t.md_mixNote}</Txt>}
     </View>
   ) : null;

@@ -10,7 +10,7 @@ import { useT, type Strings } from '../i18n';
 import { native } from '../native/bridge';
 import { permissionReportLines, webPermission, type MediaFailure, type NativePermissions } from '../native/permissions';
 import { mediaDiagLines, ms, sec, type MediaDiagnostics } from '../native/mediaDiag';
-import { abLine, abRows, nativeEngineRows, rowsToLines, webEngineRows, type LiveQuota } from '../engine/engineDiag';
+import { abLine, abRows, nativeEngineRows, rowsToLines, voiceRows, webEngineRows, type LiveQuota } from '../engine/engineDiag';
 import { strings } from '../i18n';
 import { transcribeWav } from '../tools/client';
 import { useTheme } from '../theme';
@@ -101,7 +101,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const [quota, setQuota] = useState<LiveQuota | null>(null);
   const [engineTick, setEngineTick] = useState(0);
   useEffect(() => { if (simulated) return; api.json<{ geminiLive?: LiveQuota }>('dashboard.php', 'GET').then((d) => setQuota(d.geminiLive ?? null)).catch(() => undefined); }, [api, simulated, engineTick]);
-  const engineRows = native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' });
+  const engineRows = [...(native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' })), ...voiceRows()];
   const media = native.available ? native.mediaStatus() : null;
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,

@@ -1,4 +1,5 @@
 import { classifyMediaError, type MediaFailure } from '../native/permissions';
+import { levelVoice, voiceOut } from './loudness';
 import { AutoGain, Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
 import type { AudioCallbacks, AudioDevice, AudioIO, AudioSource, CaptureInfo, OutputKind, RouteInfo, ShareFailure } from './types';
 import { classifyCapture, displayMediaOptions } from './share';
@@ -136,7 +137,7 @@ class WebAudioIO implements AudioIO {
     this.prime();
     const ctx = this.ctx!;
     this.gain = ctx.createGain();
-    this.gain.gain.value = this.volume;
+    this.gain.gain.value = 1; // 3.5.1: volume, boost, normalisation and the limiter are applied to the samples (audio/loudness.ts)
     this.gain.connect(ctx.destination);
     if (this.synthetic) this.startSynthetic();
     else if (this.src.kind === 'file') this.startFile(this.src.file);
@@ -261,14 +262,21 @@ class WebAudioIO implements AudioIO {
 
   playPcm(pcm: Int16Array, sampleRate: number): void {
     if (!this.ctx || !this.gain || !pcm.length) return;
-    const buf = this.ctx.createBuffer(1, pcm.length, sampleRate);
-    buf.getChannelData(0).set(int16ToFloat(pcm));
+    // 3.5.1: every voice the app plays itself (Azure, Gemini Live, replay) is normalised, boosted and limited
+    const x = levelVoice(int16ToFloat(pcm), sampleRate, { fresh: this.nextTime <= this.ctx.currentTime });
+    if (!x.length) return; // under 10 ms: played with the next piece
+    const buf = this.ctx.createBuffer(1, x.length, sampleRate);
+    buf.getChannelData(0).set(x);
     this.schedule(buf);
   }
 
   async playEncoded(bytes: ArrayBuffer): Promise<void> {
     if (!this.ctx) return;
-    this.schedule(await this.ctx.decodeAudioData(bytes.slice(0)));
+    const buf = await this.ctx.decodeAudioData(bytes.slice(0));
+    const ch0 = buf.getChannelData(0);
+    levelVoice(ch0, buf.sampleRate, { whole: true }); // a complete sentence: levelled in place
+    for (let c = 1; c < buf.numberOfChannels; c++) buf.getChannelData(c).set(ch0); // the voice is mono
+    this.schedule(buf);
   }
 
   private schedule(buf: AudioBuffer): void {
@@ -300,7 +308,7 @@ class WebAudioIO implements AudioIO {
 
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1.5, v));
-    if (this.gain) this.gain.gain.value = this.volume;
+    voiceOut.volume = this.volume; // applied to the next piece of audio, together with the boost
   }
 
   /** The browser cannot tell us where sound comes out, so the user can. */
@@ -321,6 +329,7 @@ class WebAudioIO implements AudioIO {
       if (hp) { guess = /bluetooth|airpods|buds/i.test(hp.label) ? 'bluetooth' : 'wired'; name = hp.label.replace(/\s*\(.*\)\s*$/, ''); }
     } catch { /* not allowed yet */ }
     const output = this.hint ?? guess;
+    voiceOut.headphones = output === 'bluetooth' || output === 'wired'; // +9 dB is held at +6 dB on headphones
     return { output, outputName: output === guess ? name : '', inputs, inputId: this.inputId || this.autoInputId };
   }
 

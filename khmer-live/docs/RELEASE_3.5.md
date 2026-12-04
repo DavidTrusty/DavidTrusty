@@ -1,4 +1,6 @@
-# Khmer Live 3.5 — release report (4 December 2026)
+# Khmer Live 3.5 / 3.5.1 — release report (4 December 2026)
+
+> **3.5.1** adds one app-wide voice boost (section 10). 3.5.0 was never deployed; install 3.5.1 directly. The test table in section 7 shows the 3.5.1 numbers.
 
 Everything in this release was tested **only by automated, simulated tests**. Three levels are kept apart in this document:
 
@@ -80,19 +82,19 @@ Standard stays the default until this comparison says otherwise. That decision i
 
 | Suite | Result | Level |
 |---|---|---|
-| App unit tests (new: Gemini wire format, reconnecting session, engine switch without duplicates, sharing options, delay meter) | 292 / 292 | simulated |
+| App unit tests (new: Gemini wire format, reconnecting session, engine switch without duplicates, sharing options, delay meter) | 300 / 300 | simulated |
 | Server + PHP tests (new: `php-live.test.ts` — off by default, billing confirmation, public media only, daily cap, quota cool-down, key never returned) | 129 / 129 | simulated (fake token service) |
 | Android JVM/Robolectric (new: `GeminiLiveTest`, engine setting) | 210 / 210, lint 0 errors, APK built | simulated |
-| `tools/e2e-35.mjs` (new: desktop capture with a fake sharing dialog, no microphone fallback, warnings, engine choice, fallback, diagnostics, layouts) | 27 / 27 | simulated |
-| `tools/e2e-33.mjs`, `tools/e2e.mjs`, `tools/e2e-lang.mjs` | 69 / 69, 114 / 114, 20 / 20 | simulated |
+| `tools/e2e-35.mjs` (new: desktop capture with a fake sharing dialog, no microphone fallback, warnings, engine choice, fallback, diagnostics, layouts) | 33 / 33 | simulated |
+| `tools/e2e-33.mjs`, `tools/e2e.mjs`, `tools/e2e-lang.mjs` | 71 / 71, 114 / 114, 20 / 20 | simulated |
 | Gemini Live against Google | **not run** | real API |
 | Khmer speech from `gemini-4-live-translate` | **not heard** | real API |
 | Windows Chrome/Edge system audio, sharing dialog, own-audio exclusion, mini window | **not run** | real device |
-| APK 3.5.0 on a phone; Gemini sound through the Android player with ducking | **not run** | real device |
+| APK 3.5.1 on a phone; Gemini sound through the Android player with ducking | **not run** | real device |
 
 ## 8. Real-device checklist
 
-**Android (Samsung phone / Fold / tablet)** — install APK 3.5.0 over 3.4.0 (same signature, data kept).
+**Android (Samsung phone / Fold / tablet)** — install APK 3.5.1 over 3.4.0 (same signature, data kept).
 1. Standard engine first: YouTube → Live Media → Start. Same behaviour as 3.4? (capture, consent, ducking, voice, volume boost, floating controls, pause/resume, Bluetooth). **This must still work before anything else.**
 2. Switch to Gemini Live **without** configuring the server: a notice "not set up — using Standard" appears and translation works.
 3. After `docs/GEMINI_LIVE_SETUP.md`: Gemini Live → Start. Khmer speech? YouTube quieter while it speaks? The Khmer voice is not translated again (no echo loop)?
@@ -117,7 +119,34 @@ Report failures with Account → Diagnostics → Copy report.
 Nothing in 3.5 changes stored data, settings format, the application id or the signature, so going back is safe.
 
 - **Website**: upload `release/rollback-3.4.0/khmer-live-3.4.0-cpanel.zip` exactly as any update (your `config.php` and `data/` are not in the ZIP and stay). The unused `gemini_live` section in `config.php` is ignored by 3.4.
-- **Android**: Android does not install an older version over a newer one. Uninstall 3.5.0, then install `release/rollback-3.4.0/khmer-live-3.4.0.apk` (SHA-256 `f41a3d8a…f00b`); you will sign in again with the access code. Saved documents on that phone are lost on uninstall unless sync is on — so prefer the softer rollback: keep 3.5.0 and leave the engine on **Standard**, which is the 3.4 engine.
+- **Android**: Android does not install an older version over a newer one. Uninstall 3.5.1, then install `release/rollback-3.4.0/khmer-live-3.4.0.apk` (SHA-256 `f41a3d8a…f00b`); you will sign in again with the access code. Saved documents on that phone are lost on uninstall unless sync is on — so prefer the softer rollback: keep 3.5.1 and leave the engine on **Standard**, which is the 3.4 engine.
 - **Update manifest**: `release/rollback-3.4.0/android-3.4.0.json`.
 - **Source**: commit `983731f` (local tag `khmer-live-3.4.0-working`).
 - **Without reinstalling anything**: set `'enabled' => false` in `gemini_live` → every device uses Standard.
+
+## 10. 3.5.1 — one voice boost for the whole app
+
+**Setting:** Settings → Voice → *Translated voice boost*: Normal, +3 dB, +6 dB, +9 dB. The same control is on the Live media screen and on the Android internal-audio screen. It is saved, survives restarts, and is one setting: the Android Live Media service receives it at once, and a boost chosen in 3.4 (or on the Android voice-settings screen) is taken over by the app.
+
+**What happens to the sound** (same three steps as the 3.4 Android player): the speech level is measured and normalised → volume and boost are applied → a look-ahead peak limiter keeps every sample under the ceiling, with gain ramps instead of steps (no clipping, no clicks). The boost raises only the translated voice, never the original video.
+
+| Where the Khmer voice plays | Voice | Normalisation, boost, limiter |
+|---|---|---|
+| Android app — Live Media, Standard | Azure Sreymom / Piseth | yes (since 3.4) |
+| Android app — Live Media, Standard | phone voice, rendered to a file and played by the app | yes (since 3.4) |
+| Android app — Live Media, Standard | phone voice speaking directly (rare fallback when rendering fails) | **no** — reported as 0 dB, with a warning |
+| Android app — Live Media, Gemini Live | Gemini voice | yes (same player) |
+| Android app and website — conversations, meetings, replay; website Live media | Azure voices, Gemini Live | **yes, new in 3.5.1** |
+| Read-aloud, saved documents, travel phrases, voice previews | Azure voice | **yes, new in 3.5.1** (through Web Audio); if the browser cannot, volume only — shown in Diagnostics |
+| Any of the above | the device's own voice through the browser (`speechSynthesis`) | **no** — the sound never passes through the app; the volume setting can only lower it |
+
+**Limits, stated plainly**
+- The device's own voice cannot be boosted by any app code. Read-aloud prefers the device voice when the device has one for the language (free and unlimited), so on a phone browser with a Khmer voice installed, read-aloud may not be boosted; the picker and Diagnostics say so when it happens. Use the device's volume buttons, or the natural (Azure) voice.
+- Headphone safety (+9 dB held at +6 dB): Android knows the real output. A website does not: the limit applies when the browser reveals a headset or you set the output on the home screen. Otherwise +9 dB stays +9 dB — choose +6 dB when using headphones on a computer.
+- "Media channel" playback is an Android matter; a browser decides its own channel.
+- A boost cannot make a phone louder than its hardware allows: once the voice is at the limiter's ceiling, a higher step makes it denser, not higher in peak level.
+- iPhone/iPad native code has the same stage in source, never compiled or run.
+
+**Not verified:** nothing in this section was heard. Unit tests prove the arithmetic on synthetic signals (levels equalised, +3/+6/+9 dB, ceiling never passed at 150 % volume + 9 dB, no gain steps); a browser run proves the setting, its persistence, the Android hand-over and the Diagnostics rows. Whether +6 dB sounds right on your Samsung in a conversation is for you to judge.
+
+**Add to the device checklist:** (1) Settings → Voice → +6 dB → two-way conversation: clearly louder, no distortion? (2) Open a saved document → read aloud: louder? Diagnostics → "Last sentence was played by" says *the app* or *the device's own voice*. (3) Live Media shows the same +6 dB without setting it again. (4) Headphones + 9 dB on Android: not painfully loud. (5) Restart the app: the choice is still there.

@@ -3,6 +3,7 @@ import {
   AudioContext, AudioManager, AudioRecorder, RecordingNotificationManager, decodeAudioData,
   type AudioBufferQueueSourceNode, type GainNode,
 } from 'react-native-audio-api';
+import { levelVoice, voiceOut } from './loudness';
 import { Framer, Resampler, floatToInt16, int16ToFloat } from './pcm';
 import type { AudioCallbacks, AudioDevice, AudioIO, OutputKind, RouteInfo } from './types';
 
@@ -72,7 +73,7 @@ class NativeAudioIO implements AudioIO {
     // playback graph: queue -> gain -> output
     this.ctx = new AudioContext({ sampleRate: OUT_RATE });
     this.gain = this.ctx.createGain();
-    this.gain.gain.value = this.volume;
+    this.gain.gain.value = 1;
     this.gain.connect(this.ctx.destination);
     this.newQueue();
 
@@ -158,15 +159,18 @@ class NativeAudioIO implements AudioIO {
 
   playPcm(pcm: Int16Array, sampleRate: number): void {
     if (!this.ctx || !this.queue || !pcm.length) return;
-    const buf = this.ctx.createBuffer(1, pcm.length, sampleRate);
-    buf.copyToChannel(int16ToFloat(pcm), 0);
+    const x = levelVoice(int16ToFloat(pcm), sampleRate, { fresh: this.playEnd <= Date.now() }); // 3.5.1: normalise, boost, limit
+    if (!x.length) return;
+    const buf = this.ctx.createBuffer(1, x.length, sampleRate);
+    buf.copyToChannel(new Float32Array(x), 0);
     this.queue.enqueueBuffer(buf);
-    this.playEnd = Math.max(Date.now(), this.playEnd) + (pcm.length / sampleRate) * 1000;
+    this.playEnd = Math.max(Date.now(), this.playEnd) + (x.length / sampleRate) * 1000;
   }
 
   async playEncoded(bytes: ArrayBuffer): Promise<void> {
     if (!this.ctx || !this.queue) return;
     const buf = await decodeAudioData(bytes, OUT_RATE);
+    buf.copyToChannel(new Float32Array(levelVoice(buf.getChannelData(0), buf.sampleRate, { whole: true })), 0); // 3.5.1
     this.queue?.enqueueBuffer(buf);
     this.playEnd = Math.max(Date.now(), this.playEnd) + buf.duration * 1000;
   }
@@ -180,7 +184,8 @@ class NativeAudioIO implements AudioIO {
 
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1.5, v));
-    if (this.gain) this.gain.gain.value = this.volume;
+    voiceOut.volume = this.volume; // PCM voices: applied with the boost in audio/loudness.ts
+    if (this.gain) this.gain.gain.value = 1;
   }
 
   async stop(): Promise<void> {

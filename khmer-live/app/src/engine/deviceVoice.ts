@@ -1,3 +1,4 @@
+import { noteUnboosted, passiveVolume } from '../audio/loudness';
 import type { TtsProvider, TtsRequest } from '../core/providers/types';
 
 /**
@@ -52,6 +53,8 @@ export class DeviceTts implements TtsProvider {
     await new Promise<void>((resolve, reject) => {
       const u = new SpeechSynthesisUtterance(req.text);
       u.voice = voice; u.lang = voice.lang; u.rate = Math.min(2, Math.max(0.5, req.rate));
+      // 3.5.1: the device speaks by itself. Its volume can be lowered, never raised: no boost, no normalisation, no limiter.
+      u.volume = passiveVolume(); noteUnboosted('device');
       const stop = () => { s.cancel(); resolve(); };
       signal.addEventListener('abort', stop, { once: true });
       u.onend = () => { signal.removeEventListener('abort', stop); resolve(); };

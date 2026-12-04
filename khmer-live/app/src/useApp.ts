@@ -1,3 +1,4 @@
+import { isBoost, voiceOut } from './audio/loudness';
 import { native } from './native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Library, memoryVault, newDoc } from './docs/library';
@@ -55,8 +56,20 @@ export function useApp() {
   useEffect(() => client.subscribe(setSnap), [client]);
   // 3.3.2: Android tells the page when a permission changed (dialog answered, back from Settings, window focus)
   useEffect(() => native.on((e) => { if (e.event === 'permissions') client.retryAfterPermission(e.data.microphone); }), [client]);
+  // 3.5.1: back from the Android voice-settings screen: take over a boost chosen there
+  useEffect(() => native.on((e) => {
+    if (e.event !== 'resume') return;
+    const nb = native.mediaDiagnostics()?.boost;
+    if (isBoost(nb) && nb !== ref.current.voiceBoost) { const next = { ...ref.current, voiceBoost: nb }; ref.current = next; voiceOut.boost = nb; setSettings(next); void saveSettings(next); }
+  }), []);
   useEffect(() => {
-    void loadSettings().then(async (s) => {
+    void loadSettings().then(async (loadedSettings) => {
+      let s = loadedSettings;
+      // 3.5.1: in the Android app the Live Media service holds the same boost (it may have been chosen there in 3.4
+      // or on its own settings screen): its value is adopted, so there is one setting, not two.
+      const nb = native.available ? native.mediaDiagnostics()?.boost : undefined;
+      if (isBoost(nb) && nb !== s.voiceBoost) { s = { ...s, voiceBoost: nb }; void saveSettings(s); }
+      voiceOut.boost = s.voiceBoost; voiceOut.volume = Math.max(0, Math.min(1.5, s.volume));
       setSettings(s);
       await autoLogin(s.serverUrl);
       setLoaded(true);
@@ -126,7 +139,9 @@ export function useApp() {
       setSettings(next);
       void saveSettings(next);
       client.updateSettings(sessionSettings(next));
-      if (patch.volume !== undefined) client.setVolume(next.volume);
+      if (patch.volume !== undefined) { client.setVolume(next.volume); voiceOut.volume = Math.max(0, Math.min(1.5, next.volume)); }
+      // 3.5.1: one boost for every mode; the Android Live Media service keeps its own copy of the same choice
+      if (patch.voiceBoost !== undefined) { voiceOut.boost = next.voiceBoost; if (native.available) native.setMediaOptions({ voiceBoost: next.voiceBoost }); }
       if (patch.pauseOnUnplug !== undefined) client.setPauseOnUnplug(next.pauseOnUnplug);
     },
     [client],

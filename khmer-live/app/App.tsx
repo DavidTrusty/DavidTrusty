@@ -347,7 +347,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {/* Android app: Live Media = the device's internal sound through the native capture; the web engine (microphone) is never used for it */}
       {screen === 'media' && mediaVariant === 'media' && native.available && (
-        <NativeMedia options={{ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }} onBack={leave} stopWeb={() => { if (app.client.snapshot.phase !== 'off') app.toggle(); }} />
+        <NativeMedia boost={st.voiceBoost} onBoost={(voiceBoost) => app.update({ voiceBoost })} options={{ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }} onBack={leave} stopWeb={() => { if (app.client.snapshot.phase !== 'off') app.toggle(); }} />
       )}
       {screen === 'media' && !(mediaVariant === 'media' && native.available) && (
         <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}

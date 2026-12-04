@@ -1,4 +1,17 @@
-# Regression and test report — Khmer Live 3.5.0 (4 December 2026)
+# Regression and test report — Khmer Live 3.5.1 (4 December 2026)
+
+## 3.5.1 — one voice boost for the whole app (4 Dec 2026)
+
+**Automated and simulated only. No loudness was measured or heard on a device.** What is covered and what is not: `docs/RELEASE_3.5.md` section 10.
+
+| Suite | Result |
+|---|---|
+| App unit tests (8 new: `audio/loudness.test.ts` — levels equalised, +3/+6/+9 dB, ceiling never passed at 150 % + 9 dB at 16/24/48 kHz with arbitrary piece sizes, no gain steps, headphone limit, device voice never reported as boosted) | **300 / 300** |
+| `tools/e2e-35.mjs` (6 new: picker on Live media and in Settings, saved across a reload, Diagnostics rows) | **33 / 33** |
+| `tools/e2e-33.mjs` (2 new: one saved setting shared with the simulated Android service, native choice adopted) | **71 / 71** |
+| `tools/e2e.mjs`, `tools/e2e-lang.mjs`, server + PHP | **114 / 114, 20 / 20, 129 / 129** |
+| Android JVM/Robolectric, lint 0 errors | **210 / 210** |
+| APK 3.5.1 / 30501, same debug certificate (apksigner) | built, **not installed on any device** |
 
 ## 3.5.0 — two engines, Windows computer sound (4 Dec 2026)
 

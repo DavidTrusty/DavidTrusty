@@ -1,3 +1,4 @@
+import { appliedBoostDb, boostDb, boostLabel, voiceOut } from '../audio/loudness';
 import type { CaptureInfo } from '../audio/types';
 import type { Strings } from '../i18n';
 import type { MediaDiagnostics } from '../native/mediaDiag';
@@ -87,3 +88,22 @@ export function abRows(): { engine: 'standard' | 'gemini'; run: EngineRun | null
 }
 export const abLine = (r: EngineRun | null): string =>
   r ? `first Khmer sound ${ms(r.firstAudioMs)} · delay ${r.delays.length ? `${ms(median(r.delays))} (median of ${r.delays.length})` : '–'} · ${r.lines} sentences${r.fallback ? ` · fell back: ${r.fallback}` : ''}` : '–';
+
+/**
+ * 3.5.1: loudness of the translated voice in the web engine (browser, and the web part of the Android app).
+ * Says what was really applied to the last sentence, and says plainly when nothing could be applied.
+ */
+export function voiceRows(): DiagRow[] {
+  const l = voiceOut.last;
+  const asked = `${voiceOut.boost} (${boostLabel(voiceOut.boost)})`;
+  const eff = appliedBoostDb();
+  const held = eff !== boostDb(voiceOut.boost) ? `; headphones: held at +${eff} dB` : '';
+  const path = l.path === 'app' ? `the app: boost +${l.appliedDb} dB applied, normalisation ${l.normDb >= 0 ? '+' : ''}${l.normDb} dB, limiter -${l.limiterDb} dB`
+    : l.path === 'device' ? "the device's own voice: NOT boosted, not normalised, not limited (the app cannot process it; volume can only be lowered)"
+    : l.path === 'element' ? 'the browser audio player (no Web Audio): NOT boosted; volume only'
+    : 'nothing played yet';
+  return [
+    { id: 'vboost', label: 'dg_vBoost', value: `${asked}${held} · volume ${Math.round(voiceOut.volume * 100)} %` },
+    { id: 'vpath', label: 'dg_vPath', value: path, warn: (l.path === 'device' || l.path === 'element') && voiceOut.boost !== 'normal' },
+  ];
+}
