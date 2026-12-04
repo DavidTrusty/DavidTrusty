@@ -1,5 +1,65 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.2.0 release candidate: targeted runs, staging rehearsal, first WebKit (iPhone / iPad) runs
+
+Mock AI (no API key here), emulated devices, **synthetic** documents only. No physical device, no real Claude API, no
+live website, no staging site yet (it needs the owner's cPanel steps); **nothing deployed**.
+
+| Run | Result |
+|---|---|
+| Targeted Chromium run `--changed=e692683` (38 suites affected by v3.2 + unit tests) | **38/38 in 10 min 9 s** |
+| New suites: `e2e-autobackup` (automatic encrypted backups, retention) · `e2e-speak` (read aloud) | 9/9 · 6/6 |
+| Unit tests | 140/140 |
+| Staging rehearsal: the v3.2.0 ZIP unpacked into an empty folder, configured like staging (`sync_enabled`, `allow_recording`, US$1 / US$10 limits, 2 GB sync quota), 24 feature suites (Knowledge Centre, OCR, calendar, schedule reading, writing, projects/tasks, transcript, sync, autobackup, read aloud, server check, security history, backup check …) | **24/24 in 2 min 3 s** |
+| Chromium suites affected by the WebKit-found fixes below (`--changed`, two runs) | 12/12 · 11/11 |
+| **WebKit, GitHub-hosted Ubuntu runner** (`.github/workflows/chandydocument-webkit.yml`; 36 WebKit suites, 3 lanes, PHP 8.2 and 8.3 in parallel) | see below |
+
+### WebKit (iPhone / iPad / Safari engine) — what the runs found
+
+WebKit cannot be installed in the development container, so the WebKit suites now run on a GitHub-hosted runner
+(test-only: local PHP server, mock AI, no secrets, synthetic fixtures). Run by run:
+
+1. **First run: 22/36.** Environment: the generated 219-page fixture was missing, and LibreOffice (one unit test) was
+   not installed. Both were added to the workflow.
+2. **Second run: 26/36.** The remaining failures were AI steps ending in *"cannot connect to the server"* and then
+   *"connection refused"*. The workflow was changed to keep each suite's server logs, crash messages and a backtrace.
+   **Cause: the PHP 8.2 test server crashed (segfault) inside PHP's opcache JIT while resuming a generator**, i.e.
+   while streaming an AI answer. setup-php switches JIT on; shared hosting normally has it off. Targeted reruns:
+   PHP 8.3 → `e2e-iphone15` 13/13, `e2e-library-ipad` 12/12, `e2e-chat-iphone` 31/31; PHP 8.2 with JIT off →
+   `e2e-iphone15` 13/13, `e2e-chat-iphone` 31/31. The workflow now uses JIT off (switchable by hand). *Check the
+   server* reports JIT on/off, and the staging plan asks for JIT off **on the staging subdomain only**.
+3. **`e2e-library-ipad` (test, updated — justified):** this WebKit-only suite makes a deliberate wrong password and
+   then got the v3.1 wrong-attempts alert, which covered the Settings button. It was missed when the Chromium suites
+   were updated in v3.1. It now asserts that the alert appears and acknowledges it, like the others.
+4. **Third run (full, JIT off): PHP 8.3 35/36, PHP 8.2 34/36, no crash.**
+   - **Application bug, fixed:** `e2e-outline-webkit`, *current section is highlighted while scrolling* (both PHP
+     versions). Rebuilding the contents panel did not update the remembered current section. Scrolling back into
+     that section then marked no row, and a folded current section marked nothing. The rebuild now marks the current
+     row (or its visible parent). The test waits up to 3 s for the highlight instead of a fixed 450 ms, with the same
+     comparison.
+   - **Test timing, fixed (justified):** `e2e-chat-iphone` palm step (PHP 8.2 only; passed in three other runs). By
+     design, "stylus in use" lasts 2.5 s after the pen was last seen. On the loaded runner the previous step ended
+     earlier than that, so two finger touches correctly drew ink. The pen now hovers (no ink) 0.9 s before the
+     touches, so the step tests the stylus-in-use case it describes. No assertion was removed.
+5. **Fourth run (full, with the fixes above): not waited for.** It was left running on GitHub Actions (run
+   47345736621) when the owner moved the project on to staging and physical-device testing. Its result is on the
+   repository's Actions page. No further automated test cycles are planned before staging.
+
+### Known minor issues, deferred to real-device testing (none involves security, data loss, encryption or crashes)
+
+| Issue | Status |
+|---|---|
+| PHP 8.2 with opcache JIT **on** crashed the PHP test server while streaming AI answers | Hosting-configuration issue, not app code. *Check the server* shows JIT; staging should have JIT off (the usual default). PHP 8.3 is unaffected. Verify on staging. |
+| Fourth WebKit run result not reviewed | Check the Actions page; any failure goes on the device checklist |
+| Palm-rejection timing (2.5 s "stylus in use" window) | Behaves as designed; tune from real stylus use if it feels wrong |
+| Safari print: no margin header/footer | Known browser limit (checklist 4.7) |
+| Khmer read-aloud voice on Apple/Windows | Depends on device voices (checklist 4.8) |
+| Word in-place editing | Not built (about 2–3 days, free route documented) |
+
+What WebKit on Linux does **not** prove: real iPhone/iPad hardware, iOS Safari's own limits (memory, background
+suspension, storage eviction), Apple Pencil, or Khmer fonts as shipped by Apple. These remain in the device
+checklist (`docs/STAGING-DEVICE-CHECKLIST.md`).
+
 ## v3.1.0 release candidate: full regression (Chromium), targeted follow-up, preview, package
 
 Local PHP 8.2, **mock AI** (no API key here), **emulated** devices (Playwright Chromium), **synthetic** documents
