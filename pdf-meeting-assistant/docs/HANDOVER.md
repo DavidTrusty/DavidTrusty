@@ -42,7 +42,10 @@ Keep this file current at the end of every phase. It is the single place that sa
 
 - Unit: `for f in tests/unit/*.test.mjs; do node --test $f; done`
 - One suite on its own lane: `bash tests/run-local-port.sh 5` then `BASE=http://127.0.0.1:8350/ STORE=/tmp/mas-lane-5 node tests/<suite>.cjs`
-- Everything: `bash tests/run-parallel.sh /tmp/out` (≈ 1.5 h) then `bash tests/run-sweep.sh /tmp/sweep` (28 profiles).
+- Day to day: `node tests/run.mjs --changed` (suites affected by the changed files + the security / encryption /
+  sync / data-integrity set, 3–13 min). `--suite '<regexp>'`, `--area <name>`, `--list`. See docs/TESTING-STRATEGY.md.
+- Checkpoints only: `node tests/run.mjs --full` then `bash tests/run-sweep.sh /tmp/sweep` (28 profiles). Deferred
+  suites are listed in docs/ROADMAP-TRACKER.md → "Deferred tests".
 - WebKit needs `PLAYWRIGHT_BROWSERS_PATH=/tmp/claude-0/pwk/browsers` in this container.
 - Make sure no server from an interrupted run still holds a port (`ps aux | grep "php -S"`).
 - Preview: `ESBUILD_FROM=/tmp/claude-0/build/package.json node preview/build-preview.mjs`, tests `preview/test-preview*.cjs`.
@@ -78,6 +81,20 @@ Keep this file current at the end of every phase. It is the single place that sa
 | Text reading queue | `bulkimport.js` TextQueue, runs only on the library screen while unlocked, `text:<id>` with `source:'none'` marks documents needing OCR; documents that fail to read are skipped for the session | no background work while reading or in a meeting; the app's auto-lock is never kept open by it |
 | On-device OCR | Tesseract.js 7 vendored unmodified (`public/assets/vendor/tesseract/`, `tools/vendor-tesseract.md`), `ocr.js` loads it lazily with local paths and `workerBlobURL:false`; per-device setting `mas.ocr` (off by default); results in the same `text:<id>` entry with `source:'ocr'`, `ocrAt`, `ocrPages`, `uncertain`, `unreadable`, `ocrConf` | approved by the owner (on-device, self-hosted, ~10–20 MB). Nothing leaves the device, so allowed for every classification; not in the shell precache (devices download it only when switched on); SW cache `mas-ocr-tesseract-7.0.0` survives app updates |
 | AI rules by classification | one check in `ai.js` (`setAiGuard`) before any request that carries the open document; restricted → refused locally, confidential → confirmation naming the document (15 min) | cannot be bypassed by a new button that forgets the rule; the label changes processing only, it is not presented as security |
+
+## 5c. v2.3 Knowledge Centre and v2.4 workspaces — decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Library-wide search | no stored index; the encrypted `text:<id>` entries are read into memory when the screen opens (`klib.js`: BM25 over whole terms and 3-character pieces) and dropped on lock | nothing new to migrate, sync or leak; 2 000 letters search in tens of ms |
+| Meaning-based search | not embeddings; optional wider terms from the **question only** (`search-expand.php`) | embeddings would send every document to a service, or need a large on-device model (docs/V2.3-DESIGN.md) |
+| What the AI sees | ≤ 16 passages picked on the device (`knowledge.php` enforces the limits), numbered; answers must cite number + quote | cost, confidentiality, verifiable citations |
+| Quote checking | on the device, against the passage that was sent (`verifyQuote`) | an invented quote is visible to the reader |
+| Projects and tasks | one encrypted vault entry `work` (`{projects, tasks}`), every item has an id; synced like the calendar (`KV_SYNCED`) and merged item by item | no IndexedDB change; old builds ignore it |
+| Documents in a project | the project holds document ids; the document is not changed | one document in several projects; unlinking can never delete |
+| Project AI rule | `strictest(document label, projects)` in the single AI check (`app.js` `aiPerm`) and in the Knowledge Centre | no second place to forget the rule |
+| Advanced search | `workcore.advMatch` over details + stored text + saved state text, on the device | no register of people or institutions exists, so those are text matches and are labelled as such |
+| Test runs | targeted by changed files, snapshot copy, full regression only at checkpoints | owner's instruction; docs/TESTING-STRATEGY.md |
 
 ## 6. Status, open items and known limitations
 

@@ -20,6 +20,10 @@ import { Scanner } from './scanner.js';
 import { Library } from './library.js';
 import { Compare } from './compare.js';
 import { Calendar } from './calendar.js';
+import { Knowledge } from './knowledge.js';
+import { Work } from './work.js';
+import { RefPane } from './refpane.js';
+import { strictest } from './workcore.js';
 import { ScheduleReader } from './schedule.js';
 import { SyncUI } from './syncui.js';
 import { TotpUI } from './totpui.js';
@@ -32,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The previous version's page (kept by a browser without a service worker) running this version's script:
 // the elements of this version are missing. Stop here quietly and let the update keeper load the fresh page,
 // instead of failing on the first missing element.
-if (!$('appnav') || !$('calview')) {
+if (!$('appnav') || !$('calview') || !$('kview') || !$('wview')) {
   window.dispatchEvent(new Event('mas-stale-page'));
   await new Promise(() => {});
 }
@@ -43,18 +47,21 @@ if (!$('appnav') || !$('calview')) {
 const aiConfirmed = new Map();
 // Every document whose content a request carries is checked — the open one, both sides of a comparison (they may
 // come from different documents), and any documents a library-wide question draws on (aiDocs, set by the caller).
+// v2.4: a project may carry its own rule; the stricter of the project's rule and the document's label applies
+const aiPerm = (m) => strictest(aiPermission(m), work ? work.projects : [], m.id);
 let aiDocs = null;                 // ids of library documents the next AI request(s) carry, besides the open one
 async function withAiDocs(ids, fn) { const prev = aiDocs; aiDocs = ids; try { return await fn(); } finally { aiDocs = prev; } }
 const aiGuardFn = async (url, body) => {
+  if (work && !work.loaded && library && library.active) await work.load();      // project rules must be known first
   if (/api\/chat\.php/.test(url) && body.scope === 'general') return true;
   const ids = new Set(aiDocs || []);
   if (state.doc && state.doc.libId && !body.noOpenDoc) ids.add(state.doc.libId);
   if (/api\/compare\.php/.test(url) && compare && compare.cur) for (const k of ['a', 'b']) { const sd = compare.cur[k]; if (sd && sd.doc && sd.doc.libId) ids.add(sd.doc.libId); }
   const metas = [...ids].map((id) => library.all.find((x) => x.id === id)).filter(Boolean);
   const nameOf = (m) => escHtml(m.title || m.name || '');
-  const never = metas.filter((m) => aiPermission(m) === 'never');
+  const never = metas.filter((m) => aiPerm(m) === 'never');
   if (never.length) { toast(metas.length > 1 ? t('aiRestrictedNamed', { name: never.map((m) => m.title || m.name || '').join(', ') }) : t('aiRestricted'), 7000); return false; }
-  const ask = metas.filter((m) => aiPermission(m) === 'ask' && !((aiConfirmed.get(m.id) || 0) > Date.now()));
+  const ask = metas.filter((m) => aiPerm(m) === 'ask' && !((aiConfirmed.get(m.id) || 0) > Date.now()));
   if (!ask.length) return true;
   const r = await dialog({ title: t('aiConfirmTitle'), html: `<p>${t('aiConfirmBody', { name: ask.map(nameOf).join(', ') })}</p>`, ok: t('aiConfirmOk') });
   if (r.ok) for (const m of ask) aiConfirmed.set(m.id, Date.now() + 15 * 60_000);
@@ -202,7 +209,7 @@ async function extractText(doc, file, stop) {
     });
     if (stop()) return r;
     const texts = r.pageTexts.slice();
-    for (const [n, s] of o.texts) if (s.replace(/\s/g, '').length >= 3) texts[n - 1] = s;
+    for (const [n, s] of o.texts) if (s.replace(/\s/g, '').length >= 3) texts[n - 1] = s.replace(/\n{2,}/g, '\n');   // one blank line = a page break in the stored text
     const ocrPages = [...o.texts.keys()].filter((n) => o.texts.get(n).replace(/\s/g, '').length >= 3);
     const confs = ocrPages.map((n) => o.conf.get(n));
     return {
@@ -325,7 +332,7 @@ const panel = new Panel($('cards'), $('panel-hint'), {
 
 // v1.2: background indexing + search / navigation drawer (created further below).
 let compare = null, penui = null, chat = null, syncui = null;
-let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null;
+let indexer = null, nav = null, annotations = null, notes = null, scanner = null, library = null, calendar = null, knowledge = null, work = null;
 
 // ------------------------------------------------------------------ helpers
 function shortHeading(h) {
@@ -547,6 +554,10 @@ async function resolveVaultMismatch(newPw) {
 let lockShownBefore = false;
 function showLock(message, disabled = false) {
   state.locked = true;
+  if (knowledge) knowledge.drop();
+  if (work) work.drop();
+  if (refpane) refpane.close();
+  sessionTabs.length = 0;          // decrypted texts are not kept while locked
   if (!state.lockedAt) state.lockedAt = Date.now();
   $('lock').hidden = false;
   $('app').classList.add('locked');
@@ -831,9 +842,10 @@ function updateDocUI() {
   $('app').classList.toggle('lib-on', library.active);
   $('workspace').classList.toggle('home-min', !state.doc && settings.panelTab === 'answers');
   if (!state.doc) { library.render(); if (calendar) renderHomeSched(); scheduleTextQueue(); }
-  else { stopTextQueue(); if (calendar && calendar.isOpen) calendar.close(); }
+  else { stopTextQueue(); if (calendar && calendar.isOpen) calendar.close(); if (knowledge && knowledge.isOpen) knowledge.close(); if (work && work.isOpen) work.close(); }
   library.updateIndicator();
   if (penui) penui.sync();
+  renderTabs();
 }
 
 /** Store the open document in the library (if the user has switched it on). */
@@ -986,6 +998,7 @@ async function goHome(skipConfirm = false) {
     if (!r.ok) return false;
   }
   await library.flush();
+  if (refpane) refpane.close();
   clearDocument();
   await library.refresh();
   return true;
@@ -1650,7 +1663,11 @@ library = new Library({
   readTexts: () => { textFailed.clear(); scheduleTextQueue(300); },   // «Read the text again» in Details
   // v2.1 sync
   saved: () => { if (syncui) syncui.soon(); },
-  onUnlocked: () => { if (syncui) syncui.onUnlock(); },
+  onUnlocked: () => { if (syncui) syncui.onUnlock(); if (work) work.load(); },
+  fileDoc: (id) => work.fileDoc(id),
+  followUp: (id) => work.addFollowUp(id),
+  suggestTasks: (id) => work.suggestTasks(id),
+  projects: () => (work ? work.projects : []),
   onLocked: () => { if (syncui) syncui.onLock(); },
   download: (id) => syncui.download(id),
   release: (id) => syncui.release(id),
@@ -1661,12 +1678,78 @@ notes.onChange = () => library.markNotesDirty();
 // ------------------------------------------------------------------ v2.0 calendar
 calendar = new Calendar({
   library, dialog, toast, actionSheet,
+  prep: (id) => work.showPrep(id),
   openDoc: (id, page) => openLinkedDoc(id, page),
   scanSchedule: () => startScheduleFlow('scan'),
   showEventFromAlert: (id, date) => { if (state.doc) return toast(t('calSeeHome')); calendar.open({ date, eventId: id }); setNav('calendar'); },
   onChange: () => renderHomeSched(),
 });
 calendar.start();
+
+// ------------------------------------------------------------------ v2.3 Knowledge Centre
+knowledge = new Knowledge({
+  library, postJson, dialog, toast, setNav,
+  openDoc: (id, page) => openLinkedDoc(id, page),
+  withAiDocs, aiPerm, ready: () => (work.loaded ? null : work.load()),
+  online: () => navigator.onLine && !state.offline,
+  errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
+});
+
+// ------------------------------------------------------------------ v2.4 multi-document reading
+// Tabs: the saved documents opened since the app was unlocked (at most 6). Tapping one switches to it (the current
+// document is saved first, as with any switch). «Side by side» shows another saved document read-only next to it.
+const sessionTabs = [];
+let refpane = null;
+function renderTabs() {
+  const el = $('doc-tabs'); if (!el) return;
+  const cur = state.doc && state.doc.libId;
+  if (cur && !sessionTabs.includes(cur)) { sessionTabs.push(cur); if (sessionTabs.length > 6) sessionTabs.shift(); }
+  const metas = sessionTabs.map((id) => library.all.find((d) => d.id === id)).filter((d) => d && !d.binnedAt);
+  const show = !!cur && library.active && !state.locked && library.all.filter((d) => !d.binnedAt).length > 1;
+  el.hidden = !show;
+  $('app').classList.toggle('has-tabs', show);
+  if (!show) { el.textContent = ''; return; }
+  const ref = refpane && refpane.isOpen ? refpane.docId : null;
+  el.innerHTML = metas.map((d) => `<button type="button" class="doc-tab${d.id === cur ? ' on' : ''}${d.id === ref ? ' beside' : ''}" data-tab="${escHtml(d.id)}"${d.id === cur ? ' aria-current="page"' : ''}>${d.id === ref ? '⧉ ' : ''}${escHtml(d.title || d.name || '?')}</button>`).join('')
+    + `<button type="button" class="doc-tab doc-tab-side" id="tab-side" aria-pressed="${ref ? 'true' : 'false'}">⧉ ${escHtml(t(ref ? 'refClose' : 'refOpen'))}</button>`;
+}
+refpane = new RefPane({
+  workspace: $('workspace'), before: $('panel'), library, toast,
+  onChange: () => renderTabs(),
+  // one question about both open documents: the Knowledge Centre limited to the two
+  askBoth: (refId) => { const cur = state.doc && state.doc.libId; if (!cur) return; goHome(true).then((ok) => { if (!ok) return; setNav('know'); knowledge.open({ only: { ids: [cur, refId], name: t('refBothName') }, mode: 'analyse' }); }); },
+});
+$('doc-tabs').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b || state.locked) return;
+  if (b.dataset.tab) {
+    if (state.doc && state.doc.libId === b.dataset.tab) return;
+    if (refpane.isOpen && refpane.docId === b.dataset.tab) refpane.close();      // it becomes the main document
+    await library.open(b.dataset.tab);
+    return;
+  }
+  if (b.id === 'tab-side') {
+    if (refpane.isOpen) { refpane.close(); return; }
+    const cur = state.doc && state.doc.libId;
+    const recent = [...library.docs].filter((d) => d.id !== cur && !d.remote).sort((x, y) => Math.max(y.openedAt || 0, y.lastOpenedAt || 0, y.updatedAt || 0) - Math.max(x.openedAt || 0, x.lastOpenedAt || 0, x.updatedAt || 0)).slice(0, 12);
+    if (!recent.length) { toast(t('refNone')); return; }
+    const id = await actionSheet(t('refPick'), recent.map((d) => [d.id, d.title || d.name || '?']), t('refPickNote'));
+    if (id) await refpane.open(id);
+  }
+});
+
+// ------------------------------------------------------------------ v2.4 project workspaces and tasks
+work = new Work({
+  library, dialog, toast, actionSheet, busy, postJson, withAiDocs, aiPerm,
+  errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
+  // an AI briefing for a meeting: the Knowledge Centre limited to the documents gathered for it
+  askDocs: (ids, name, question) => { work.close(); if (calendar.isOpen) calendar.close(); setNav('know'); knowledge.open({ only: { ids, name }, mode: 'summary', question }); },
+  openDoc: (id) => openLinkedDoc(id, 0),
+  saved: () => { if (syncui) syncui.soon(); },
+  events: () => (calendar ? calendar.events : []),
+  openEvent: (id, date) => { work.close(); calendar.open({ date, eventId: id }); setNav('calendar'); },
+  // questions about one project: the Knowledge Centre limited to the project's documents
+  askProject: (p, mode) => { work.close(); setNav('know'); knowledge.open({ only: { ids: p.docs, name: p.name }, mode }); },
+});
 
 // ------------------------------------------------------------------ v2.0 schedule reading
 const schedule = new ScheduleReader({
@@ -1703,6 +1786,7 @@ syncui = new SyncUI({
     if (k === 'kv:notes') return !!library.notesDirty || !!(ae && ae.id === 'notes-editor');
     if (k === 'kv:chats') return !!library.chatsDirty || state.requests.size > 0;
     if (k === 'kv:calendar') return !!library.calDirty || !!document.querySelector('#cal-form, #cal-defrem');
+    if (k === 'kv:work') return !!(work && work.busy);
     return false;
   },
   applied: (k, v) => {
@@ -1710,6 +1794,7 @@ syncui = new SyncUI({
     if (k === 'kv:notes') notes.setHtml(v.html || '');
     else if (k === 'kv:chats' && chat) chat.replaceGeneral(Array.isArray(v.list) ? v.list : []);
     else if (k === 'kv:calendar' && calendar) calendar.load(v);
+    else if (k === 'kv:work' && work) work.setData(v);
   },
 });
 
@@ -1796,8 +1881,12 @@ $('appnav').addEventListener('click', (e) => {
   const k = b.dataset.nav;
   if (k === 'settings') { $('btn-settings').click(); return; }
   if (k === 'scan') { openScanner(); return; }
-  if (k === 'calendar') { calendar.open(); setNav('calendar'); return; }
+  if (k === 'calendar') { knowledge.close(); work.close(); calendar.open(); setNav('calendar'); return; }
   calendar.close();
+  if (k === 'work') { if (!library.active) { toast(t('wNeedLib'), 6000); return; } knowledge.close(); setNav('work'); work.open(); return; }
+  work.close();
+  if (k === 'know') { if (!library.active) { toast(t('kNeedLib'), 6000); return; } setNav('know'); knowledge.open(); return; }
+  knowledge.close();
   setNav(k);
   if (k === 'home') { setPanelTab('answers'); $('empty').scrollTo?.({ top: 0 }); $('viewer').scrollTop = 0; }
   else if (k === 'docs') $('home-lib').click();
@@ -2158,7 +2247,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
+if (store.get("debug", false)) window.__mas = { viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, work, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

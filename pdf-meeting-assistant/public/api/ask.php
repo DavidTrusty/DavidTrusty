@@ -204,7 +204,9 @@ if ($isChat) {
 }
 
 // ------------------------------------------------------- duplicate protection
-$fp = hash('sha256', ($isChat ? 'chat|' : '') . ($isCompare ? 'compare|' : '') . $clean['mode'] . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
+// The same question on the same passage of the same document within 15 s is a double tap; the same words in a
+// DIFFERENT document are a different request (the document's name is part of the fingerprint).
+$fp = hash('sha256', ($isChat ? 'chat|' : '') . ($isCompare ? 'compare|' : '') . $clean['mode'] . '|' . ($clean['docTitle'] ?? '') . '|' . $clean['page'] . '|' . $clean['selectedText'] . '|' . implode('|', array_map(static fn ($i) => md5($i['data']), $images)));
 $recent = array_filter($_SESSION['recent'] ?? [], static fn ($t) => $t > time() - 15);
 if (isset($recent[$fp])) {
     json_out(['error' => 'duplicate'], 409);

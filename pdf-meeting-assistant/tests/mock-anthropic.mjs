@@ -40,6 +40,33 @@ http.createServer((req, res) => {
         if (/haiku/.test(b.model) && key === 'programme') e.events[1].confidence = 'medium';
         out = { document_type: '', document_ref: '', document_date: '', organizer: '', timezone: '', notes: '', ...e };
       }
+      else if (props.points && props.answered !== undefined) {
+        // v2.3 Knowledge Centre: built from the sources actually sent, so the client's checks can be exercised:
+        // a real quote, a citation of a source that was not supplied ([99]), and one invented quote.
+        const srcs = [...userText.matchAll(/<source n=\\"(\d+)\\"[^>]*>\\n([\s\S]*?)\\n<\/source>/g)].map((m) => ({ n: +m[1], text: JSON.parse('"' + m[2] + '"') }));
+        const q = (userText.match(/Question: ([^\\]*)/) || [])[1] || '';
+        const quote = (t) => { const l = t.split('\n').sort((x, y) => y.length - x.length)[0] || t; return l.slice(0, 60).trim(); };
+        const kind = /cannot both be true/.test(JSON.stringify(b.system)) ? 'contradiction' : /developed over time/.test(JSON.stringify(b.system)) ? 'event' : /agree and where they differ/.test(JSON.stringify(b.system)) ? 'difference' : 'fact';
+        if (/NOANSWER/.test(q) || !srcs.length) out = { answered: false, answer_km: '', missing_km: 'ប្រភពដែលបានផ្តល់មិនមានព័ត៌មាននេះទេ។', points: [] };
+        else out = { answered: true, missing_km: '', answer_km: `យោងតាមឯកសារ ${srcs[0].text.split('\n').pop().slice(0, 40)} [${srcs[0].n}]។ ចំណុចបន្ថែម [99]។` + (srcs[1] ? ` សូមមើលផងដែរ [${srcs[1].n}]។` : ''),
+          points: [
+            { kind, text_km: 'ចំណុចទីមួយ ដកស្រង់ពីប្រភព។', date: '', sources: (kind === 'contradiction' && srcs[1] ? [srcs[0], srcs[1]] : [srcs[0]]).map((x) => ({ n: x.n, quote: quote(x.text) })) },
+            { kind: 'fact', text_km: 'ចំណុចដែលមានសម្រង់មិនពិត។', date: '', sources: [{ n: srcs[0].n, quote: 'ពាក្យនេះមិនមានក្នុងប្រភពទេ ៩៩៩ លានរៀល' }] },
+            { kind: 'fact', text_km: 'ចំណុចយោងប្រភពដែលមិនបានផ្តល់។', date: '', sources: [{ n: 99, quote: 'គ្មាន' }] },
+          ] };
+      }
+      else if (props.tasks) {
+        // v2.5 task suggestions: built from the document text sent — two real quotes (one with a date) and one
+        // invented quote, so the client's checking can be exercised. NOTASKS in the text → nothing asked.
+        const m = userText.match(/<document>\\n([\s\S]*?)\\n<\/document>/);
+        const text = m ? JSON.parse('"' + m[1] + '"') : '';
+        const lines = text.split('\n').map((x) => x.trim()).filter((x) => x.length >= 20).sort((x, y) => y.length - x.length);
+        out = /NOTASKS/.test(text) || !lines.length ? { tasks: [] } : { tasks: [
+          { title_km: 'ឆ្លើយតបលិខិតនេះ', quote: lines[0].slice(0, 70), due: '2026-12-31', kind: 'reply', note_km: '' },
+          ...(lines[1] ? [{ title_km: 'រៀបចំឯកសារដែលបានស្នើ', quote: lines[1].slice(0, 70), due: '', kind: 'task', note_km: 'អត្ថបទមិនច្បាស់' }] : []),
+          { title_km: 'កិច្ចការដែលគ្មានក្នុងឯកសារ', quote: 'ពាក្យទាំងនេះមិនមានក្នុងឯកសារទេ ៩៩៩', due: '2026-11-30', kind: 'deadline', note_km: '' },
+        ] };
+      }
       else if (props.answer_km && !props.results) out = { answer_km: 'រាជធានីភ្នំពេញ។' };
       else if (props.results) {
         const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);

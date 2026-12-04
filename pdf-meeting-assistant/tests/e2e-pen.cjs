@@ -26,6 +26,10 @@ async function step(name, fn) {
 const assert = (c, m) => { if (!c) throw new Error(m); };
 const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).length : 0; };
 
+// The app allows 12 AI requests a minute; this suite makes more. Either wait out the window (default), or the lane
+// server was started with a higher limit for THIS suite (tests/run.mjs: MAS_RATE_RAISED=1) and no wait is needed.
+// The limit itself is tested in tests/security.sh ("per-minute rate limit"), which is part of every run.
+const rateWindow = () => (process.env.MAS_RATE_RAISED ? Promise.resolve() : new Promise((r) => setTimeout(r, 61000)));
 (async () => {
   const browser = await pw[ENGINE].launch();
   const ctx = await browser.newContext({ ...pw.devices[DEVICE] });
@@ -443,7 +447,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
 
   // ------------------------------------------------------------ Compare mode with the new engine
   await step('Compare: a palm cannot become passage B; A stays through zoom and page change; B (uncertain) is confirmed; exactly one request', async () => {
-    await page.waitForTimeout(61000);                          // the app's own rate limit (12 requests / minute) applies to tests too
+    await rateWindow();                                        // the app's own rate limit (12 requests / minute) applies to tests too
     await page.click('#pen-float [data-k="compare"]');
     const c0 = api.filter((x) => x === 'compare').length;
     const la = await bodyLine(0, 2);
@@ -652,7 +656,7 @@ const mockAll = () => { const f = path.join(STORE, 'mock.jsonl'); return fs.exis
   });
 
   await step('Writing while an AI answer is streaming: every stroke is kept, the answer still arrives', async () => {
-    await page.waitForTimeout(61000);                          // rate limit window
+    await rateWindow();
     await M(() => { window.__mas.annotations.clear(); window.__mas.viewer.goToPage(1); });
     await settle(500);
     await page.click('#btn-pen');

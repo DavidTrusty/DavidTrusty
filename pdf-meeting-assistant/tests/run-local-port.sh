@@ -8,7 +8,7 @@ L=${1:?lane}
 P=$((8300 + L * 10)); M=$((9300 + L * 10)); S=/tmp/mas-lane-$L
 pkill -f "mock-anthropic.mjs $M" 2>/dev/null || true
 pkill -f "php -S 127.0.0.1:$P" 2>/dev/null || true
-sleep 0.3
+for i in $(seq 1 40); do curl -s -o /dev/null "http://127.0.0.1:$P/" || break; sleep 0.05; done   # until the old server is gone
 rm -rf "$S"; mkdir -p "$S"
 node tests/mock-anthropic.mjs $M "$S/mock.json" > "$S/mock.log" 2>&1 &
 export APP_ENV=test APP_TEST_ANTHROPIC_BASE_URL=http://127.0.0.1:$M
@@ -17,5 +17,6 @@ EXTRA=${MAS_EXTRA_CONFIG:+,$MAS_EXTRA_CONFIG}
 export APP_TEST_CONFIG="{\"force_https\":false,\"storage_dir\":\"$S\",\"anthropic_api_key\":\"sk-test-mock\",\"setup_key\":\"setupkey-123456\",\"lock_after_minutes\":10,\"sync_enabled\":true$EXTRA}"
 php -r 'require "app/bootstrap.php"; Auth::setPassword("meeting-pass-2026");'
 php -S 127.0.0.1:$P -t public tests/router.php > "$S/php.log" 2>&1 &
-sleep 0.8
+# wait until the app and the mock AI answer (no fixed delay)
+for i in $(seq 1 100); do curl -s -o /dev/null "http://127.0.0.1:$P/api/ping.php" && curl -s -o /dev/null "http://127.0.0.1:$M/" && break; sleep 0.05; done
 echo "lane $L: http://127.0.0.1:$P  store $S"

@@ -237,6 +237,17 @@ fs.copyFileSync(path.join(TMP, 'letter-a.txt'), path.join(TMP, 'letter-a-copy.tx
     return 'document question blocked; general question answered';
   });
 
+  await step('Restricted document: reading its schedule (pages sent to the AI) is refused as well — no request', async () => {
+    // still open and restricted. v2.3 review: schedule reading and AI reading of scanned pages also carry the document
+    const m0 = mockAll().length; let sched = 0;
+    const on = (r) => { if (/\/api\/(schedule|transcribe)\.php/.test(r.url())) sched++; };
+    page.on('request', on);
+    const r = await M(() => window.__mas.scheduleRaw().then(() => 'sent', (e) => e.code || String(e)));
+    page.off('request', on);
+    assert(r === 'not_allowed' && sched === 0 && mockAll().length === m0, `result ${r}, requests ${sched}`);
+    return r;
+  });
+
   await step('Confidential document: asks first naming the document; "Cancel" sends nothing, "Send" sends once and is remembered', async () => {
     await setClass(ids.pdf, 'confidential');
     await openDoc(ids.pdf);

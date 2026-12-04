@@ -25,6 +25,7 @@ const S = {
     dressCode: 'សម្លៀកបំពាក់', addPhone: 'បញ្ចូលទៅប្រតិទិនទូរស័ព្ទ (.ics)', thisDevice: 'ឧបករណ៍នេះ', permNow: 'ការជូនដំណឹងលើឧបករណ៍នេះ៖ {s}', permGranted: 'បានបើក', permDenied: 'ត្រូវបានបិទក្នុងការកំណត់កម្មវិធីរុករក', permDefault: 'មិនទាន់បើក', permNone: 'មិនគាំទ្រ',
     save: 'រក្សាទុក', edit: 'កែ', del: 'លុបចេញ', cancelEv: 'សម្គាល់ថាលុបចោល', restore: 'ស្តារការប្រជុំវិញ', openDoc: 'បើកឯកសារដើម', exportOne: 'បញ្ចូលទៅប្រតិទិនទូរស័ព្ទ (.ics)',
     exportAll: 'នាំចេញការប្រជុំខាងមុខ (.ics)', close: 'បិទ', newEvent: 'ការប្រជុំថ្មី', editEvent: 'កែការប្រជុំ', cancelled: 'បានលុបចោល',
+    prep: 'រៀបចំ',
     conflict: 'ជាន់ម៉ោងជាមួយ៖ {t}', aiMade: 'បង្កើតដោយ AI ពីឯកសារ — សូមពិនិត្យជាមួយឯកសារដើម', uncertain: 'ព័ត៌មានមិនច្បាស់៖ {f}', fromDoc: 'ពីឯកសារ',
     needTitle: 'សូមបញ្ចូលចំណងជើង', needDate: 'សូមបញ្ចូលកាលបរិច្ឆេទ', endBeforeStart: 'ម៉ោងបញ្ចប់មុនម៉ោងចាប់ផ្តើម', delConfirm: 'លុបការប្រជុំនេះចេញពីប្រតិទិនទាំងស្រុង?',
     cancelConfirm: 'សម្គាល់ការប្រជុំនេះថាបានលុបចោល? វានៅតែបង្ហាញក្នុងប្រវត្តិ។', saved: 'បានរក្សាទុកក្នុងប្រតិទិន', deleted: 'បានលុបចេញ', history: 'ប្រវត្តិផ្លាស់ប្តូរ',
@@ -50,6 +51,7 @@ const S = {
     dressCode: 'Dress code', addPhone: 'Add to the phone calendar (.ics)', thisDevice: 'this device', permNow: 'Notifications on this device: {s}', permGranted: 'on', permDenied: 'blocked in the browser settings', permDefault: 'not turned on yet', permNone: 'not supported',
     save: 'Save', edit: 'Edit', del: 'Delete', cancelEv: 'Mark as cancelled', restore: 'Restore meeting', openDoc: 'Open original document', exportOne: 'Add to phone calendar (.ics)',
     exportAll: 'Export upcoming meetings (.ics)', close: 'Close', newEvent: 'New meeting', editEvent: 'Edit meeting', cancelled: 'Cancelled',
+    prep: 'Prepare',
     conflict: 'Overlaps with: {t}', aiMade: 'Created by AI from a document — please check against the original', uncertain: 'Uncertain: {f}', fromDoc: 'From document',
     needTitle: 'Please enter a title', needDate: 'Please enter a date', endBeforeStart: 'End time is before start time', delConfirm: 'Delete this meeting from the calendar completely?',
     cancelConfirm: 'Mark this meeting as cancelled? It stays visible in the history.', saved: 'Saved to the calendar', deleted: 'Deleted', history: 'Change history',
@@ -364,6 +366,7 @@ export class Calendar {
       ${ev.history.length ? `<details class="cal-hist"><summary>${esc(T('history'))}</summary><ul>${ev.history.map((h) => `<li>${esc(new Date(h.at).toLocaleString(L() === 'km' ? 'km-KH' : 'en-GB'))} — ${esc(T(h.k, { d: h.a ? fmtDate(h.a.date, { weekday: false }) + (h.a.start ? ' ' + fmtTime(h.a.start) : '') : '' }))}</li>`).join('')}</ul></details>` : ''}
       <div class="cal-actions">
         ${ev.doc ? `<button type="button" class="btn-primary" data-a="doc">▤ ${esc(T('openDoc'))}</button>` : ''}
+        ${this.c.prep && ev.status !== 'cancelled' ? `<button type="button" class="btn-secondary" data-a="prep">${esc(T('prep'))}</button>` : ''}
         <button type="button" class="btn-secondary" data-a="edit">${esc(T('edit'))}</button>
         <button type="button" class="btn-secondary" data-a="ics">${esc(T('addPhone'))}</button>
         ${ev.status === 'cancelled' ? `<button type="button" class="btn-secondary" data-a="restore">${esc(T('restore'))}</button>` : `<button type="button" class="btn-secondary" data-a="cancel">${esc(T('cancelEv'))}</button>`}
@@ -371,6 +374,7 @@ export class Calendar {
       </div></div>`;
     this._openSheet(html, async (a) => {
       if (a === 'doc') { this._closeSheet(); this.close(); this.c.openDoc(ev.doc.id, ev.source && ev.source.page ? ev.source.page - 1 : ev.doc.page); }
+      else if (a === 'prep') { this._closeSheet(); this.c.prep(ev.id); }
       else if (a === 'edit') this.edit(ev);
       else if (a === 'ics') this.exportICS([ev], ev.title);
       else if (a === 'cancel') { const r = await this.c.dialog({ title: ev.title, html: `<p>${esc(T('cancelConfirm'))}</p>`, ok: T('cancelEv'), danger: true }); if (r.ok) { const n = this.upsert({ ...ev, status: 'cancelled' }, 'h_cancelled'); this.showEvent(n, date); } }

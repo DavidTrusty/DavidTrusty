@@ -1,5 +1,75 @@
 # Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
 
+## v2.4 step 2 (two documents) and v2.5 (personal secretary): targeted runs
+
+Local PHP 8.2, **mock AI**, **emulated** devices, **synthetic** documents. No physical device, no real API, nothing
+deployed. No full regression (deferred list in docs/ROADMAP-TRACKER.md).
+
+| Run | Result |
+|---|---|
+| `node tests/run.mjs --changed` (run v24b: 48 suites selected by the changed files, snapshot before the two-document and secretary code) | **48/48 suites passed in 13 min 13 s**; 17 suites not selected (deferred list) |
+| `e2e-multidoc` — Chromium tablet, WebKit iPad Pro 11, WebKit iPhone 15 | 10/10 each |
+| `e2e-secretary` — Chromium tablet, WebKit iPad Pro 11, WebKit iPhone 15 | 14/14 each |
+| `e2e-work` — Chromium tablet, WebKit iPad (after *Today* became the first tab) | 16/16 each |
+| `tests/security.sh` (now also: `knowledge` and `tasks` need sign-in, `tasks` needs the CSRF token, empty text refused before any AI call) | 72/72 |
+| unit tests | 122/122 |
+
+Found and fixed while testing: (1) `e2e-multidoc` used the mouse wheel, which mobile WebKit does not have — the
+step now scrolls the second pane directly (same check); (2) my first "stored encrypted" check in `e2e-secretary`
+could not fail (it replaced binary data before looking) — replaced by the check used in `e2e-work`, which decodes
+the stored entry and looks for the task words. No application fault was found in these two features by these runs.
+
+Not tested: the task suggestions and meeting briefings with the real model (no API key in this environment);
+touch-dragging the divider on a physical tablet; any of this on real hardware. The suites changed since run v24b
+(`work`, `secretary`, `multidoc`, `security`) were run individually as listed, not as one combined run.
+
+## v2.2 completion, v2.3 Knowledge Centre, v2.4 step 1 (projects, tasks, advanced search): targeted runs
+
+**No full regression was run for this checkpoint** (owner's instruction: full runs only at major integration
+checkpoints and the final v3.0 release). The suites not run are listed in docs/ROADMAP-TRACKER.md → "Deferred
+tests". Everything here is local PHP 8.2, **mock AI**, **emulated** devices (Chromium and WebKit), **synthetic**
+documents. No physical device, no real API, nothing deployed.
+
+| Run (`node tests/run.mjs …`) | Result |
+|---|---|
+| Full regression of v2.2 step 4, stopped at the owner's request after ~40 min | the 11 suites + unit that had finished had all passed (tablet 24/24, v13-chromium 52/52, scan ×2, vault ×2, compare-chromium, compare-webkit, ai-robust-tablet, meeting, library-ipad); suites in flight were ended by the stop and are **not** counted as passed or failed |
+| `--changed` after v2.2 step 4 (21 suites, 8 min) | 20 passed: unit 100/100, sync-api 50/50, sync-engine 47/47, vault 11/11, security 68/68, api-smoke, bulk 9/9 ×2, compare-ipad 24/24, pen ×3 26/26, sync 12/12 (Chromium and WebKit), docmgmt 14/14 ×2, ocr 13/13 ×2, calendar-backup 4/4, malformed-tablet. 1 failed: v13-webkit (see below) |
+| `--changed` with v2.3 (44 suites, 13 min) | 40 passed, incl. `e2e-knowledge` 14/14 (Chromium tablet and WebKit iPad), docmgmt 15/15 ×2, upgrade matrix 31/31, update scenarios, compat v1.6 / v1.7, chat ×3, design ×4, schedule, robust, ai-robust ×2. 4 failed — all traced to the test infrastructure or to a test artefact (below), then re-run |
+| Re-run of the failed suites after the fixes | meeting 24/24, compare-chromium 24/24, v13-chromium 52/52, v13-webkit 28/28, knowledge 15/15 ×2 (with the saved-preferences step), security 68/68 |
+| v2.4 step 1 | unit 117/117 (8 new: `workcore`), `e2e-work` 16/16 (Chromium tablet), 15/15 (WebKit iPad, before the advanced-search step was added), docmgmt 15/15 ×2, library-ipad 12/12, sync 12/12, sync-engine 47/47, sync-api 50/50 |
+
+### Failures found by the targeted runs (all investigated, none rerun-until-green)
+
+1. **Lane mock AI servers killed by `security.sh`.** The new runner runs the fixed-port chain next to the lanes;
+   `security.sh` ended with a `pkill` pattern that matched every mock AI. Suites running at that moment lost their AI
+   ("cannot connect to AI" in `e2e-meeting`, timeouts in `e2e-compare-chromium`). Fixed in `security.sh` (it stops
+   only its own servers). Both suites pass with `security` running alongside.
+2. **`e2e-v13`: "no new AI request".** Not a timing problem. The five fixtures are the same letter in five formats;
+   circling the same sentence in the next file within 15 s was refused by the server's double-tap protection
+   (same mode, page and text). The old test waited 300 ms and read the *previous* file's request, so it had never
+   checked these requests. Two changes: the protection's fingerprint now includes the document's name (the same
+   words in a different document are a different request; `public/api/ask.php`), and the test gives each fixture
+   its own title, as five real documents would have. `security` still checks that an identical request is refused.
+3. **AI rules did not cover two endpoints** (found while wiring the Knowledge Centre): reading a schedule and
+   handwriting transcription were not checked against the document's classification. Both are now in the single
+   check in `ai.js`; `e2e-docmgmt` has a step for the schedule case (restricted document → refused, 0 requests).
+4. **`e2e-work` first run**: typing the next entry while the previous one was being saved lost the text (the screen
+   was redrawn after the encrypted write). The screen is now redrawn at once and writes are queued in order.
+
+### Known limits of what was tested
+
+- **WebKit offline opening** of a document kept on the device cannot be shown in the emulator: Playwright WebKit's
+  offline switch makes every Blob read fail (`NotReadableError`) and bypasses the service-worker cache, for any
+  page, not only this app. `e2e-sync` on WebKit opens the document online and says so. **Needs a real iPad/iPhone.**
+- Knowledge Centre answers come from the **mock** AI (it builds an answer from the passages it is sent, with one
+  real quote, one invented quote and one citation of a source that was not sent, to exercise the checks). Answer
+  quality with the real API is **not measured**.
+- Retrieval figures (unit test, synthetic library, Node): 11–12 of 12 Khmer questions rank the right topic first
+  among 120 letters; 2 000 letters are searched in about 30 ms after about 40 ms of preparation. Real documents,
+  OCR noise at scale and real devices: **not measured**.
+- Sync of projects and tasks between two devices is covered by the merge unit test and by the sync engine treating
+  the new entry like the calendar; a two-browser test for it is **not written yet** (deferred list).
+
 ## v2.2 step 3 — on-device Khmer/English OCR, search inside text: full regression
 
 Commit b93566b, `bash tests/run-parallel.sh` on four local lanes, synthetic documents only, mock AI, emulated devices.

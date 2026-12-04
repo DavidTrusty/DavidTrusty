@@ -8,10 +8,10 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 |---|---|---|
 | v2.0 | Calendar, reminders, schedule reading | Passed (emulated, simulated AI) · Needs device test · Needs approval to deploy · real-API model comparison Blocked (no key) |
 | v2.1 | Secure cross-device sync | Tested (local, synthetic data) — physical-device tests and deployment **Require approval / devices** |
-| v2.2 | Intelligent document management, Khmer OCR | In development — steps 1–3 (organisation, bin, versions, suggestions, AI rules by classification, bulk import, on-device text reading, on-device Khmer/English OCR approved and built, search inside text) Tested on local lanes; not deployed |
-| v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Planned |
-| v2.4 | Project workspaces, multi-document reading, PDF tools | Planned |
-| v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Planned |
+| v2.2 | Intelligent document management, Khmer OCR | Tested (targeted runs; emulated devices, synthetic documents) — the full regression for this version is **deferred** to the next checkpoint (see "Deferred tests") · Needs device test (OCR speed, offline open on iPad) |
+| v2.3 | AI Knowledge Centre (whole-library questions, retrieval, citations) | Tested (targeted; **simulated AI**) · answer quality with the real API **Blocked** (no key) · voice questions **Needs approval** |
+| v2.4 | Project workspaces, multi-document reading, PDF tools | Projects, tasks, advanced search, multi-document reading Tested (targeted; emulated) · PDF tools **Require approval** (PDF-writing library) |
+| v2.5 | Personal AI secretary (briefings, tasks, follow-ups) | Core Tested (targeted; emulated; **simulated AI**) — task reminders, holidays, third-party calendar links open (see table) |
 | v2.6 | Official document writing and editing | Planned |
 | v2.7 | Meeting intelligence (recording, transcription, minutes) | Planned |
 | v2.8 | Integrations and device expansion | Planned |
@@ -27,7 +27,7 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Client encryption (Library Key, item keys, recovery code) | Tested | WebCrypto only; `tests/unit/sync.test.mjs` 8/8; server files checked to hold no plaintext |
 | Device pairing (ECDH + comparison code) | Tested | e2e-sync step 7 (two browser contexts); guessing limited to 10 wrong codes / 10 min |
 | Sync engine (incremental, offline queue, retry, resume) | Tested | `tests/sync-engine.mjs` 28/28; changes are retried on the next run (every 3 min, on save, on reconnect) |
-| Three-way merge and conflict list | Tested | conflict screen in Settings (not yet covered by a browser test) |
+| Three-way merge and conflict list | Tested | conflict screen in Settings: e2e-sync step 6b (the replaced text is shown so it can be copied back) |
 | Migration of existing local libraries (preview, backup first, no deletion) | Tested | synthetic data only; read-back check after the first upload; real libraries: **Needs approval** |
 | Selective offline (cloud-only documents downloaded on open) | Tested | e2e-sync step 5 (101-page PDF) |
 | Device list and revocation | Tested | Removing a device cuts its server access at once (sync-api, e2e-sync step 8); the app then offers a key change |
@@ -36,6 +36,8 @@ Status words: **Planned** · **In development** · **Implemented** (code exists)
 | Changing the sync key (key rotation) | Tested | Settings → Change the sync key (also offered after removing a device). `tests/sync-engine.mjs` section 8b (14 checks incl. both kinds of interruption), `tests/sync-api.mjs` 8b (3 refusals), e2e-sync step 8b through the real screens. Synthetic data only |
 | Two-step sign-in (authenticator app codes, RFC 6238) | Tested | Off until turned on in Settings. `tests/totp-test.php` 20/20 RFC vectors; `tests/e2e-totp.cjs` 8/8 (turn on, sign in, wrong / reused code refused, backup code once, code guessing locked out like passwords — also when alternated with the right password in Settings — turn off). Protects the **server** sign-in only, not offline unlocking of a device that already holds its documents. A real authenticator app on a phone: **Needs device test** |
 | Deployment of sync to chandyhack.com | Needs approval | also needs the authorisation decision |
+
+Readiness audit (what is and is not done, and what later versions depend on): docs/V2.1-SYNC-READINESS.md.
 
 ## v2.2 — intelligent document management and Khmer OCR
 
@@ -61,5 +63,85 @@ extracted text is a new encrypted `text:<id>` entry, kept on the device only). S
 | 14 Confidentiality classifications with separate processing permissions | Tested | normal / internal / confidential (asks before any AI request carrying the document, naming it; remembered 15 min) / restricted (never sent). One check in `ai.js` covers ask, compare, chat, handwriting, overview, search-rank; **every** document a request carries is checked (both sides of Compare, and any library documents attached), the dialog names each one, one restricted document blocks the whole request (e2e-docmgmt step 13); general-scope questions unaffected (steps 8–10, mock AI). The label is **not** security by itself — the app says so in Details. Known gap: Compare checks the open document only |
 | 15 Khmer OCR | Tested (synthetic scans, emulated devices) | approved by the owner: Tesseract.js 7 (Khmer + English, LSTM `best_int`) runs **in the browser**, files served from this site only (`tools/vendor-tesseract.md`), off by default (Settings), ~8 MB downloaded once per device. Printed Khmer, English, mixed, Khmer numerals, multi-page scanned PDFs, sideways / upside-down photos (turned automatically), letter layout, table pages (borders removed on a copy before reading). Original never changed. Each page's confidence kept; < 70 % flagged *uncertain* (listed in Details), < 45 % *unreadable* and the text **discarded** (no invented text). Character accuracy on synthetic pages: clean 99.6 %, degraded photo 98.9 %, sideways 99.6 %, upside down 99.8 %, table 94.4 %, 2-page scanned PDF 97.2–98.0 %. Not measured: real photos of real letters, handwriting (not supported), low-end phones. The AI page-reading path (existing, Claude) follows item 14 |
 | 16 Batch OCR / indexing queue | Tested | the text of every document without one is read **on the device** (PDF text layer, Word / ODT / RTF / DOC / TXT; with OCR on, also scanned pages and photos) while the library screen is showing; pauses when a document is opened or the app locks; progress per page; stopping part-way stores nothing for that document; failed documents retried next session; *Details → Read the text again* to retry one; OCR engine unloaded when the queue is done. 380 documents in 8 s / 24 s without OCR; OCR ≈ 1–2 s per clean page, ≈ 4–6 s for a sideways page (this container's CPU). Library search now also searches inside the stored text ("found in the text"). `tests/e2e-ocr.cjs` 10/10 Chromium tablet + WebKit iPad. No cost: nothing is sent; up to 150 OCR pages per document (more are counted, not read). Confidentiality: on-device OCR is allowed for every classification because nothing leaves the device |
+
+## v2.3 — AI Knowledge Centre
+
+Design and limits: docs/V2.3-DESIGN.md. No stored index: the encrypted text kept per document (v2.2) is searched in
+memory on the device. AI answers below are from the **mock** AI.
+
+| Spec item | Status | Notes |
+|---|---|---|
+| Ask across the whole authorised library | Tested (simulated AI) | `e2e-knowledge` 15/15 Chromium tablet and WebKit iPad; only passages chosen on the device are sent (≤ 16, ≤ 26 000 characters, checked by the server) |
+| Khmer search without word spaces; hybrid search | Tested | whole terms + 3-character pieces on compact text (BM25), plus optional wider terms from the **question only**; `klib.test.mjs` 9/9. Not embedding-based (design doc explains) |
+| Retrieval from hundreds or thousands of documents | Tested (Node, synthetic) | 2 000 letters searched in ≈ 30 ms after ≈ 40 ms preparation; in-browser figure at that size **not measured** (deferred) |
+| Related-document discovery; relationship map | Tested | map from reference numbers, tags, similar content (step in `e2e-knowledge`) |
+| Cross-document analysis; contradiction detection; historical research | Tested (simulated AI) | modes analyse / contradict / history; history sends sources oldest first. Real-API quality **not measured** |
+| Accurate, clickable source references | Tested | every quote checked on the device against the passage; invented quote marked, citation of an unsent source dropped; a source opens its document at the page |
+| "Not found" instead of invention | Tested (simulated AI) | `answered:false` path shown as not found |
+| Efficient request costs | Tested | one request per question (plus one small question-only request when wider terms are on); answers cached per question and sources; width setting short / standard / wide |
+| Confidentiality | Tested | restricted never sent and reported; confidential named and confirmed; decrypted texts dropped on lock; nothing in logs (`security` 68/68) |
+| OCR text feeds the Knowledge Centre | Tested | same text record; sources read by OCR are marked, pages the OCR was unsure about are flagged |
+| Summaries, key points | Tested (simulated AI) | mode summary; key points come as the cited points of every answer |
+| Saved preferences (not retraining) | Tested | step 15 of `e2e-knowledge`; plain text, deletable |
+| Read aloud | Implemented | only with an on-device Khmer voice; none exists in the test browsers, so **not exercised** |
+| Questions by voice | Needs approval | browser speech recognition sends audio to the browser vendor |
+
+## v2.4 — project workspaces and advanced workflows
+
+| Spec item | Status | Notes |
+|---|---|---|
+| Project workspaces (documents, meetings, notes, decisions, outstanding issues) | Tested | `e2e-work` 16/16 Chromium tablet; documents are linked, never moved or deleted |
+| Dashboard, status, milestones, tasks, deadlines, timeline | Tested | `workcore.test.mjs` 8/8; timeline labels each date (document date / date saved / meeting / milestone / task / decision) |
+| Project-specific AI questions and summaries | Tested (simulated AI) | Knowledge Centre limited to the project's documents; request checked to carry no other document |
+| Project-specific confidentiality | Tested | project rule normal / ask / never; stricter of project and document applies in the one AI check |
+| Project document relationships | Implemented | *Possibly related documents* (device-only); no browser test yet (deferred list) |
+| AI conversations per project | Planned | questions are kept in the Knowledge Centre history, not yet per project |
+| Advanced search (13 fields combined) | Tested | on the device; institution / person are text matches, not a register; annotations = typed notes, answers, conversations saved with the document (pen strokes are not searchable) |
+| Sync of projects and tasks | Implemented | merge unit-tested; two-browser test **not written** (deferred list) |
+| Multi-document reading (tabs, side by side) | Tested (emulated) | `e2e-multidoc` 10/10 on Chromium tablet, WebKit iPad and iPhone 15. Tabs for documents opened in this session; a second saved document opens **read-only** beside the first (own page / zoom, resizable divider, remembered width; stacked on a narrow screen); pen and AI tools act on the first document only; *Ask AI about both* limits the Knowledge Centre to the two. Not done: more than two side by side, split view of one document, synchronised scrolling |
+| PDF tools (merge, split, rotate, …, marks, visual signature) | **Requires approval** | writing PDF files needs a PDF-writing library (pdf-lib, MIT, ~0.5 MB, would be self-hosted like PDF.js). An external dependency → the owner decides. Not started |
+
+## v2.5 — personal AI secretary
+
+| Spec item | Status | Notes |
+|---|---|---|
+| 1 Morning briefing | Tested (emulated) | Work → *Today*: today's meetings, overdue, deadlines of the next 7 days, documents needing attention, follow-ups, coming meetings, documents for today. Built on the device from saved items — **no AI request** (`briefcore.test.mjs`, `e2e-secretary` 14/14 Chromium tablet, WebKit iPad, iPhone 15) |
+| 2 Meeting preparation | Tested (simulated AI) | *Prepare* button on today's meetings and in the calendar's event details: invitation, agenda, project documents, earlier meetings (same reference number / similar title / same project), decisions, open issues, tasks. The AI briefing is a separate explicit step, limited to those documents, with sources; documents under a *never* rule are left out |
+| 3 Evening briefing | Tested | completed today, meetings held, still open, tomorrow |
+| 4 Task manager | Tested (v2.4) | subtasks, priority, due date/time, repeat, project, documents, meeting link |
+| 5 AI task extraction | Tested (**simulated AI**) | library menu → *Suggest tasks (AI)*: one request (`api/tasks.php`), each suggestion shows the words it rests on; a quote not found in the text is flagged and left unticked; nothing is added without confirmation; duplicates are marked. Quality with the real model **Blocked** (no API key here). Meeting records as a source: Planned (v2.7) |
+| 6 Outstanding work tracker | Tested | overdue / open lists in *Today* and *Tasks* |
+| 7 Priority inbox | Tested | every row states its reason (follow-up due, task due, awaiting reply, under review, new and unopened, invitation of a meeting) |
+| 8 Follow-up tracker | Tested | library menu → *Follow up / awaiting reply* makes a follow-up task linked to the document |
+| 9 Reminders for tasks | Planned | calendar meetings already have day-before / 1 h / 30 min / custom reminders with the platform limits stated (v2.0); a task gets one today only through a linked calendar event |
+| 10 Weekly summary | Tested | completed tasks, meetings held, cancelled, outstanding, next 7 days — device-only |
+| 11 Smart suggestions | Implemented (partly) | documents for today, related documents in a project; no notifications are sent for suggestions |
+| Calendar: Google / Outlook integration, Telegram reminders | **Requires approval** | third-party services and accounts; confidential meeting details would leave the device. Not started. Apple/any calendar: `.ics` export exists (v2.0) |
+| Calendar: Cambodian public holidays | Planned | needs an official list per year supplied or approved by the owner (dates of lunar holidays are announced yearly; they are not guessed) |
+| Calendar: conflicts, cancellation / reschedule detection, history, recurring events, cross-device sync | Tested earlier (v2.0 / v2.1) | unchanged |
+| Calendar: location navigation, travel reminders, meeting outcomes | Planned | a maps link sends the address to a maps service → to be an explicit tap |
+
+## Deferred tests
+
+Recorded so nothing is forgotten. A targeted run lists what it did not select in `<out>/summary.json`.
+
+**Not run since the last full regression (v2.2 step 3, commit b93566b)** — to run at the next checkpoint with
+`node tests/run.mjs --full` and `bash tests/run-sweep.sh`:
+e2e-iphoneSE, e2e-iphoneProMax, e2e-robust-iphone, e2e-scan-chromium¹, e2e-scan-webkit¹, e2e-longrun,
+e2e-outline-chromium, e2e-outline-webkit, e2e-compare-webkit¹, e2e-totp, e2e-bio, e2e-malformed-ipad,
+e2e-calendar-tablet, e2e-calendar-iphone, e2e-schedule-ipad, e2e-schedule-fast, the 28-profile browser sweep, the
+preview tests, the release-ZIP smoke test.
+¹ passed in the stopped v2.2 step 4 run, before the v2.3 / v2.4 changes.
+
+**Tests still to write**
+
+| Test | For |
+|---|---|
+| Two browsers: a project and a task made on one device appear on the other; both edit → merged | v2.4 sync of `work` |
+| Browser test of *Possibly related documents* and linking a calendar meeting to a project | v2.4 |
+| In-browser search time with 2 000 documents in the Knowledge Centre (`kperf.cjs` exists, not run) | v2.3 |
+| Upgrade matrix entry: a v2.1 library opened by this build shows projects empty and loses nothing | v2.4 (the matrix passed 31/31 with v2.3; `work` is a new entry only) |
+| Real API: answer quality, citation accuracy, cost per question | v2.3 — Blocked (no key) |
+| Physical devices: iPad offline open, OCR speed, reminders, fingerprint | all — Needs device |
 
 (Later versions get their own tables when they start.)

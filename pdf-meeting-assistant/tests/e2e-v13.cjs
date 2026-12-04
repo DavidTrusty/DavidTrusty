@@ -41,6 +41,16 @@ function mock() {
   if (!fs.existsSync(f)) return [];
   return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
+// wait until the AI request made by the last gesture has reached the (mock) AI — not a fixed delay: under load the
+// request is logged later than the answer card appears, and the PREVIOUS request would be read instead
+async function newRequest(page, n0, ms = 20000) {
+  for (let t0 = Date.now(); mock().length <= n0; await page.waitForTimeout(50)) {
+    if (Date.now() - t0 <= ms) continue;
+    const st = await page.evaluate(() => ({ cards: document.querySelectorAll('.card').length, cur: (document.querySelector('.card.current') || {}).className || '', err: (document.querySelector('.card.current .card-error') || {}).textContent || '',
+      toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent, dialog: !document.getElementById('dialog').hidden, sels: window.__mas.state.selections.length, reqs: window.__mas.state.requests.size, api: (window.__apiLog || []).slice(-3) })).catch((e) => String(e));
+    throw new Error('no new AI request after the gesture ' + JSON.stringify(st));
+  }
+}
 function userContent(req) {
   const c = req.body.messages[0].content;
   return { text: c.filter((b) => b.type === 'text').map((b) => b.text).join('\n'), images: c.filter((b) => b.type === 'image').length };
@@ -506,6 +516,10 @@ async function setFinger(page, v) {
         await page.click('#nav-close');
         assert(page.__api.length === api0, 'local search made no API call');
         assert(nres >= 1 && ntoc >= 5, `results ${nres}, toc ${ntoc}`);
+        // the five fixtures are the same letter in five formats (same title once the extension is dropped). The server
+        // refuses an identical question on the same document within 15 s (double-tap protection), so each fixture gets
+        // its own title here, as five different real documents would have.
+        await page.evaluate((f) => { window.__mas.state.doc.title = f; }, file);
         // circle Article 2 on page 1
         await scrollLineIntoView(page, 0, /មាត្រា ២\.-/);
         const r = await lineRect(page, 0, /មាត្រា ២\.-/);
@@ -513,7 +527,7 @@ async function setFinger(page, v) {
         const n0 = mock().length;
         await ptrs(page, stroke(ellipse((r.x0 + Math.min(r.x1, r.x0 + 500)) / 2, (r.y0 + r.y1) / 2, Math.min(r.x1 - r.x0, 500) / 2 + 20, (r.y1 - r.y0) / 2 + 10), 'pen', 70, 1));
         await page.waitForFunction((n) => document.querySelector('.card.current .card-foot:not([hidden]), .card.current .card-error'), n0, { timeout: 20000 });
-        await page.waitForTimeout(300);
+        await newRequest(page, n0);
         const u = userContent(mock().pop());
         assert(/លេខាធិការដ្ឋាន/.test(u.text), 'selected text: ' + u.text.slice(0, 200));
         assert(kind === 'pdf' || u.images === 0, `no images for text documents (got ${u.images})`);
@@ -528,7 +542,7 @@ async function setFinger(page, v) {
       const n0 = mock().length;
       await ptrs(page, stroke(ellipse(b.x + b.w / 2, b.y + b.h * 0.45, b.w * 0.3, 40), 'pen', 71, 1));
       await page.waitForFunction(() => document.querySelector('.card.current .card-foot:not([hidden]), .card.current .card-error'), null, { timeout: 20000 });
-      await page.waitForTimeout(300);
+      await newRequest(page, n0);
       const u = userContent(mock().pop());
       assert(m.reliable === false && u.images >= 1 && mock().length >= n0, JSON.stringify({ m, images: u.images }));
       return `reason=${m.reason}, ${u.images} image(s) sent`;
@@ -565,7 +579,7 @@ async function setFinger(page, v) {
       const n0 = mock().length;
       await ptrs(page, stroke(ellipse(b.x + b.w / 2, b.y + b.h * 0.4, b.w * 0.3, 60), 'pen', 80, 1));
       await waitCards(page, 1, 30000);
-      await page.waitForTimeout(300);
+      await newRequest(page, n0);
       const u = userContent(mock()[mock().length - 1]);
       assert(mock().length > n0 && u.images >= 1, `images ${u.images}`);
       return `${u.images} image(s) sent for the circled region only`;

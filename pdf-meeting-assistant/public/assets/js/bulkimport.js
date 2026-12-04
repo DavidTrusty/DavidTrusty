@@ -111,7 +111,7 @@ export async function pdfText(pdfjsLib, data, { maxPages = MAX_TEXT_PAGES, shoul
       const tc = await page.getTextContent();
       let s = '';
       for (const it of tc.items) s += (it.str || '') + (it.hasEOL ? '\n' : '');
-      s = s.replace(/[ \t]+\n/g, '\n').trim();
+      s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();   // a blank line separates PAGES in the stored text
       if (s.replace(/\s/g, '').length < 20) empty.push(i);
       out.push(s);
       page.cleanup();

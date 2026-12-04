@@ -89,13 +89,17 @@ start 8170 ok ""
 B=http://127.0.0.1:8170; J=$S/j8170
 APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8170\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
 C0=$(curl -s -c $J -b $J $B/api/session.php | j csrf)
-for ep in search-expand search-rank overview transcribe; do
+for ep in search-expand search-rank overview transcribe knowledge tasks; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H "X-CSRF-Token: $C0" -H 'Content-Type: application/json' -d '{"query":"x"}' $B/api/$ep.php)
   [ "$code" = "401" ] && ok "$ep requires sign-in" || ko "$ep auth" "$code"
 done
 C=$(login $B $J Strong-Pass-2026)
 code=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H 'Content-Type: application/json' -d '{"query":"x"}' $B/api/search-expand.php)
 [ "$code" = "403" ] && ok "search-expand requires CSRF token" || ko "csrf" "$code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -c $J -b $J -H 'Content-Type: application/json' -d '{"text":"សូមឆ្លើយតបមកក្រសួងឱ្យបានមុនថ្ងៃទី៣១ ខែធ្នូ"}' $B/api/tasks.php)
+[ "$code" = "403" ] && ok "tasks (v2.5 suggestions) requires CSRF token" || ko "tasks csrf" "$code"
+R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d '{"text":"x"}' $B/api/tasks.php)
+echo "$R" | grep -q empty_selection && ok "tasks: a document with no text is refused before calling Claude" || ko "tasks empty" "$(echo $R | head -c 100)"
 R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d "{\"query\":\"$(python3 -c 'print("ក"*400)')\"}" $B/api/search-expand.php)
 echo "$R" | grep -q bad_field && ok "over-long search query rejected" || ko "query length" "$R"
 R=$(curl -s -c $J -b $J -H "X-CSRF-Token: $C" -H 'Content-Type: application/json' -d "{\"page\":1,\"image\":\"$(base64 -w0 public/assets/icons/icon-192.png)\"}" $B/api/transcribe.php)
@@ -239,6 +243,6 @@ if grep -rq "សំណួរសម្ងាត់\|រាយការណ៍\|រ
 if grep -rq "មាត្រា" $S/*/logs 2>/dev/null; then ko "logs" "document text found in logs"; else ok "usage logs contain no document text"; fi
 grep -rh '"status"' $S/*/logs/*.log | head -1
 
-pkill -f "mock-anthropic.mjs 9" 2>/dev/null; pkill -f "127.0.0.1:81[0-9]0" 2>/dev/null; pkill -f "127.0.0.1:814" 2>/dev/null; pkill -f "127.0.0.1:8200" 2>/dev/null
+pkill -f "mock-anthropic.mjs 9(1[0-9]0|200) " 2>/dev/null; pkill -f "127.0.0.1:81[0-9]0" 2>/dev/null; pkill -f "127.0.0.1:814" 2>/dev/null; pkill -f "127.0.0.1:8200" 2>/dev/null
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

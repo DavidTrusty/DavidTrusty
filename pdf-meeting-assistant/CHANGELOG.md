@@ -1,5 +1,80 @@
 # Changelog
 
+## v2.5.0 (in development) — personal secretary
+
+- **Work → Today**: a morning briefing (today's meetings, overdue items, deadlines of the next 7 days, documents
+  needing attention with the reason for each, follow-ups, coming meetings, documents for today), an **evening**
+  view (completed, still open, tomorrow) and a **weekly summary**. All of it is put together on the device from
+  saved meetings, tasks, projects and document details — no AI request, nothing invented.
+- **Prepare** for a meeting (from *Today* and from the meeting's details in the calendar): the invitation, agenda,
+  project documents, earlier meetings on the same subject, decisions, open issues and tasks. *Ask AI for a
+  briefing* is a separate step: one question in the Knowledge Centre limited to those documents, with sources.
+  Documents under a "never send to AI" rule are left out.
+- **Follow up / awaiting reply** in a document's menu makes a follow-up task linked to the document.
+- **Suggest tasks from this document (AI)**: one request (new `api/tasks.php`); each suggestion shows the exact
+  words it rests on, a quote that is not in the document is flagged and left unticked, a date read by the AI is
+  marked "please check", and nothing is added until the ticked ones are confirmed. Only tested with the
+  simulated AI so far.
+- Not in this step: reminders for tasks without a calendar event, Cambodian public holidays (needs an approved
+  list), Google / Outlook / Telegram links (need approval — third-party services).
+
+## v2.4.0 (in development) — step 2: reading two documents
+
+- **Tabs** above the page for the documents opened since signing in; each keeps its reading position.
+- **Side by side**: a second saved document (PDF, Word, photo…) opens read-only next to the first, with its own
+  page and zoom and a divider that can be dragged (width remembered; one above the other on a narrow screen).
+  The pen and the AI tools keep acting on the first document only. *Ask AI about both* opens the Knowledge Centre
+  limited to the two documents. Locking closes the second document and forgets the tabs.
+- PDF tools (merge, split, rotate…) are **not** started: they need a PDF-writing library, which is the owner's
+  decision.
+- Fix: asking about the same words in a different document within 15 s was refused as a duplicate request.
+
+## v2.4.0 (in development) — step 1: project workspaces, tasks, advanced search
+
+- **Work** (ការងារ) in the navigation: **projects** and **tasks**.
+  A project links documents (they stay where they are; one document can be in several projects), calendar
+  meetings, tasks, milestones, decisions, outstanding issues and notes, with a dashboard (counts, overdue, next
+  deadline) and one **timeline** that says what each date is. *Possibly related documents* suggests library
+  documents to add (worked out on the device). Removing a document from a project, or deleting a project, never
+  deletes a document; a deleted project's tasks are kept.
+- **Tasks**: due date and time, priority, subtasks, repeat (daily / weekly / monthly — ticking one keeps it and
+  opens the next), grouped as overdue / today / next 7 days / later / no date / completed.
+- **Ask AI about this project** and **Summarise the project** open the Knowledge Centre limited to the project's
+  documents. A project can have its own AI rule (normal / ask first / never); the stricter of the project's rule
+  and the document's own label applies to every AI request.
+- **Advanced search** in the library: title, content, institution, person, document number, subject, date range,
+  category, status, tag, project, notes and saved answers — combined, on the device, nothing sent. Institution and
+  person are looked for in the document's text (there is no separate register of people or institutions).
+- Stored encrypted in the library (one new entry, `work`) and synced like the calendar. No storage migration.
+- The server's double-tap protection no longer refuses the same words asked in a *different* document.
+
+## v2.3.0 (in development) — AI Knowledge Centre
+
+- **Knowledge** (ចំណេះដឹង) in the navigation: search and ask across the whole saved library.
+  *Search on this device* reads only the text already kept on the device (text layers, Word text, on-device OCR)
+  and makes no request. Khmer questions work without spaces between words.
+- *Ask AI* sends the question and **only the passages the device search chose** (at most 16, never whole
+  documents). Restricted documents are left out before anything is sent and the screen says so; confidential ones
+  are named and need a yes. Modes: answer, summary, analysis across documents, contradictions, history.
+- Every statement cites numbered sources with a quote. Each quote is checked on the device against the original
+  passage and marked when it is not found; citations of sources that were not sent are dropped. When the passages
+  do not contain the answer the app says so instead of answering.
+- Sources open the document at the page. A **relationship map** shows documents linked by reference numbers, tags
+  and similar content. The last 30 questions are kept (encrypted, this device).
+- **Saved preferences** for answers (length, preferred terms, notes): plain text you can read, change or delete,
+  sent with each question. The AI is not retrained by them.
+- An answer can be read aloud only when the device has its own Khmer voice (no speech service is used).
+- Not included: questions by voice (browser speech recognition sends audio to the browser vendor — needs the
+  owner's decision); meaning-based (embedding) search — see docs/V2.3-DESIGN.md for why and what is used instead.
+- AI rules now also cover schedule reading and handwriting transcription (they were not checked before).
+- Stored text per document raised from 40 000 to 400 000 characters.
+
+## Testing infrastructure
+
+- `node tests/run.mjs`: runs the suites affected by what changed (`--changed`), by area or by name, always with the
+  security / encryption / sync / data-integrity set; `--full` for checkpoints. Each run tests a snapshot copy, so
+  work continues meanwhile. See docs/TESTING-STRATEGY.md.
+
 ## v2.2.0 (in development) — step 4: recent, timeline, keep on this device, version comparison
 
 - **Recent** and **Timeline** filters in the library. Timeline entries say which date they are ordered by (the

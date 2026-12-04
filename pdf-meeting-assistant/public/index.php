@@ -233,6 +233,7 @@ $v = rawurlencode(APP_VERSION);
     <button class="tb tb-icon" id="btn-settings" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   </header>
 
+  <nav class="doc-tabs" id="doc-tabs" hidden aria-label="ឯកសារដែលបានបើក"></nav>
   <div class="workspace" id="workspace">
     <section class="viewer" id="viewer" aria-label="PDF document">
       <div class="mode-pill" id="mode-pill" aria-live="polite"></div>
@@ -280,6 +281,7 @@ $v = rawurlencode(APP_VERSION);
             <div class="lib-tools">
               <h3 class="lib-h" data-i18n="homeLibrary">បណ្ណាល័យ</h3>
               <input type="search" id="lib-search" autocomplete="off" data-i18n-placeholder="libSearch" placeholder="ស្វែងរកតាមឈ្មោះឯកសារ…">
+              <div class="lib-adv" id="lib-adv" hidden><button type="button" class="link-btn" id="lib-adv-open" data-i18n="advOpen">ស្វែងរកលម្អិត</button><span class="lib-adv-on" id="lib-adv-on" hidden></span></div>
               <div class="lib-chips" id="lib-chips"></div>
               <button type="button" class="link-btn lib-import" id="lib-import" data-i18n="bulkImport">នាំចូលឯកសារច្រើន</button>
               <div class="lib-view" id="lib-view" role="group" aria-label="បង្ហាញ">
@@ -414,10 +416,16 @@ $v = rawurlencode(APP_VERSION);
     </div>
   </section>
 
+  <!-- v2.3 Knowledge Centre (search and ask across the saved library) -->
+  <section class="calview kview" id="kview" hidden aria-labelledby="k-title"></section>
+  <section class="calview kview wview" id="wview" hidden aria-labelledby="w-title"></section>
+
   <!-- v2.0 main navigation (home screen and calendar; the document reader keeps its own toolbar) -->
   <nav class="appnav" id="appnav" aria-label="ChandyDocument">
     <button type="button" data-nav="home" aria-current="page"><svg><use href="#i-home"/></svg><span data-i18n="navHome">ទំព័រដើម</span></button>
     <button type="button" data-nav="docs"><svg><use href="#i-library"/></svg><span data-i18n="navDocs">ឯកសារ</span></button>
+    <button type="button" data-nav="know"><svg><use href="#i-search"/></svg><span data-i18n="navKnow">ចំណេះដឹង</span></button>
+    <button type="button" data-nav="work"><svg><use href="#i-library"/></svg><span data-i18n="navWork">ការងារ</span></button>
     <button type="button" data-nav="calendar"><svg><use href="#i-calendar"/></svg><span data-i18n="navCal">ប្រតិទិន</span></button>
     <button type="button" data-nav="scan"><svg><use href="#i-scan"/></svg><span data-i18n="navScan">ស្កេន</span></button>
     <button type="button" data-nav="chat"><svg><use href="#i-chat"/></svg><span data-i18n="chatTab">សួរ AI</span></button>

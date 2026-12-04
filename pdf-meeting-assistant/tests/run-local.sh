@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 S=${STORE:-/tmp/mas-test-store}
 rm -rf "$S"; mkdir -p "$S"
-pkill -f "mock-anthropic.mjs" 2>/dev/null || true
+pkill -f "mock-anthropic.mjs 8787" 2>/dev/null || true   # only this server's mock (lanes have their own)
 pkill -f "php -S 127.0.0.1:8099" 2>/dev/null || true
 sleep 0.3
 export APP_ENV=test
@@ -18,5 +18,5 @@ else
 fi
 php -r 'require "app/bootstrap.php"; Auth::setPassword("meeting-pass-2026");'
 php -S 127.0.0.1:8099 -t public tests/router.php > "$S/php.log" 2>&1 &
-sleep 0.8
+for i in $(seq 1 100); do curl -s -o /dev/null http://127.0.0.1:8099/api/ping.php && break; sleep 0.05; done
 echo "App: http://127.0.0.1:8099  password: meeting-pass-2026  store: $S"

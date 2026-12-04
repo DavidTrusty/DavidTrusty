@@ -6,6 +6,7 @@ import { saveFile } from './scanner.js';
 import { t, num } from './i18n.js';
 import * as M from './docmeta.js';
 import * as DI from './docintel.js';
+import * as W from './workcore.js';
 
 const $ = (id) => document.getElementById(id);
 /** File-type badge for a stored document (from what was saved; nothing is opened). */
@@ -18,6 +19,9 @@ function typeOf(d) {
   if (e === 'pdf') return { k: 'pdf', label: 'PDF' };
   return { k: 'other', label: e.toUpperCase().slice(0, 4) };
 }
+// Characters of readable text kept per document (encrypted, this device). 40 000 until v2.2; raised for v2.3 so
+// long laws and reports are searchable past their first pages.
+const TEXT_MAX = 400000;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = {
   get(k, d) { try { const v = localStorage.getItem('mas.' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
@@ -399,6 +403,11 @@ export class Library {
     const hits = this._textHits && this._textHits.q === q ? this._textHits.hits : null;   // v2.2: found in the document's text
     let list = inBinView ? binned.filter((d) => M.matches(d, { q })).sort((a, b) => b.binnedAt - a.binnedAt)
       : this.docs.filter((d) => M.matches(d, { q, ...fq }) || (hits && hits.has(d.id) && M.matches(d, fq)));
+    // v2.4: advanced search (several fields combined) narrows whatever is shown
+    const adv = this.adv && !inBinView ? this.adv.hits : null;
+    if (adv) list = list.filter((d) => adv.has(d.id));
+    const av = $('lib-adv');
+    if (av) { av.hidden = this.docs.length < 4 && !this.adv; const on = $('lib-adv-on'); on.hidden = !this.adv; on.innerHTML = this.adv ? `${esc(t('advOn', { n: num(this.adv.hits.size) }))} <button type="button" class="link-btn" id="lib-adv-clear">${esc(t('advClear'))}</button>` : ''; }
     const chip = this.filter.chip;
     const tl = new Map();          // timeline view: id → {at, kind, revised}
     if (chip === 'recent') { const keep = new Set(list.map((d) => d.id)); list = M.recent(this.docs, 30).filter((d) => keep.has(d.id)); }
@@ -435,6 +444,7 @@ export class Library {
         : [fmtDate(d.updatedAt || d.createdAt || 0)];
       const meta = [d.remote ? '☁ ' + t('syncCloud') : '', inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, ...when, d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
         + (hits && hits.has(d.id) && !M.matches(d, { q }) ? ` <span class="lib-badge lib-intext">${esc(t('libInText'))}</span>` : '')
+        + (adv && adv.get(d.id) && adv.get(d.id).length ? ` <span class="lib-badge lib-intext">${esc(t('advFoundIn', { where: adv.get(d.id).map((k) => t('advF_' + k)).join(', ') }))}</span>` : '')
         + (d.versions > 1 ? ` <span class="lib-badge">${esc(t('libVersionsN', { n: num(d.versions) }))}</span>` : '')
         + (d.status ? ` <span class="lib-badge st-${esc(d.status)}">${esc(t('st_' + d.status))}</span>` : '')
         + (d.classification && d.classification !== 'normal' ? ` <span class="lib-badge cl-${esc(d.classification)}">${esc(t('cl_' + d.classification))}</span>` : '')
@@ -521,7 +531,7 @@ export class Library {
     if (!d) return;
     if (M.inBin(d)) return this._binMenu(d);
     const a = await this.c.actionSheet(d.title || d.name, [
-      ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['details', t('libDetails')], ['suggest', t('libSuggest')], ['related', t('libRelated')],
+      ['open', t('libOpen')], ...(this.c.readSchedule ? [['sched', t('libSched')]] : []), ['details', t('libDetails')], ['suggest', t('libSuggest')], ['related', t('libRelated')], ...(this.c.fileDoc ? [['project', t('wAddToProject')], ['followup', t('wFollowUp')], ['sugtasks', t('wSugMenu')]] : []),
       ...(d.versions > 1 ? [['versions', t('libVersions')]] : []), ['rename', t('libRename')], ['folder', t('libMove')],
       ...(d.remote && this.c.download ? [['keep', t('libKeep')]] : []), ...(!d.remote && this.c.release && this.c.syncEnabled && this.c.syncEnabled() ? [['free', t('libFree')]] : []),
       ['fav', t(d.fav ? 'libUnfav' : 'libFavAdd')], ['export', t('libExport')], ['delete', t('libDelete'), 'danger'],
@@ -532,6 +542,9 @@ export class Library {
     if (a === 'details') return this.details(id);
     if (a === 'suggest') return this.suggest(id);
     if (a === 'related') return this.showRelated(id);
+    if (a === 'project') return this.c.fileDoc(id);
+    if (a === 'followup') return this.c.followUp(id);
+    if (a === 'sugtasks') return this.c.suggestTasks(id);
     if (a === 'versions') return this.showVersions(id);
     if (a === 'keep') return this.keepOnDevice([id]);
     if (a === 'free') return this.freeSpace(id);
@@ -590,8 +603,10 @@ export class Library {
   /** 'ocr' when some of the text was read from page images on this device (info: ocrAt, ocrPages, uncertain, ocrConf). */
   async storeText(id, text, source = 'pdf', info = {}) {
     if (!this.active || !id || (!text && source !== 'none')) return;
-    const v = String(text || '').slice(0, 40000);
+    const full = String(text || '');
+    const v = full.slice(0, TEXT_MAX);
     const rec = { t: v, source, at: Date.now(), ...info };
+    if (full.length > TEXT_MAX) rec.cut = true;          // the Knowledge Centre says when a document is only partly searchable
     try {
       await this.vault.kvSet('text:' + id, rec); this._grams.delete(id); this._textHits = null;
       if (this._ocrNeed) { if (Library.needsOcr(rec)) this._ocrNeed.add(id); else this._ocrNeed.delete(id); }
@@ -632,6 +647,40 @@ export class Library {
       if (hits.size) this.render();
     }, 250);
   }
+  /**
+   * v2.4 advanced search: several fields combined (all must match). Everything is worked out on this device; fields
+   * that look inside the text (institution, person, number, subject, content) read the stored text of each document,
+   * «notes» reads the typed notes, answers and conversations saved with it.
+   */
+  async advSearch() {
+    const f0 = (this.adv && this.adv.f) || {};
+    const projects = this.c.projects ? this.c.projects() : [];
+    const field = (k, type = 'text') => `<label>${esc(t('advF_' + k))}<input type="${type}" id="adv-${k}" value="${esc(f0[k] || '')}" maxlength="120"></label>`;
+    const r = await this.c.dialog({ title: t('advOpen'), ok: t('advGo'), html: `<div class="w-form adv-form"><p class="muted">${esc(t('advNote'))}</p>
+      ${field('title')}${field('text')}<div class="w-two">${field('institution')}${field('person')}</div><div class="w-two">${field('number')}${field('subject')}</div>
+      <div class="w-two">${field('from', 'date')}${field('to', 'date')}</div>
+      <div class="w-two"><label>${esc(t('libCategory'))}<select id="adv-category"><option value="">—</option>${DI.CATEGORIES.map((c) => `<option value="${c}"${f0.category === c ? ' selected' : ''}>${esc(t('cat_' + c))}</option>`).join('')}</select></label>
+        <label>${esc(t('wStatus'))}<select id="adv-status"><option value="">—</option>${M.STATUSES.map((c) => `<option value="${c}"${f0.status === c ? ' selected' : ''}>${esc(t('st_' + c))}</option>`).join('')}</select></label></div>
+      <div class="w-two">${field('tag')}${projects.length ? `<label>${esc(t('wProject'))}<select id="adv-project"><option value="">—</option>${projects.map((p) => `<option value="${esc(p.id)}"${f0.project === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}</div>
+      ${field('notes')}</div>` });
+    if (!r.ok) return;
+    const f = {};
+    for (const k of ['title', 'text', 'institution', 'person', 'number', 'subject', 'from', 'to', 'category', 'status', 'tag', 'project', 'notes']) { const el = $('adv-' + k); const v = el ? el.value.trim() : ''; if (v) f[k] = v; }
+    if (!Object.keys(f).length) { this.adv = null; this.render(); return; }
+    const needs = W.advNeeds(f), hits = new Map();
+    const proj = f.project ? projects.find((p) => p.id === f.project) : null;
+    const projectDocs = proj ? new Set(proj.docs) : null;
+    for (const d of this.docs) {
+      const x = { doc: d, text: '', number: '', subject: '', notes: '', projectDocs };
+      if (needs.text) { x.text = await this._text(d.id); if (f.number) x.number = DI.documentNumber(x.text) || ''; if (f.subject) x.subject = DI.subjectLine(x.text) || ''; }
+      if (needs.state) { try { x.notes = W.stateText(await this.vault.loadState(d.id)); } catch (_) { x.notes = ''; } }
+      const why = W.advMatch(f, x);
+      if (why) hits.set(d.id, why);
+    }
+    this.adv = { f, hits };
+    this.render();
+  }
+
   /** The stored text record of a document (decrypted), or null. */
   async textRecord(id) { try { return (await this.vault.kvGet('text:' + id)) || null; } catch (_) { return null; } }
   /** Documents on this device whose text has not been read yet (oldest first); removes text of deleted documents. */
@@ -890,6 +939,7 @@ export class Library {
   _bind() {
     $('lib-enable').addEventListener('click', () => this.enable());
     $('lib-search').addEventListener('input', (e) => { this.filter.q = e.target.value; this.render(); });
+    if ($('lib-adv')) $('lib-adv').addEventListener('click', (e) => { if (e.target.id === 'lib-adv-open') this.advSearch(); else if (e.target.id === 'lib-adv-clear') { this.adv = null; this.render(); } });
     $('lib-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-chip]'); if (b) { this.filter.chip = b.dataset.chip; this.render(); } });
     $('lib-list').addEventListener('click', (e) => {
       if (e.target.closest('#lib-keep-all')) { this.keepOnDevice(this.docs.filter((d) => d.remote).map((d) => d.id)); return; }
