@@ -59,15 +59,22 @@ function previewNotice() {
   d.className = 'preview-overlay';
   d.innerHTML = `<div class="preview-card">
     <h2>កំណែសាកល្បង · Preview</h2>
-    <p>នេះជាកំណែសាកល្បងនៃ <b>ChandyDocument v3.0.0</b>៖ បណ្ណាល័យឯកសារ ប្រតិទិន «ការងារ» (ថ្ងៃនេះ គម្រោង កិច្ចការ ការសរសេរ) និង «ចំណេះដឹង»។ ការអាន ការគូស កំណត់ត្រា ប្រតិទិន ការរំលឹក ការរក្សាទុកដោយអ៊ិនគ្រីប សេចក្តីសង្ខេបប្រចាំថ្ងៃ គម្រោង កិច្ចការ ការលុបព័ត៌មានសម្ងាត់ និងការនាំចេញ Word ដំណើរការពិតប្រាកដ។</p>
+    <p>នេះជាកំណែសាកល្បងនៃ <b>ChandyDocument v3.0.0</b>៖ បណ្ណាល័យឯកសារ ប្រតិទិន «ការងារ» (ថ្ងៃនេះ គម្រោង កិច្ចការ ការសរសេរ) និង «ចំណេះដឹង»។ ការអាន ការគូស កំណត់ត្រា ប្រតិទិន ការរំលឹក ការរក្សាទុកដោយអ៊ិនគ្រីប សេចក្តីសង្ខេបប្រចាំថ្ងៃ គម្រោង កិច្ចការ ការលុបព័ត៌មានសម្ងាត់ ការនាំចេញ Word និងការកំណត់ប៊ិច ដំណើរការពិតប្រាកដ។ ចម្លើយ «សួរ AI» ជាការសាកល្បង ហើយកំណែនេះមិនអានអក្សរដៃពិតទេ។</p>
     <p><b>មុខងារ AI ទាំងអស់ (ចម្លើយ ការប្រៀបធៀប មជ្ឈមណ្ឌលចំណេះដឹង ការស្នើកិច្ចការ ការព្រាងលិខិត ការពិនិត្យពាក្យ ការបកប្រែ កំណត់ហេតុប្រជុំ ការអានកាលវិភាគ) គឺជាការសាកល្បង (SIMULATED)</b> — មិនមែនពី Claude ទេ ហើយមានស្លាក។ គ្មាន Sync គ្មានការថតសំឡេង និងគ្មាន OCR ក្នុងកំណែនេះ។ គ្មានទិន្នន័យណាមួយត្រូវបានផ្ញើចេញពីឧបករណ៍នេះទេ។ សូមប្រើតែឯកសារសាកល្បង។</p>
-    <p class="en">Test version of <b>ChandyDocument v3.0.0</b>: library, calendar, Work (Today, projects, tasks, writing) and the Knowledge Centre. Reading, pen, notes, calendar, reminders, encrypted saving, briefings, projects, tasks, redaction and Word export are real. <b>All AI features are simulated</b> locally and labelled (answers, comparisons, Knowledge Centre, task suggestions, drafting, wording check, translation, minutes, schedule reading). No sync, no recording and no OCR in this single-file preview. Nothing leaves this device — please use test documents only.</p>
+    <p class="en">Test version of <b>ChandyDocument v3.0.0</b>: library, calendar, Work (Today, projects, tasks, writing) and the Knowledge Centre. Reading, pen, notes, calendar, reminders, encrypted saving, briefings, projects, tasks, redaction, Word export and pen settings are real. <b>All AI features are simulated</b> locally and labelled (answers, comparisons, Knowledge Centre, task suggestions, drafting, wording check, translation, minutes, schedule reading, Ask AI). The preview does not actually read handwriting: the handwriting reading is a labelled sample. No sync, no recording and no OCR in this single-file preview. Nothing leaves this device — please use test documents only.</p>
     <button type="button" class="btn-primary btn-lg">ចាប់ផ្តើម · Start</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); try { sessionStorage.setItem('mas.preview.seen', '1'); } catch (_) { /* ignore */ } };
   document.body.appendChild(d);
 }
 
 previewNotice();
+
+// v3.0: there is no server in the preview. The app asks api/sync.php once after unlocking whether sync exists;
+// answer exactly what the real server says when sync is off, without any network request.
+const realFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = (url, opts) => (/^(\.\/)?api\//.test(String(url))
+  ? Promise.resolve(new Response(JSON.stringify({ error: 'sync_off' }), { status: 403, headers: { 'Content-Type': 'application/json' } }))
+  : realFetch(url, opts));
 
 // v1.6: a sample document (fictional, clearly marked "not an official document") so Compare mode
 // and the table of contents can be tried without uploading anything.

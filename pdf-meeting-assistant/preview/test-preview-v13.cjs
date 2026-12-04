@@ -54,7 +54,7 @@ const ellipse = (cx, cy, rx, ry) => Array.from({ length: 49 }, (_, i) => { const
     await page.waitForSelector('#app:not([hidden])');
 
     await step(`[${r.tag}] Preview notice names v2.0.0 and says AI is simulated`, async () => {
-      assert(/v2\.0\.0/.test(notice) && /simulated/i.test(notice), notice.slice(0, 100));
+      assert(/v[23]\.0\.0/.test(notice) && /simulated/i.test(notice), notice.slice(0, 100));
       return 'ok';
     });
     await step(`[${r.tag}] Word .docx opens; one-finger circle gives a SIMULATED answer`, async () => {

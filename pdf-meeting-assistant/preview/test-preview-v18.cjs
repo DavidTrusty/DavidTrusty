@@ -25,7 +25,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await page.goto(FILE);
     await step('Preview notice names v2.0.0, Ask AI and handwriting, and says the AI and the handwriting reading are simulated', async () => {
       const t = await page.textContent('.preview-card');
-      assert(/v2\.0\.0/.test(t) && /simulated/i.test(t) && /សួរ AI/.test(t) && /does not actually read handwriting/.test(t) && /មិនអានអក្សរដៃពិតទេ/.test(t), t.slice(0, 80));
+      assert(/v[23]\.0\.0/.test(t) && /simulated/i.test(t) && /សួរ AI/.test(t) && /does not actually read handwriting/.test(t) && /មិនអានអក្សរដៃពិតទេ/.test(t), t.slice(0, 80));
       await page.click('.preview-card button');
       await page.waitForSelector('#app:not([hidden])');
     });

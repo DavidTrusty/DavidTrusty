@@ -17,7 +17,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await p.goto(FILE);
     await step(`[${tag}] Notice and sign-in screen name ChandyDocument v2.0.0; the schedule reading is said to be simulated`, async () => {
       const t = await p.textContent('.preview-card');
-      assert(/ChandyDocument v2\.0\.0/.test(t) && /schedule reading/.test(t) && /simulated/i.test(t), t.slice(0, 120));
+      assert(/ChandyDocument v[23]\.0\.0/.test(t) && /schedule reading/.test(t) && /simulated/i.test(t), t.slice(0, 120));
       await p.click('.preview-card button'); await p.waitForSelector('#app:not([hidden])');
       assert(/ChandyDocument/.test(await p.title()), 'title: ' + await p.title());
     });

@@ -2,6 +2,8 @@
 # TEST-ONLY: runs tests/e2e-sweep.cjs for every profile, three at a time, each on its own fresh server lane.
 cd "$(dirname "$0")/.."
 OUT=${1:-/tmp/mas-sweep}; mkdir -p "$OUT"; : > "$OUT/summary.txt"
+# A UTF-8 locale is needed or Linux Chromium renames non-ASCII (Khmer) downloads to "download".
+export LANG=${LANG:-C.UTF-8}
 export PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH_WEBKIT:-/tmp/claude-0/pwk/browsers}
 mapfile -t ALL < <(node tests/e2e-sweep.cjs --list)
 lane() { local L=$1; shift; for p in "$@"; do

@@ -79,7 +79,7 @@ function exec(cmd, env, logFile) {
   return new Promise((resolve) => {
     const t0 = Date.now(); const steps = []; let last = t0, buf = '';
     const log = fs.createWriteStream(logFile);
-    const p = spawn(cmd[0], cmd.slice(1), { cwd: CWD, env: { ...process.env, ...env } });
+    const p = spawn(cmd[0], cmd.slice(1), { cwd: CWD, env: { LANG: 'C.UTF-8', ...process.env, ...env } }); // UTF-8 locale: without one, Linux Chromium saves non-ASCII (Khmer) download names as "download"
     const on = (d) => { log.write(d); buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (/^(PASS|FAIL|  ok|  FAIL|ok |not ok )/.test(line)) { const now = Date.now(); steps.push({ ms: now - last, ok: !/^(FAIL|  FAIL|not ok)/.test(line), name: line.slice(0, 160) }); last = now; } } };
     p.stdout.on('data', on); p.stderr.on('data', on);
     p.on('close', (code) => { log.end(); resolve({ code, secs: Math.round((Date.now() - t0) / 100) / 10, steps }); });

@@ -27,7 +27,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await page.goto(FILE);
     await step('Preview notice names v2.0.0 and says AI (including comparison) is simulated', async () => {
       const t = await page.textContent('.preview-card');
-      assert(/v2\.0\.0/.test(t) && /simulated/i.test(t) && /ប្រៀបធៀប/.test(t), t.slice(0, 80));
+      assert(/v[23]\.0\.0/.test(t) && /simulated/i.test(t) && /ប្រៀបធៀប/.test(t), t.slice(0, 80));
       await page.click('.preview-card button');
       await page.waitForSelector('#app:not([hidden])');
     });

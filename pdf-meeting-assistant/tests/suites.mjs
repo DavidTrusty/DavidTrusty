@@ -132,6 +132,7 @@ export const FILE_AREAS = [
   [/^public\/assets\/js\/(app|panel|i18n)\.js$|^public\/index\.php$/, ['core']],
   [/^public\/assets\/css\//, ['design', 'core']],
   [/^app\/lib\/(AiCall|Claude|Prompt|Limits|Store)\.php$|^app\/bootstrap\.php$|^public\/api\/(ask|ping|selftest|hosting-check)\.php$|^public\/_boot\.php$/, ['backend', 'ai']],
+  [/^preview\//, []],                                                              // standalone preview: its own tests (preview/test-preview*.cjs)
   [/^docs\/|^CHANGELOG\.md$|^README\.md$|^tools\/.*\.md$/, []],                 // documentation: no tests
 ];
 // A test file that changed selects itself (every suite that runs it).
