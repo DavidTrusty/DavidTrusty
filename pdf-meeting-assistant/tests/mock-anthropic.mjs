@@ -11,6 +11,21 @@ http.createServer((req, res) => {
   let body = '';
   req.on('data', c => body += c);
   req.on('end', () => {
+    // v3.4 TEST-ONLY synthetic news feeds: /feeds/<name>.xml?now=<unix>&set=2 (see tests/fixtures/news/README.md)
+    if (req.method === 'GET' && req.url.startsWith('/feeds/')) {
+      const u = new URL(req.url, 'http://x');
+      const name = u.pathname.slice(7).replace(/[^a-z0-9.\-]/gi, '').replace(/\.xml$/, '');
+      const now = Number(u.searchParams.get('now')) || Math.floor(Date.now() / 1000);
+      const dir = new URL('./fixtures/news/', import.meta.url);
+      let f = new URL(name + '.xml', dir);
+      if (u.searchParams.get('set') && fs.existsSync(new URL(name + '.' + u.searchParams.get('set') + '.xml', dir))) f = new URL(name + '.' + u.searchParams.get('set') + '.xml', dir);
+      if (!fs.existsSync(f)) { res.writeHead(404); return res.end('no'); }
+      const at = (sign, n, unit) => new Date((now + (sign === '-' ? -1 : 1) * Number(n) * (unit === 'h' ? 3600 : 60)) * 1000);
+      const xml = fs.readFileSync(f, 'utf8').replace(/\{\{(RFC|ISO):([+-])(\d+)([hm])\}\}/g, (m, k, sg, n, un) => { const d = at(sg, n, un); return k === 'RFC' ? d.toUTCString() : d.toISOString(); });
+      fs.appendFileSync(logFile + '.feeds', req.url + ' ' + JSON.stringify(req.headers) + '\n');
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' });
+      return res.end(xml);
+    }
     const rec = { url: req.url, headers: req.headers, body: JSON.parse(body || '{}') };
     fs.writeFileSync(logFile, JSON.stringify(rec, null, 1));
     fs.appendFileSync(logFile + 'l', JSON.stringify(rec) + '\n');
@@ -103,6 +118,26 @@ http.createServer((req, res) => {
           { title_km: 'កិច្ចការដែលគ្មានក្នុងឯកសារ', quote: 'ពាក្យទាំងនេះមិនមានក្នុងឯកសារទេ ៩៩៩', due: '2026-11-30', kind: 'deadline', note_km: '' },
         ] };
       }
+      // v3.4 news (TEST-ONLY canned answers that also try to slip in ids/refs that do not exist: the server must drop them)
+      else if (props.selected) {
+        const block = (userText.match(/<candidates>([\s\S]*?)<\/candidates>/) || ['', ''])[1];
+        const lines = block.split('\\n').filter((l) => /^[0-9a-f]{12} \| /.test(l));
+        const cat = (l) => /Cambodia|ASEAN|Mekong|Phnom/i.test(l) ? 'cambodia' : /tariff|bank|interest|trade|chip/i.test(l) ? 'economy' : /earthquake|climate|volcano|tsunami/i.test(l) ? 'environment' : /Security Council|resolution/i.test(l) ? 'law' : /maritime|missile|troops/i.test(l) ? 'security' : 'politics';
+        out = { selected: lines.map((l, i) => ({ id: l.slice(0, 12), category: i === 0 ? 'top' : cat(l), importance: Math.max(3, 9 - i), opinion: /opinion/i.test(l) })).concat([{ id: 'ffffffffffff', category: 'top', importance: 10, opinion: false }]) };
+      }
+      else if (props.stories) {
+        const ids = [...userText.matchAll(/<story id=\\"([0-9a-f]{12})\\">/g)].map((m) => m[1]);
+        out = { stories: ids.map((id, i) => ({ id, headline_km: `ចំណងជើងសាកល្បង ${id}`, quick_km: `សេចក្តីសង្ខេបខ្លីសាកល្បង ${id}។ ប្រយោគទីពីរ។ ប្រយោគទីបី។`, detail_km: `សេចក្តីលម្អិតសាកល្បង ${id}។\n\nកថាខណ្ឌទីពីរ។`,
+          facts: [{ text: 'ការពិតទី១ ពីប្រភព', refs: [1] }, { text: 'ការពិតគ្មានប្រភព', refs: [] }, { text: 'ការពិតយោងប្រភពមិនមាន', refs: [9] }],
+          countries: ['កម្ពុជា (Cambodia)'], organisations: ['អាស៊ាន (ASEAN)'], people: [], background_km: 'សាវតាសាកល្បង។', why_km: 'សារៈសំខាន់សាកល្បង។', implications_km: 'អាចនឹងមានផលប៉ះពាល់។',
+          cambodia_km: i % 2 ? '' : 'ពាក់ព័ន្ធនឹងកម្ពុជា។', uncertainty_km: i === 1 ? 'មានតែប្រភពមួយ។' : '', event_date: i === 0 ? '2026-12-07' : (i === 1 ? '2026-13-45' : ''), tags: ['test topic', 'ASEAN'], countries_en: ['Cambodia'] })).concat([{ id: 'zzzzzzzzzzzz', headline_km: 'រឿងប្រឌិត', quick_km: 'មិនត្រូវបង្ហាញ', detail_km: '', facts: [], countries: [], organisations: [], people: [], background_km: '', why_km: '', implications_km: '', cambodia_km: '', uncertainty_km: '', event_date: '', tags: [], countries_en: [] }]) };
+      }
+      else if (props.lead_id) {
+        const ids = [...userText.matchAll(/<story id=\\"([0-9a-f]{12})\\"/g)].map((m) => m[1]);
+        out = { lead_id: ids[0] || '', lead_km: 'ព្រឹត្តិការណ៍សំខាន់បំផុតសាកល្បង។', key_ids: ids.slice(0, 5).concat(['ffffffffffff']), overnight: [{ text: 'ពេលយប់សាកល្បង។', ids: ids.slice(0, 1) }, { text: 'គ្មានប្រភព', ids: ['ffffffffffff'] }],
+          diplomacy_km: 'ការទូតសាកល្បង។', economy_km: 'សេដ្ឋកិច្ចសាកល្បង។', risks_km: 'ហានិភ័យសាកល្បង។', cambodia_km: 'កម្ពុជាសាកល្បង។', watch: [{ text: 'ត្រូវតាមដាន', when: 'ខែមិថុនា', ids: ids.slice(1, 2) }] };
+      }
+      else if (props.answer_km && props.refs) out = { answer_km: '### ចម្លើយសាកល្បង\nតាមប្រភព [1]។ ' + (/<article n=/.test(userText) ? 'អត្ថបទដើមត្រូវបានអាន។' : 'គ្មានអត្ថបទដើម។'), refs: [1, 7], uncertainty_km: '' };
       else if (props.answer_km && !props.results) out = { answer_km: 'រាជធានីភ្នំពេញ។' };
       else if (props.results) {
         const ids = [...userText.matchAll(/passage id=\\"(\d+)\\"/g)].map((m) => +m[1]);

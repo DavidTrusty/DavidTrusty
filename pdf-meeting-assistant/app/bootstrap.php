@@ -40,6 +40,15 @@ function app_config(): array
         if (is_array($over)) {
             $cfg = array_replace($cfg, $over);
         }
+        // v3.4 tests: a suite may add settings for its lane through <storage_dir>/test-config.json (test servers only)
+        $tf = rtrim((string) ($cfg['storage_dir'] ?? ''), '/') . '/test-config.json';
+        if (is_file($tf)) {
+            $more = json_decode((string) file_get_contents($tf), true);
+            if (is_array($more)) {
+                unset($more['storage_dir']);
+                $cfg = array_replace($cfg, $more);
+            }
+        }
     }
     return $cfg;
 }

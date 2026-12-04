@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel rdf:about="https://asia.test/"><title>[TEST] Asia Desk</title><link>https://asia.test/</link><description>test</description></channel>
+<item rdf:about="https://asia.test/a1"><title>Cambodia, Laos and Thailand sign ASEAN cross-border electricity trade agreement</title><link>https://asia.test/a1</link><dc:date>{{ISO:-5h}}</dc:date><description>The agreement signed in Phnom Penh expands cross-border power trade.</description></item>
+<item rdf:about="https://asia.test/a2"><title>Mekong River Commission warns of low water levels ahead of dry season</title><link>https://asia.test/a2</link><dc:date>{{ISO:-8h}}</dc:date><description>Water levels at Kratie are below the seasonal average.</description></item>
+<item rdf:about="https://asia.test/a3"><title>Regional ministers to meet next week on digital government reform</title><link>https://asia.test/a3</link><description>An undated item about public administration reform.</description></item>
+</rdf:RDF>

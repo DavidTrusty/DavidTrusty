@@ -117,6 +117,37 @@ return [
     // to microphone=(self) — that line otherwise keeps the microphone blocked.
     'allow_recording' => false,
 
+    // v3.4 Global Intelligence Centre (ព័ត៌មានប្រចាំថ្ងៃ). See docs/V3.4-NEWS-CENTRE.md.
+    // news_enabled: the cron job reads the public news feeds (free) and stores the daily edition. Needs the cPanel cron
+    //   line from the docs. With news_ai_enabled false the edition lists the original headlines and links only.
+    // news_ai_enabled: PAID processing (Khmer summaries, executive overview, breaking-news checks, Ask AI). Leave
+    //   false until the owner has approved the cost estimate (php app/bin/news-cron.php --estimate).
+    'news_enabled'            => false,
+    'news_ai_enabled'         => false,
+    'news_timezone'           => 'Asia/Phnom_Penh',
+    'news_collect_time'       => '05:00',   // collection starts (the owner can change it in the app, 03:00–09:59)
+    'news_ready_by'           => '06:00',   // shown to the reader as the briefing time
+    'news_retry_hours'        => 5,         // failed runs are retried (10, 20, 40, 60 min…) for this many hours
+    'news_story_count'        => 15,        // main stories
+    'news_extra_count'        => 20,        // further stories browsable by category
+    'news_window_hours'       => 30,        // only items published in the last N hours
+    'news_daily_budget_usd'   => 1.50,      // news AI spending caps (also counted in the global budget above)
+    'news_monthly_budget_usd' => 30.00,
+    'news_model_select'       => 'claude-haiku-5-5',   // cheap: choose and categorise from headlines
+    'news_model_summary'      => 'claude-sonnet-5-5',  // Khmer summaries ('claude-opus-5-5' = better, about 2× cost)
+    'news_model_overview'     => '',                   // '' = same as the summary model
+    'news_model_ask'          => 'claude-sonnet-5-5',  // Ask AI about a story
+    'news_effort'             => 'low',
+    'news_breaking_enabled'   => false,     // daytime breaking-news checks (feeds every 30 min; AI only for major news)
+    'news_breaking_minutes'   => 30,
+    'news_breaking_max_per_day' => 6,
+    'news_breaking_from'      => 6,         // local hours during which breaking checks run
+    'news_breaking_to'        => 22,
+    'news_retention_days'     => 365,       // archive kept on the server
+    'news_article_fetch'      => true,      // Ask AI may read the original free article (never paywalled outlets)
+    // 'news_sources' => [ [...], ... ],    // replace the default source list (see app/lib/NewsFeeds.php)
+    // 'news_sources_off' => ['ft'],        // switch default sources off
+
     // Where runtime data (password hash, counters) is stored. Must be
     // writable by PHP and NOT inside the public web folder.
     'storage_dir' => dirname(__DIR__) . '/storage',

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>[TEST] Wire B (later)</title><id>urn:test:wire-b2</id>
+<entry><title>Testonia volcano eruption forces evacuation of thousands, airports shut</title><link rel="alternate" href="https://wire-b.test/news/volcano-evacuation"/><id>urn:test:b9</id><published>{{ISO:-1h}}</published><summary>Thousands evacuated as the volcano erupted overnight.</summary></entry>
+</feed>

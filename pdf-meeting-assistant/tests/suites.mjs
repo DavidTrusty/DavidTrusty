@@ -13,6 +13,7 @@ export const SUITES = [
   // --- node-only: server API and sync engine (need a lane server, no browser)
   S('sync-api', 'sync-api.mjs', ['sync', 'backend', 'guard'], {}, { engine: 'node' }),
   S('schedule-chair', 'schedule-chair.mjs', ['schedule', 'calendar', 'backend'], {}, { engine: 'node' }),
+  S('news-pipeline', 'news-pipeline.mjs', ['news', 'backend'], {}, { engine: 'node' }),
   S('sync-engine', 'sync-engine.mjs', ['sync', 'vault', 'guard'], {}, { engine: 'node' }),
   // --- reader core
   S('e2e-tablet', 'e2e.cjs', ['core', 'reader', 'ai']),
@@ -141,6 +142,7 @@ export const FILE_AREAS = [
   [/^public\/assets\/js\/(docsource|doclibs|textmodel)\.js$/, ['docs', 'reader']],
   [/^public\/assets\/js\/viewer\.js$/, ['reader', 'pen', 'core', 'ocr']],
   [/^public\/assets\/js\/notes\.js$/, ['notes']],
+  [/^public\/assets\/js\/(news|newscore)\.js$|^app\/lib\/News[A-Za-z]*\.php$|^public\/api\/news\.php$|^app\/bin\/news-cron\.php$|^tests\/fixtures\/news\//, ['news']],
   [/^app\/config\.sample\.php$/, ['backend']],
   [/^public\/assets\/js\/(biometric|totpui|secui)\.js$|^app\/lib\/(Auth|Totp|SecLog)\.php$|^public\/api\/(login|logout|session|totp|verify-password|change-password|security)\.php$/, ['auth', 'backend']],
   [/^public\/assets\/js\/ai\.js$/, ['ai', 'aiguard']],

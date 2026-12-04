@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>[TEST] Wire B</title><id>urn:test:wire-b</id><updated>{{ISO:-1h}}</updated>
+<entry><title>Lisbon summit: twenty economies back framework to cut shipping tariffs</title><link rel="alternate" href="https://wire-b.test/news/lisbon-summit-shipping-tariffs"/><id>urn:test:b1</id><published>{{ISO:-2h}}</published><summary>The framework, agreed at the Lisbon summit, would phase out tariffs on shipping services by 2028.</summary></entry>
+<entry><title>Testland central bank raises interest rate to 5.25 percent</title><link rel="alternate" href="https://wire-b.test/news/testland-central-bank"/><id>urn:test:b2</id><updated>{{ISO:-4h}}</updated><summary>A quarter-point rise, the third this year.</summary></entry>
+<entry><title>UN climate talks extend deadline for emission targets after overnight session</title><link rel="alternate" href="https://wire-b.test/news/climate-talks-deadline"/><id>urn:test:b3</id><published>{{ISO:-7h}}</published><summary>Negotiators agreed to extend the deadline for new emission targets to June.</summary></entry>
+<entry><title>Semiconductor makers announce joint artificial intelligence chip research centre</title><link rel="alternate" href="https://wire-b.test/news/ai-chip-centre"/><id>urn:test:b4</id><published>{{ISO:-9h}}</published><summary>Three chip makers will fund a research centre for artificial intelligence processors.</summary></entry>
+</feed>

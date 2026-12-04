@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>[TEST] Official News</title>
+<item><title>Security Council adopts resolution on humanitarian corridor after emergency session</title><link>https://official.test/news/resolution-corridor</link><pubDate>{{RFC:-6h}}</pubDate><description>The United Nations Security Council adopted the resolution by 13 votes, with two abstentions.</description></item>
+<item><title>Lisbon summit leaders agree shipping tariff framework, Secretary-General welcomes outcome</title><link>https://official.test/news/sg-lisbon</link><pubDate>{{RFC:-2h}}</pubDate><description>The Secretary-General welcomed the shipping tariff framework agreed at the summit.</description></item>
+</channel></rss>
