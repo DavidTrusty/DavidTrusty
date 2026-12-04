@@ -42,7 +42,13 @@ const LETTERS = {
   const M = (fn, a) => page.evaluate(fn, a);
   const step = async (name, fn) => { n++; try { const i = await fn(); console.log(`PASS  ${name}${i ? '  — ' + i : ''}`); } catch (e) { fails++; console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 3).join(' / ')}`); } };
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
-  const login = async () => { await page.waitForSelector('#lock:not([hidden])'); await page.waitForFunction(() => !document.getElementById('lock-submit').disabled); await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' }); };
+  // after a reload the app may unlock by itself from the cached key (within the lock time) — then there is nothing to type
+  const login = async () => {
+    await page.waitForFunction(() => document.getElementById('lock').hidden || !document.getElementById('lock-submit').disabled, null, { timeout: 30000 })
+      .catch(async () => { throw new Error('sign-in button stays disabled: ' + await M(() => document.getElementById('lock-sub').textContent)); });
+    if (await M(() => document.getElementById('lock').hidden)) return;
+    await page.fill('#lock-password', PW); await page.click('#lock-submit'); await page.waitForSelector('#lock', { state: 'hidden' });
+  };
   const docBy = (k) => M((k) => { const d = window.__mas.library.all.find((x) => (x.name || '').startsWith(k)); return d ? { id: d.id, folder: d.folder || '', binnedAt: d.binnedAt || 0, classification: d.classification || 'normal', title: d.title } : null; }, k);
   const folderOf = async (k) => ((await docBy(k)) || {}).folder;
   const listed = () => M(() => [...document.querySelectorAll('#lib-list .lib-item[data-id]')].map((li) => window.__mas.library.all.find((d) => d.id === li.dataset.id).name));

@@ -77,7 +77,7 @@ final class NewsFeeds
         if ($scheme !== 'https' && !($test && $scheme === 'http')) {
             return false;
         }
-        $host = strtolower((string) $p['host']);
+        $host = trim(strtolower((string) $p['host']), '[]');   // an IPv6 literal arrives as [::1]
         if (!$test && ($host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP))) {
             return false;
         }
