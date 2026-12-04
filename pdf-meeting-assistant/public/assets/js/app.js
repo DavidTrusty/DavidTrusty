@@ -1905,6 +1905,11 @@ async function openLinkedDoc(id, page) {
 
 // ------------------------------------------------------------------ v2.0 main navigation
 function setNav(k) { document.querySelectorAll('#appnav [data-nav]').forEach((b) => { if (b.dataset.nav === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); }
+// The bottom bar on phones grows when a Khmer label wraps (small screens, larger text): the content keeps
+// exactly that much room below it, so nothing ends up behind the bar.
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => { const h = $('appnav').offsetHeight; if (h) document.documentElement.style.setProperty('--appnav-h', h + 'px'); }).observe($('appnav'));
+}
 $('appnav').addEventListener('click', (e) => {
   const b = e.target.closest('[data-nav]');
   if (!b || state.locked) return;

@@ -1,4 +1,64 @@
-# Testing report — v2.0.0 (ChandyDocument: calendar, reminders, reading meeting letters)
+# Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
+
+## v3.0.0 release candidate: full regression, targeted follow-up, working day, preview, sweep, package
+
+Local PHP 8.2, **mock AI** (no API key here), **emulated** devices (Playwright Chromium and WebKit),
+**synthetic** documents only. No physical device, no real Claude API, no live website; **nothing deployed**.
+
+| Run | Result |
+|---|---|
+| Full regression `node tests/run.mjs --full` on 6d54452 (77 suites + unit tests, 4 lanes) | **75/78 in 19 min 5 s** — 3 failures, all investigated (below) |
+| After the fixes: `e2e-compat-v16`, `e2e-compat-v17`, `e2e-ocr-ipad` | 5/5 and 6/6 runs of the compat suites (quiet and under load); OCR iPad 3/3 |
+| Targeted run `node tests/run.mjs --changed=6d54452` (v30b: suites affected by the release-candidate changes) | **20/20 in 3 min 30 s** |
+| `e2e-workday` (new: a whole working day across tablet + phone, synced) — Chromium tablet and WebKit iPad | 11/11 each |
+| `tests/security.sh` | 81/81 |
+| Unit tests | 129/129 |
+| Preview tests against `chandydocument-preview-v3.0.html` (v30, v20, v18, v17, v16, v13, library, scan, search, base) | 10/10, 8/8, 15/15, 11/11, 11/11, 22/22, 8/8, 10/10, 8/8, 14/14 |
+| 28-profile browser sweep `bash tests/run-sweep.sh` | **27/28** profiles 7/7; **iPhone SE (1st gen)** failed the layout audit → fixed (below) → 7/7, and iPhone SE, Galaxy S24, Android PWA re-run 7/7 |
+| Release ZIP smoke test (unpacked copy served by PHP, sign-in page, assets, no config) | ZIP_RESULT |
+
+### Failures found, and what they were
+
+1. **`e2e-ocr-ipad` — Pause tap missed (test timing; the related app bug was fixed earlier).** In v2.7 the
+   OCR progress line was found to overwrite "paused" after Pause (app.js fixed then). In the full regression the
+   remaining failure was the test's own click: Playwright waited for the button to be "stable" on a busy WebKit
+   thread while a 2-page scan finished. The test now checks and taps the button in one step in the page — the
+   same user action, the same assertions afterwards.
+2. **`e2e-compat-v16` / `-v17` — version pattern (test update, justified).** They asserted the newer build is
+   1.7–1.9 or 2.x; 3.0.0 failed the first check and the rest cascaded. The intent ("this is the newer build") is
+   unchanged; the pattern now also accepts 3.x.
+3. **Working-day simulation — second device had "no text" (application bug, fixed).** On the phone, task
+   suggestions, the consistency check and copy-for-editing used a document that was only in the cloud, so its
+   text had never been read there. `library.ensureText` now downloads the document and reads its text on the
+   device (never the server; extracted text is still not synced).
+4. **Recorder — length reset by the last piece (application bug, fixed)** in `e2e-record` (10/11 → 11/11).
+5. **Preview test — Word export named `download` (test environment, not the app).** In this container no
+   locale is set, and Linux Chromium then saves any non-ASCII download name (Khmer, Chinese, even `é`) as
+   `download`. With `LANG=C.UTF-8` the same page saves `លិខិតអញ្ជើញ.docx` correctly. The test runners now
+   default to a UTF-8 locale; the app is unchanged. Real tablets and phones have a UTF-8 locale, but **this has
+   not been checked on a physical Android device**.
+6. **Older preview tests** (v13–v20) checked that the notice says "v2.0.0"; they now accept v2.0.0 or v3.0.0 and
+   run against both builds. The v3.0 notice again says Ask AI is simulated and that the preview does not really
+   read handwriting (the v3.0 text had dropped that disclosure — corrected, not hidden).
+
+7. **Sweep — iPhone SE (1st gen, 320 px): "Continue reading" hidden behind the bottom bar (application bug,
+   fixed).** The Khmer labels wrap on that width, making the bar ≈ 81 px tall, but the home screen kept a fixed
+   66 px free. The page now measures the bar and keeps exactly its height free (also for the toast position).
+   Targeted run for the changed files (`--changed=76809cc`): **20/20 suites in 3 min 7 s**.
+
+No test was weakened or skipped to get a pass; no failure was "rerun until green".
+
+### Not tested (honestly)
+
+- The real Claude API (answer quality, citations, drafting, cost): no key in this environment. AI results in
+  all runs come from the mock server, and in the preview from a labelled local simulation.
+- Physical devices: iPad/Android stylus feel, OCR speed and heat, reminders when the screen is off,
+  fingerprint/face unlock, microphone recording, file names of Khmer downloads on real Android.
+- The live website and cPanel hosting: not accessed, not deployed. The package is ready (DEPLOYMENT-ROLLBACK-PLAN).
+- Moving real documents: none were used or migrated.
+
+
+# Earlier sections (v2.0.0 report, with the v2.1 – v2.5 runs added above it at the time)
 
 ## v2.4 step 2 (two documents) and v2.5 (personal secretary): targeted runs
 

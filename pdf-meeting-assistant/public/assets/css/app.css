@@ -1411,7 +1411,7 @@ html.fx-lite .lib-list.list { background: var(--surface); }
 @media (max-width: 899px) {
   .appnav { left: 8px; right: 8px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 4px; border-radius: 20px; overflow-x: auto; scrollbar-width: none; }
   .appnav button { flex: 1 0 58px; min-height: 54px; font-size: 12px; }
-  .app:not(.has-doc) .workspace, .app:not(.has-doc) .calview { margin-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  .app:not(.has-doc) .workspace, .app:not(.has-doc) .calview { margin-bottom: calc(var(--appnav-h, 60px) + 6px + env(safe-area-inset-bottom, 0px)); }
   /* phones: the home screen's empty answers sheet gives way to the navigation bar */
   .app:not(.has-doc) .workspace.home-min .panel, .app:not(.has-doc) .workspace.home-min .splitter { display: none; }
 }
@@ -1584,7 +1584,7 @@ html.fx-lite .cal-head { background: var(--surface); }
   .appnav [data-nav="scan"], .appnav [data-nav="settings"] { display: none; }
   .appnav { overflow-x: visible; }
   .appnav button { flex: 1 1 0; min-width: 0; }
-  .app:not(.has-doc):not([hidden]) ~ .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .app:not(.has-doc):not([hidden]) ~ .toast { bottom: calc(var(--appnav-h, 60px) + 24px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (min-width: 600px) and (max-width: 899px) { .appnav [data-nav="scan"], .appnav [data-nav="settings"] { display: flex; } }
 /* phones: the reader toolbar keeps one row of tools; schedules are read from the home tile or the library menu */

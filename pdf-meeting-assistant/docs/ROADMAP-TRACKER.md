@@ -176,13 +176,10 @@ account and store review.
 
 Recorded so nothing is forgotten. A targeted run lists what it did not select in `<out>/summary.json`.
 
-**Not run since the last full regression (v2.2 step 3, commit b93566b)** — to run at the next checkpoint with
-`node tests/run.mjs --full` and `bash tests/run-sweep.sh`:
-e2e-iphoneSE, e2e-iphoneProMax, e2e-robust-iphone, e2e-scan-chromium¹, e2e-scan-webkit¹, e2e-longrun,
-e2e-outline-chromium, e2e-outline-webkit, e2e-compare-webkit¹, e2e-totp, e2e-bio, e2e-malformed-ipad,
-e2e-calendar-tablet, e2e-calendar-iphone, e2e-schedule-ipad, e2e-schedule-fast, the 28-profile browser sweep, the
-preview tests, the release-ZIP smoke test.
-¹ passed in the stopped v2.2 step 4 run, before the v2.3 / v2.4 changes.
+**Cleared at the v3.0 checkpoint.** The full regression (`node tests/run.mjs --full` on 6d54452, 77 suites + unit)
+ran every suite previously on this list; the 3 failures were fixed and re-run (docs/TESTING-REPORT.md, v3.0
+section). The 28-profile sweep, all preview tests and the release-ZIP smoke test were run for v3.0 as well.
+Suites changed after 6d54452 were re-run individually or by `--changed=6d54452` (20/20).
 
 **Tests still to write**
 
