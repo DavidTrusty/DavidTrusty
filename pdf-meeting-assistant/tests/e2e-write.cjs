@@ -277,6 +277,37 @@ const RECORD = 'កិច្ចប្រជុំបានពិភាក្ស�
     return 'header text, 1 logo picture, footer text and PAGE field (python-docx)';
   });
 
+  await step('Names and titles register: kept encrypted, checked on the device (0 requests); a wrong spelling and a wrong title are flagged and fixed only on «Use»', async () => {
+    const id = await M(() => window.__mas.writer.id), r0 = reqs.length;
+    await page.click('#d-back'); await page.waitForSelector('#d-reg');
+    await page.click('#d-reg'); await page.waitForSelector('#dr-text');
+    await page.fill('#dr-text', 'ឯកឧត្តម | សុខ សុវណ្ណារ៉ា | សុខ សុវណ្ណរ៉ា\nលោកជំទាវ | ចាន់ ធីតាវង្ស\nnot | a | valid | line');
+    await page.click('#dialog-ok');
+    await page.waitForFunction(() => /could not be read|មិនអាចអានបាន/.test(document.getElementById('dialog-body').textContent));
+    await okDialog();
+    await page.waitForFunction(() => window.__mas.writer.w.register.length === 2);
+    await page.click(`[data-draft="${id}"]`); await page.waitForSelector('#d-text');
+    const before = await text();
+    await page.fill('#d-text', before + '\nSYNTHETIC: ឯកឧត្តម សុខ សុវណ្ណរ៉ា និង ឯកឧត្តម ចាន់ ធីតាវង្ស ។');
+    await page.click('#d-names'); await page.waitForSelector('#d-names-list li');
+    const kinds = await page.$$eval('#d-names-list li .k-kind', (l) => l.map((x) => x.textContent));
+    assert(kinds.length === 2, 'issues: ' + kinds.join(' | '));
+    assert((await text()).includes('សុខ សុវណ្ណរ៉ា'), 'changed before «Use»');
+    await page.click('#d-names-list [data-fix="0"]');
+    await page.waitForFunction(() => document.querySelectorAll('#d-names-list li').length === 1);
+    await page.click('#d-names-list [data-fix="0"]');
+    await page.waitForFunction(() => document.querySelectorAll('#d-names-list li').length === 0);
+    const after = await text();
+    assert(after.endsWith('SYNTHETIC: ឯកឧត្តម សុខ សុវណ្ណារ៉ា និង លោកជំទាវ ចាន់ ធីតាវង្ស ។'), 'fixed text: ' + after.slice(-80));
+    assert(reqs.length === r0, 'requests were made: ' + (reqs.length - r0));
+    const raw = await stored();
+    assert(raw.len > 0 && !raw.text.includes('ធីតាវង្ស'), 'register readable in storage');
+    // put the draft back as it was, so the following steps see the same text
+    await page.fill('#d-text', before); await page.click('#d-pclose');
+    await M(() => { window.__mas.writer._typed(); window.__mas.writer._flush(); });
+    return kinds.join(', ') + ' → both fixed';
+  });
+
   await step('Status is a label of this app (not an approval); locking clears drafts from memory and signing in brings them back', async () => {
     await page.selectOption('#d-status', 'approved');
     await page.waitForFunction(() => window.__mas.writer.draft().status === 'approved');

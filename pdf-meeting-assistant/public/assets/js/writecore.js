@@ -99,7 +99,90 @@ export function searchDrafts(drafts, q) {
 }
 export function normWrite(v) {
   v = v && typeof v === 'object' ? v : {};
-  return { v: 1, drafts: (Array.isArray(v.drafts) ? v.drafts : []).map((d) => normDraft(d)), templates: (Array.isArray(v.templates) ? v.templates : []).map((x) => normTemplate(x)) };
+  return { v: 1, drafts: (Array.isArray(v.drafts) ? v.drafts : []).map((d) => normDraft(d)), templates: (Array.isArray(v.templates) ? v.templates : []).map((x) => normTemplate(x)), register: normRegister(v.register) };
+}
+
+// ------------------------------------------------------------------ v3.1 names and titles register
+// The owner's own list of official names with the title each should carry and known wrong spellings. Checked on the
+// device only (no AI, nothing sent). It flags; it never changes text without the author tapping "Use".
+export const REG_MAX = 500;
+const regStr = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+export function normRegister(list) {
+  const out = [], seen = new Set();
+  for (const e of Array.isArray(list) ? list : []) {
+    if (!e || typeof e !== 'object') continue;
+    const name = regStr(e.name, 120); if (name.length < 2 || seen.has(name)) continue;
+    seen.add(name);
+    const variants = [...new Set((Array.isArray(e.variants) ? e.variants : []).map((v) => regStr(v, 120)).filter((v) => v.length >= 2 && v !== name))].slice(0, 10);
+    out.push({ name, title: regStr(e.title, 120), variants });
+    if (out.length >= REG_MAX) break;
+  }
+  return out;
+}
+/** One entry per line: «title | name | wrong spelling; wrong spelling». The title and wrong spellings may be left out.
+ *  Returns {entries, bad: [line numbers]}. Lines starting with # are comments. */
+export function parseRegister(text) {
+  const entries = [], bad = [];
+  String(text || '').split(/\r?\n/).forEach((line, i) => {
+    const l = line.trim(); if (!l || l.startsWith('#')) return;
+    const parts = l.split('|').map((x) => x.trim());
+    let title = '', name = '', vars = '';
+    if (parts.length === 1) name = parts[0];
+    else if (parts.length === 2) [title, name] = parts;
+    else [title, name, vars] = parts;
+    if (regStr(name, 120).length < 2 || parts.length > 3) { bad.push(i + 1); return; }
+    entries.push({ title, name, variants: vars ? vars.split(/[;；]/) : [] });
+  });
+  return { entries: normRegister(entries), bad };
+}
+export function registerText(list) { return normRegister(list).map((e) => [e.title, e.name, e.variants.join('; ')].join(' | ').replace(/( \| )+$/, '')).join('\n'); }
+
+function allIndexes(text, word) { const r = []; if (!word) return r; let i = text.indexOf(word); while (i >= 0) { r.push(i); i = text.indexOf(word, i + word.length); } return r; }
+/** Edit distance with an early stop once it exceeds max (returns max + 1). */
+function dist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < low) low = cur[j]; }
+    if (low > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+/** Issues: {kind: 'variant' | 'near' | 'title', at, found, expect, name}. 'variant' = a listed wrong spelling;
+ *  'near' = one or two characters away from a listed name (names of 6+ characters only, to avoid noise);
+ *  'title' = the name is preceded by another listed title instead of its own. Sorted by position, no overlaps. */
+export function checkRegister(text, list) {
+  text = String(text || ''); const reg = normRegister(list), issues = [];
+  if (!text || !reg.length) return issues;
+  const exact = [];                                                // spans of correctly written names
+  for (const e of reg) for (const i of allIndexes(text, e.name)) exact.push([i, i + e.name.length, e]);
+  const covered = (a, b) => exact.some(([x, y]) => a < y && b > x) || issues.some((s) => a < s.at + s.found.length && b > s.at);
+  for (const e of reg) for (const v of e.variants) for (const i of allIndexes(text, v)) if (!covered(i, i + v.length)) issues.push({ kind: 'variant', at: i, found: v, expect: e.name, name: e.name });
+  for (const e of reg) {
+    const n = e.name; if (n.length < 6) continue;
+    const max = n.length >= 12 ? 2 : 1;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] !== n[0] && text[i + 1] !== n[1]) continue;
+      let best = null;
+      for (let L = n.length - max; L <= n.length + max; L++) {
+        if (L < 2 || i + L > text.length) continue;
+        const w = text.slice(i, i + L); if (w === n) { best = null; break; }
+        const d = dist(w, n, max); if (d <= max && (!best || d < best.d)) best = { d, w };
+      }
+      if (best && !covered(i, i + best.w.length)) { issues.push({ kind: 'near', at: i, found: best.w, expect: n, name: n }); i += best.w.length - 1; }
+    }
+  }
+  const titles = [...new Set(reg.map((e) => e.title).filter(Boolean))];
+  for (const [i, , e] of exact) {
+    if (!e.title) continue;
+    const before = text.slice(Math.max(0, i - 50), i);
+    if (before.trimEnd().endsWith(e.title)) continue;
+    const other = titles.filter((x) => x !== e.title && before.trimEnd().endsWith(x)).sort((a, b) => b.length - a.length)[0];
+    if (other) issues.push({ kind: 'title', at: i - (before.length - before.lastIndexOf(other)), found: other, expect: e.title, name: e.name });
+  }
+  return issues.sort((a, b) => a.at - b.at);
 }
 /** Keep the present wording as a version before it is replaced (same wording as the last version is not stored twice). */
 export function withVersion(d, why, now = Date.now()) {

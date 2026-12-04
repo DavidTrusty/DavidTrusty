@@ -80,7 +80,8 @@ export class Writer {
     const ds = [...this.drafts].sort((a, b) => b.updatedAt - a.updatedAt), ts = [...this.templates].sort((a, b) => a.name.localeCompare(b.name));
     return `<div class="w-bar"><button type="button" class="btn-primary" id="d-new">＋ ${esc(t('dNew'))}</button>
         <button type="button" class="btn-secondary" id="d-ai">${esc(t('dAiDraft'))}</button>
-        <button type="button" class="btn-secondary" id="d-minutes">${esc(t('dMinutes'))}</button></div>
+        <button type="button" class="btn-secondary" id="d-minutes">${esc(t('dMinutes'))}</button>
+        <button type="button" class="btn-secondary" id="d-reg">${esc(t('dReg'))} (${num(this.w.register.length)})</button></div>
       <p class="muted w-note">${esc(t('dIntro'))}</p>
       <section class="w-sec"><h3>${esc(t('dDrafts'))} (${num(ds.length)})</h3>${ds.length ? `<ul class="w-cards" id="d-list">${ds.map((d) => `<li><button type="button" class="w-card" data-draft="${esc(d.id)}"><b>${esc(d.title || t('dUntitled'))}</b>
           <span class="w-meta"><span class="lib-badge">${esc(t('dKind_' + d.kind))}</span> <span class="lib-badge d-st-${d.status}">${esc(t('dSt_' + d.status))}</span>${d.ai ? ` <span class="lib-badge cl-confidential">${esc(t('dAiBadge'))}</span>` : ''}</span>
@@ -102,6 +103,7 @@ export class Writer {
         <button type="button" class="btn-secondary" id="d-tr">${esc(t('dTranslate'))}</button>
         <button type="button" class="btn-secondary" id="d-changes">${esc(t('dChanges'))}</button>
         <button type="button" class="btn-secondary" id="d-cons">${esc(t('dConsistency'))}</button>
+        <button type="button" class="btn-secondary" id="d-names">${esc(t('dNames'))}</button>
         <button type="button" class="btn-secondary" id="d-more">${esc(t('dMore'))}</button>
         <span class="w-grow"></span><button type="button" class="btn-primary" id="d-export">${esc(t('dExport'))}</button></div>
       <div class="d-cols${this.panel ? ' has-panel' : ''}"><div class="d-col"><textarea id="d-text" spellcheck="false" lang="km" placeholder="${esc(t('dTextPh'))}">${esc(d.text)}</textarea>
@@ -275,7 +277,47 @@ export class Writer {
         <ul class="d-sugs" id="d-cons-list">${p.issues.map((i) => `<li class="${i.okA && i.okB ? '' : 'bad'}"><span class="k-kind">${esc(t('dCk_' + i.kind))}</span> ${esc(i.note)}
           <p class="k-quote${i.okA ? '' : ' bad'}">${esc(t('dThisDraft'))}៖ «${esc(i.a)}» <span class="k-ver">${esc(t(i.okA ? 'kQuoteOk' : 'kQuoteBad'))}</span></p>
           <p class="k-quote${i.okB ? '' : ' bad'}">${esc(p.name)}៖ «${esc(i.b)}» <span class="k-ver">${esc(t(i.okB ? 'kQuoteOk' : 'kQuoteBad'))}</span></p></li>`).join('')}</ul>`;
+    } else if (p.kind === 'names') {
+      el.innerHTML = `<div class="w-bar"><h3 class="w-grow">${esc(t('dNames'))}</h3>${close}</div>
+        <p class="muted">${esc(p.issues.length ? t('dNamesFound', { n: num(p.issues.length) }) : t('dNamesNone', { n: num(this.w.register.length) }))} ${esc(t('dNamesNote'))}</p>
+        <ul class="d-sugs" id="d-names-list">${p.issues.map((x, i) => `<li data-i="${i}"><span class="k-kind">${esc(t('dNk_' + x.kind))}</span>
+          <p class="d-change"><del>${esc(x.found)}</del> → <ins>${esc(x.expect)}</ins></p>${x.kind === 'title' ? `<small class="muted">${esc(x.name)}</small>` : ''}
+          <div class="w-bar"><button type="button" class="btn-secondary" data-fix="${i}">${esc(t('dNamesUse'))}</button></div></li>`).join('')}</ul>`;
     } else { el.hidden = true; }
+  }
+
+  // ------------------------------------------------------------------ v3.1 names and titles register (on the device, no AI)
+  async editRegister() {
+    if (!this.loaded) return;
+    for (;;) {
+      const r = await this.c.dialog({ title: t('dReg'), ok: t('save'), html: `<div class="w-form"><p class="muted">${esc(t('dRegNote'))}</p>
+        <textarea id="dr-text" rows="12" spellcheck="false" placeholder="${esc(t('dRegPh'))}">${esc(this._regDraft != null ? this._regDraft : C.registerText(this.w.register))}</textarea></div>` });
+      this._regDraft = null;
+      if (!r.ok) return;
+      const text = $('dr-text').value, { entries, bad } = C.parseRegister(text);
+      if (bad.length) {
+        const r2 = await this.c.dialog({ title: t('dReg'), ok: t('dRegSaveAnyway'), cancel: t('dRegFix'), html: `<p class="warn-line">${esc(t('dRegBad', { lines: bad.map(num).join(', ') }))}</p>` });
+        if (!r2.ok) { this._regDraft = text; continue; }
+      }
+      this.w.register = entries; await this.save();
+      this.c.toast(t('dRegSaved', { n: num(entries.length) }), 4000);
+      if (this.isOpen && !this.id) this.render();
+      return;
+    }
+  }
+  checkNames() {
+    const d = this.draft(); if (!d) return;
+    this._typed(); this._flush();
+    if (!this.w.register.length) return this.c.toast(t('dRegEmpty'), 7000);
+    this.panel = { kind: 'names', text: d.text, issues: C.checkRegister(d.text, this.w.register) };
+    this.render();
+  }
+  async fixName(i) {
+    const d = this.draft(), p = this.panel, x = p && p.issues[i]; if (!d || !x) return;
+    if ($('d-text').value !== p.text || d.text.slice(x.at, x.at + x.found.length) !== x.found) { this.c.toast(t('dTextChanged'), 7000); return this.checkNames(); }
+    this._setText(d, d.text.slice(0, x.at) + x.expect + d.text.slice(x.at + x.found.length), 'edit'); await this.putDraft(d);
+    this.panel = { kind: 'names', text: d.text, issues: C.checkRegister(d.text, this.w.register) };
+    this.render();
   }
 
   // ------------------------------------------------------------------ templates, format, export
@@ -401,6 +443,7 @@ export class Writer {
       if (b.id === 'd-new') return this.newDraft();
       if (b.id === 'd-ai') return this.aiDraft();
       if (b.id === 'd-minutes') return this.minutes();
+      if (b.id === 'd-reg') return this.editRegister();
       if (b.id === 'd-tpl-new') return this.editTemplate(null);
       if (b.dataset.tplEdit) return this.editTemplate(b.dataset.tplEdit);
       if (b.dataset.tplUse) { const x = this.templates.find((y) => y.id === b.dataset.tplUse); if (x) return this.newDraft({ title: '', text: x.text, base: x.text, kind: x.kind, template: x.id, fmt: x.fmt }); }
@@ -410,6 +453,8 @@ export class Writer {
       if (b.id === 'd-tr') { if (d.tr && !(p && p.kind === 'tr')) { const k = await this.c.actionSheet(t('dTranslate'), [['show', t('dTrShow', { lang: t('dLang_' + d.tr.lang) })], ['new', t('dTrNew')]]); if (k === 'show') { this.panel = { kind: 'tr' }; return this.render(); } if (!k) return; } return this.translate(); }
       if (b.id === 'd-changes') { this._flush(); this.panel = { kind: 'changes' }; return this.render(); }
       if (b.id === 'd-cons') return this.consistency();
+      if (b.id === 'd-names') return this.checkNames();
+      if (p && p.kind === 'names' && b.dataset.fix != null) return this.fixName(+b.dataset.fix);
       if (b.id === 'd-export') return this.exportDraft();
       if (b.id === 'd-checked') { d.ai = false; await this.putDraft(d); $('d-aiwarn').hidden = true; return; }
       if (b.id === 'd-pclose') { this.panel = null; return this.render(); }

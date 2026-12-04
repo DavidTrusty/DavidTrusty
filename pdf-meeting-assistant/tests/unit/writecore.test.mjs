@@ -133,3 +133,18 @@ print('PAGE' in s.footer.part.element.xml)
   assert.ok(pages.every((p) => p.includes('SYNTHETIC MINISTRY HEADER') && p.includes('SYNTHETIC footer line')), 'header and footer on every page');
   assert.ok(/\b2\b/.test(pages[1]), 'page number 2 on the second page');
 });
+
+// v3.1 names and titles register (SYNTHETIC names)
+test('register: parsing, wrong spellings, near misses, wrong titles; nothing flagged for correct text', () => {
+  const { entries, bad } = W.parseRegister('# comment\nឯកឧត្តម | សុខ សុវណ្ណារ៉ា | សុខ សុវណ្ណរ៉ា\nលោកជំទាវ | ចាន់ ធីតាវង្ស\nDr. | SYNTHETIC Johnathan Smith | Jonathan Smith\nOnly Name Here\n| a | b | c | d');
+  assert.equal(entries.length, 4); assert.deepEqual(bad, [6]);
+  assert.deepEqual(W.parseRegister(W.registerText(entries)).entries, entries, 'text round trip');
+  const txt = 'ឯកឧត្តម សុខ សុវណ្ណរ៉ា បានជួប លោកជំទាវ ចាន់ ធីតាវង្ស និង ឯកឧត្តម ចាន់ ធីតាវង្ស ។ Dr. SYNTHETIC Johnatan Smith and Jonathan Smith.';
+  const iss = W.checkRegister(txt, entries);
+  assert.deepEqual(iss.map((x) => x.kind), ['variant', 'title', 'near', 'variant']);
+  for (const x of iss) assert.equal(txt.slice(x.at, x.at + x.found.length), x.found, 'position points at the found words');
+  assert.equal(iss[1].expect, 'លោកជំទាវ');
+  assert.deepEqual(W.checkRegister('ឯកឧត្តម សុខ សុវណ្ណារ៉ា និង លោកជំទាវ ចាន់ ធីតាវង្ស ។ Dr. SYNTHETIC Johnathan Smith.', entries), []);
+  assert.deepEqual(W.checkRegister(txt, []), []);
+  assert.equal(W.normWrite({ register: entries }).register.length, 4, 'kept in the writing data (synced with it)');
+});
