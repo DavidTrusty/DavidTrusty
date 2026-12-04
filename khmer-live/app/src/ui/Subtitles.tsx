@@ -37,11 +37,11 @@ export function Subtitles({ lines, liveSrc, scale, showSource, emptyText, big, t
         const conv = l.tgtLang !== 'km'; // conversation mode: the Khmer speaker's words, translated for the other person
         return (
           <View key={l.id} testID={newest ? 'subtitle-latest' : undefined} style={{ opacity: newest ? 1 : Math.max(0.35, 0.75 - (last - i) * 0.1) }}>
-            {conv && <Txt size={13} weight="semibold" color={th.turquoise}>{langLabel(l.tgtLang, ui)}</Txt>}
+            {conv && <Txt size={13} weight="semibold" color={th.accentStrong}>{langLabel(l.tgtLang, ui)}</Txt>}
             {l.failed ? (
               <Txt size={base * 0.7} color={th.warn}>{l.src}  ({t.failedLine})</Txt>
             ) : (
-              <Txt size={newest ? base : base * 0.82} weight={newest ? 'semibold' : 'regular'} color={conv ? th.turquoise : th.text} selectable>
+              <Txt size={newest ? base : base * 0.82} weight={newest ? 'semibold' : 'regular'} color={conv ? th.accentStrong : th.text} selectable>
                 {l.text}{!l.done ? ' …' : ''}
               </Txt>
             )}

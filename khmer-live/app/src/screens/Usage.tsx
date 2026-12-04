@@ -38,7 +38,7 @@ export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode
   const dur = (min: number | null) => (min === null ? t.u_unknown : min >= 90 ? `${(min / 60).toFixed(1)} ${t.u_hours}` : `${min} ${t.u_minutes}`);
   const tag = (s: Source) => (
     <View style={{ paddingHorizontal: 8, borderRadius: 8, backgroundColor: s === 'reported' ? th.accentSoft : th.raised }}>
-      <Txt size={11} weight="medium" color={s === 'reported' ? th.accent : th.textDim}>{s === 'reported' ? t.u_reported : s === 'estimated' ? t.u_estimated : t.u_unknown}</Txt>
+      <Txt size={11} weight="medium" color={s === 'reported' ? th.accentStrong : th.textDim}>{s === 'reported' ? t.u_reported : s === 'estimated' ? t.u_estimated : t.u_unknown}</Txt>
     </View>
   );
   const bar = (used: number, limit: number | null) => {
@@ -52,7 +52,7 @@ export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode
   const big = (label: string, value: string, testID: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
       <Txt size={15} color={th.textDim}>{label}</Txt>
-      <Txt testID={testID} size={26} weight="bold" color={th.accent}>{value}</Txt>
+      <Txt testID={testID} size={26} weight="bold" color={th.accentStrong}>{value}</Txt>
     </View>
   );
   const current = data?.current ? [data.current.recognition, data.current.translation].filter((x): x is string => !!x) : [];
@@ -61,9 +61,9 @@ export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode
     return (
       <View key={r.name} testID={`prov-${r.name}`} style={{ gap: 4, opacity: r.state === 'not_in_free_mode' ? 0.5 : 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Ionicons name={ok ? 'checkmark-circle' : r.state === 'bad_key' ? 'alert-circle' : 'time'} size={18} color={ok ? th.accent : r.state === 'bad_key' ? th.danger : th.warn} />
+          <Ionicons name={ok ? 'checkmark-circle' : r.state === 'bad_key' ? 'alert-circle' : 'time'} size={18} color={ok ? th.accentStrong : r.state === 'bad_key' ? th.danger : th.warn} />
           <Txt size={16} weight="semibold" style={{ flexShrink: 1 }} numberOfLines={1}>{r.name}</Txt>
-          {current.includes(r.name) && <Txt testID={`inuse-${r.name}`} size={12} weight="semibold" color={th.accent}>● {t.inUse}</Txt>}
+          {current.includes(r.name) && <Txt testID={`inuse-${r.name}`} size={12} weight="semibold" color={th.accentStrong}>● {t.inUse}</Txt>}
           <Txt size={12} color={r.tier === 'paid' ? th.warn : th.textFaint}>{r.tier === 'paid' ? t.paid : t.free}</Txt>
           {tag(r.source)}
         </View>
@@ -103,7 +103,7 @@ export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode
           <>
             <Section title={t.u_mode}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons name={data.mode === 'free' ? 'shield-checkmark' : 'card'} size={26} color={data.mode === 'free' ? th.accent : th.warn} />
+                <Ionicons name={data.mode === 'free' ? 'shield-checkmark' : 'card'} size={26} color={data.mode === 'free' ? th.accentStrong : th.warn} />
                 <View style={{ flex: 1 }}>
                   <Txt testID="usage-mode" size={20} weight="bold">{modeName(data.mode)}</Txt>
                   <Txt size={13} color={th.textDim}>{data.mode === 'free' ? t.s_spendFreeHint : data.mode === 'automatic' ? t.s_spendAutoHint : t.s_spendPremiumHint}</Txt>
@@ -151,7 +151,7 @@ export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode
                 </View>
               ) : <Txt color={th.textFaint}>Azure: {t.u_none}</Txt>}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name={kmVoice ? 'checkmark-circle' : 'close-circle'} size={18} color={kmVoice ? th.accent : th.textFaint} />
+                <Ionicons name={kmVoice ? 'checkmark-circle' : 'close-circle'} size={18} color={kmVoice ? th.accentStrong : th.textFaint} />
                 <Txt testID="usage-device-voice" size={14} color={th.textDim} style={{ flex: 1 }}>{t.u_deviceVoice}: {kmVoice ? t.u_deviceVoiceYes : t.u_deviceVoiceNo}</Txt>
               </View>
             </Section>

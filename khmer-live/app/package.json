@@ -1,6 +1,6 @@
 {
   "name": "khmer-live-app",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/kantumruy-pro": "^0.4.1",
@@ -25,6 +25,7 @@
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "harfbuzzjs": "^1.6.4",
     "react": "19.3.0",
     "react-dom": "^19.3.0",
     "react-native": "0.88.1",

@@ -94,7 +94,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
               const on = (snap.route?.inputId ?? '') === d.id || (!d.id && !inputs.some((x) => x.id === snap.route?.inputId));
               return (
                 <Pressable key={d.id || 'auto'} testID={`mic-${d.id || 'auto'}`} onPress={() => setInput(d.id)} style={{ minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={24} color={on ? th.accent : th.textFaint} />
+                  <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={24} color={on ? th.accentStrong : th.textFaint} />
                   <Txt size={17} style={{ flex: 1 }} numberOfLines={1}>{d.name}</Txt>
                 </Pressable>
               );
@@ -106,8 +106,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
           <Button testID="devtest-open" kind="ghost" icon="hardware-chip-outline" label={t.d_open} onPress={onOpenDeviceTest} />
         </Section>
 
-        <Section title={t.s_appearance}>
-          <Segmented testID="theme" value={settings.theme} onChange={(theme) => update({ theme })} options={[{ value: 'dark', label: t.s_dark, icon: 'moon-outline' }, { value: 'light', label: t.s_light, icon: 'sunny-outline' }]} />
+        <Section title={t.p_general}>
           <Label>{t.s_language}</Label>
           <Segmented testID="ui" value={settings.ui} onChange={(v) => update({ ui: v })} options={[{ value: 'km', label: 'ខ្មែរ' }, { value: 'en', label: 'English' }]} />
           <ToggleRow testID="keepawake" label={t.s_keepAwake} value={settings.keepAwake} onChange={(keepAwake) => update({ keepAwake })} />
@@ -128,7 +127,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
 
         <Section title={t.s_server}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Ionicons name={conn === 'ok' ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={conn === 'ok' ? th.accent : th.textFaint} />
+            <Ionicons name={conn === 'ok' ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={conn === 'ok' ? th.accentStrong : th.textFaint} />
             <Txt testID="conn-status" size={16} weight="medium" color={conn === 'failed' ? th.danger : th.text} style={{ flex: 1 }}>
               {conn === 'ok' ? t.s_connected : conn === 'failed' ? t.s_connectFailed : conn === 'busy' ? t.connecting : t.s_notConnected}
             </Txt>

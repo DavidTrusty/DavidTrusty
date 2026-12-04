@@ -20,6 +20,10 @@ export interface Line {
   failed?: boolean;
   at: number;
   lat?: Latency;
+  /** the user marked it as an important moment */
+  bookmarked?: boolean;
+  /** diarisation label from the recogniser, if any */
+  speakerId?: string;
 }
 
 /** Things the app shows to the user; each maps to one Khmer sentence in i18n. */
@@ -82,6 +86,8 @@ export class TranslatorClient {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private guardUntil = 0;
   private lastAudio: { id: number; pcm: Int16Array[]; rate: number; mp3: ArrayBuffer[] } = { id: 0, pcm: [], rate: 24000, mp3: [] };
+  /** the last sentences' audio, in memory only, for instant replay */
+  private audioRing: { id: number; pcm: Int16Array[]; rate: number; mp3: ArrayBuffer[] }[] = [];
   private now: () => number;
 
   constructor(private deps: ClientDeps) {
@@ -172,6 +178,37 @@ export class TranslatorClient {
     this.deps.audio.setOutputHint?.(kind);
     if (!this.active) this.set({ route: { output: kind, outputName: '', inputs: this.snap.route?.inputs ?? [], inputId: this.snap.route?.inputId ?? '' } });
   }
+
+  /** What the voice is doing right now (for the orb): speaking, generating (translated, sound not started yet) or idle. */
+  voiceState(): 'speaking' | 'generating' | 'idle' {
+    if (!this.active || !this.settings.speak) return 'idle';
+    if (this.deps.audio.queuedMs() > 0) return 'speaking';
+    const last = [...this.snap.lines].reverse().find((l) => l.done && l.text && l.tgtLang);
+    if (last && last.id > this.lastAudio.id && Date.now() - last.at < 15_000 && !last.skipped) return 'generating';
+    return 'idle';
+  }
+
+  /** Recent translated sentences that can be replayed (newest last). */
+  recentAudio(): { id: number }[] { return this.audioRing.map((a) => ({ id: a.id })); }
+
+  /** Play one recent sentence again (instant replay). */
+  replayLine(id: number): boolean {
+    const a = this.audioRing.find((x) => x.id === id);
+    if (!a) return false;
+    this.deps.audio.flush();
+    for (const p of a.pcm) this.deps.audio.playPcm(p, a.rate);
+    for (const m of a.mp3) void this.deps.audio.playEncoded(m.slice(0));
+    return true;
+  }
+
+  /** Mark or unmark a line as an important moment (kept with the line). */
+  toggleBookmark(id: number): void {
+    this.set({ lines: this.snap.lines.map((l) => (l.id === id ? { ...l, bookmarked: !l.bookmarked } : l)) });
+    const l = this.snap.lines.find((x) => x.id === id);
+    if (l) this.bookmarkListener?.(l);
+  }
+  onBookmark(fn: ((l: Line) => void) | null): void { this.bookmarkListener = fn; }
+  private bookmarkListener: ((l: Line) => void) | null = null;
 
   /** Say the most recent sentence again. */
   replay(): void {
@@ -293,7 +330,7 @@ export class TranslatorClient {
     const i = lines.findIndex((l) => l.id === m.id);
     const line: Line = {
       id: m.id, src: m.src, text: m.text, srcLang: m.srcLang, tgtLang: m.tgtLang, done: m.done,
-      failed: m.done && !m.text ? true : undefined, at: i >= 0 ? lines[i]!.at : this.now(), lat: m.lat, skipped: i >= 0 ? lines[i]!.skipped : undefined,
+      failed: m.done && !m.text ? true : undefined, at: i >= 0 ? lines[i]!.at : this.now(), lat: m.lat, skipped: i >= 0 ? lines[i]!.skipped : undefined, bookmarked: i >= 0 ? lines[i]!.bookmarked : undefined,
     };
     if (i >= 0) lines[i] = line; else lines.push(line);
     if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
@@ -307,7 +344,11 @@ export class TranslatorClient {
 
   private onAudio(header: AudioHeader, payload: Uint8Array): void {
     if (!this.settings.speak || !this.active) return;
-    if (header.seq === 0 && header.id !== this.lastAudio.id) this.lastAudio = { id: header.id, pcm: [], rate: header.sampleRate, mp3: [] };
+    if (header.seq === 0 && header.id !== this.lastAudio.id) {
+      this.lastAudio = { id: header.id, pcm: [], rate: header.sampleRate, mp3: [] };
+      this.audioRing.push(this.lastAudio);
+      if (this.audioRing.length > 12) this.audioRing.shift();
+    }
     if (header.lat) this.patchLine(header.id, { lat: { ...this.snap.lines.find((l) => l.id === header.id)?.lat, ...header.lat } });
     if (!payload.length) return;
     if (header.format === 'pcm') {

@@ -17,4 +17,5 @@ kl_json([
     'translation_providers' => count(kl_providers($cfg, 'llm')),
     'azure_voice' => $cfg['azure']['key'] !== '' && !empty($cfg['azure']['voice']), 'device_voice' => !empty($cfg['device_voice']),
     'simulated' => kl_simulated($cfg),
+    'database' => kl_db_status($cfg), // not_configured | ok | needs_install | error (optional: accounts and sync)
 ]);

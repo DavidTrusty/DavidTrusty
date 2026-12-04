@@ -165,7 +165,7 @@ export function DeviceTest({ onClose }: { onClose: () => void }) {
           <Section title={t.d_mic}>
             {[{ id: '', label: t.d_micDefault }, ...inputs].map((d) => (
               <Pressable key={d.id || 'default'} testID={`devtest-mic-${d.id || 'default'}`} onPress={() => setInputId(d.id)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Ionicons name={inputId === d.id ? 'radio-button-on' : 'radio-button-off'} size={24} color={inputId === d.id ? th.accent : th.textFaint} />
+                <Ionicons name={inputId === d.id ? 'radio-button-on' : 'radio-button-off'} size={24} color={inputId === d.id ? th.accentStrong : th.textFaint} />
                 <Txt size={16} style={{ flex: 1 }} numberOfLines={2}>{d.label}</Txt>
               </Pressable>
             ))}

@@ -11,6 +11,7 @@ interface ChildProcess {
 interface Fs {
   mkdtempSync(prefix: string): string;
   writeFileSync(file: string, data: Uint8Array | string): void;
+  readFileSync(file: string): Uint8Array;
   rmSync(path: string, opts: { recursive: boolean; force: boolean }): void;
 }
 function builtin<T>(name: string): T {
@@ -20,6 +21,51 @@ function builtin<T>(name: string): T {
 export const childProcess = builtin<ChildProcess>('node:child_process');
 export const fs = builtin<Fs>('node:fs');
 export const tmpDir = () => builtin<{ tmpdir(): string }>('node:os').tmpdir();
+
+/** app/node_modules, found from the current directory (vitest runs in app/) */
+export function appModule(path: string): Uint8Array {
+  const cwd = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+  const roots = [cwd, `${cwd}/app`, `${cwd}/../app`];
+  for (const r of roots) {
+    try { return new Uint8Array(fs.readFileSync(`${r}/node_modules/${path}`)); } catch { /* next */ }
+  }
+  throw new Error(`node_modules/${path} not found`);
+}
+
+/** The PDF resources as Node reads them (the app fetches the same files, see pdfAssets.ts). */
+export function pdfResources() {
+  return {
+    harfbuzzWasm: appModule('harfbuzzjs/dist/harfbuzz.wasm'),
+    regular: appModule('@expo-google-fonts/kantumruy-pro/400Regular/KantumruyPro_400Regular.ttf'),
+    bold: appModule('@expo-google-fonts/kantumruy-pro/700Bold/KantumruyPro_700Bold.ttf'),
+  };
+}
+
+/** Inflate a zlib (FlateDecode) stream. */
+export async function inflate(data: Uint8Array): Promise<Uint8Array> {
+  const ds = new DecompressionStream('deflate');
+  const w = ds.writable.getWriter();
+  void w.write(data as unknown as BufferSource);
+  void w.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+
+/** The decoded content streams of a PDF written by pdf.ts, in page order (plus fonts/cmaps). */
+export async function pdfStreams(pdf: Uint8Array): Promise<string[]> {
+  const latin1 = new TextDecoder('latin1').decode(pdf);
+  const out: string[] = [];
+  const re = /<<([^]*?)>>\nstream\n/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(latin1))) {
+    const len = Number(/\/Length (\d+)/.exec(m[1])![1]);
+    const start = m.index + m[0].length;
+    const raw = pdf.subarray(start, start + len);
+    const data = /FlateDecode/.test(m[1]) ? await inflate(raw) : raw;
+    if (/Length1/.test(m[1])) { out.push('[font program]'); continue; }
+    out.push(new TextDecoder('latin1').decode(data));
+  }
+  return out;
+}
 const { execFileSync, spawnSync } = childProcess;
 import { crc32 } from './zip';
 

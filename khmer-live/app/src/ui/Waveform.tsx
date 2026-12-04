@@ -35,7 +35,7 @@ export function Waveform({ subscribe, active, height = 64, testID }: { subscribe
         const d = Math.abs(i - mid);
         const v = levels[BARS - 1 - Math.round(d * 2)] ?? 0;
         const h = Math.max(4, v * height * (1 - d / (mid * 1.6)));
-        return <View key={i} style={{ width: 4, height: h, borderRadius: 2, backgroundColor: active ? (i % 2 ? th.accent : th.turquoise) : th.border, opacity: active ? 1 - d / (mid * 1.4) : 0.6 }} />;
+        return <View key={i} style={{ width: 4, height: h, borderRadius: 2, backgroundColor: active ? (i % 2 ? th.accent : th.accentStrong) : th.border, opacity: active ? 1 - d / (mid * 1.4) : 0.6 }} />;
       })}
     </View>
   );

@@ -2,19 +2,21 @@
 Options -Indexes
 
 # The configuration holds API keys: never serve it (PHP would not show it anyway; this is a second lock).
-<FilesMatch "^(config(\.sample)?\.php|INSTALL\.txt|.*\.md)$">
+<FilesMatch "^(config(\.sample)?\.php|INSTALL\.txt|.*\.md|.*\.sample)$">
   Require all denied
 </FilesMatch>
 
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType font/ttf .ttf
+  # Android app updates (updates/*.apk; updates/.htaccess allows only .apk and .json there)
+  AddType application/vnd.android.package-archive .apk
 </IfModule>
 
 <IfModule mod_headers.c>
   # The page and the service worker must always be fresh so updates reach the phone;
   # the hashed JavaScript and fonts can be cached for a long time.
-  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
+  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest|version\.json)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   <FilesMatch "\.(js|ttf|png|svg)$">

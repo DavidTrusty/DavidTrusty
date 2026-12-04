@@ -25,6 +25,15 @@ export interface TranscriptLine {
   uncertain?: boolean;
   /** the user corrected this line by hand */
   edited?: boolean;
+  /**
+   * Diarisation label from the recogniser ("1", "2"…), when the engine provides one. It is NOT an
+   * identity: names are assigned by the user through `SavedDoc.speakers`.
+   */
+  speakerId?: string;
+  /** the user marked this line as an important moment */
+  bookmarked?: boolean;
+  /** the user's note on this line */
+  note?: string;
 }
 
 export interface ActionItem {
@@ -53,7 +62,15 @@ export interface Minutes {
   provider: string;
 }
 
-export type DocKind = 'meeting' | 'conversation' | 'media';
+export type DocKind =
+  | 'meeting' | 'conversation' | 'media'
+  | 'camera' // a translated photo / screenshot (text only, the image is not kept unless the user saves it)
+  | 'audio' // a translated voice message or audio file
+  | 'text' // a translated text
+  | 'assistant' // a saved AI assistant answer
+  | 'moments' // bookmarked moments collected from sessions
+  | 'note' // the user's own note
+  | 'report'; // a generated report (briefing, multi-meeting)
 
 export interface SavedDoc {
   id: string;
@@ -71,6 +88,36 @@ export interface SavedDoc {
   lines: TranscriptLine[];
   minutes: Minutes | null;
   updatedAt: number;
+  // ---- 3.0 (all optional, so 2.x documents stay valid) ----
+  /** folder path, "" = top level (e.g. "Ministry/2026") */
+  folder?: string;
+  tags?: string[];
+  /** in the recycle bin since this time; null/absent = not deleted */
+  deletedAt?: number | null;
+  /** names the user gave to diarised speakers: { "1": "លោក ក — ប្រធាន" } */
+  speakers?: Record<string, string>;
+  /** earlier versions, newest first (kept on every edit that changes text or minutes) */
+  versions?: DocVersion[];
+  /** increases on every local change; used by sync to detect conflicts */
+  rev?: number;
+  /** sync: false = never leaves this device (default for confidential); true = may sync */
+  syncAllowed?: boolean;
+  /** free text body for kinds without transcript lines (text, assistant, note, report) */
+  body?: string;
+  /** for 'camera' / 'audio' / 'text': the original language detected */
+  srcLang?: string;
+  /** reading position for read-aloud (paragraph index) */
+  readPos?: number;
+}
+
+/** A snapshot kept so an edit can be undone. */
+export interface DocVersion {
+  at: number;
+  title: string;
+  lines: TranscriptLine[];
+  minutes: Minutes | null;
+  notes: string;
+  body?: string;
 }
 
 /** What goes into an exported document. */

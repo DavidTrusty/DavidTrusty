@@ -3,13 +3,46 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { UiLang } from './i18n';
 import { DEFAULT_SETTINGS, type SessionSettings } from './core/protocol';
+import type { Appearance } from './theme';
+import { deviceLabel } from './sync/device';
+
+/** One entry of the personal terminology dictionary. */
+export interface Term { src: string; km: string; category: string; note?: string }
+
+/** Flatten the dictionary into the `source = translation` lines the server's prompt expects. */
+export function termsToGlossary(terms: Term[]): string {
+  return terms.filter((t) => t.src.trim() && t.km.trim()).map((t) => `${t.src.trim()} = ${t.km.trim()}`).join('\n').slice(0, 2000);
+}
 import type { Pace } from './engine/phpProviders';
 
 export interface AppSettings extends SessionSettings {
   volume: number; // 0.2 – 1.5
   textSize: number; // subtitle size multiplier 0.8 – 2.0
   showSource: boolean;
-  theme: 'dark' | 'light';
+  /** Hybrid Glass appearance (3.0). 'hybrid' is the approved default. */
+  appearance: Appearance;
+  /** solid surfaces instead of frosted glass (saves battery; also used automatically on request) */
+  solidSurfaces: boolean;
+  reduceMotion: boolean;
+  /** large-text accessibility mode */
+  largeText: boolean;
+  haptics: boolean;
+  /** lock the app with the phone's fingerprint/face/PIN */
+  appLock: boolean;
+  /** lock again after this many minutes in the background (0 = every time) */
+  lockAfterMin: number;
+  /** WebAuthn credential id (base64url) used for the local lock in a browser */
+  lockCredential: string;
+  /** conversation: talk only while holding a button (when automatic detection is unreliable) */
+  pushToTalk: boolean;
+  /** conversation: split screen, the top half faces the other person */
+  faceToFace: boolean;
+  /** recycle bin: delete for good after this many days (0 = never automatically) */
+  binDays: number;
+  /** the short welcome was shown (or skipped) */
+  onboarded: boolean;
+  /** personal terminology as structured entries (also flattened into `glossary`) */
+  terms: Term[];
   ui: UiLang;
   keepAwake: boolean;
   historyEnabled: boolean;
@@ -49,7 +82,19 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   volume: 1,
   textSize: 1,
   showSource: false,
-  theme: 'dark',
+  appearance: 'hybrid',
+  solidSurfaces: false,
+  reduceMotion: false,
+  largeText: false,
+  haptics: true,
+  appLock: false,
+  lockAfterMin: 5,
+  lockCredential: '',
+  pushToTalk: false,
+  faceToFace: false,
+  binDays: 30,
+  terms: [],
+  onboarded: false,
   ui: 'km',
   keepAwake: true,
   historyEnabled: false, // privacy first: nothing is kept unless the user asks
@@ -70,6 +115,8 @@ export async function loadSettings(): Promise<AppSettings> {
   try {
     const raw = await AsyncStorage.getItem(K_SETTINGS);
     const saved = raw ? (JSON.parse(raw) as Partial<AppSettings>) : {};
+    // 2.x stored `theme: 'dark'|'light'`; 3.0 starts everyone on the approved Hybrid appearance
+    delete (saved as { theme?: unknown }).theme;
     return { ...DEFAULT_APP_SETTINGS, ...saved, serverUrl: (FIXED_SERVER ? '' : saved.serverUrl) || DEFAULT_APP_SETTINGS.serverUrl };
   } catch { return DEFAULT_APP_SETTINGS; }
 }
@@ -105,7 +152,7 @@ export async function login(serverUrl: string, code: string): Promise<boolean> {
   if (PREVIEW) return true;
   try {
     const r = await fetch(serverUrl.trim().replace(/\/+$/, '') + (BACKEND === 'php' ? '/api/auth.php' : '/v1/auth'), {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code.trim() }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code.trim(), device: deviceLabel() }),
     });
     if (!r.ok) return false;
     const j = (await r.json()) as { token?: string };

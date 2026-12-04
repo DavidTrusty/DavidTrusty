@@ -128,23 +128,38 @@ function para(style: string, content: string, extra = ''): string {
 
 // ---- tables ----
 
-function columnWidths(n: number, firstWide: number): number[] {
-  if (n <= 1) return [TEXT_WIDTH];
-  const first = Math.round(TEXT_WIDTH * firstWide);
-  const rest = Math.floor((TEXT_WIDTH - first) / (n - 1));
-  return [TEXT_WIDTH - rest * (n - 1), ...Array.from({ length: n - 1 }, () => rest)];
+/** the style ids the body uses; a template may map them to its own styles (template.ts) */
+export type StyleKey =
+  | 'Letterhead' | 'Title' | 'ConfidentialMark' | 'Heading1' | 'Note' | 'BodyText' | 'ListBullet'
+  | 'TableText' | 'TranscriptLine' | 'TranscriptOriginal' | 'Disclaimer' | 'TableGrid';
+export const STYLE_KEYS: StyleKey[] = ['Letterhead', 'Title', 'ConfidentialMark', 'Heading1', 'Note', 'BodyText', 'ListBullet', 'TableText', 'TranscriptLine', 'TranscriptOriginal', 'Disclaimer', 'TableGrid'];
+
+export interface BodyContext {
+  ids: Record<StyleKey, string>;
+  /** width between the margins, twips */
+  textWidth: number;
+  /** a list to put on every bullet paragraph directly (when the List Bullet style has none) */
+  bulletNumId?: number;
+}
+const DEFAULT_CTX: BodyContext = { ids: Object.fromEntries(STYLE_KEYS.map((k) => [k, k])) as Record<StyleKey, string>, textWidth: TEXT_WIDTH };
+
+function columnWidths(n: number, firstWide: number, total: number): number[] {
+  if (n <= 1) return [total];
+  const first = Math.round(total * firstWide);
+  const rest = Math.floor((total - first) / (n - 1));
+  return [total - rest * (n - 1), ...Array.from({ length: n - 1 }, () => rest)];
 }
 
-function cell(width: number, text: string, opts: { bold?: boolean; shade?: boolean; center?: boolean } = {}): string {
+function cell(c: BodyContext, width: number, text: string, opts: { bold?: boolean; shade?: boolean; center?: boolean } = {}): string {
   const tcPr = `<w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${opts.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ''}</w:tcPr>`;
-  const p = para('TableText', runs(text, { b: opts.bold }), opts.center ? '<w:jc w:val="center"/>' : '');
+  const p = para(c.ids.TableText, runs(text, { b: opts.bold }), opts.center ? '<w:jc w:val="center"/>' : '');
   return `<w:tc>${tcPr}${p}</w:tc>`;
 }
 
-function table(widths: number[], rows: string[]): string {
+function table(c: BodyContext, widths: number[], rows: string[]): string {
   const grid = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('');
   return (
-    `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${TEXT_WIDTH}" w:type="dxa"/>` +
+    `<w:tbl><w:tblPr><w:tblStyle w:val="${c.ids.TableGrid}"/><w:tblW w:w="${c.textWidth}" w:type="dxa"/>` +
     `<w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>` +
     `<w:tblGrid>${grid}</w:tblGrid>${rows.join('')}</w:tbl>`
   );
@@ -158,31 +173,34 @@ function fit(cells: string[], n: number): string[] {
 
 // ---- blocks → document.xml ----
 
-function blockXml(b: Block, lang: 'km' | 'en'): string {
+function blockXml(b: Block, lang: 'km' | 'en', c: BodyContext): string {
+  const S = c.ids;
   switch (b.t) {
     case 'header':
-      return b.text.split(/\r\n?|\n/).map((l) => l.trim()).filter(Boolean).map((l) => para('Letterhead', runs(l))).join('');
+      return b.text.split(/\r\n?|\n/).map((l) => l.trim()).filter(Boolean).map((l) => para(S.Letterhead, runs(l))).join('');
     case 'title':
-      return para('Title', runs(b.text));
+      return para(S.Title, runs(b.text));
     case 'badge':
-      return para('ConfidentialMark', runs(b.text));
+      return para(S.ConfidentialMark, runs(b.text));
     case 'meta': {
-      const w = columnWidths(2, 0.28);
-      return table(w, b.rows.map(([k, v]) => row(cell(w[0], k, { bold: true, shade: true }) + cell(w[1], v))));
+      const w = columnWidths(2, 0.28, c.textWidth);
+      return table(c, w, b.rows.map(([k, v]) => row(cell(c, w[0], k, { bold: true, shade: true }) + cell(c, w[1], v))));
     }
     case 'h':
-      return para('Heading1', runs(b.text));
+      return para(S.Heading1, runs(b.text));
     case 'note':
-      return para('Note', runs(b.text), jc(b.text));
+      return para(S.Note, runs(b.text), jc(b.text));
     case 'p':
-      return para('BodyText', runs(b.text), jc(b.text));
-    case 'bullets':
-      return b.items.map((item) => para('ListBullet', runs(item), jc(item))).join('');
+      return para(S.BodyText, runs(b.text), jc(b.text));
+    case 'bullets': {
+      const num = c.bulletNumId ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${c.bulletNumId}"/></w:numPr>` : '';
+      return b.items.map((item) => para(S.ListBullet, runs(item), num + jc(item))).join('');
+    }
     case 'table': {
       const n = Math.max(1, b.head.length);
-      const w = columnWidths(n, n === 2 ? 0.5 : n === 3 ? 0.5 : 1 / n);
-      const head = row(fit(b.head, n).map((h, i) => cell(w[i], h, { bold: true, shade: true, center: true })).join(''), true);
-      return table(w, [head, ...b.rows.map((r) => row(fit(r, n).map((c, i) => cell(w[i], c)).join('')))]);
+      const w = columnWidths(n, n === 2 ? 0.5 : n === 3 ? 0.5 : n === 4 ? 0.34 : 1 / n, c.textWidth);
+      const head = row(fit(b.head, n).map((h, i) => cell(c, w[i], h, { bold: true, shade: true, center: true })).join(''), true);
+      return table(c, w, [head, ...b.rows.map((r) => row(fit(r, n).map((x, i) => cell(c, w[i], x)).join('')))]);
     }
     case 'line': {
       const colon = lang === 'km' ? '៖ ' : ': ';
@@ -190,24 +208,30 @@ function blockXml(b: Block, lang: 'km' | 'en'): string {
         runs(b.time, { color: GREY, sz: 20 }) + '<w:r><w:tab/></w:r>' +
         (b.speaker ? runs(b.speaker + colon, { b: true }) : '') +
         runs(b.text);
-      const main = para('TranscriptLine', content, (b.sub ? '<w:keepNext/>' : '') + jc(b.text));
-      return b.sub ? main + para('TranscriptOriginal', runs(b.sub), jc(b.sub)) : main;
+      const main = para(S.TranscriptLine, content, (b.sub ? '<w:keepNext/>' : '') + jc(b.text));
+      return b.sub ? main + para(S.TranscriptOriginal, runs(b.sub), jc(b.sub)) : main;
     }
     case 'footnote':
-      return para('Disclaimer', runs(b.text), jc(b.text));
+      return para(S.Disclaimer, runs(b.text), jc(b.text));
   }
 }
 
-function documentXml(blocks: Block[], lang: 'km' | 'en'): string {
+/** Blocks → the paragraphs and tables of a document body (no sectPr). */
+export function bodyXml(blocks: Block[], lang: 'km' | 'en', c: BodyContext = DEFAULT_CTX): string {
   let body = '';
   blocks.forEach((b, i) => {
-    body += blockXml(b, lang);
+    body += blockXml(b, lang, c);
     // Word joins two tables that touch, and a table may not be the last thing before the section
     // properties: put an empty paragraph between / after them.
     const isTable = b.t === 'meta' || b.t === 'table';
     const next = blocks[i + 1];
-    if (isTable && (!next || next.t === 'meta' || next.t === 'table')) body += para('TableText', '');
+    if (isTable && (!next || next.t === 'meta' || next.t === 'table')) body += para(c.ids.TableText, '');
   });
+  return body;
+}
+
+function documentXml(blocks: Block[], lang: 'km' | 'en'): string {
+  const body = bodyXml(blocks, lang);
   const sect =
     `<w:sectPr><w:footerReference w:type="default" r:id="rId4"/>` +
     `<w:pgSz w:w="${PAGE.width}" w:h="${PAGE.height}"/>` +
@@ -236,47 +260,77 @@ const size = (halfPoints: number) => `<w:sz w:val="${halfPoints}"/><w:szCs w:val
 const HEAD_FONT = `${fonts(FONT_HEAD)}<w:b/><w:bCs/>`;
 const THAI = '<w:jc w:val="thaiDistribute"/>';
 
-function stylesXml(): string {
+export interface StyleDef {
+  /** our own id (= StyleKey for the styles the body uses) */
+  id: string;
+  /** the w:name Word shows; templates are matched on it */
+  name: string;
+  type: 'paragraph' | 'table' | 'character' | 'numbering';
+  xml: string;
+}
+
+/**
+ * Our style definitions. `ref` renames the styles they point at (basedOn / next) and `numId` is
+ * the bullet list used by List Bullet — both differ when merged into a template.
+ */
+export function styleDefinitions(ref: (id: string) => string = (id) => id, numId = 1): StyleDef[] {
   const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
+  const p = (id: string, name: string, pPr: string, rPrXml: string, o: { next?: string; isDefault?: boolean; quick?: boolean } = {}): StyleDef => ({
+    id, name, type: 'paragraph',
+    xml: style(id, name, pPr, rPrXml, { ...o, based: ref('Normal'), next: o.next ? ref(o.next) : undefined }),
+  });
+  return [
+    p('Normal', 'Normal', '', '', { isDefault: true }),
+    p('Title', 'Title', '<w:keepNext/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/>', `${HEAD_FONT}${size(28)}`, { next: 'BodyText' }),
+    p('Heading1', 'heading 1', '<w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="80"/><w:outlineLvl w:val="0"/>', `${HEAD_FONT}${size(24)}`, { next: 'BodyText' }),
+    p('BodyText', 'Body Text', `<w:ind w:firstLine="${FIRST_LINE}"/>${THAI}`, ''),
+    p('ListBullet', 'List Bullet', `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr><w:spacing w:after="60"/>${THAI}`, ''),
+    p('Letterhead', 'Letterhead', '<w:spacing w:after="0"/><w:jc w:val="center"/>', `${HEAD_FONT}${size(24)}`),
+    p('ConfidentialMark', 'Confidential Mark', '<w:spacing w:after="200"/><w:jc w:val="center"/>', `<w:b/><w:bCs/><w:color w:val="C00000"/>${size(22)}`),
+    p('Note', 'Note', `<w:spacing w:after="80"/>${THAI}`, `<w:i/><w:color w:val="${GREY}"/>`),
+    p('TableText', 'Table Text', '<w:spacing w:before="40" w:after="40"/><w:jc w:val="left"/>', ''),
+    p('TranscriptLine', 'Transcript Line', `<w:keepLines/><w:tabs><w:tab w:val="left" w:pos="${TIME_COL}"/></w:tabs><w:spacing w:after="80"/><w:ind w:left="${TIME_COL}" w:hanging="${TIME_COL}"/>${THAI}`, ''),
+    p('TranscriptOriginal', 'Transcript Original', `<w:keepLines/><w:spacing w:after="120"/><w:ind w:left="${TIME_COL}"/><w:jc w:val="both"/>`, `<w:i/><w:color w:val="${GREY}"/>${size(20)}`),
+    p('Disclaimer', 'Disclaimer', `<w:pBdr><w:top w:val="single" w:sz="4" w:space="6" w:color="808080"/></w:pBdr><w:spacing w:before="360" w:after="0"/>${THAI}`, `<w:i/><w:color w:val="${GREY}"/>${size(20)}`),
+    p('Footer', 'footer', '<w:spacing w:after="0"/><w:jc w:val="center"/>', size(20), { quick: false }),
+    { id: 'DefaultParagraphFont', name: 'Default Paragraph Font', type: 'character',
+      xml: `<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>` },
+    { id: 'TableNormal', name: 'Normal Table', type: 'table',
+      xml: `<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/>` +
+        `<w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` },
+    { id: 'TableGrid', name: 'Table Grid', type: 'table',
+      xml: `<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="${ref('TableNormal')}"/>` +
+        `<w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>` +
+        `<w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` },
+    { id: 'NoList', name: 'No List', type: 'numbering',
+      xml: `<w:style w:type="numbering" w:default="1" w:styleId="NoList"><w:name w:val="No List"/><w:uiPriority w:val="99"/><w:semiHidden/></w:style>` },
+  ];
+}
+
+function stylesXml(): string {
   return (
     `${XML}<w:styles xmlns:w="${W_NS}">` +
     `<w:docDefaults><w:rPrDefault><w:rPr>${fonts(FONT_BODY)}${size(24)}<w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="km-KH"/></w:rPr></w:rPrDefault>` +
     `<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
-    style('Normal', 'Normal', '', '', { isDefault: true }) +
-    style('Title', 'Title', '<w:keepNext/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/>', `${HEAD_FONT}${size(28)}`, { next: 'BodyText' }) +
-    style('Heading1', 'heading 1', '<w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="80"/><w:outlineLvl w:val="0"/>', `${HEAD_FONT}${size(24)}`, { next: 'BodyText' }) +
-    style('BodyText', 'Body Text', `<w:ind w:firstLine="${FIRST_LINE}"/>${THAI}`, '') +
-    style('ListBullet', 'List Bullet', `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="60"/>${THAI}`, '') +
-    style('Letterhead', 'Letterhead', '<w:spacing w:after="0"/><w:jc w:val="center"/>', `${HEAD_FONT}${size(24)}`) +
-    style('ConfidentialMark', 'Confidential Mark', '<w:spacing w:after="200"/><w:jc w:val="center"/>', `<w:b/><w:bCs/><w:color w:val="C00000"/>${size(22)}`) +
-    style('Note', 'Note', `<w:spacing w:after="80"/>${THAI}`, `<w:i/><w:color w:val="${GREY}"/>`) +
-    style('TableText', 'Table Text', '<w:spacing w:before="40" w:after="40"/><w:jc w:val="left"/>', '') +
-    style('TranscriptLine', 'Transcript Line', `<w:keepLines/><w:tabs><w:tab w:val="left" w:pos="${TIME_COL}"/></w:tabs><w:spacing w:after="80"/><w:ind w:left="${TIME_COL}" w:hanging="${TIME_COL}"/>${THAI}`, '') +
-    style('TranscriptOriginal', 'Transcript Original', `<w:keepLines/><w:spacing w:after="120"/><w:ind w:left="${TIME_COL}"/><w:jc w:val="both"/>`, `<w:i/><w:color w:val="${GREY}"/>${size(20)}`) +
-    style('Disclaimer', 'Disclaimer', `<w:pBdr><w:top w:val="single" w:sz="4" w:space="6" w:color="808080"/></w:pBdr><w:spacing w:before="360" w:after="0"/>${THAI}`, `<w:i/><w:color w:val="${GREY}"/>${size(20)}`) +
-    style('Footer', 'footer', '<w:spacing w:after="0"/><w:jc w:val="center"/>', size(20), { quick: false }) +
-    `<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>` +
-    `<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/>` +
-    `<w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` +
-    `<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/>` +
-    `<w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>` +
-    `<w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` +
-    `<w:style w:type="numbering" w:default="1" w:styleId="NoList"><w:name w:val="No List"/><w:uiPriority w:val="99"/><w:semiHidden/></w:style>` +
+    styleDefinitions().map((d) => d.xml).join('') +
     `</w:styles>`
   );
 }
 
-function numberingXml(): string {
-  // one bullet list; text starts 1.25 cm in (level with the first-line indent of body paragraphs)
-  // and wrapped lines hang under the text, not under the bullet
+/** the bullet list definition (abstractNum), see numberingXml */
+export function bulletAbstractNum(abstractId: number): string {
+  // text starts 1.25 cm in (level with the first-line indent of body paragraphs) and wrapped
+  // lines hang under the text, not under the bullet
   return (
-    `${XML}<w:numbering xmlns:w="${W_NS}">` +
-    `<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>` +
+    `<w:abstractNum w:abstractNumId="${abstractId}"><w:multiLevelType w:val="singleLevel"/>` +
     `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/>` +
     `<w:pPr><w:tabs><w:tab w:val="num" w:pos="${FIRST_LINE}"/></w:tabs><w:ind w:left="${FIRST_LINE}" w:hanging="354"/></w:pPr>` +
-    `<w:rPr><w:rFonts w:ascii="${FONT_LATIN}" w:hAnsi="${FONT_LATIN}" w:cs="${FONT_LATIN}"/></w:rPr></w:lvl></w:abstractNum>` +
-    `<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`
+    `<w:rPr><w:rFonts w:ascii="${FONT_LATIN}" w:hAnsi="${FONT_LATIN}" w:cs="${FONT_LATIN}"/></w:rPr></w:lvl></w:abstractNum>`
   );
+}
+
+function numberingXml(): string {
+  return `${XML}<w:numbering xmlns:w="${W_NS}">${bulletAbstractNum(0)}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 }
 
 function settingsXml(): string {

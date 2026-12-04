@@ -38,13 +38,51 @@ function dosDateTime(d: Date): { time: number; date: number } {
   };
 }
 
-/** Build a zip archive. `date` is the modification time written for every entry. */
+/** Build a zip archive of stored entries. `date` is the modification time written for every entry. */
 export function zip(entries: ZipEntry[], date: Date = new Date()): Uint8Array {
-  const { time, date: day } = dosDateTime(date);
-  const files = entries.map((e) => {
+  return assemble(
+    entries.map((e) => {
+      const data = typeof e.data === 'string' ? utf8(e.data) : e.data;
+      return { name: utf8(e.name), data, size: data.length, crc: crc32(data), method: 0, offset: 0 };
+    }),
+    date,
+  );
+}
+
+/** Raw DEFLATE with the platform's CompressionStream (modern browsers, Node 18+); null if absent. */
+export async function deflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
+  const CS = (globalThis as unknown as { CompressionStream?: new (f: string) => GenericTransformStream }).CompressionStream;
+  if (typeof CS !== 'function') return null;
+  try {
+    const cs = new CS('deflate-raw');
+    const w = cs.writable.getWriter();
+    void w.write(data as unknown as BufferSource);
+    void w.close();
+    return new Uint8Array(await new Response(cs.readable as unknown as BodyInit).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Like `zip`, but every entry is DEFLATE-compressed when that makes it smaller (needs
+ * CompressionStream; without it the entries are stored, which is still a valid archive).
+ */
+export async function zipDeflated(entries: ZipEntry[], date: Date = new Date()): Promise<Uint8Array> {
+  const files = [];
+  for (const e of entries) {
     const data = typeof e.data === 'string' ? utf8(e.data) : e.data;
-    return { name: utf8(e.name), data, crc: crc32(data), offset: 0 };
-  });
+    const z = data.length > 64 ? await deflateRaw(data) : null;
+    const packed = z && z.length < data.length;
+    files.push({ name: utf8(e.name), data: packed ? z : data, size: data.length, crc: crc32(data), method: packed ? 8 : 0, offset: 0 });
+  }
+  return assemble(files, date);
+}
+
+interface Packed { name: Uint8Array; data: Uint8Array; size: number; crc: number; method: number; offset: number }
+
+function assemble(files: Packed[], date: Date): Uint8Array {
+  const { time, date: day } = dosDateTime(date);
 
   let size = 22;
   for (const f of files) size += 30 + f.name.length + f.data.length + 46 + f.name.length;
@@ -61,10 +99,10 @@ export function zip(entries: ZipEntry[], date: Date = new Date()): Uint8Array {
     u32(0x04034b50); // local file header
     u16(20); // version needed
     u16(FLAGS);
-    u16(0); // method: stored
+    u16(f.method); // 0 stored, 8 deflated
     u16(time); u16(day);
     u32(f.crc);
-    u32(f.data.length); u32(f.data.length);
+    u32(f.data.length); u32(f.size);
     u16(f.name.length); u16(0);
     raw(f.name); raw(f.data);
   }
@@ -74,10 +112,10 @@ export function zip(entries: ZipEntry[], date: Date = new Date()): Uint8Array {
     u16(20); // version made by (2.0, MS-DOS attributes)
     u16(20); // version needed
     u16(FLAGS);
-    u16(0);
+    u16(f.method);
     u16(time); u16(day);
     u32(f.crc);
-    u32(f.data.length); u32(f.data.length);
+    u32(f.data.length); u32(f.size);
     u16(f.name.length); u16(0); u16(0); // name, extra, comment
     u16(0); u16(0); // disk number, internal attributes
     u32(0); // external attributes

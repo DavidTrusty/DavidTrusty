@@ -98,6 +98,7 @@ thead{display:table-header-group}
 tr{page-break-inside:avoid;break-inside:avoid}
 table.meta th{width:28%}
 table.grid.c3 th:first-child{width:50%}
+table.grid.c4 th:first-child{width:34%}
 .line{margin-bottom:4pt;padding-left:20mm;text-indent:-20mm;page-break-inside:avoid;break-inside:avoid}
 .line .tm{display:inline-block;width:20mm;text-indent:0;font-size:10pt;color:#595959}
 .line .sp{font-weight:700}

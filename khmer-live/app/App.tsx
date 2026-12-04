@@ -3,8 +3,8 @@ import { Asset } from 'expo-asset';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect, useMemo, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { canShareTab } from './src/audio/AudioIO';
 import type { SpendMode } from './src/core/protocol';
@@ -16,31 +16,117 @@ import { DeviceTest } from './src/screens/DeviceTest';
 import { DocView } from './src/screens/DocView';
 import { Fullscreen } from './src/screens/Fullscreen';
 import { Home } from './src/screens/Home';
+import { Activity } from './src/screens/Activity';
+import { SyncSettings } from './src/screens/SyncSettings';
+import { SyncClient, deviceLabel, indexedDbSyncStore } from './src/sync';
+import { Assistant } from './src/screens/Assistant';
+import { Briefing as BriefingScreen, BriefingCard } from './src/screens/Briefing';
+import { Calendar } from './src/screens/Calendar';
+import { startReminders } from './src/calendar/reminders';
+import { briefingConfidential, briefingText } from './src/intel/briefing';
+import type { Briefing } from './src/intel/types';
+import type { IntelProps } from './src/intel/props';
+import { transcribeWav } from './src/tools/client';
+import { listenOnce } from './src/voice/listenOnce';
+import { AudioTranslate } from './src/screens/AudioTranslate';
+import { CameraTranslate } from './src/screens/CameraTranslate';
+import { ImageTranslate } from './src/screens/ImageTranslate';
+import { TextTranslate } from './src/screens/TextTranslate';
+import { Travel } from './src/screens/Travel';
+import { createSpeaker } from './src/voice/speaker';
+import { ErrorBoundary, LockScreen, Onboarding } from './src/screens/Gate';
 import { Hub, type Section } from './src/screens/Hub';
+import { Profile, type ProfilePage } from './src/screens/Profile';
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { Meeting } from './src/screens/Meeting';
 import { Settings } from './src/screens/Settings';
 import { Transcript } from './src/screens/Transcript';
 import { Usage } from './src/screens/Usage';
-import { PREVIEW } from './src/store';
-import { ThemeContext, darkTheme, lightTheme } from './src/theme';
+import { PREVIEW, setToken } from './src/store';
+import { native, type SharedItem } from './src/native/bridge';
+import { shouldLock } from './src/security/lock';
+import { ThemeContext, themeFor } from './src/theme';
+import { setHaptics } from './src/ui/haptics';
+import type { Command } from './src/voice/commands';
+import { VoiceCommand } from './src/voice/VoiceCommand';
+import { Backdrop, EmptyState, ScreenHeader } from './src/ui/kit';
+import { FloatingNav, type Tab } from './src/ui/Nav';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
-type Screen = 'hub' | 'conversation' | 'meeting' | 'media' | 'library' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest';
+type Screen = 'tabs' | 'sync' | 'pending' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest';
 
 export default function App() {
+  const [ui, setUi] = useState<'km' | 'en'>('km');
+  return <ErrorBoundary ui={ui}><Main onUi={setUi} /></ErrorBoundary>;
+}
+
+function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const [fontsLoaded] = useFonts({ KantumruyPro_400Regular, KantumruyPro_500Medium, KantumruyPro_600SemiBold, KantumruyPro_700Bold });
   const app = useApp();
-  const [screen, setScreen] = useState<Screen>('hub');
-  const [back, setBack] = useState<Screen>('hub');
+  const [screen, setScreen] = useState<Screen>('tabs');
+  const [back, setBack] = useState<Screen>('tabs');
+  const [tab, setTab] = useState<Tab>('home');
+  const [profilePage, setProfilePage] = useState<ProfilePage>('root');
+  const [pending, setPending] = useState<Section | null>(null);
+  const [locked, setLocked] = useState(true);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [shared, setShared] = useState<{ file?: Blob & { name?: string }; text?: string } | null>(null);
+  const hiddenAt = useRef<number | null>(null);
+  const systemDark = useColorScheme() === 'dark';
   const [docId, setDocId] = useState<string | null>(null);
   const [autoMinutes, setAutoMinutes] = useState(false);
   const [unfinished, setUnfinished] = useState<{ id: string; title: string } | null>(null);
   const [source, setSource] = useState<'mic' | 'file' | 'tab'>('mic');
   const [fileName, setFileName] = useState('');
   const [ceiling, setCeiling] = useState<SpendMode | null>(PREVIEW ? 'free' : null);
-  const theme = app.settings.theme === 'light' ? lightTheme : darkTheme;
+  const st = app.settings;
+  const stRef = useRef(st); stRef.current = st;
+  const speaker = useMemo(() => createSpeaker({ api: app.api, base: () => stRef.current.serverUrl, ctx: () => ({ spend: stRef.current.spend, confidential: false }), simulated: PREVIEW }), [app.api]);
+  const theme = useMemo(() => themeFor(st.appearance, systemDark, { blur: !st.solidSurfaces, reduceMotion: st.reduceMotion, textScale: st.largeText ? 1.2 : 1 }), [st.appearance, systemDark, st.solidSurfaces, st.reduceMotion, st.largeText]);
+  useEffect(() => { setHaptics(st.haptics); }, [st.haptics]);
+  useEffect(() => { onUi(st.ui); }, [st.ui, onUi]);
+  // app lock: lock again after the chosen time in the background
+  useEffect(() => {
+    if (!app.loaded) return;
+    if (!st.appLock) { setLocked(false); return; }
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') { if (shouldLock(st.appLock, hiddenAt.current, Date.now(), st.lockAfterMin)) setLocked(true); hiddenAt.current = null; }
+      else if (hiddenAt.current === null) hiddenAt.current = Date.now();
+    });
+    return () => sub.remove();
+  }, [app.loaded, st.appLock, st.lockAfterMin]);
+  // Android: files and text shared into the app (Share → Khmer Live) open the matching translator
+  useEffect(() => {
+    if (!native.available || !app.loaded) return;
+    const take = async (item: SharedItem) => {
+      try {
+        const bytes = await native.readShare(item);
+        if (item.type === 'text') { setShared({ text: new TextDecoder().decode(bytes) }); setScreen('text'); }
+        else { const f = Object.assign(new Blob([bytes as BlobPart], { type: item.mime }), { name: item.name }); setShared({ file: f }); setScreen(item.type === 'image' ? 'screenshot' : 'audio'); }
+      } finally { native.releaseShare(item.id); }
+    };
+    const first = native.pendingShares()[0];
+    if (first) void take(first);
+    return native.on((e) => { if (e.event === 'shared') void take(e.data); });
+  }, [app.loaded]);
+  // encrypted sync between the owner's devices: runs every minute only once a passphrase was set up
+  const sync = useMemo(() => (app.library && !PREVIEW && Platform.OS === 'web'
+    ? new SyncClient({ api: app.api, library: app.library, store: indexedDbSyncStore(), saveToken: (tk) => setToken(tk), deviceLabel })
+    : null), [app.library, app.api]);
+  useEffect(() => {
+    if (!sync) return;
+    void sync.init().then(() => sync.start());
+    let last: number | null = null;
+    const off = sync.onStatus((x) => { if (x.lastSyncAt !== last) { last = x.lastSyncAt; app.bumpLibrary(); } });
+    return () => { off(); sync.stop(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sync]);
+  // calendar reminders while the app is open (the .ics export carries alarms for the phone's own calendar)
+  useEffect(() => { if (!app.library) return; return startReminders(app.library, 'Khmer Live'); }, [app.library]);
+  // recycle bin: delete for good after the chosen number of days
+  useEffect(() => { if (app.library && st.binDays > 0) void app.library.purgeBin(st.binDays).then((n) => { if (n) app.bumpLibrary(); }); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.library, st.binDays]);
   const i18n = useMemo(() => ({ t: strings[app.settings.ui], ui: app.settings.ui }), [app.settings.ui]);
   const go = (s: Screen) => { setBack(screen); setScreen(s); };
   const active = app.snap.phase !== 'off';
@@ -68,14 +154,24 @@ export default function App() {
     void app.library.unfinished().then((d) => setUnfinished(d ? { id: d.id, title: d.title } : null));
   }, [app.library, app.libVersion, app.recording]);
 
-  if (!fontsLoaded || !app.loaded) return <View style={{ flex: 1, backgroundColor: darkTheme.bg }} />;
+  if (!fontsLoaded || !app.loaded) return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
 
-  const leave = () => { if (active && !app.recording) app.toggle(); setScreen('hub'); };
+  const home = () => { setScreen('tabs'); };
+  const leave = () => { if (active && !app.recording) app.toggle(); home(); };
+  const openDoc = (id: string) => { setDocId(id); setAutoMinutes(false); setBack(screen); setScreen('doc'); };
+  // Start on the home screen = listen and translate any foreign speech into Khmer, right here
+  const quickStart = () => {
+    if (app.client.snapshot.phase === 'off' && (app.settings.mode !== 'tv' || source !== 'mic')) { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); }
+    app.toggle();
+  };
   const openSection = (s: Section) => {
     if (s === 'conversation') { app.update({ mode: 'conversation', direction: 'auto' }); setScreen('conversation'); }
     else if (s === 'meeting') { app.update({ mode: 'meeting' }); setScreen('meeting'); }
     else if (s === 'media') { app.update({ mode: 'tv' }); setSource('mic'); app.client.setSource({ kind: 'mic' }); setScreen('media'); }
-    else setScreen('library');
+    else if (s === 'library') { setTab('library'); setScreen('tabs'); }
+    else if (s === 'assistant' || s === 'briefing' || s === 'calendar') { speaker.stop(); setScreen(s); }
+    else if (s === 'camera' || s === 'screenshot' || s === 'audio' || s === 'text' || s === 'travel') { speaker.stop(); setShared(null); setScreen(s); }
+    else { setPending(s); setScreen('pending'); }
   };
 
   const startMeeting = (title: string, location: string, participants: string[], existingId?: string) => {
@@ -93,8 +189,8 @@ export default function App() {
   const stopMeeting = () => {
     if (app.client.snapshot.phase !== 'off') app.toggle();
     const d = app.endRecording();
-    if (d && app.library) { setDocId(d.id); setAutoMinutes(app.settings.meetingKind === 'minutes'); setBack('library'); setScreen('doc'); }
-    else setScreen('hub');
+    if (d && app.library) { setDocId(d.id); setAutoMinutes(app.settings.meetingKind === 'minutes'); setBack('tabs'); setTab('library'); setScreen('doc'); }
+    else home();
   };
   const finishUnfinished = () => {
     if (!unfinished || !app.library) return;
@@ -102,7 +198,7 @@ export default function App() {
       if (!d) return;
       await app.library!.put({ ...d, endedAt: d.lines.at(-1)?.at ?? d.startedAt });
       app.bumpLibrary();
-      setDocId(d.id); setAutoMinutes(false); setBack('library'); setScreen('doc');
+      setDocId(d.id); setAutoMinutes(false); setBack('tabs'); setTab('library'); setScreen('doc');
     });
   };
   const chooseSource = (s: 'mic' | 'file' | 'tab') => {
@@ -114,44 +210,125 @@ export default function App() {
     app.client.setSource({ kind: s });
   };
 
+  const lastDone = [...app.snap.lines].reverse().find((l) => l.done && l.text);
+  const bookmarkLast = () => { if (lastDone) app.client.toggleBookmark(lastDone.id); };
+  const saveMoments = async (lines: typeof app.snap.lines) => {
+    if (!app.library) return;
+    const doc = newDoc('moments', `${i18n.t.bm_title} ${new Date().toLocaleDateString()}`, app.settings.mode === 'meeting' && app.settings.confidential);
+    await app.library.put({ ...doc, endedAt: Date.now(), lines: lines.map((l) => ({ at: l.at, speaker: '', src: l.src, srcLang: l.srcLang, text: l.text, tgtLang: l.tgtLang, bookmarked: true })) });
+    app.bumpLibrary();
+  };
+  const runCommand = (c: Command) => {
+    const on = app.client.snapshot.phase !== 'off';
+    if (c === 'start') { if (!on) quickStart(); }
+    else if (c === 'stop') { if (on) app.toggle(); }
+    else if (c === 'pause') app.client.pause();
+    else if (c === 'resume') app.client.resume();
+    else if (c === 'slower') app.update({ rate: Math.max(0.7, Math.round((app.settings.rate - 0.1) * 10) / 10) });
+    else if (c === 'faster') app.update({ rate: Math.min(1.5, Math.round((app.settings.rate + 0.1) * 10) / 10) });
+    else if (c === 'replay') app.client.replay();
+    else if (c === 'go_home') { setTab('home'); home(); }
+    else if (c === 'open_documents') openSection('library');
+    else openSection(c.slice(5) as Section);
+  };
+  const exportBriefing = async (b: Briefing) => {
+    if (!app.library) return;
+    const all = await app.library.list();
+    const doc = { ...newDoc('report', b.title, briefingConfidential(b, all)), endedAt: Date.now(), body: briefingText(b, st.ui) };
+    await app.library.put(doc);
+    app.bumpLibrary(); openDoc(doc.id);
+  };
+  const intel: IntelProps = {
+    api: app.api, spend: st.spend, glossary: st.glossary, library: app.library,
+    speak: (x, l) => speaker.speak(x, l, { rate: st.rate }), stopSpeaking: () => speaker.stop(),
+    listen: PREVIEW ? undefined : async () => {
+      const wav = await listenOnce({ maxMs: 15_000, silenceMs: 1200 });
+      if (!wav) return '';
+      return (await transcribeWav(app.api, { spend: st.spend, confidential: false }, wav, '', 'auto')).text;
+    },
+    openDoc: (id) => openDoc(id), onExport: (b) => void exportBriefing(b), onBack: () => { speaker.stop(); home(); },
+  };
+  const navLabels = { home: i18n.t.nav_home, activity: i18n.t.nav_activity, library: i18n.t.nav_library, profile: i18n.t.nav_profile };
+  const onTab = (x: Tab) => { if (x === tab && x === 'profile') setProfilePage('root'); setTab(x); setScreen('tabs'); };
+  const showNav = screen === 'tabs' && !(locked && st.appLock) && st.onboarded;
+
+  let body: React.ReactNode;
+  if (st.appLock && locked) body = <LockScreen credential={st.lockCredential} onUnlocked={() => setLocked(false)} />;
+  else if (!st.onboarded) body = <Onboarding onDone={() => app.update({ onboarded: true })} />;
+  else if (screen === 'tabs') {
+    body = tab === 'home' ? (
+      <Hub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel} unfinished={unfinished?.title ?? null}
+        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)}
+        briefingCard={<BriefingCard library={app.library} version={app.libVersion} onOpen={() => openSection('briefing')} />} />
+    ) : tab === 'activity' ? (
+      <Activity library={app.library} version={app.libVersion} snap={app.snap} onOpen={openDoc} onOpenLive={() => setScreen(app.settings.mode === 'meeting' ? 'meeting' : app.settings.mode === 'conversation' ? 'conversation' : 'media')} onUsage={() => go('usage')} />
+    ) : tab === 'library' ? (
+      <LibraryScreen library={app.library} version={app.libVersion} onBack={() => setTab("home")} onOpen={openDoc} onChanged={app.bumpLibrary} />
+    ) : (
+      <Profile settings={st} update={app.update} library={app.library} onLibraryChanged={app.bumpLibrary} page={profilePage} setPage={setProfilePage}
+        openGeneral={() => go('settings')} openSync={app.library && !PREVIEW ? () => go('sync') : undefined} openUsage={() => go('usage')} openDeviceTest={() => go('devicetest')} />
+    );
+  } else body = (
+    <>
+      {screen === 'pending' && (
+        <View style={{ flex: 1 }}>
+          <ScreenHeader title={pending ? (i18n.t as unknown as Record<string, string>)[`f_${pending}`] ?? '' : ''} onBack={home} />
+          <EmptyState testID="pending" icon="construct-outline" text={i18n.t.a_none} />
+        </View>
+      )}
+      {(screen === 'camera' || screen === 'screenshot' || screen === 'audio' || screen === 'text') && (() => {
+        const tp = { api: app.api, spend: st.spend, glossary: st.glossary, library: app.library, speak: (x: string, l: string) => speaker.speak(x, l, { rate: st.rate }), stopSpeaking: () => speaker.stop(), onBack: () => { speaker.stop(); home(); }, register: st.register, initialFile: shared?.file, initialText: shared?.text };
+        return screen === 'camera' ? <CameraTranslate {...tp} /> : screen === 'screenshot' ? <ImageTranslate {...tp} /> : screen === 'audio' ? <AudioTranslate {...tp} /> : <TextTranslate {...tp} />;
+      })()}
+      {screen === 'sync' && app.library && <SyncSettings api={app.api} library={app.library} client={sync ?? undefined} saveToken={(tk) => setToken(tk)} onBack={() => setScreen('tabs')} />}
+      {screen === 'assistant' && <Assistant {...intel} />}
+      {screen === 'briefing' && <BriefingScreen {...intel} />}
+      {screen === 'calendar' && <Calendar {...intel} />}
+      {screen === 'travel' && (
+        <Travel api={app.api} library={app.library} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW}
+          partnerLang={st.partnerLang} setPartnerLang={(l) => app.update({ partnerLang: l })} onBack={() => { speaker.stop(); home(); }} />
+      )}
+      {screen === 'conversation' && (
+        <Conversation snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
+          onLevel={app.onLevel} onBack={leave} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')} />
+      )}
+      {screen === 'meeting' && (
+        <Meeting snap={app.snap} settings={app.settings} update={app.update} doc={app.recording?.kind === 'meeting' ? app.recording : null}
+          onStart={(m) => startMeeting(m.title, m.location, m.participants)} onStop={stopMeeting} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
+          onLevel={app.onLevel} onBack={home} onNotes={(notes) => app.patchRecording({ notes })} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')} />
+      )}
+      {screen === 'media' && (
+        <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
+          onReplay={() => app.client.replay()} onBookmark={bookmarkLast} lastBookmarked={!!lastDone?.bookmarked} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
+          setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
+          source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName} />
+      )}
+      {screen === 'doc' && docId && app.library && (
+        <DocView library={app.library} id={docId} api={app.api} spend={app.settings.spend} glossary={app.settings.glossary} header={app.settings.docHeader} fontUrl={fontUrl}
+          autoMinutes={autoMinutes} onBack={() => setScreen(back === 'doc' ? 'tabs' : back)} onChanged={app.bumpLibrary} />
+      )}
+      {screen === 'settings' && (
+        <Settings settings={app.settings} update={app.update} snap={app.snap} onClose={home} onOpenHistory={() => { setTab('library'); home(); }} onOpenUsage={() => go('usage')} onOpenDeviceTest={() => go('devicetest')} setInput={(id) => void app.client.setInput(id)} ceiling={ceiling} />
+      )}
+      {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
+      {screen === 'devicetest' && <DeviceTest onClose={home} />}
+      {screen === 'fullscreen' && <Fullscreen snap={app.snap} settings={app.settings} onClose={() => setScreen(back === 'fullscreen' ? 'media' : back)} onToggle={app.toggle} />}
+      {screen === 'transcript' && <Transcript lines={app.snap.lines} showSource={app.settings.showSource} client={app.client} onSaveMoments={saveMoments} onClose={() => setScreen(back === 'transcript' ? 'media' : back)} />}
+    </>
+  );
+
   return (
     <SafeAreaProvider>
       <ThemeContext.Provider value={theme}>
         <I18nContext.Provider value={i18n}>
           <StatusBar style={theme.dark ? 'light' : 'dark'} />
-          <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
-            {screen === 'hub' && (
-              <Hub open={openSection} onSettings={() => go('settings')} unfinished={unfinished?.title ?? null}
-                onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} />
-            )}
-            {screen === 'conversation' && (
-              <Conversation snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
-                onLevel={app.onLevel} onBack={leave} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')} />
-            )}
-            {screen === 'meeting' && (
-              <Meeting snap={app.snap} settings={app.settings} update={app.update} doc={app.recording?.kind === 'meeting' ? app.recording : null}
-                onStart={(m) => startMeeting(m.title, m.location, m.participants)} onStop={stopMeeting} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
-                onLevel={app.onLevel} onBack={() => setScreen('hub')} onNotes={(notes) => app.patchRecording({ notes })} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')} />
-            )}
-            {screen === 'media' && (
-              <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
-                onReplay={() => app.client.replay()} onLevel={app.onLevel} open={go} dismissProblem={() => app.client.clearProblem()}
-                setOutputHint={Platform.OS === 'web' ? app.setOutputHint : undefined} onBack={leave}
-                source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName} />
-            )}
-            {screen === 'library' && <LibraryScreen library={app.library} version={app.libVersion} onBack={() => setScreen('hub')} onOpen={(id) => { setDocId(id); setAutoMinutes(false); setBack('library'); setScreen('doc'); }} />}
-            {screen === 'doc' && docId && app.library && (
-              <DocView library={app.library} id={docId} api={app.api} spend={app.settings.spend} glossary={app.settings.glossary} header={app.settings.docHeader} fontUrl={fontUrl}
-                autoMinutes={autoMinutes} onBack={() => setScreen('library')} onChanged={app.bumpLibrary} />
-            )}
-            {screen === 'settings' && (
-              <Settings settings={app.settings} update={app.update} snap={app.snap} onClose={() => setScreen('hub')} onOpenHistory={() => setScreen('library')} onOpenUsage={() => go('usage')} onOpenDeviceTest={() => go('devicetest')} setInput={(id) => void app.client.setInput(id)} ceiling={ceiling} />
-            )}
-            {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'hub' : back)} />}
-            {screen === 'devicetest' && <DeviceTest onClose={() => setScreen('settings')} />}
-            {screen === 'fullscreen' && <Fullscreen snap={app.snap} settings={app.settings} onClose={() => setScreen(back === 'fullscreen' ? 'media' : back)} onToggle={app.toggle} />}
-            {screen === 'transcript' && <Transcript lines={app.snap.lines} showSource={app.settings.showSource} onClose={() => setScreen(back === 'transcript' ? 'media' : back)} />}
-          </SafeAreaView>
+          <Backdrop>
+            <SafeAreaView style={{ flex: 1 }}>
+              {body}
+            </SafeAreaView>
+            {showNav && <FloatingNav tab={tab} onTab={onTab} labels={navLabels} />}
+            <VoiceCommand visible={voiceOpen} onClose={() => setVoiceOpen(false)} onCommand={runCommand} api={app.api} spend={st.spend} confidential={st.mode === 'meeting' && st.confidential} simulated={PREVIEW} />
+          </Backdrop>
         </I18nContext.Provider>
       </ThemeContext.Provider>
     </SafeAreaProvider>

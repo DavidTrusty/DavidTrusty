@@ -97,7 +97,7 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
 
   const list = (title: string, items: string[]) => (
     <View key={title} style={{ gap: 4 }}>
-      <Txt size={16} weight="bold" color={th.accent}>{title}</Txt>
+      <Txt size={16} weight="bold" color={th.accentStrong}>{title}</Txt>
       {items.length ? items.map((it, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 8 }}><Txt size={17} color={th.textDim}>•</Txt><Txt size={17} style={{ flex: 1 }} selectable>{it}</Txt></View>
       )) : <Txt size={15} color={th.textFaint}>{t.x_notStated}</Txt>}
@@ -119,7 +119,7 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
       </View>
       <ScrollView testID="doc-body" contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 60 }}>
         {error && <Txt testID="doc-error" color={th.danger}>{error}</Txt>}
-        {busy && <Txt testID="doc-busy" color={th.accent} weight="semibold">{busy}</Txt>}
+        {busy && <Txt testID="doc-busy" color={th.accentStrong} weight="semibold">{busy}</Txt>}
 
         {tab === 'summary' && (
           <>
@@ -127,12 +127,12 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
               <View testID="doc-minutes" style={{ gap: 14 }}>
                 {m.provider === 'simulated' && <Txt testID="doc-simulated" size={13} weight="semibold" color={th.warn}>{t.d_simulated}</Txt>}
                 <View style={{ gap: 4 }}>
-                  <Txt size={16} weight="bold" color={th.accent}>{t.x_summary}</Txt>
+                  <Txt size={16} weight="bold" color={th.accentStrong}>{t.x_summary}</Txt>
                   <Txt size={19} selectable testID="doc-summary">{m.summary || t.x_notStated}</Txt>
                 </View>
                 {list(t.x_decisions, m.decisions)}
                 <View style={{ gap: 4 }}>
-                  <Txt size={16} weight="bold" color={th.accent}>{t.x_actions}</Txt>
+                  <Txt size={16} weight="bold" color={th.accentStrong}>{t.x_actions}</Txt>
                   {m.actions.length ? m.actions.map((a, i) => (
                     <View key={i} testID="doc-action" style={{ backgroundColor: th.surface, borderRadius: 12, padding: 10 }}>
                       <Txt size={17} selectable>{a.task}</Txt>
@@ -147,7 +147,7 @@ export function DocView({ library, id, api, spend, glossary, header, fontUrl, au
                 {list(t.x_unresolved, m.unresolved)}
                 {list(t.x_followUps, m.followUps)}
                 <View style={{ gap: 4, backgroundColor: th.raised, borderRadius: 14, padding: 12 }}>
-                  <Txt size={16} weight="bold" color={th.turquoise}>{t.x_recommendations}</Txt>
+                  <Txt size={16} weight="bold" color={th.accentStrong}>{t.x_recommendations}</Txt>
                   <Txt testID="doc-reco-note" size={12} color={th.textFaint}>{t.x_recommendationsNote}</Txt>
                   {m.recommendations.length ? m.recommendations.map((it, i) => <Txt key={i} size={16} selectable>• {it}</Txt>) : <Txt size={15} color={th.textFaint}>—</Txt>}
                 </View>

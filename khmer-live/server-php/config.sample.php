@@ -58,6 +58,11 @@ return [
 
     // ---- Translation: OpenAI-compatible chat services, tried in order ------------------------------
     // Put the service with the best Khmer first. 'limits': rpm = requests/minute, rpd = requests/day.
+    // 'vision' => true  marks a model that can read images (camera / photo / screenshot translation,
+    //                   api/vision.php). Set it ONLY for a model the provider's own documentation
+    //                   lists as image-capable; without any such entry the camera tool says so and
+    //                   sends nothing. Example: add  'vision' => true,  to an entry below once you
+    //                   have confirmed its model accepts images.
     'llm' => [
         // [   // Google Gemini (AI Studio key). Best Khmer of the free options; small daily allowance.
         //     // Its free tier may use your text to improve Google products: never mark it confidential_ok.
@@ -124,4 +129,20 @@ return [
     // Fixed terminology, one "source = Khmer" per line. Example:  "Élysée = វិមានអេលីហ្សេ"
     'glossary'      => '',
     'spell_numbers' => true,   // the voice reads digits as Khmer number words
+
+    // ---- OPTIONAL database (3.0): accounts, devices and encrypted sync between devices ----------
+    // Leave 'dsn' empty and the app works exactly as without it (access codes, translation, documents
+    // on the phone). To turn it on, follow docs/DATABASE.md: create a NEW, DEDICATED database and user
+    // in cPanel (never the database of another application), paste them here, then open install.php.
+    //   'dsn' => 'mysql:host=localhost;dbname=cpaneluser_khmerlive;charset=utf8mb4'
+    'database' => [
+        'dsn'      => '',
+        'user'     => '',          // e.g. 'cpaneluser_klapp'
+        'password' => '',
+        'prefix'   => 'kl_',       // every table starts with this; nothing else is touched
+    ],
+    // Protects install.php. Put a long random value here only while installing, then empty it again.
+    'install_key' => '',
+    // Sync stores only encrypted data the server cannot read. quota_mb is per person (access code).
+    'sync' => ['enabled' => true, 'quota_mb' => 200, 'max_item_kb' => 2048, 'rate_per_minute' => 120],
 ];

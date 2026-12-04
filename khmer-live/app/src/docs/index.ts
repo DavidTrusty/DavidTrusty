@@ -1,16 +1,27 @@
 /**
- * Meeting documents, generated on the device: SavedDoc → blocks → Word / HTML (PDF by printing) /
- * plain text. Nothing here talks to a server.
+ * Meeting documents, generated on the device: SavedDoc → blocks → Word / PDF / HTML / plain text,
+ * Word inside the owner's own template, briefings and multi-meeting reports. Nothing here talks
+ * to a server. (`pdfAssets.ts` — the browser loader for the PDF fonts and shaper — is imported
+ * directly by the app, not from here, because it `require`s font files.)
  */
 import type { SavedDoc } from './model';
 import { formatIsoDate } from './blocks';
 import { stripBreaks } from './khmerBreak';
 
 export * from './model';
-export { buildBlocks, sectionsFor, formatDate, formatTime, formatIsoDate } from './blocks';
-export type { BuildEnv } from './blocks';
+export { buildBlocks, sectionsFor, formatDate, formatTime, formatIsoDate, textBlocks, assistantBody, splitAssistantBody, ASSISTANT_SEPARATOR } from './blocks';
+export type { BuildEnv, DocSection } from './blocks';
+export { KIND_LABELS_KM, KIND_LABELS_EN, kindLabelsFor } from './labels';
+export type { KindLabels } from './labels';
+export { buildBriefingBlocks, buildMultiMeetingBlocks, BRIEFING_LABELS_KM, BRIEFING_LABELS_EN } from './reports';
+export type { BriefingLabels, MultiMeetingOptions, ReportOptions } from './reports';
+export { toPdf, setPdfResourceLoader, PDF_MIME, PDF_PAGE } from './pdf';
+export type { PdfMeta, PdfResources } from './pdf';
+export { applyTemplate, TEMPLATE_PLACEHOLDER, TemplateError } from './template';
+export { unzip, ZipError } from './unzip';
+export type { UnzipEntry } from './unzip';
 export { breakKhmer, stripBreaks, hasKhmer, ZWSP } from './khmerBreak';
-export { zip, crc32 } from './zip';
+export { zip, zipDeflated, crc32 } from './zip';
 export type { ZipEntry } from './zip';
 export { toDocx, DOCX_MIME, FONT_BODY, FONT_HEAD } from './docx';
 export type { DocMeta } from './docx';

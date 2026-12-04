@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30001,
+  "versionName": "3.0.1",
+  "apkUrl": "khmer-live-3.0.1.apk",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "size": 12345678,
+  "certSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "minSdk": 29,
+  "notesKm": "ឧទាហរណ៍៖ កែលម្អការបកប្រែវីដេអូផ្ទាល់។",
+  "notesEn": "Example: live video translation improvements.",
+  "published": "2026-12-04"
+}

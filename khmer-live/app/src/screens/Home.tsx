@@ -20,6 +20,9 @@ export interface HomeProps {
   onPause: () => void;
   onResume: () => void;
   onReplay: () => void;
+  /** bookmark the latest sentence as an important moment */
+  onBookmark?: () => void;
+  lastBookmarked?: boolean;
   onLevel: (fn: (l: number) => void) => () => void;
   open: (screen: 'settings' | 'fullscreen' | 'transcript' | 'usage') => void;
   dismissProblem: () => void;
@@ -106,7 +109,7 @@ export function Home(p: HomeProps) {
   const status = (
     <View style={{ gap: 8 }}>
       <View testID="lang-card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: th.surface, borderColor: th.border, borderWidth: 1, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14 }}>
-        <Ionicons name="globe-outline" size={22} color={th.turquoise} />
+        <Ionicons name="globe-outline" size={22} color={th.accentStrong} />
         <Txt size={20} weight="semibold" testID="lang-label">{source}</Txt>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -115,8 +118,8 @@ export function Home(p: HomeProps) {
       </View>
       {isConfidential(settings) && (
         <View testID="confidential-banner" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accentSoft, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 12 }}>
-          <Ionicons name="lock-closed" size={14} color={th.accent} />
-          <Txt size={13} weight="semibold" color={th.accent}>{t.confidentialOn}</Txt>
+          <Ionicons name="lock-closed" size={14} color={th.accentStrong} />
+          <Txt size={13} weight="semibold" color={th.accentStrong}>{t.confidentialOn}</Txt>
         </View>
       )}
       {snap.simulated && on && (
@@ -150,7 +153,7 @@ export function Home(p: HomeProps) {
     <View style={{ alignItems: 'center', gap: compact || on ? 4 : 10 }}>
       <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 2 }}>
         <Waveform testID="waveform" subscribe={p.onLevel} active={on && snap.phase !== 'paused'} height={compact ? 36 : on ? 44 : 56} />
-        <Txt testID="state-label" size={18} weight="semibold" color={on ? th.accent : th.textDim}>{stateLabel}</Txt>
+        <Txt testID="state-label" size={18} weight="semibold" color={on ? th.accentStrong : th.textDim}>{stateLabel}</Txt>
       </View>
       <BigButton phase={snap.phase} onPress={p.onToggle} size={wide ? 180 : on ? (compact ? 96 : 116) : compact ? 128 : 156} />
       {notice ? <Txt testID="notice" size={13} color={th.warn} center>{notice}</Txt> : null}
@@ -160,6 +163,7 @@ export function Home(p: HomeProps) {
             ? <IconButton testID="resume" icon="play" label={t.resume} onPress={p.onResume} active />
             : <IconButton testID="pause" icon="pause" label={t.pause} onPress={p.onPause} />}
           <IconButton testID="replay" icon="refresh" label={t.replay} onPress={p.onReplay} disabled={!snap.canReplay} />
+          {p.onBookmark && <IconButton testID="bookmark" icon={p.lastBookmarked ? 'bookmark' : 'bookmark-outline'} label={p.lastBookmarked ? t.bm_added : t.bm_add} onPress={p.onBookmark} active={p.lastBookmarked} disabled={!snap.lines.some((l) => l.done && l.text)} />}
           <IconButton testID="open-transcript" icon="document-text-outline" label={t.transcript} onPress={() => p.open('transcript')} />
         </View>
       )}

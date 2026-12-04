@@ -18,7 +18,7 @@ export function Fullscreen({ snap, settings, onClose, onToggle }: { snap: Snapsh
         <Pressable testID="fullscreen-close" accessibilityRole="button" accessibilityLabel={t.close} onPress={onClose} style={{ width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, backgroundColor: th.surface, borderColor: th.border, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="contract" size={24} color={th.text} />
         </Pressable>
-        <Txt size={16} weight="semibold" color={on ? th.accent : th.textDim} style={{ flex: 1 }}>
+        <Txt size={16} weight="semibold" color={on ? th.accentStrong : th.textDim} style={{ flex: 1 }}>
           {snap.phase === 'translating' ? t.translating : snap.phase === 'listening' ? t.listening : snap.phase === 'paused' ? t.paused : snap.phase === 'off' ? t.ready : t.reconnecting}
         </Txt>
         <Pressable testID="fullscreen-toggle" accessibilityRole="button" accessibilityLabel={on ? t.stop : t.start} onPress={onToggle} style={{ minHeight: TOUCH, paddingHorizontal: 20, borderRadius: TOUCH / 2, backgroundColor: on ? th.danger : th.accent, flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -33,6 +33,10 @@ function kl_config(): array {
         'glossary' => '', 'spell_numbers' => true,
         'budget' => ['daily_usd' => 1.0, 'monthly_usd' => 10.0],
         'daily_minutes' => 0,
+        // optional (3.0): accounts, devices and encrypted sync; empty dsn = no database, nothing changes
+        'database' => ['dsn' => '', 'user' => '', 'password' => '', 'prefix' => 'kl_'],
+        'sync' => ['enabled' => true, 'quota_mb' => 200, 'max_item_kb' => 2048, 'rate_per_minute' => 120],
+        'install_key' => '',
     ];
     $file = getenv('KHMERLIVE_CONFIG') ?: kl_root() . '/config.php';
     $user = is_file($file) ? (require $file) : [];
@@ -127,6 +131,8 @@ function kl_verify(array $cfg, string $token): ?array {
     if (!is_array($p) || ($p['exp'] ?? 0) < time()) return null;
     // a code removed from config.php stops working immediately
     if (!isset($cfg['access_codes'][$p['c'] ?? '']) && !kl_dev_open($cfg)) return null;
+    // optional database: a device revoked in the app stops working (cached check, see _db.php)
+    if (isset($p['d']) && kl_db_enabled($cfg) && !kl_device_active($cfg, (string) $p['d'])) return null;
     return $p;
 }
 
@@ -189,6 +195,7 @@ function kl_curl(string $url, array $headers, ?string $body, int $timeout = 20):
 }
 
 require_once __DIR__ . '/_router.php';
+require_once __DIR__ . '/_db.php';
 
 /** Which recognition engines exist at all (regardless of today's allowance). */
 function kl_has_stt(array $cfg): bool {

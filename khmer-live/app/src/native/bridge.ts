@@ -1,0 +1,131 @@
+/**
+ * Contract between the web app and a native shell (the Khmer Live Android app hosts this same web
+ * app in a WebView and adds what a browser cannot do). The full contract is in docs/NATIVE_BRIDGE.md;
+ * the Android side lives in android/app/src/main/java/com/chandyhack/khmerlive/web/.
+ *
+ * Native → web: the native side injects `window.KhmerLiveNative` (synchronous methods returning
+ * strings) and calls `window.__klNative.emit(event, json)` for events and results.
+ * Every method is optional: the web app must keep working in a plain browser.
+ */
+
+export interface NativeInfo { platform: 'android'; versionName: string; versionCode: number; sdk: number; bridge: number }
+export interface MediaStatus { running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string }
+export interface SharedItem { id: string; type: 'image' | 'audio' | 'text'; name: string; mime: string; size: number }
+export interface UpdateInfo { current: number; available: number | null; versionName: string | null; notesKm: string; notesEn: string; state: 'idle' | 'checking' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'error'; progress: number; error: string }
+
+export type NativeEvent =
+  | { event: 'media'; data: MediaStatus }
+  | { event: 'shared'; data: SharedItem }
+  | { event: 'update'; data: UpdateInfo }
+  | { event: 'auth'; data: { id: string; ok: boolean; error: string } }
+  | { event: 'resume'; data: Record<string, never> };
+
+/** What `window.KhmerLiveNative` offers (bridge version 1). All arguments and results are strings. */
+interface RawBridge {
+  info(): string; // NativeInfo JSON
+  /** after login: hand the device token and server address to the native side (for the background media service) */
+  setSession(token: string, serverUrl: string, settingsJson: string): void;
+  clearSession(): void;
+  /** open the native live-media screen and start capture of other apps' audio (asks for Android's consent) */
+  startMedia(optionsJson: string): void;
+  stopMedia(): void;
+  pauseMedia(): void;
+  resumeMedia(): void;
+  skipMedia(): void;
+  replayMedia(): void;
+  mediaStatus(): string; // MediaStatus JSON
+  /** files shared into the app from other apps (screenshots, Telegram voice messages, text) */
+  pendingShares(): string; // SharedItem[] JSON
+  /** a shared file's content, base64, in chunks: readShare(id, offset, length) */
+  readShare(id: string, offset: number, length: number): string;
+  releaseShare(id: string): void;
+  /** biometric / device credential prompt; the result arrives as event 'auth' with this id */
+  authenticate(id: string, titleKm: string): void;
+  canAuthenticate(): string; // 'yes' | 'no_hardware' | 'none_enrolled' | 'unavailable'
+  /** updates */
+  checkUpdate(): void;
+  startUpdate(): void;
+  updateStatus(): string; // UpdateInfo JSON
+  /** keep the meeting running in the background with a foreground notification while the web app records */
+  startMeetingService(titleKm: string): void;
+  stopMeetingService(): void;
+  keepScreenOn(on: boolean): void;
+  /** files: a WebView cannot download blob: URLs, share files or print — the native side does it */
+  saveFile(name: string, mime: string, base64: string): string; // 'saved' | 'error'
+  shareFile(name: string, mime: string, base64: string, textKm: string): string; // 'shared' | 'error'
+  printHtml(html: string, jobName: string): void;
+}
+
+type W = { KhmerLiveNative?: Partial<RawBridge>; __klNative?: { emit: (event: string, json: string) => void } };
+const w = (typeof window !== 'undefined' ? window : {}) as W;
+const listeners = new Set<(e: NativeEvent) => void>();
+
+// the native side calls this; installed once
+if (typeof window !== 'undefined' && !w.__klNative) {
+  w.__klNative = {
+    emit: (event, json) => {
+      let data: unknown = {};
+      try { data = JSON.parse(json); } catch { /* malformed */ }
+      for (const fn of listeners) fn({ event, data } as NativeEvent);
+    },
+  };
+}
+
+const raw = (): Partial<RawBridge> | null => w.KhmerLiveNative ?? null;
+const parse = <T>(s: string | undefined): T | null => { try { return s ? (JSON.parse(s) as T) : null; } catch { return null; } };
+
+export const native = {
+  /** true inside the Khmer Live Android app */
+  get available(): boolean { return !!raw()?.info; },
+  info: (): NativeInfo | null => parse<NativeInfo>(raw()?.info?.()),
+  on(fn: (e: NativeEvent) => void): () => void { listeners.add(fn); return () => listeners.delete(fn); },
+  setSession: (token: string, serverUrl: string, settings: object) => raw()?.setSession?.(token, serverUrl, JSON.stringify(settings)),
+  clearSession: () => raw()?.clearSession?.(),
+  startMedia: (opts: object) => raw()?.startMedia?.(JSON.stringify(opts)),
+  stopMedia: () => raw()?.stopMedia?.(),
+  pauseMedia: () => raw()?.pauseMedia?.(),
+  resumeMedia: () => raw()?.resumeMedia?.(),
+  skipMedia: () => raw()?.skipMedia?.(),
+  replayMedia: () => raw()?.replayMedia?.(),
+  mediaStatus: (): MediaStatus | null => parse<MediaStatus>(raw()?.mediaStatus?.()),
+  pendingShares: (): SharedItem[] => parse<SharedItem[]>(raw()?.pendingShares?.()) ?? [],
+  /** Read a shared file completely as bytes. */
+  async readShare(item: SharedItem): Promise<Uint8Array> {
+    const out = new Uint8Array(item.size);
+    const CHUNK = 512 * 1024;
+    for (let off = 0; off < item.size; off += CHUNK) {
+      const b64 = raw()?.readShare?.(item.id, off, Math.min(CHUNK, item.size - off)) ?? '';
+      const bin = atob(b64);
+      for (let i = 0; i < bin.length; i++) out[off + i] = bin.charCodeAt(i);
+      await new Promise((r) => setTimeout(r, 0)); // keep the screen responsive
+    }
+    return out;
+  },
+  releaseShare: (id: string) => raw()?.releaseShare?.(id),
+  canAuthenticate: (): string => raw()?.canAuthenticate?.() ?? 'unavailable',
+  authenticate(titleKm: string): Promise<boolean> {
+    const id = Math.random().toString(36).slice(2);
+    return new Promise((resolve) => {
+      const off = native.on((e) => { if (e.event === 'auth' && e.data.id === id) { off(); resolve(e.data.ok); } });
+      raw()?.authenticate?.(id, titleKm);
+    });
+  },
+  checkUpdate: () => raw()?.checkUpdate?.(),
+  startUpdate: () => raw()?.startUpdate?.(),
+  updateStatus: (): UpdateInfo | null => parse<UpdateInfo>(raw()?.updateStatus?.()),
+  startMeetingService: (title: string) => raw()?.startMeetingService?.(title),
+  stopMeetingService: () => raw()?.stopMeetingService?.(),
+  keepScreenOn: (on: boolean) => raw()?.keepScreenOn?.(on),
+  canSaveFiles: (): boolean => !!raw()?.saveFile,
+  saveFile: (name: string, mime: string, bytes: Uint8Array | string): string => raw()?.saveFile?.(name, mime, toB64(bytes)) ?? 'error',
+  shareFile: (name: string, mime: string, bytes: Uint8Array | string, text = ''): string => raw()?.shareFile?.(name, mime, toB64(bytes), text) ?? 'error',
+  canPrint: (): boolean => !!raw()?.printHtml,
+  printHtml: (html: string, jobName: string) => raw()?.printHtml?.(html, jobName),
+};
+
+function toB64(bytes: Uint8Array | string): string {
+  const u = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}

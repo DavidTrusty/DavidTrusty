@@ -29,6 +29,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $rows[] = ['config.php found', $cfg['_configured'], $cfg['_configured'] ? '' : 'copy config.sample.php to config.php'];
         $dir = kl_data(); if (!is_dir($dir)) @mkdir($dir, 0700, true);
         $rows[] = ['data folder writable', is_writable($dir), ''];
+        $dbs = kl_db_status($cfg);
+        $rows[] = ['Database (optional: accounts and sync): ' . $dbs, $dbs === 'ok' || $dbs === 'not_configured', ['ok' => 'connected, tables installed', 'not_configured' => 'not set: the app works without it (no accounts, no sync)', 'needs_install' => 'connected: open install.php to create the tables', 'error' => 'cannot connect: check the database section of config.php'][$dbs] ?? ''];
         if ($cfg['azure']['key'] !== '') {
             $region = preg_replace('/[^a-z0-9]/', '', strtolower($cfg['azure']['region']));
             $t0 = microtime(true);

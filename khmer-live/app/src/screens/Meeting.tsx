@@ -91,7 +91,7 @@ export function Meeting({ snap, settings, update, doc, onStart, onStop, onPause,
           <Txt size={15} weight="bold" color={th.danger}>{state}</Txt>
         </View>
         <Txt testID="meeting-elapsed" size={18} weight="semibold" style={{ flex: 1 }}>{elapsed}</Txt>
-        {settings.confidential && <Ionicons name="lock-closed" size={20} color={th.accent} />}
+        {settings.confidential && <Ionicons name="lock-closed" size={20} color={th.accentStrong} />}
       </View>
       <Txt size={18} weight="bold" numberOfLines={1} testID="meeting-doc-title">{doc.title}</Txt>
       {problem}
