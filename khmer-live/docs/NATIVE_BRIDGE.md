@@ -126,3 +126,10 @@ bottom of the screen.
 - `setMediaOptions({engine: "standard" | "gemini"})` and the same key in `startMedia` settings. Applied only while no session is running; unknown values are ignored (the stored choice stays). Web side: `native.canEngine()` (bridge ≥ 4).
 - `mediaDiagnostics()` adds: `engine`, `engineActive`, `engineFallback`, `liveModel`, `liveVoice`, `liveState`, `liveConnects`, `liveReconnections`, `liveResumption`, `liveLastClose`, `liveDroppedMs`, `liveUsageCount`, `liveSentSeconds`, `liveFirstAudioMs`, `liveDelayMs`, `liveDelaySamples`, `capture`, `feedback`. Names and numbers only: no key, token or spoken text (enforced by `BridgeJsonTest`).
 - The single-use Gemini token is fetched by the Android service itself (`Api.liveToken`) and never crosses the bridge.
+
+## Bridge version 5 (3.5.2)
+
+- `deviceStatus(): string` — JSON `{bridge, originOk, manufacturer, brand, model, family, release, sdk, versionName, versionCode, webView, captureSupported, consent, captureActive, serviceRunning, batteryExempt, backgroundRestricted, notificationsOn, overlay, risks[]}`. `consent` is `"" | asked | granted | denied | ended` (since the app process started). `family` only selects instruction text. A page of another origin gets `{bridge, originOk:false}` and nothing else. Never keys, tokens or text.
+- `openAppSettings("battery")` opens Android's battery-optimisation list. The app never requests the exemption itself.
+- A main-frame redirect to another origin without a user gesture no longer opens the external browser; the offline screen names the host.
+- Web side: `native.answers` (bridge present AND answering), `native.deviceStatus()`, `native/runtime.ts`.

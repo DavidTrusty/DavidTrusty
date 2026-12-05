@@ -1,6 +1,7 @@
 import { native } from '../native/bridge';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { currentRuntime, isAndroidWebsite } from '../native/runtime';
 import { LAG_BEHIND_MS, type Snapshot } from '../engine/TranslatorClient';
 import { langLabel, useT } from '../i18n';
 import type { Mode } from '../core/protocol';
@@ -12,7 +13,7 @@ import { Orb } from '../ui/Orb';
 import { orbState } from './Hub';
 import { glassStyle } from '../ui/kit';
 import { BigButton } from '../ui/BigButton';
-import { Button, Chip, IconButton, ScreenHeader, Segmented, Stepper, Txt, type IconName } from '../ui/kit';
+import { Banner, Button, Chip, IconButton, ScreenHeader, Segmented, Stepper, Txt, type IconName } from '../ui/kit';
 import { Subtitles } from '../ui/Subtitles';
 import { isConfidential } from '../core/protocol';
 import { when } from './Usage';
@@ -93,6 +94,9 @@ export function Home(p: HomeProps) {
     ? `${t.khmer} ⇄ ${settings.partnerLang === 'auto' ? t.auto : langLabel(settings.partnerLang, ui)}`
     : `${snap.lang && snap.lang !== 'km' ? langLabel(snap.lang, ui) : t.auto} → ${t.khmer}`;
 
+  // 3.5.2: the website on an Android phone is not the Android app; say so instead of quietly offering the microphone
+  const rt = currentRuntime(native.available, native.answers);
+  const androidSite = Platform.OS === 'web' && isAndroidWebsite(rt);
   const sources = p.onSource && !on ? (
     <View style={{ gap: 6 }}>
       <Segmented<MediaSource>
@@ -103,9 +107,20 @@ export function Home(p: HomeProps) {
       />
       {(p.source === 'system' || p.source === 'tab') && <Txt testID="source-how" size={12} color={th.textFaint} center>{p.source === 'system' ? t.m_systemHow : t.m_tabHow}</Txt>}
       {p.source === 'file' && p.fileName ? <Txt testID="source-file-name" size={13} color={th.textDim} center numberOfLines={1}>{p.fileName}</Txt> : null}
-      {(p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
+      {!androidSite && (p.source ?? 'mic') === 'mic' && <Txt testID="android-note" size={12} color={th.textFaint} center>{t.m_androidNote}</Txt>}
     </View>
   ) : null;
+  // shown first on the screen, before the Start button, so the microphone interface is never a silent surprise
+  const siteNotice = !p.onSource || !androidSite || variant !== 'media' ? null : on
+    ? <Banner testID="apk-needed-running" tone="warn" icon="warning-outline" text={`${t.rt_siteTitle} · ${t.m_mic}`} />
+    : (
+      <Banner testID="apk-needed" tone="warn" icon="warning-outline" text={t.rt_siteTitle}>
+        <Txt testID="apk-needed-why" size={14}>{rt.kind === 'android-site-installed' ? t.rt_siteInstalled : t.rt_siteBrowser}</Txt>
+        <Txt size={14} color={th.textDim}>{t.rt_siteMic}</Txt>
+        <Button testID="apk-needed-get" icon="download-outline" label={t.rt_siteGet} onPress={() => void Linking.openURL(new URL('download/', document.baseURI).toString())} />
+        <Txt size={12} color={th.textDim}>{t.rt_siteHow}</Txt>
+      </Banner>
+    );
 
   const header = p.onBack ? (
     <View style={{ marginHorizontal: -18 }}>
@@ -315,6 +330,7 @@ export function Home(p: HomeProps) {
       <View style={{ flex: 1, flexDirection: 'row', gap: 20, padding: 20 }}>
         <ScrollView testID="side-column" style={{ width: 400, flexGrow: 0 }} contentContainerStyle={{ gap: 14, flexGrow: 1, justifyContent: 'space-between' }} showsVerticalScrollIndicator={false}>
           {header}
+          {siteNotice}
           {status}
           {problem}
           {controls}
@@ -328,6 +344,7 @@ export function Home(p: HomeProps) {
   return (
     <ScrollView testID="home-scroll" style={{ flex: 1, maxWidth: 640, width: '100%', alignSelf: 'center' }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 12, gap: compact ? 8 : 12 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {header}
+      {siteNotice}
       {status}
       {problem}
       {subtitles}

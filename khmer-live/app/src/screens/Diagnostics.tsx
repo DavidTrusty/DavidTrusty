@@ -1,3 +1,5 @@
+import { adviceKey, currentRuntime, deviceRows, isAndroidWebsite } from '../native/runtime';
+import { Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
@@ -102,10 +104,14 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const [engineTick, setEngineTick] = useState(0);
   useEffect(() => { if (simulated) return; api.json<{ geminiLive?: LiveQuota }>('dashboard.php', 'GET').then((d) => setQuota(d.geminiLive ?? null)).catch(() => undefined); }, [api, simulated, engineTick]);
   const engineRows = [...(native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' })), ...voiceRows()];
+  // 3.5.2: what this is (Android app, or the website that only looks like it) and why native Live media is or is not there
+  const [dev, setDev] = useState(() => native.deviceStatus());
+  const rt = currentRuntime(native.available, native.answers);
+  const devRows = Platform.OS === 'web' ? deviceRows(rt, dev, { webVersion: APP_VERSION, bridge: info?.bridge ?? dev?.bridge ?? null, apk: info ? { name: info.versionName, code: info.versionCode } : null }) : [];
   const media = native.available ? native.mediaStatus() : null;
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
-    native: info, media, route, providers, permissions: permLines, liveMedia: native.available ? mediaDiagLines(mdiag) : undefined,
+    native: info, media, route, providers, device: devRows.map((r) => `${strings.en[r.label]}: ${r.value}`), permissions: permLines, liveMedia: native.available ? mediaDiagLines(mdiag) : undefined,
     engine: [...rowsToLines(engineRows, strings.en), ...(native.available ? [] : abRows().map((r) => `A/B ${r.engine}: ${abLine(r.run)}`))],
     live: live ? { recognition: live.stats.recognition.median, translation: live.stats.translation.median, voice: live.stats.voice.median, total: live.stats.total.median, n: live.stats.total.n, lagMs: live.lagMs, input: live.input, capture: live.capture } : null,
     voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
@@ -119,6 +125,20 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
       <ScrollView contentContainerStyle={{ padding: 18, gap: 18, paddingBottom: 48 }}>
         <Txt color={th.textDim}>{t.dg_intro}</Txt>
         {simulated && <Banner testID="dg-preview" tone="warn" text={t.dg_preview} />}
+        {devRows.length > 0 && (
+          <Section title={t.dg_device} testID="dg-device">
+            {devRows.map((r) => (
+              <View key={r.id} style={{ gap: 2 }}>
+                <Txt size={13} color={th.textDim}>{t[r.label]}</Txt>
+                <Txt testID={`dg-device-${r.id}`} size={15} weight="semibold" color={r.warn ? th.danger : th.text} selectable>{r.value}</Txt>
+              </View>
+            ))}
+            {isAndroidWebsite(rt) && <Button testID="dg-device-get" icon="download-outline" label={t.rt_siteGet} onPress={() => void Linking.openURL(new URL('download/', document.baseURI).toString())} />}
+            {adviceKey(dev) !== '' && <Txt testID="dg-device-advice" size={14} color={th.textDim}>{t[adviceKey(dev) as 'rt_adv_generic']}</Txt>}
+            {adviceKey(dev) !== '' && <Button testID="dg-device-open-battery" kind="ghost" icon="settings-outline" label={t.rt_battery} onPress={() => native.openAppSettings('battery')} />}
+            <Button testID="dg-device-refresh" kind="ghost" icon="refresh" label={t.dg_lRefresh} onPress={() => setDev(native.deviceStatus())} />
+          </Section>
+        )}
         <Section title={t.dg_perm} testID="dg-perm">
           {(() => {
             const st = (v: string) => (v === 'granted' ? t.pm_granted : v === 'not_asked' || v === 'prompt' ? t.pm_notAsked : v === 'denied' ? t.pm_denied : v === 'blocked' ? t.pm_blocked : v === 'not_needed' ? t.pm_granted : v === 'unsupported' ? t.pm_unsupported : v);

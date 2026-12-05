@@ -1,3 +1,4 @@
+import { adviceKey } from '../native/runtime';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -42,6 +43,13 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost }: {
   // 3.5: Standard (default) or Gemini Live; the Android service stores it and refuses to change it mid-session
   const [engine, setEngine] = useState<LiveEngine>(() => (native.mediaDiagnostics()?.engine === 'gemini' ? 'gemini' : 'standard'));
   const chooseEngine = (e: LiveEngine) => { setEngine(e); native.setMediaOptions({ engine: e }); };
+  // 3.5.2: the phone, the consent and what could stop the service; null in an app older than 3.5.2
+  const [dev, setDev] = useState(() => native.deviceStatus());
+  useEffect(() => { setDev(native.deviceStatus()); }, [st?.running, st?.error]);
+  useEffect(() => native.on((e) => { if (e.event === 'resume') setDev(native.deviceStatus()); }), []);
+  const blocked = !native.answers;
+  const tooOld = dev?.captureSupported === false;
+  const advice = adviceKey(dev);
   const running = !!st?.running;
   const paused = running && !!st?.paused;
   // a session of the native microphone source (older versions offered one) is not Live Media
@@ -55,6 +63,10 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost }: {
     <View testID="native-media-screen" style={{ flex: 1, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
       <ScreenHeader title={t.f_media} onBack={onBack} testID="back" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 32, gap: 14 }}>
+        {blocked && <Banner testID="nm-blocked" tone="error" text={t.rt_blocked} />}
+        {tooOld && <Banner testID="nm-too-old" tone="error" text={t.rt_tooOld} />}
+        {!running && dev?.consent === 'denied' && <Banner testID="nm-consent-denied" tone="warn" text={t.rt_consentDenied} />}
+        {!running && dev?.consent === 'ended' && <Banner testID="nm-consent-ended" tone="info" text={t.rt_consentEnded} />}
         <Glass radius={RADIUS.xl} style={{ padding: 18, gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: running && !paused ? th.recording : th.textFaint }} />
@@ -103,6 +115,12 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost }: {
         {wrongSource && <Banner testID="nm-wrong-source" tone="warn" text={t.nm_wrongSource} />}
         <Txt testID="nm-how" size={15} color={th.textDim}>{t.nm_how}</Txt>
         <Txt testID="nm-perm" size={13} color={th.textFaint}>{t.nm_permNote}</Txt>
+        {advice !== '' && (
+          <Banner testID="nm-background" tone="warn" icon="battery-half-outline" text={t.rt_advTitle}>
+            <Txt testID="nm-background-how" size={14}>{t[advice]}</Txt>
+            <Button testID="nm-battery" kind="ghost" icon="settings-outline" label={t.rt_battery} onPress={() => native.openAppSettings('battery')} />
+          </Banner>
+        )}
       </ScrollView>
     </View>
   );

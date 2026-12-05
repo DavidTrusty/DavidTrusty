@@ -131,6 +131,8 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="later">Later</string>
     <string name="understood">Understood</string>
     <string name="choose_file">Choose a file</string>
+    <string name="web_redirected">The app\'s address was redirected to %1$s, which is not the address this app is set to. The app does not open it, because internal-audio translation does not work there. Please tell the owner.</string>
+    <string name="capture_dialog_missing">This phone did not show Android\'s screen-sharing dialog, so internal sound cannot be captured. The app does not use the microphone instead.</string>
     <string name="no_app_for_link">No app can open this link</string>
     <string name="perm_name_microphone">Microphone</string>
     <string name="perm_name_camera">Camera</string>

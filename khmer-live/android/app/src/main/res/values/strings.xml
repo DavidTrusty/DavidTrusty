@@ -134,6 +134,8 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="later">ពេលក្រោយ</string>
     <string name="understood">យល់ហើយ</string>
     <string name="choose_file">ជ្រើសឯកសារ</string>
+    <string name="web_redirected">អាសយដ្ឋានរបស់កម្មវិធីត្រូវបានបញ្ជូនបន្តទៅ %1$s ដែលមិនមែនជាអាសយដ្ឋានដែលបានកំណត់។ កម្មវិធីមិនបើកវាទេ ព្រោះនៅទីនោះមុខងារបកប្រែសំឡេងខាងក្នុងមិនដំណើរការ។ សូមប្រាប់អ្នកគ្រប់គ្រង។</string>
+    <string name="capture_dialog_missing">ទូរសព្ទនេះមិនបានបង្ហាញផ្ទាំងអនុញ្ញាតចែករំលែកអេក្រង់របស់ Android ទេ ដូច្នេះមិនអាចចាប់យកសំឡេងខាងក្នុងបាន។ កម្មវិធីមិនប្រើមីក្រូហ្វូនជំនួសទេ។</string>
     <string name="no_app_for_link">គ្មានកម្មវិធីសម្រាប់បើកតំណនេះទេ</string>
     <string name="perm_name_microphone">មីក្រូហ្វូន</string>
     <string name="perm_name_camera">កាមេរ៉ា</string>

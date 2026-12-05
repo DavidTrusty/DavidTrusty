@@ -8,6 +8,8 @@ package com.chandyhack.khmerlive.core
 object LiveMetrics {
     val latency = LatencyTracker()
 
+    /** 3.5.2: Android's screen-sharing consent in this app run: "" | asked | granted | denied | ended */
+    @Volatile var consent = ""
     @Volatile var startedAt = 0L
     @Volatile var sttProvider = ""
     @Volatile var translateProvider = ""

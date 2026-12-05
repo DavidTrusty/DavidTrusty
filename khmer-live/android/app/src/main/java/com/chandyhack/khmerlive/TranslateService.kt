@@ -196,7 +196,7 @@ class TranslateService : Service() {
             // Android ends the projection itself in several cases (another capture starts, the user
             // taps the system "stop sharing" chip, on recent versions also when the screen locks).
             mp.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { if (running) end(getString(R.string.m_projection_ended), notify = true) }
+                override fun onStop() { LiveMetrics.consent = "ended"; if (running) end(getString(R.string.m_projection_ended), notify = true) }
             }, main)
             projection = mp
         }

@@ -294,10 +294,14 @@ try {
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.5.1', versionCode: 30501, sdk: 35, bridge: 4 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.5.2', versionCode: 30502, sdk: 34, bridge: 5 }),
+        // bridge 5 (3.5.2): a SIMULATED Xiaomi with battery optimisation on and a refused consent dialog
+        deviceStatus: () => JSON.stringify({ bridge: 5, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.5.2', versionCode: 30502,
+          webView: 'com.google.android.webview 131.0', captureSupported: true, consent: st.consent ?? 'denied', captureActive: false, serviceRunning: st.media.running, batteryExempt: false, backgroundRestricted: false,
+          notificationsOn: true, overlay: false, risks: ['battery_optimised'] }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
           captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'samsung SM-X710', sdk: 35, multiWindow: false, lastWebRequest: '' }),
-        openAppSettings: () => {}, requestPermission: () => {},
+        openAppSettings: (page) => { st.sent.push('settings:' + page); }, requestPermission: () => {},
         startMedia: (json) => { st.started.push(JSON.parse(json)); },
         stopMedia: () => { st.sent.push('stop'); st.media = { ...st.media, running: false, paused: false }; push(); },
         pauseMedia: () => { st.sent.push('pause'); st.media = { ...st.media, paused: true }; push(); },
@@ -385,7 +389,17 @@ try {
     check('3.4 Diagnostics: capture buffer, recognition, translation, first audio, queue and total delay',
       /100 ms/.test(await g('capture')) && /620 ms \(310 \+ 310\)/.test(await g('sttms')) && /900 ms/.test(await g('trms')) && (await g('voicems')) === '180 ms' && (await g('queue')) === '40 ms' && /1750 ms/.test(await g('total')));
     check('3.4 Diagnostics: voice volume, applied boost and output route', /100 %/.test(await g('volume')) && /\+9 dB/.test(await g('boost')) && /media/.test(await g('route')));
+    // 3.5.2 Diagnostics: the device, the app and why native Live media is or is not available (SIMULATED Xiaomi)
+    const d = async (k) => (await page.textContent(id(`dg-device-${k}`)).catch(() => '')) ?? '';
+    check('3.5.2 Diagnostics: running as the Android app, maker and model, Android version, APK and website version, bridge',
+      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.5.2 (30502)' && (await d('web')) === '3.5.2' && (await d('bridge')) === 'available, version 5');
+    check('3.5.2 Diagnostics: capture supported on a Xiaomi, consent refused, service, battery risk with the Xiaomi instructions',
+      /supported \(Android 14, any maker\)/.test(await d('capture')) && /NOT allowed/.test(await d('consent')) && /not running|running/.test(await d('service')) && /battery optimisation ON/.test(await d('battery')) && (await d('reason')) === 'available'
+      && /Autostart|Xiaomi/.test((await page.textContent(id('dg-device-advice'))) ?? ''));
+    await page.click(id('dg-device-open-battery'));
+    check('3.5.2: the battery button opens Android\'s battery settings page', (await page.evaluate(() => window.__android.sent.includes('settings:battery'))));
     const rep34 = await page.textContent(id('dg-report'));
+    check('3.5.2 report: "Device and app" section', /Device and app\nRunning as: Android app \(APK\)/.test(rep34) && /Manufacturer and model: Xiaomi 23073RPBFG/.test(rep34) && /Native Live Media: available/.test(rep34));
     check('3.4 report: live media section present, no access code, token or key',
       /Live media \(measured by the Android app\)/.test(rep34) && /Voice provider: phone text-to-speech/.test(rep34) && /median 1750 ms/.test(rep34) && !/000000|api[_-]?key|Bearer/i.test(rep34));
     for (const [w, h] of [[344, 882], [800, 1280]]) {

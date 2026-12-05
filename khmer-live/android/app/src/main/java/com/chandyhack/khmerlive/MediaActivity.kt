@@ -145,15 +145,21 @@ class MediaActivity : Activity() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         // Android 14+ offers "one app" or "entire screen": only the whole display carries the sound of whatever is playing
         val intent = if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else mpm.createScreenCaptureIntent()
-        @Suppress("DEPRECATION") startActivityForResult(intent, REQ_CAPTURE)
+        com.chandyhack.khmerlive.core.LiveMetrics.consent = "asked"
+        try { @Suppress("DEPRECATION") startActivityForResult(intent, REQ_CAPTURE) }
+        catch (e: Exception) {
+            // a system without the standard sharing dialog (heavily modified Android): say so instead of doing nothing
+            com.chandyhack.khmerlive.core.LiveMetrics.consent = "denied"
+            showLocal(getString(R.string.capture_dialog_missing))
+        }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_CAPTURE) return
-        if (resultCode == RESULT_OK && data != null) TranslateService.start(this, "media", resultCode, data)
-        else showLocal(getString(R.string.perm_capture_denied))
+        if (resultCode == RESULT_OK && data != null) { com.chandyhack.khmerlive.core.LiveMetrics.consent = "granted"; TranslateService.start(this, "media", resultCode, data) }
+        else { com.chandyhack.khmerlive.core.LiveMetrics.consent = "denied"; showLocal(getString(R.string.perm_capture_denied)) }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

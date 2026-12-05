@@ -87,6 +87,8 @@ export function diagReport(o: {
   /** which services the server offers this device (names only, never keys) */
   providers?: { stt: string; translate: string; tts: string[]; khmerRecognition?: string } | null;
   /** 3.3.2: permission and bridge state, names and states only (permissionReportLines) */
+  /** 3.5.2: device, Android version, app or website, bridge, capture support, consent, service, battery */
+  device?: string[];
   permissions?: string[];
   /** 3.4: the native live-media session (mediaDiagLines) */
   liveMedia?: string[];
@@ -105,6 +107,7 @@ export function diagReport(o: {
     o.live ? `Live timings (median of ${o.live.n} sentences): recognition ${ms(o.live.recognition)} · translation ${ms(o.live.translation)} · voice ${ms(o.live.voice)} · total to first Khmer sound ${ms(o.live.total)}` : '',
     o.live ? `Voice queue delay now: ${Math.round(o.live.lagMs / 100) / 10} s` : '',
     o.providers ? `Services: recognition ${o.providers.stt}${o.providers.khmerRecognition ? ` (Khmer ${o.providers.khmerRecognition})` : ''} · translation ${o.providers.translate} · voice ${o.providers.tts.join(' → ') || 'none'}` : '',
+    ...(o.device?.length ? ['', 'Device and app', ...o.device] : []),
     ...(o.permissions?.length ? ['', 'Permissions', ...o.permissions] : []),
     ...(o.liveMedia?.length ? ['', 'Live media (measured by the Android app)', ...o.liveMedia] : []),
     ...(o.engine?.length ? ['', 'Translation engine (Live media)', ...o.engine] : []),

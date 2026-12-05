@@ -47,6 +47,8 @@ class NativeBridge(private val host: Host) {
         fun emitMedia()
         /** BridgeJson.permissions of the real Android state right now */
         fun permissionsJson(): String
+        /** BridgeJson.device of the phone right now */
+        fun deviceJson(originOk: Boolean): String
         /** show Android's own dialog for "microphone" | "camera" | "notifications"; the answer arrives as event "permissions" */
         fun requestPermission(name: String)
         /** open Android's settings page: "app" (this app's permissions) | "overlay" | "notifications" */
@@ -143,6 +145,12 @@ class NativeBridge(private val host: Host) {
     // ---- permissions (bridge 2, 3.3.2): the page asks Android, it never guesses from a failed getUserMedia
     @JavascriptInterface fun permissions(): String = guarded("") { host.permissionsJson() }
     @JavascriptInterface fun requestPermission(name: String?) = guarded(Unit) { if (name in PERMISSION_NAMES) host.requestPermission(name!!) }
+    /** bridge 5 (3.5.2): device, Android version, capture support, consent, service and battery state. A page of another origin gets only {originOk:false}. */
+    @JavascriptInterface fun deviceStatus(): String = try {
+        // a page of another address learns only that it is not the app's page (so it can say why nothing answers)
+        if (allowed()) host.deviceJson(true) else "{\"bridge\":${BridgeJson.BRIDGE_VERSION},\"originOk\":false}"
+    } catch (_: Exception) { "" }
+
     @JavascriptInterface fun openAppSettings(page: String?) = guarded(Unit) { host.openSettings(if (page in SETTINGS_PAGES) page!! else "app") }
 
     private fun apply(s: BridgeJson.Settings) {
@@ -168,7 +176,7 @@ class NativeBridge(private val host: Host) {
     companion object {
         const val NAME = "KhmerLiveNative"
         val PERMISSION_NAMES = setOf("microphone", "camera", "notifications")
-        val SETTINGS_PAGES = setOf("app", "overlay", "notifications")
+        val SETTINGS_PAGES = setOf("app", "overlay", "notifications", "battery")
         private val EVENT = Regex("^[a-z]{1,20}$")
 
         /** A JavaScript string literal for [s] (safe inside a script: quotes, backslashes, control characters, U+2028/9 and '<' escaped). */

@@ -27,6 +27,7 @@ export type NativeEvent =
   | { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } };
 
 /** What `window.KhmerLiveNative` offers (bridge version 1). All arguments and results are strings. */
+import type { DeviceStatus } from './runtime';
 interface RawBridge {
   info(): string; // NativeInfo JSON
   /** after login: hand the device token and server address to the native side (for the background media service) */
@@ -69,6 +70,8 @@ interface RawBridge {
   mediaDiagnostics(): string; // MediaDiagnostics JSON: providers, timings, voice, volume — never keys or text
   setMediaOptions(optionsJson: string): void; // e.g. {"voiceBoost":"strong"}; applies at once, starts nothing
   openMediaSettings(): void; // the native voice settings and previews
+  /** bridge 5 (3.5.2) */
+  deviceStatus(): string; // DeviceStatus JSON: phone, Android version, capture support, consent, service, battery — never keys
 }
 
 type W = { KhmerLiveNative?: Partial<RawBridge>; __klNative?: { emit: (event: string, json: string) => void } };
@@ -92,6 +95,10 @@ const parse = <T>(s: string | undefined): T | null => { try { return s ? (JSON.p
 export const native = {
   /** true inside the Khmer Live Android app */
   get available(): boolean { return !!raw()?.info; },
+  /** 3.5.2: the bridge exists AND answers this page (it refuses a page whose address is not the app's address) */
+  get answers(): boolean { try { return !!raw()?.info?.(); } catch { return false; } },
+  /** null in a browser and in an Android app older than 3.5.2 */
+  deviceStatus: (): DeviceStatus | null => { try { return parse<DeviceStatus>(raw()?.deviceStatus?.()); } catch { return null; } },
   info: (): NativeInfo | null => parse<NativeInfo>(raw()?.info?.()),
   on(fn: (e: NativeEvent) => void): () => void { listeners.add(fn); return () => listeners.delete(fn); },
   setSession: (token: string, serverUrl: string, settings: object) => raw()?.setSession?.(token, serverUrl, JSON.stringify(settings)),
@@ -139,7 +146,7 @@ export const native = {
   permissions: (): NativePermissions | null => parse<NativePermissions>(raw()?.permissions?.()),
   requestPermission: (name: 'microphone' | 'camera' | 'notifications') => raw()?.requestPermission?.(name),
   canOpenSettings: (): boolean => !!raw()?.openAppSettings,
-  openAppSettings: (page: 'app' | 'overlay' | 'notifications' = 'app') => raw()?.openAppSettings?.(page),
+  openAppSettings: (page: 'app' | 'overlay' | 'notifications' | 'battery' = 'app') => raw()?.openAppSettings?.(page),
   /** null in a browser and in an Android app older than 3.4 */
   mediaDiagnostics: (): MediaDiagnostics | null => parse<MediaDiagnostics>(raw()?.mediaDiagnostics?.()),
   canMediaOptions: (): boolean => !!raw()?.setMediaOptions,

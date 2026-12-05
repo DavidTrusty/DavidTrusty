@@ -173,6 +173,8 @@ class WebActivity : Activity(), NativeBridge.Host {
 
     // ---- permissions for the page and the diagnostics (bridge 2) ---------------------------------------
 
+    override fun deviceJson(originOk: Boolean): String = BridgeJson.device(PermissionStatus.device(this, versionName, versionCode, originOk))
+
     override fun permissionsJson(): String =
         BridgeJson.permissions(PermissionStatus.snapshot(this, prefs, lastWebRequest, Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode))
 
@@ -433,6 +435,12 @@ class WebActivity : Activity(), NativeBridge.Host {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
             if (OriginGuard.stayInApp(url, prefs.webUrl)) return false
+            // 3.5.2: the app's own address was redirected to another site before anyone tapped anything. Opening that in
+            // the browser would silently show the website version (no internal-audio capture): explain instead.
+            if (request.isForMainFrame && request.isRedirect && !request.hasGesture()) {
+                showOffline(getString(R.string.web_redirected, request.url.host ?: ""))
+                return true
+            }
             openExternal(url) // other origins never get the bridge: they leave the app
             return true
         }

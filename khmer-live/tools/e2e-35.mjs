@@ -224,13 +224,48 @@ try {
   await pp.goto(php.url + '/', { waitUntil: 'networkidle' });
   await pp.click(id('onboarding-start')); await pp.waitForSelector(id('hub-meeting'));
   await pp.click(id('hub-media')); await pp.waitForSelector(id('source-mic'));
-  check('phone browser: no Computer sound / tab source is offered (it cannot work there)', !(await visible(pp, 'source-system')) && !(await visible(pp, 'source-tab')) && await visible(pp, 'android-note'));
+  check('phone browser: no Computer sound / tab source is offered (it cannot work there)', !(await visible(pp, 'source-system')) && !(await visible(pp, 'source-tab')) && await visible(pp, 'apk-needed'));
+  check('3.5.2 Android browser: a clear notice says this is the website, the microphone is the only source here, with a button to get the APK', await visible(pp, 'apk-needed-get') && ((await pp.textContent(id('apk-needed-why'))) ?? '').length > 40);
   pr = await layoutProblems(pp);
   check('Live media screen at 390×844: nothing clipped', pr.length === 0, pr.join('; '));
   const noSpill = await pp.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1);
   check('phone browser: the screen scrolls inside itself, the page does not spill below the window', noSpill);
   await pp.screenshot({ path: join(shots, 'media-phone-km.png') });
   await phone.close();
+
+  // ---- 9. (3.5.2) the WEBSITE installed on an Android home screen (same name and icon as the app, but not the app)
+  //         SIMULATED: a Xiaomi user agent and display-mode standalone in headless Chromium.
+  const UA = 'Mozilla/5.0 (Linux; Android 14; 23073RPBFG) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  const pwa = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, userAgent: UA, permissions: ['microphone'] });
+  const pw = await pwa.newPage();
+  await pw.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q)); });
+  await pw.goto(php.url + '/', { waitUntil: 'networkidle' });
+  await pw.click(id('ob-ui-en')).catch(() => {});
+  await pw.click(id('onboarding-start')); await pw.waitForSelector(id('hub-meeting'));
+  await pw.click(id('hub-media')); await pw.waitForSelector(id('apk-needed'));
+  check('3.5.2 home-screen website on Android: says it is the website on the home screen, not the Android app', /home screen/.test((await pw.textContent(id('apk-needed-why'))) ?? '') && /not the Android app/.test((await pw.textContent(id('apk-needed'))) ?? '') && await visible(pw, 'apk-needed-get'));
+  check('3.5.2 home-screen website: the native screen is not shown and nothing starts by itself', !(await visible(pw, 'native-media-screen')) && await visible(pw, 'source-mic'));
+  pr = await layoutProblems(pw);
+  check('3.5.2 notice at 393×852: nothing clipped', pr.length === 0, pr.join('; '));
+  await pw.screenshot({ path: join(shots, 'media-android-website-en.png') });
+  await pw.click(id('back')).catch(() => {});
+  await pw.click(id('nav-profile')); await pw.click(id('profile-diagnostics')); await pw.waitForSelector(id('dg-device'));
+  const dv = async (k) => (await pw.textContent(id(`dg-device-${k}`)).catch(() => '')) ?? '';
+  check('3.5.2 Diagnostics on the home-screen website: running as the website, no bridge, the reason native Live media is unavailable',
+    /WEBSITE installed on the home screen/.test(await dv('run')) && /not present/.test(await dv('bridge')) && (await dv('apk')) === 'not running in the Android app' && /Install the APK/.test(await dv('reason')) && /Android 14/.test(await dv('android')) && (await dv('device')) === '23073RPBFG' && await visible(pw, 'dg-device-get'));
+  await pw.screenshot({ path: join(shots, 'diagnostics-android-website-en.png'), fullPage: true });
+  await pwa.close();
+
+  // ---- 10. (3.5.2) inside the Android app, but the bridge refuses the page (address mismatch): say so, do not look broken
+  const blk = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, userAgent: UA + ' KhmerLiveAndroid/3.5.2', permissions: ['microphone'] });
+  await blk.addInitScript(() => { window.KhmerLiveNative = { info: () => '', deviceStatus: () => '{"bridge":5,"originOk":false}', permissions: () => '', mediaStatus: () => '', mediaDiagnostics: () => '', startMedia: () => {}, stopMedia: () => {} }; });
+  const pb = await blk.newPage();
+  await pb.goto(php.url + '/', { waitUntil: 'networkidle' });
+  await pb.click(id('ob-ui-en')).catch(() => {});
+  await pb.click(id('onboarding-start')); await pb.waitForSelector(id('hub-meeting'));
+  await pb.click(id('hub-media'));
+  check('3.5.2 refused bridge: the native screen explains that the app does not answer this page', !!(await pb.waitForSelector(id('nm-blocked'), { timeout: 8000 }).catch(() => null)) && await visible(pb, 'native-media-screen'));
+  await blk.close();
 } finally {
   await browser.close();
   php.proc.kill();

@@ -1,4 +1,18 @@
-# Regression and test report — Khmer Live 3.5.1 (4 December 2026)
+# Regression and test report — Khmer Live 3.5.2 (5 December 2026)
+
+## 3.5.2 — Android compatibility hotfix (5 Dec 2026)
+
+**Automated and simulated only. No Xiaomi, OPPO, vivo, Pixel or Samsung phone was used; the root cause is not confirmed on the reporting phone.** Device tests owed: `docs/ANDROID_COMPAT_3.5.2.md` section 7.
+
+| Suite | Result |
+|---|---|
+| App unit tests (4 new: `native/runtime.test.ts` — app vs home-screen website vs browser on several makers' user agents, reasons, Diagnostics rows, instructions) | **304 / 304** |
+| `tools/e2e-35.mjs` (6 new: notice in an Android browser, home-screen website with a Xiaomi user agent, its Diagnostics, refused bridge) | **39 / 39** |
+| `tools/e2e-33.mjs` (4 new: device rows with a simulated Xiaomi bridge, Xiaomi instructions, battery-settings button, report section) | **75 / 75** |
+| `tools/e2e.mjs` (1 updated) / `tools/e2e-lang.mjs` | **114 / 114**, **20 / 20** |
+| Server / PHP | **129 / 129** |
+| Android JVM/Robolectric (4 new: `DeviceFactsTest`, `deviceStatus` JSON), lint 0 errors | **214 / 214** |
+| APK 3.5.2 / 30502, same debug certificate (apksigner) | built, **not installed on any device** |
 
 ## 3.5.1 — one voice boost for the whole app (4 Dec 2026)
 

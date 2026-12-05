@@ -1,5 +1,17 @@
 # Changelog — Khmer Live
 
+## 3.5.2 — 2026-12-05 (hotfix: Android Live Media on non-Samsung phones; NOT confirmed on the Xiaomi or any device)
+
+**New APK 3.5.2 / 30502 (same application ID and signature, updates in place) and new website ZIP; install both. Contains 3.5.0 and 3.5.1** (never deployed). Investigation, evidence, instructions and the device tests still owed: `docs/ANDROID_COMPAT_3.5.2.md`.
+
+- **Root cause of the report (from the screenshot and the code, not confirmed on the phone):** the Xiaomi was showing the *website* placed on the home screen from a browser (same name and icon), not the APK. The website has no native bridge, so no screen-sharing dialog and only the microphone. Not a 3.5.x regression; no manufacturer check exists in the app; no evidence of a Xiaomi restriction.
+- **The website on an Android phone now says so**: a prominent Khmer/English notice on Live media ("this is the website, not the Android app", microphone only here) with a button to the APK download page, also while a microphone session runs. No silent microphone interface.
+- **The APK no longer hands the user to the external browser silently** when its page is redirected to another address; it stays and names the address.
+- **Native screen explains itself**: bridge refusing the page, Android older than 10, screen-sharing refused or ended, and background instructions for this phone's system (Xiaomi/Redmi/POCO, OPPO/realme/OnePlus, vivo/iQOO, Huawei/Honor, Tecno/Infinix) with a button to Android's battery settings. The maker only selects the instructions; it never gates a feature.
+- **Diagnostics → Device and app** (and in the report): running as app or website, manufacturer and model, Android version, installed APK version, website version, bridge, WebView, internal-capture support, screen-sharing permission, background service, battery/background restrictions, reason native Live Media is unavailable. Bridge version 5 (`deviceStatus`, settings page `battery`).
+- Unchanged: engines, capture, consent, background translation, ducking, voice boost and limiter, Bluetooth, floating controls, Windows computer sound, sign-in, documents, preferences, free-only operation.
+- Tests: Android 214 (4 new), app 304 (4 new), `tools/e2e-35.mjs` 39 (6 new), `tools/e2e-33.mjs` 75 (4 new), `tools/e2e.mjs` 114 (1 updated), `tools/e2e-lang.mjs` 20, server/PHP 129. **All simulated: no Xiaomi, OPPO, vivo, Pixel or Samsung was used.**
+
 ## 3.5.1 — 2026-12-04 (one voice boost for the whole app; NOT yet heard on a device)
 
 **New APK 3.5.1 / 30501 (same signature, updates in place) and new website ZIP; install both. Contains everything of 3.5.0** (which was never deployed). Details and limits: `docs/RELEASE_3.5.md` section 10.

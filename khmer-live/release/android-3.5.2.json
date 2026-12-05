@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30502,
+  "versionName": "3.5.2",
+  "apkUrl": "khmer-live-3.5.2.apk",
+  "sha256": "6337ee2a55796b7cf5dd84821fbb2638a2817508bd012fda953c7b5d3a807a9d",
+  "size": 34553197,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "កម្មវិធីប្រាប់ច្បាស់ថាកំពុងបើកជាកម្មវិធី Android ឬជាគេហទំព័រ និងមូលហេតុដែល Live Media ខាងក្នុងមិនមាន។ ព័ត៌មានឧបករណ៍ ថ្ម និងការអនុញ្ញាតក្នុងការវិនិច្ឆ័យ។ បង្កើនសំឡេងបកប្រែ (ធម្មតា, +3, +6, +9 dB)។",
+  "notesEn": "The app now says clearly whether it runs as the Android app or as the website, and why internal Live Media is unavailable. Device, battery and consent details in Diagnostics. Translated voice boost (Normal, +3, +6, +9 dB).",
+  "published": "2026-12-05"
+}

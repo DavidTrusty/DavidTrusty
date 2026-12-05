@@ -10,8 +10,9 @@ import org.json.JSONObject
 object BridgeJson {
     // 2 (3.3.2): permissions(), requestPermission(), openAppSettings(), event "permissions"
     // 3 (3.4): mediaDiagnostics(), setMediaOptions(), openMediaSettings()
+    // 5 (3.5.2): deviceStatus() (device, Android, capture support, consent, service, battery), openAppSettings("battery")
     // 4 (3.5): setMediaOptions({engine}), engine and Gemini Live facts in mediaDiagnostics()
-    const val BRIDGE_VERSION = 4
+    const val BRIDGE_VERSION = 5
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -38,6 +39,32 @@ object BridgeJson {
      * the user said. [microphone]/[camera]/[notifications] are PermissionGate.State wire names
      * ("granted" | "not_asked" | "denied" | "blocked"); notifications is "not_needed" below Android 13.
      */
+    /** 3.5.2: what the phone is and whether Live Media can run and keep running. Names and states only. */
+    data class Device(
+        val manufacturer: String, val brand: String, val model: String, val release: String, val sdk: Int,
+        val versionName: String, val versionCode: Int, val webView: String,
+        /** Android 10+ (always true where the app installs) */
+        val captureSupported: Boolean,
+        /** "" never asked in this app run | "asked" | "granted" | "denied" | "ended" (Android or the user stopped the sharing) */
+        val consent: String,
+        val captureActive: Boolean, val serviceRunning: Boolean,
+        val batteryExempt: Boolean, val backgroundRestricted: Boolean, val notificationsOn: Boolean, val overlay: Boolean,
+        /** the page's address matches the address this app is set to (otherwise the bridge answers nothing) */
+        val originOk: Boolean,
+    )
+
+    fun device(d: Device): String {
+        val family = com.chandyhack.khmerlive.core.DeviceFacts.family(d.manufacturer, d.brand)
+        val risks = com.chandyhack.khmerlive.core.DeviceFacts.backgroundRisks(family, d.batteryExempt, d.backgroundRestricted, d.notificationsOn)
+        return JSONObject()
+            .put("bridge", BRIDGE_VERSION)
+            .put("manufacturer", d.manufacturer).put("brand", d.brand).put("model", d.model).put("family", family)
+            .put("release", d.release).put("sdk", d.sdk).put("versionName", d.versionName).put("versionCode", d.versionCode).put("webView", d.webView)
+            .put("captureSupported", d.captureSupported).put("consent", d.consent).put("captureActive", d.captureActive).put("serviceRunning", d.serviceRunning)
+            .put("batteryExempt", d.batteryExempt).put("backgroundRestricted", d.backgroundRestricted).put("notificationsOn", d.notificationsOn).put("overlay", d.overlay)
+            .put("originOk", d.originOk).put("risks", org.json.JSONArray(risks)).toString()
+    }
+
     data class Permissions(
         val microphone: String, val camera: String, val notifications: String, val overlay: Boolean,
         /** Android 12+ has a system-wide "microphone access" switch; apps cannot read its position */

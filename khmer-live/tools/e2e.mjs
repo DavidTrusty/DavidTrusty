@@ -117,7 +117,7 @@ console.log('\n1. Fresh upload, no config.php: SIMULATED mode (phone-sized scree
   await page.screenshot({ path: join(shots, '00-home.png') });
   await page.click(id('hub-media'));
   check('media section has the one Start button', (await page.textContent(id('main-button-label'))) === 'ចាប់ផ្តើមបកប្រែ');
-  check('media section says plainly that a website cannot hear other apps', (await page.textContent(id('android-note')))?.includes('Android'));
+  check('media section says plainly that a website cannot hear other apps', (await page.textContent(`${id('android-note')}, ${id('apk-needed')}`))?.includes('Android'));
   check('Khmer font is loaded', await page.evaluate(() => document.fonts.check('16px KantumruyPro_700Bold')));
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
   check('web app manifest: standalone, icons, relative start_url', manifest.display === 'standalone' && manifest.start_url === './' && manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));

@@ -1,5 +1,7 @@
 # Khmer Live 3.5 / 3.5.1 — release report (4 December 2026)
 
+> **3.5.2** is the version to install (Android compatibility hotfix, `docs/ANDROID_COMPAT_3.5.2.md`); wherever this report says APK 3.5.1, use 3.5.2 / 30502.
+>
 > **3.5.1** adds one app-wide voice boost (section 10). 3.5.0 was never deployed; install 3.5.1 directly. The test table in section 7 shows the 3.5.1 numbers.
 
 Everything in this release was tested **only by automated, simulated tests**. Three levels are kept apart in this document:

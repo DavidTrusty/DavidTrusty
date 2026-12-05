@@ -1,6 +1,6 @@
 {
   "name": "khmer-live-app",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/kantumruy-pro": "^0.4.1",

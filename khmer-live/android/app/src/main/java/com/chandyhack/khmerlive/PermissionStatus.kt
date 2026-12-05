@@ -81,12 +81,33 @@ object PermissionStatus {
         )
     }
 
+    /** 3.5.2: what the phone is, and what could stop Live Media. Asked from Android every time. */
+    fun device(ctx: Context, versionName: String, versionCode: Int, originOk: Boolean): BridgeJson.Device {
+        val s = AppState.snapshot
+        val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        return BridgeJson.Device(
+            manufacturer = Build.MANUFACTURER.orEmpty(), brand = Build.BRAND.orEmpty(), model = Build.MODEL.orEmpty(),
+            release = Build.VERSION.RELEASE.orEmpty(), sdk = Build.VERSION.SDK_INT, versionName = versionName, versionCode = versionCode,
+            webView = try { WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "" } catch (_: Exception) { "" },
+            captureSupported = com.chandyhack.khmerlive.core.DeviceFacts.captureSupported(Build.VERSION.SDK_INT),
+            consent = if (s.running && s.source == "media") "granted" else com.chandyhack.khmerlive.core.LiveMetrics.consent,
+            captureActive = s.running && s.source == "media", serviceRunning = s.running,
+            batteryExempt = try { pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true } catch (_: Exception) { false },
+            backgroundRestricted = try { am?.isBackgroundRestricted == true } catch (_: Exception) { false },
+            notificationsOn = try { ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled() } catch (_: Exception) { true },
+            overlay = Settings.canDrawOverlays(ctx), originOk = originOk,
+        )
+    }
+
     /** "app" → this app's own page (Permissions are one tap away), "overlay", "notifications". */
     fun openSettings(activity: Activity, page: String) {
         val pkg = Uri.fromParts("package", activity.packageName, null)
         val intent = when (page) {
             "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
             "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+            // the system list of battery-optimisation exemptions (no special permission needed to open it)
+            "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
         try { activity.startActivity(intent) } catch (_: Exception) {
