@@ -23,6 +23,13 @@ const KL_LIVE_DEFAULTS = [
     'model' => 'gemini-4-live-translate',
     'voice' => 'Kore',          // a preset voice: consistent for the whole session. '' = Google imitates each speaker
     'voices' => [],             // more preset names the app may offer (from Google's voice list); 'voice' is always offered
+    // 3.6 voice matching. Google's guide (read 7 Dec 2026): with NO preset voice the model "uses instant voice
+    // replication to mirror each speaker's tone, pacing, and pitch"; with a preset, that voice is used "for every
+    // speaker in the session" and cannot change mid-stream. Google's preset list has no male/female labels, so the
+    // two names below are EMPTY until the owner has listened and chosen (AI Studio → voice library).
+    'voice_male' => '',         // preset used when the app asks for "Male voice"; '' = fall back to 'voice' and say so
+    'voice_female' => '',       // preset used when the app asks for "Female voice"; '' = fall back to 'voice' and say so
+    'voice_matching' => true,   // false = never ask for voice replication: "Automatic" / "Original" then use 'voice'
     'target' => 'km',
     'daily_minutes_cap' => 120, // THIS SERVER'S safety cap per day (all phones together); 0 = none. Not a Google limit.
     'token_minutes' => 30,
@@ -65,6 +72,27 @@ function kl_live_status(array $cfg, string $kind, bool $confidential): array {
     if ($cool > time()) return ['available' => false, 'reason' => 'cooling', 'resetAt' => $cool] + $pub;
     if ($l['daily_minutes_cap'] > 0 && $used / 60 >= $l['daily_minutes_cap']) return ['available' => false, 'reason' => 'daily_cap', 'resetAt' => kl_next_day('UTC')] + $pub;
     return ['available' => true, 'reason' => ''] + $pub;
+}
+
+/**
+ * 3.6: the voice for a voice-matching choice. → [preset name ('' = replication), mode, gender known?, note]
+ * 'auto' / 'original' → no preset (Google imitates each speaker) unless the owner switched matching off.
+ * 'male' / 'female' → the owner's preset for it; when none is set, the ordinary preset, and the app is told.
+ * '' (an app older than 3.6) → the ordinary preset, exactly as before.
+ */
+function kl_live_voice(array $l, string $match, string $asked): array {
+    $ok = fn($v) => is_string($v) && preg_match('/^[A-Za-z0-9 _-]{1,40}$/', $v) === 1;
+    $base = $asked !== '' ? $asked : (string) $l['voice'];
+    if ($match === 'auto' || $match === 'original') {
+        if (!empty($l['voice_matching'])) return ['', 'replicate', '', ''];
+        return [$base, $base === '' ? 'replicate' : 'preset', '', 'voice matching is switched off on the server'];
+    }
+    if ($match === 'male' || $match === 'female') {
+        $v = $l['voice_' . $match] ?? '';
+        if ($ok($v)) return [(string) $v, 'preset', $match, ''];
+        return [$base, $base === '' ? 'replicate' : 'preset', '', "no $match preset voice is set on the server: the ordinary preset voice is used"];
+    }
+    return [$base, $base === '' ? 'replicate' : 'preset', '', ''];
 }
 
 /** The setup the token is locked to; the app sends exactly this as its first message. */

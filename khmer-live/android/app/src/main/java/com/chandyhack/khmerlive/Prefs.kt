@@ -29,7 +29,16 @@ class Prefs(ctx: Context) {
     var source: String get() = str("source", "media", setOf("media", "mic")); set(v) = put("source", v)
     /** "priority" | "mixed" | "only" */
     var audioMode: String get() = str("audioMode", "priority", setOf("priority", "mixed", "only")); set(v) = put("audioMode", v)
-    var voice: String get() = str("voice", "female", setOf("female", "male")); set(v) = put("voice", v)
+    var voice: String get() = str("voice", "female", setOf("female", "male"))
+        set(v) { put("voice", v); if (str("voiceMatch", "", setOf("", "auto", "original", "male", "female")).let { it == "male" || it == "female" }) put("voiceMatch", v) }
+    /**
+     * 3.6 voice matching (Live media): "auto" (Smart Dubbing) | "original" (voice style, Gemini Live) | "male" | "female".
+     * Until the user chooses, it is the fixed voice already saved: nothing changes by itself after the update.
+     * "male" / "female" here and [voice] are one choice.
+     */
+    var voiceMatch: String
+        get() = str("voiceMatch", "", setOf("", "auto", "original", "male", "female")).ifEmpty { voice }
+        set(v) { if (v in setOf("auto", "original", "male", "female")) { put("voiceMatch", v); if (v == "male" || v == "female") put("voice", v) } }
     /** spending mode asked of the server; "free" unless the user deliberately changed it in the advanced area */
     var spend: String get() = str("spend", "free", setOf("free", "automatic", "premium")); set(v) = put("spend", v)
     var pace: String get() = str("pace", "balanced", setOf("fast", "balanced", "saver")); set(v) = put("pace", v)

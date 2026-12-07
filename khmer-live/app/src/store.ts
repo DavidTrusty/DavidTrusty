@@ -1,3 +1,4 @@
+import { isVoiceMatch, type VoiceMatch } from './core/speaker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isBoost, type Boost } from './audio/loudness';
 import * as SecureStore from 'expo-secure-store';
@@ -64,6 +65,12 @@ export interface AppSettings extends SessionSettings {
   liveEngine: 'standard' | 'gemini';
   /** 3.5.1: boost of the translated voice, every mode: normal | enhanced (+3 dB) | strong (+6 dB) | maximum (+9 dB) */
   voiceBoost: Boost;
+  /**
+   * 3.6, Live media: 'auto' (Smart Dubbing) | 'original' (voice style, Gemini Live) | 'male' | 'female' (fixed).
+   * Starts as the saved fixed voice: Smart Dubbing becomes the default only after the owner's device tests.
+   * 'male' / 'female' here and `voice` are kept the same (useApp.update).
+   */
+  voiceMatch: VoiceMatch;
 }
 
 /** 'php' = the engine runs in the app with the PHP backend (the PWA). 'relay' = Node WebSocket relay. */
@@ -115,6 +122,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   meetingKind: 'silent',
   docHeader: '',
   voiceBoost: 'normal',
+  voiceMatch: 'female',
   liveEngine: 'standard', // stays the default until real-device tests say otherwise
   partnerLang: 'auto', // conversation: recognise the other person's language by itself
 };
@@ -134,6 +142,10 @@ export async function loadSettings(): Promise<AppSettings> {
     // 3.3.1: Simple/Full mode was removed (one unified home); drop the old choice, keep every other setting
     delete (saved as { uiMode?: unknown }).uiMode;
     if (!isBoost(saved.voiceBoost)) delete saved.voiceBoost; // 3.5.1: unknown value → Normal
+    // 3.6: no choice yet → the fixed voice the user already had (nothing changes by itself after the update)
+    if (!isVoiceMatch(saved.voiceMatch)) saved.voiceMatch = saved.voice === 'male' ? 'male' : 'female';
+    // the saved voice is the older setting: when the two disagree, it wins (never changed by an update)
+    else if ((saved.voiceMatch === 'male' || saved.voiceMatch === 'female') && (saved.voice === 'male' || saved.voice === 'female')) saved.voiceMatch = saved.voice;
     return { ...DEFAULT_APP_SETTINGS, ...saved, serverUrl: (FIXED_SERVER ? '' : saved.serverUrl) || DEFAULT_APP_SETTINGS.serverUrl };
   } catch { return DEFAULT_APP_SETTINGS; }
 }
@@ -143,7 +155,7 @@ export async function saveSettings(s: AppSettings): Promise<void> {
 }
 
 export function sessionSettings(s: AppSettings): SessionSettings {
-  return { mode: s.mode, register: s.register, voice: s.voice, rate: s.rate, partnerLang: s.partnerLang, speak: s.speak, catchUp: s.catchUp, audioOut: s.audioOut, spend: s.spend, confidential: s.confidential, direction: s.direction, glossary: s.glossary };
+  return { mode: s.mode, register: s.register, voice: s.voice, voiceMatch: s.voiceMatch, rate: s.rate, partnerLang: s.partnerLang, speak: s.speak, catchUp: s.catchUp, audioOut: s.audioOut, spend: s.spend, confidential: s.confidential, direction: s.direction, glossary: s.glossary };
 }
 
 // ---- device token (never a provider key: those live only on the server) --------------------------

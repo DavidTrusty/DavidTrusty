@@ -5,9 +5,12 @@ import type { TtsProvider, TtsRequest } from './types';
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-export function buildSsml(text: string, voice: string, locale: string, rate: number): string {
+export function buildSsml(text: string, voice: string, locale: string, rate: number, pitchPct = 0): string {
   const pct = Math.round((Math.min(2, Math.max(0.5, rate)) - 1) * 100);
-  const prosody = pct === 0 ? xml(text) : `<prosody rate="${pct > 0 ? '+' : ''}${pct}%">${xml(text)}</prosody>`;
+  const pitch = Math.round(Math.min(12, Math.max(-12, pitchPct))); // documented SSML: prosody pitch as a relative percentage
+  const sign = (v: number) => (v > 0 ? '+' : '') + v + '%';
+  const attrs = (pct !== 0 ? ` rate="${sign(pct)}"` : '') + (pitch !== 0 ? ` pitch="${sign(pitch)}"` : '');
+  const prosody = attrs === '' ? xml(text) : `<prosody${attrs}>${xml(text)}</prosody>`;
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${voice}">${prosody}</voice></speak>`;
 }
 
@@ -58,7 +61,7 @@ export class AzureTts implements TtsProvider {
     const info = langInfo(req.lang);
     if (!info) throw Object.assign(new Error(`no voice for language ${req.lang}`), { code: 'no_voice' });
     const voice = req.lang === 'km' ? this.khmerVoices[req.gender] : info.azureVoice[req.gender];
-    const ssml = buildSsml(req.text, voice, info.azure, req.rate);
+    const ssml = buildSsml(req.text, voice, info.azure, req.rate, req.pitchPct ?? 0);
     const entry = await this.pick(req.format);
     const run = entry.busy.then(
       () =>

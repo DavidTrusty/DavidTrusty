@@ -9,7 +9,8 @@
  *                server -> client = [u32 BE header length][UTF-8 JSON AudioHeader][audio payload].
  */
 
-export const PROTOCOL_VERSION = 4;
+import type { VoiceMatch } from './speaker';
+export const PROTOCOL_VERSION = 5;
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
@@ -31,6 +32,12 @@ export interface SessionSettings {
   mode: Mode;
   register: Register;
   voice: VoiceGender;
+  /**
+   * 3.6, Live media (mode 'tv') only: 'auto' = Smart Dubbing (the Khmer voice follows how the original speaker sounds),
+   * 'original' = the same here (only Gemini Live can imitate a voice), 'male' / 'female' = always that voice.
+   * Absent = the fixed `voice`, as before 3.6.
+   */
+  voiceMatch?: VoiceMatch;
   /** Speaking speed multiplier chosen by the user, 0.7 – 1.5. */
   rate: number;
   /** Conversation mode: language of the other person ('auto' = detect among the major languages). */
@@ -107,6 +114,11 @@ export type ServerMsg =
       lat?: Latency;
     }
   | { t: 'skip'; id: number; reason: 'catch_up' | 'tts_failed' | 'user' } // audio of this sentence will not be played; the text stays
+  | {
+      /** 3.6: which Khmer voice sentence `id` gets and why. Numbers only; the temporary speaker number lives in this session only. */
+      t: 'dub'; id: number; auto: boolean; gender: VoiceGender; pitchPct: number; speaker: number; matched: boolean; held: boolean;
+      confidence: number | null; f0: number; reason: string; analysisMs: number; speakers: number; switches: number;
+    }
   | { t: 'lag'; ms: number } // estimated delay of the Khmer voice behind the original speech (queued + not yet translated)
   | { t: 'usage'; sessionUsd: number; dayUsd: number; dayLimitUsd: number; sessionMinutes: number }
   | { t: 'error'; code: ErrorCode; message: string; fatal: boolean; /** unix seconds when the allowance comes back, if known */ resetAt?: number }

@@ -19,6 +19,11 @@ export interface LiveGrant {
   voice: string;
   expiresIn: number;
   resumption: boolean;
+  /** 3.6: 'replicate' = no preset voice, Google imitates each speaker; 'preset' = one voice for everyone */
+  voiceMode?: 'replicate' | 'preset';
+  /** 3.6: 'male' | 'female' when the owner configured a preset for that choice; '' = not known */
+  voiceGender?: string;
+  voiceNote?: string;
 }
 
 export type LiveEvent =

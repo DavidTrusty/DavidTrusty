@@ -25,6 +25,10 @@ export interface MediaDiagnostics {
   liveResumption?: string; liveLastClose?: string; liveDroppedMs?: number; liveUsageCount?: number | null; liveSentSeconds?: number;
   liveFirstAudioMs?: number | null; liveDelayMs?: number | null; liveDelaySamples?: number;
   capture?: string; feedback?: string;
+  // 3.6 (bridge 6; absent with an older Android app): voice matching. Numbers only; speaker numbers are temporary.
+  voiceMatch?: string; dubActive?: string; dubVoice?: string; dubSpeaker?: number | null; dubHeld?: boolean; dubF0?: number;
+  dubSpeakers?: number | null; dubConfidence?: number | null; dubReason?: string; dubSwitches?: number; dubEvents?: string;
+  dubAnalysisMs?: number | null; dubSamples?: number;
 }
 
 export const ms = (v: number | null | undefined): string => (v == null ? '–' : `${Math.round(v)} ms`);

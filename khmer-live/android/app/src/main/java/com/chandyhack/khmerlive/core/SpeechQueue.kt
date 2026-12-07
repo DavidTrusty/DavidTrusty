@@ -18,7 +18,7 @@ class SpeechQueue(
     private val metrics: LatencyTracker? = null,
 ) {
     private enum class St { NEW, PREPARING, READY, NO_VOICE }
-    private class Item(val id: Int, val text: String, var estMs: Long) {
+    private class Item(val id: Int, val text: String, var estMs: Long, val style: VoiceStyle? = null) {
         var st = St.NEW
         var prepared: Voice.Prepared? = null
         @Volatile var dropped = false
@@ -62,11 +62,11 @@ class SpeechQueue(
         }
     }
 
-    fun enqueue(id: Int, text: String) {
+    fun enqueue(id: Int, text: String, style: VoiceStyle? = null) {
         val skipped = ArrayList<Int>()
         synchronized(lock) {
             if (closed) return
-            waiting.addLast(Item(id, text, policy.estimateMs(text, userRate())))
+            waiting.addLast(Item(id, text, policy.estimateMs(text, userRate()), style))
             if (dropAllowed()) {
                 // far behind: drop the audio of the oldest waiting sentences (never the newest, never the one being spoken)
                 while (waiting.size > 1 && policy.mustDrop(waiting.sumOf { it.estMs } + (current?.estMs ?: 0))) {
@@ -79,10 +79,10 @@ class SpeechQueue(
     }
 
     /** Speak [text] next, before anything else waiting (the listener asked to hear the last sentence again). */
-    fun enqueueNext(id: Int, text: String) {
+    fun enqueueNext(id: Int, text: String, style: VoiceStyle? = null) {
         synchronized(lock) {
             if (closed) return
-            waiting.addFirst(Item(id, text, policy.estimateMs(text, userRate())))
+            waiting.addFirst(Item(id, text, policy.estimateMs(text, userRate()), style))
             lock.notifyAll()
         }
     }
@@ -124,7 +124,7 @@ class SpeechQueue(
                 }
                 val rate = userRate() * policy.boost(lag)
                 val t0 = clock()
-                val p = voice.prepare(item.text, rate) // never throws
+                val p = voice.prepare(item.text, rate, item.style) // never throws
                 if (p != null) metrics?.voiceReady(item.id, clock() - t0) else metrics?.dropped(item.id)
                 synchronized(lock) {
                     item.prepared = p

@@ -1,6 +1,6 @@
 <?php
 /**
- * POST {kind, confidential, voice?, handle?, resumption?} -> {token, wsUrls, setup, model, voice, expiresIn}
+ * POST {kind, confidential, voice?, match?, handle?, resumption?} -> {token, wsUrls, setup, model, voice, voiceMode, voiceGender, voiceNote, expiresIn}
  * Mints a single-use, short-lived Gemini Live token (3.5). The permanent key stays here. See _live.php.
  */
 require __DIR__ . '/_lib.php';
@@ -20,6 +20,8 @@ if (!$st['available']) {
 if (!kl_rate('live', 30, 600)) kl_fail(429, 'too_many_requests');
 $l = kl_live_cfg($cfg);
 $voice = is_string($b['voice'] ?? null) && in_array($b['voice'], $st['voices'], true) ? $b['voice'] : (string) $l['voice'];
+$match = is_string($b['match'] ?? null) && in_array($b['match'], ['auto', 'original', 'male', 'female'], true) ? $b['match'] : '';
+[$voice, $voiceMode, $voiceGender, $voiceNote] = kl_live_voice($l, $match, is_string($b['voice'] ?? null) && in_array($b['voice'], $st['voices'], true) ? $b['voice'] : '');
 $handle = is_string($b['handle'] ?? null) && preg_match('/^[\x21-\x7e]{1,4096}$/', $b['handle']) ? $b['handle'] : '';
 if (($b['resumption'] ?? true) === false) $l['session_resumption'] = false;
 $setup = kl_live_setup($l, $voice, $handle);
@@ -46,6 +48,6 @@ if ($status !== 200 || $token === '') {
 }
 kl_json([
     'token' => $token, 'wsUrls' => array_values(array_filter((array) $l['ws_urls'], fn($u) => is_string($u) && str_starts_with($u, 'wss://') || (is_string($u) && str_starts_with($u, 'ws://127.0.0.1')))),
-    'setup' => $setup, 'model' => (string) $l['model'], 'voice' => $voice, 'expiresIn' => $minutes * 60,
+    'setup' => $setup, 'model' => (string) $l['model'], 'voice' => $voice, 'voiceMode' => $voiceMode, 'voiceGender' => $voiceGender, 'voiceNote' => $voiceNote, 'expiresIn' => $minutes * 60,
     'resumption' => !empty($l['session_resumption']),
 ]);

@@ -1,3 +1,4 @@
+import { dubRows, nativeDubRows } from '../engine/dubDiag';
 import { adviceKey, currentRuntime, deviceRows, isAndroidWebsite } from '../native/runtime';
 import { Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -103,7 +104,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const [quota, setQuota] = useState<LiveQuota | null>(null);
   const [engineTick, setEngineTick] = useState(0);
   useEffect(() => { if (simulated) return; api.json<{ geminiLive?: LiveQuota }>('dashboard.php', 'GET').then((d) => setQuota(d.geminiLive ?? null)).catch(() => undefined); }, [api, simulated, engineTick]);
-  const engineRows = [...(native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' })), ...voiceRows()];
+  const engineRows = [...(native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' })), ...voiceRows(), ...(native.available ? (mdiag ? nativeDubRows(mdiag) : []) : dubRows())];
   // 3.5.2: what this is (Android app, or the website that only looks like it) and why native Live media is or is not there
   const [dev, setDev] = useState(() => native.deviceStatus());
   const rt = currentRuntime(native.available, native.answers);

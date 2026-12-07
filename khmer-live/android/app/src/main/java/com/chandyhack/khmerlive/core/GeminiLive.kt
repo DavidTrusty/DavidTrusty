@@ -22,6 +22,8 @@ class LiveGrant(
     val token: String, val wsUrls: List<String>,
     /** the setup the token is locked to, as JSON text */
     val setup: String, val model: String, val voice: String, val expiresIn: Int, val resumption: Boolean,
+    /** 3.6: "replicate" = no preset voice, Google imitates each speaker; "preset" = one voice for everyone */
+    val voiceMode: String = "", val voiceGender: String = "", val voiceNote: String = "",
 )
 
 sealed class LiveEvent {
@@ -152,6 +154,7 @@ class LiveSession(
 
     class Stats {
         @Volatile var state = "idle"; @Volatile var model = ""; @Volatile var voice = ""
+        @Volatile var voiceMode = ""; @Volatile var voiceGender = ""; @Volatile var voiceNote = ""
         @Volatile var connects = 0; @Volatile var reconnections = 0; @Volatile var lastClose = ""
         /** "used" | "not_offered" | "rejected" | "unknown" */
         @Volatile var resumption = "unknown"
@@ -215,6 +218,7 @@ class LiveSession(
         } catch (e: Exception) { failed("token: no connection"); return }
         if (closed) return
         stats.model = g.model; stats.voice = g.voice
+        stats.voiceMode = g.voiceMode.ifEmpty { if (g.voice.isEmpty()) "replicate" else "preset" }; stats.voiceGender = g.voiceGender; stats.voiceNote = g.voiceNote
         if (!g.resumption) { useResumption = false; if (stats.resumption == "unknown") stats.resumption = "not_offered" }
         val url = g.wsUrls.getOrNull(minOf(urlIndex, g.wsUrls.size - 1)) ?: run { stop(LiveStop.UNAVAILABLE, 0, "no address"); return }
         var mine: LiveSocket? = null

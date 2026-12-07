@@ -78,3 +78,18 @@ export function tone(ms: number, amp = 0.3): Buffer {
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 200 * i) / 16000) * amp * 32767), i * 2);
   return b;
 }
+
+/** SYNTHETIC voice-like sound (harmonics of a wandering pitch, in syllables): 16 kHz PCM16LE. Not a recording of a person. */
+export function voiceLike(hz: number, seconds: number, level = 0.5): Uint8Array {
+  const n = Math.floor(seconds * 16000), out = new Int16Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / 16000;
+    const f = hz * Math.pow(2, (2 * Math.sin(2 * Math.PI * 0.9 * t) + 0.6 * Math.sin(2 * Math.PI * 3.1 * t)) / 12);
+    phase += (2 * Math.PI * f) / 16000;
+    let v = 0;
+    for (let k = 1; k <= 12 && k * f < 7500; k++) v += Math.sin(k * phase) / k;
+    out[i] = Math.round(v * 0.3 * (Math.sin(2 * Math.PI * 2.2 * t) > -0.55 ? 1 : 0) * level * 32767);
+  }
+  return new Uint8Array(out.buffer);
+}

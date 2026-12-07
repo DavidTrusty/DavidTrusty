@@ -108,6 +108,19 @@ try {
   check('desktop browser: Live media offers Computer (its sound), One tab, File and Microphone', await visible(page, 'source-system') && await visible(page, 'source-tab') && await visible(page, 'source-file') && await visible(page, 'source-mic'));
   check('Computer sound is chosen by default and explained', /[ក-៿]/.test(await text(page, 'source-how')));
   check('two engines are offered; Standard (Reliable) is the default', await visible(page, 'engine-standard') && await visible(page, 'engine-gemini') && ((await settings(page)).liveEngine ?? 'standard') === 'standard');
+  // 3.6 voice matching: four choices; the fixed voice already saved stays the default until the owner has verified Smart Dubbing
+  check('3.6: Live media offers Automatic — Smart Dubbing, Original Voice Style, Male Voice, Female Voice', await visible(page, 'media-match-auto') && await visible(page, 'media-match-original') && await visible(page, 'media-match-male') && await visible(page, 'media-match-female'));
+  check('3.6: the default is still the fixed voice saved before (female), not Smart Dubbing', ((await settings(page)).voiceMatch ?? 'female') === 'female' && (await settings(page)).voice !== 'male');
+  await page.locator(id('media-match-auto')).scrollIntoViewIfNeeded();
+  await page.click(id('media-match-original'));
+  const origStd = await text(page, 'media-match-note');
+  check('3.6: Original Voice Style on the Standard engine says plainly that Standard cannot imitate a voice', (await settings(page)).voiceMatch === 'original' && /Gemini Live/.test(origStd), origStd);
+  await page.click(id('media-match-male'));
+  check('3.6: Male Voice is the same saved choice as the voice setting', (await settings(page)).voiceMatch === 'male' && (await settings(page)).voice === 'male');
+  await page.click(id('media-match-auto'));
+  const autoStd = await text(page, 'media-match-note');
+  check('3.6: Automatic is saved, explained in Khmer, and the fixed voice stays as the fallback', (await settings(page)).voiceMatch === 'auto' && (await settings(page)).voice === 'male' && /[ក-៿]/.test(autoStd) && autoStd.length > 40, autoStd);
+  await page.screenshot({ path: join(shots, '..', '3.6', 'media-voice-match-km.png') });
   let pr = await layoutProblems(page);
   check('Live media screen at 1280×800: nothing clipped', pr.length === 0, pr.join('; '));
   await page.locator(id('engine-picker')).scrollIntoViewIfNeeded();
@@ -171,6 +184,7 @@ try {
   await page.click(id('engine-gemini'));
   check('the engine choice is saved', (await settings(page)).liveEngine === 'gemini');
   check('choosing Gemini Live explains that it is experimental and for public media only', (await text(page, 'engine-note')).length > 20, await text(page, 'engine-note'));
+  check('3.6: with Gemini Live chosen, Automatic is explained as Gemini\'s own voice imitation (experimental, not tested in Khmer)', (await text(page, 'media-match-note')) !== autoStd && (await text(page, 'media-match-note')).length > 30, await text(page, 'media-match-note'));
   const tokenCalls = []; const sockets = [];
   page.on('websocket', (w) => sockets.push(w.url()));
   page.on('response', (r) => { if (r.url().includes('live_token.php')) tokenCalls.push(r.status()); });
@@ -195,6 +209,9 @@ try {
   await page.click(id('nav-profile')); await page.click(id('profile-general'));
   await page.locator(id('voice-boost-strong')).scrollIntoViewIfNeeded();
   check('3.5.1: after a reload, Settings shows the same boost (+6 dB) with the note about the device voice', (await settings(page)).voiceBoost === 'strong' && (await text(page, 'voice-boost-note')).length > 40, await text(page, 'voice-boost-note'));
+  await page.locator(id('voice-match-auto')).scrollIntoViewIfNeeded();
+  check('3.6: Settings → Voice shows the same voice matching choice after a reload (Automatic)', (await settings(page)).voiceMatch === 'auto' && (await page.getAttribute(id('voice-match-auto'), 'aria-checked').catch(() => null)) !== 'false' && (await text(page, 'voice-match-note')).length > 30);
+  await page.screenshot({ path: join(shots, '..', '3.6', 'settings-voice-match-km.png') });
   await page.click(id('voice-boost-maximum'));
   check('3.5.1: changing it in Settings saves +9 dB', (await settings(page)).voiceBoost === 'maximum');
   pr = await layoutProblems(page);
@@ -210,6 +227,9 @@ try {
   check('Diagnostics has the engine section', await visible(page, 'dg-engine'));
   const report = await text(page, 'dg-report');
   check('3.5.1 Diagnostics: the boost setting and what was really applied to the last sentence', /maximum \(\+9 dB\)/.test(await text(page, 'dg-engine-vboost')) && (await text(page, 'dg-engine-vpath')).length > 5, `${await text(page, 'dg-engine-vboost')} | ${await text(page, 'dg-engine-vpath')}`);
+  const dAct = await text(page, 'dg-engine-dactive');
+  check('3.6 Diagnostics: the voice matching mode and whether automatic matching is really active (not started here: nothing is claimed)',
+    /auto|ស្វ័យ|Automatic/i.test(await text(page, 'dg-engine-dmode')) && dAct.length > 3 && !/^yes|^បាទ/i.test(dAct.trim()), `${await text(page, 'dg-engine-dmode')} | ${dAct}`);
   check('the report has the engine facts and no access code, key or token', /engine/i.test(report) && !/000000|api[_-]?key|token|Bearer/i.test(report));
   pr = await layoutProblems(page);
   check('Diagnostics at 1280×800: nothing clipped', pr.length === 0, pr.join('; '));

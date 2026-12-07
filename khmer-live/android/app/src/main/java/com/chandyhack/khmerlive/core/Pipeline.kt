@@ -28,6 +28,8 @@ class Pipeline(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     class Options(
+        /** 3.6 Smart Dubbing: chooses the Khmer voice of each sentence from the sound of its recording (null = the engine's own voice) */
+        val dubbing: SmartDubbing? = null,
         val userRate: () -> Double = { 1.0 },
         /** dropping the audio of old sentences when far behind is allowed (phone-audio source only) */
         val dropAllowed: () -> Boolean = { true },
@@ -74,8 +76,11 @@ class Pipeline(
 
     companion object { const val REPLAY_ID = -1 }
 
-    private class Job(val seq: Int, val epoch: Int, val wav: ByteArray)
-    private class Heard(val id: Int, val epoch: Int, val text: String, val lang: String)
+    private class Job(val seq: Int, val epoch: Int, val wav: ByteArray, val analysis: java.util.concurrent.Future<SmartDubbing.Analysis?>? = null)
+    private class Heard(val id: Int, val epoch: Int, val text: String, val lang: String, val analysis: java.util.concurrent.Future<SmartDubbing.Analysis?>? = null) { @Volatile var style: VoiceStyle? = null }
+    // 3.6: the speaker analysis runs beside recognition (local arithmetic, a few ms), never in its way
+    private val analysisPool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "kl-speaker").apply { isDaemon = true } }
+    private var lastStyle: VoiceStyle? = null
 
     private val lock = Object()
     private var epoch = 0
@@ -130,7 +135,8 @@ class Pipeline(
                 probing = true; probeSeq = seq
             }
             opts.metrics?.cut(seq, pcm.size * 1000L / Pcm.BYTES_PER_SEC)
-            waiting.addLast(Job(seq++, epoch, Pcm.wav(pcm)))
+            val analysis = opts.dubbing?.takeIf { it.auto() }?.let { d -> try { analysisPool.submit<SmartDubbing.Analysis?> { d.analyze(pcm) } } catch (_: Exception) { null } }
+            waiting.addLast(Job(seq++, epoch, Pcm.wav(pcm), analysis))
             // a slow connection must not build a queue of old audio: the stalest waiting recording goes
             while (waiting.size > opts.maxWaitingRecordings) { val old = waiting.removeFirst(); done[old.seq] = null; dropped.add(old.seq) }
             deliverLocked()
@@ -213,14 +219,16 @@ class Pipeline(
      * by the listener — it does not count as a duplicate in the sense of rule 8.
      */
     fun replay(): Boolean {
-        val text = synchronized(lock) { if (closed || fatal || lastSpeakable.isEmpty()) return false; lastSpeakable }
-        speech.enqueueNext(REPLAY_ID, text)
+        val style: VoiceStyle?
+        val text = synchronized(lock) { if (closed || fatal || lastSpeakable.isEmpty()) return false; style = lastStyle; lastSpeakable }
+        speech.enqueueNext(REPLAY_ID, text, style)
         return true
     }
 
     fun close() {
         synchronized(lock) { closed = true; waiting.clear(); heard.clear(); translateCancel?.cancel(); lock.notifyAll() }
         threads.forEach { it.interrupt() }
+        analysisPool.shutdownNow()
         speech.close()
     }
 
@@ -320,7 +328,7 @@ class Pipeline(
                 tail = (tail + " " + t.text).takeLast(200)
             }
             t.remainingRequests?.let { stretch = if (it > 900) 1.0 else if (it > 400) 1.4 else if (it > 150) 2.0 else 3.0 }
-            out = if (t.text.isNotEmpty()) Heard(job.seq, job.epoch, t.text, l.ifEmpty { "und" }) else null
+            out = if (t.text.isNotEmpty()) Heard(job.seq, job.epoch, t.text, l.ifEmpty { "und" }, job.analysis) else null
         }
         if (wasOffline) events.onOnline(true)
         t.remainingRequests?.let { events.onRemaining(it, t.remainingSource) }
@@ -357,7 +365,11 @@ class Pipeline(
     private fun deliverLocked() {
         while (done.containsKey(nextDeliver)) {
             val h = done.remove(nextDeliver++)
-            if (h != null && h.epoch == epoch && !closed && !fatal) heard.put(h)
+            if (h != null && h.epoch == epoch && !closed && !fatal) {
+                // in the order heard: the voice of this sentence (fixed, or matched to the sound of its recording)
+                if (h.lang != "km") h.style = opts.dubbing?.decide(try { h.analysis?.get(2, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) { null })
+                heard.put(h)
+            }
         }
     }
 
@@ -393,7 +405,7 @@ class Pipeline(
                         val ok = !closed && !fatal && h.epoch == epoch
                         if (ok && km != null && speakable != null) {
                             context.add(h.text to km); while (context.size > 6) context.removeAt(0)
-                            lastKhmer = km; lastSpeakable = speakable
+                            lastKhmer = km; lastSpeakable = speakable; lastStyle = h.style
                         }
                         ok
                     }
@@ -402,7 +414,7 @@ class Pipeline(
                     events.onTranslated(h.id, km)
                     // a sentence the voice said moments ago (recogniser repeating itself): subtitle shown, audio not repeated
                     if (opts.dedupe && dedupe.isRepeat(h.text, km)) { events.onAudioSkipped(h.id, "duplicate"); return@synchronized }
-                    speech.enqueue(h.id, speakable)
+                    speech.enqueue(h.id, speakable, h.style)
                 }
             }
         } catch (_: InterruptedException) { /* closed */ }

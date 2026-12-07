@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.chandyhack.khmerlive.core.VoiceStyle
 import com.chandyhack.khmerlive.core.AzureToken
 import com.chandyhack.khmerlive.core.AzureTokenCache
 import com.chandyhack.khmerlive.core.CancelToken
@@ -181,6 +182,8 @@ class AzureVoiceEngine(
     private val voiceName: () -> String,
     private val meter: UsageMeter,
     private val player: PcmPlayer,
+    /** 3.6: the voice name for "male" / "female" when a sentence carries its own voice (Smart Dubbing) */
+    private val voiceFor: ((String) -> String)? = null,
 ) : VoiceEngine {
     override val name = "azure"
     private var synth: SpeechSynthesizer? = null
@@ -198,12 +201,15 @@ class AzureVoiceEngine(
         } catch (_: Throwable) { }
     }
 
+    override fun prepare(text: String, rate: Double): Any = prepare(text, rate, null)
+
     @Synchronized
-    override fun prepare(text: String, rate: Double): Any {
+    override fun prepare(text: String, rate: Double, style: VoiceStyle?): Any {
         previous?.awaitDone(10_000) // one synthesis at a time on this synthesizer
         val tok = tokens.get() // ApiException(402 free_exhausted) ends this engine for the session
-        val voice = voiceName()
-        val result = try { synthesizer(tok).StartSpeakingSsml(Ssml.khmer(text, voice, rate)) } catch (e: Throwable) {
+        val voice = style?.let { s -> voiceFor?.invoke(s.gender) } ?: voiceName()
+        val pitch = if (voiceFor != null) style?.pitchPct ?: 0 else 0
+        val result = try { synthesizer(tok).StartSpeakingSsml(Ssml.khmer(text, voice, rate, pitch)) } catch (e: Throwable) {
             // includes a native library that could not be loaded on this device
             reset(); LiveMetrics.lastVoiceError = "azure: ${e.javaClass.simpleName}"; throw IOException("Azure voice: ${e.javaClass.simpleName} ${e.message}")
         }
@@ -221,7 +227,7 @@ class AzureVoiceEngine(
             val audio = StreamedAudio()
             audio.append(chunk, n)
             meter.addAzureChars(text.length)
-            LiveMetrics.voiceName = voice
+            LiveMetrics.voiceName = voice + if (pitch != 0) " (same voice, pitch ${if (pitch > 0) "+" else ""}$pitch %)" else ""
             previous = audio
             val reader = Thread({
                 var err: String? = null

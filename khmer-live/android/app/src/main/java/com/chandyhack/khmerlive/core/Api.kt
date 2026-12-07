@@ -257,14 +257,16 @@ class ApiClient(
      * 3.5: a single-use, short-lived Gemini Live token (public media only; the server refuses anything else and
      * never selects a paid service). The permanent key stays on the server.
      */
-    fun liveToken(handle: String, resumption: Boolean): LiveGrant {
-        val j = json(post("live_token.php", JSONObject().put("kind", "tv").put("confidential", false).put("mode", "free").put("handle", handle).put("resumption", resumption)))
+    fun liveToken(handle: String, resumption: Boolean, match: String = ""): LiveGrant {
+        // 3.6: "auto" / "original" ask for no preset voice (Google then imitates each speaker); "male" / "female" for the owner's preset
+        val j = json(post("live_token.php", JSONObject().put("kind", "tv").put("confidential", false).put("mode", "free").put("handle", handle).put("resumption", resumption).put("match", match)))
         val t = j.optString("token", "")
         val urls = j.optJSONArray("wsUrls") ?: JSONArray()
         val setup = j.optJSONObject("setup")
         if (t.isEmpty() || setup == null) throw IOException("no token in the answer")
         return LiveGrant(t, (0 until urls.length()).map { urls.optString(it, "") }.filter { it.startsWith("wss://") || it.startsWith("ws://127.0.0.1") },
-            setup.toString(), j.optString("model", ""), j.optString("voice", ""), j.optInt("expiresIn", 1800), j.optBoolean("resumption", false))
+            setup.toString(), j.optString("model", ""), j.optString("voice", ""), j.optInt("expiresIn", 1800), j.optBoolean("resumption", false),
+            j.optString("voiceMode", ""), j.optString("voiceGender", ""), j.optString("voiceNote", ""))
     }
 
     fun ping(): Boolean = try { json(request("ping.php", auth = false).get().build()).optBoolean("ok", false) } catch (e: Exception) { false }

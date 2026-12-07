@@ -6,6 +6,8 @@ import { langLabel, useT } from '../i18n';
 import { native, type MediaStatus } from '../native/bridge';
 import { type Boost } from '../native/mediaDiag';
 import { VoiceBoostPicker } from './VoiceBoostPicker';
+import { VoiceMatchPicker } from './VoiceMatchPicker';
+import type { VoiceMatch } from '../core/speaker';
 import { RADIUS, useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
 import { EnginePicker, type LiveEngine } from './EnginePicker';
@@ -20,7 +22,9 @@ export function nativeMediaOptions(base: object): object & { source: 'playback' 
  * device's internal sound (MediaProjection + AudioPlaybackCapture). The web engine, which can only
  * listen through the microphone, is never used here, and there is no fallback to it.
  */
-export function NativeMedia({ options, onBack, stopWeb, boost, onBoost }: {
+export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, onMatch }: {
+  /** 3.6: the voice-matching choice (saved setting); onMatch saves it and sends it to the Android service */
+  match: VoiceMatch; onMatch: (m: VoiceMatch) => void;
   /** 3.5.1: the app-wide voice boost (saved setting); onBoost saves it and sends it to the Android service */
   boost: Boost; onBoost: (b: Boost) => void;
   /** settings handed to the native service (voice, speed, language of the interface…) */
@@ -104,6 +108,11 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost }: {
                   {diag.voiceEngine === 'gemini' ? `Gemini Live · ${diag.voiceName || diag.liveVoice || ''}` : diag.voiceEngine === 'azure' ? `${t.nm_voiceAzure} · ${diag.voiceName}` : diag.voiceEngine === 'device' ? t.nm_voiceDevice : t.nm_voiceNone}
                 </Txt>
               </View>
+            )}
+            {native.canVoiceMatch() && (
+              <VoiceMatchPicker testID="nm-match" value={match} engine={engine} onChange={onMatch}
+                deviceVoice={running && diag?.voiceEngine === 'device'}
+                now={running && diag?.dubSpeaker != null && (diag.voiceMatch === 'auto' || diag.voiceMatch === 'original') ? { speaker: diag.dubSpeaker, gender: /^male/.test(diag.dubVoice ?? '') ? 'male' : 'female', matched: diag.dubSpeaker > 0 } : null} />
             )}
             <VoiceBoostPicker testID="nm-boost" compact value={boost} onChange={onBoost} />
             <Txt size={12} color={th.textFaint}>{t.nm_boostNote}</Txt>

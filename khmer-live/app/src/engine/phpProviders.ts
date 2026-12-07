@@ -221,7 +221,7 @@ export class WhisperHttpStt implements SttProvider {
     let chunks: Uint8Array[] = [];
     let bytes = 0, quietMs = 0, voicedMs = 0, closed = false, failures = 0;
     let seq = 0, nextDeliver = 0, inFlight = 0;
-    const done = new Map<number, { text: string; lang: string } | null>();
+    const done = new Map<number, { text: string; lang: string; pcm?: Uint8Array } | null>();
     const waiting: (() => void)[] = [];
     let tail = '';              // last recognised words, as context for the next recording
     let lang = '', langRuns = 0, sinceCheck = 0;
@@ -236,11 +236,11 @@ export class WhisperHttpStt implements SttProvider {
       while (done.has(nextDeliver)) {
         const r = done.get(nextDeliver)!;
         done.delete(nextDeliver++);
-        if (r && r.text && !closed) cb.onFinal(r.text, r.lang);
+        if (r && r.text && !closed) cb.onFinal(r.text, r.lang, r.pcm);
       }
     };
 
-    const send = async (id: number, body: Uint8Array) => {
+    const send = async (id: number, body: Uint8Array, pcm: Uint8Array) => {
       if (inFlight >= 2) await new Promise<void>((r) => waiting.push(r));
       inFlight++;
       try {
@@ -264,7 +264,7 @@ export class WhisperHttpStt implements SttProvider {
           tail = (tail + ' ' + j.text).slice(-200);
         }
         if (typeof j.remainingRequests === 'number') stretch = j.remainingRequests > 900 ? 1 : j.remainingRequests > 400 ? 1.4 : j.remainingRequests > 150 ? 2 : 3;
-        done.set(id, j.text ? { text: j.text, lang: l || 'und' } : null);
+        done.set(id, j.text ? { text: j.text, lang: l || 'und', pcm } : null);
       } catch (e) {
         done.set(id, null);
         failures++;
@@ -289,7 +289,7 @@ export class WhisperHttpStt implements SttProvider {
       const hadVoice = voicedMs >= 300;
       voicedMs = 0; quietMs = 0;
       if (!hadVoice || part.length < BYTES_PER_SEC * 0.4) return; // silence or noise: nothing to transcribe
-      void send(seq++, wav(part));
+      void send(seq++, wav(part), part);
     };
 
     return {

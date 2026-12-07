@@ -1,4 +1,16 @@
-# Regression and test report — Khmer Live 3.5.2 (5 December 2026)
+# Regression and test report — Khmer Live 3.6.0 (7 December 2026)
+
+## 3.6.0 — Smart Dubbing and voice matching (7 Dec 2026)
+
+| Kind | What ran | Result |
+| --- | --- | --- |
+| Automated, simulated | app unit tests (315), engine/relay/PHP tests (137), Android JVM/Robolectric (225), `e2e.mjs` (114), `e2e-33.mjs` (77), `e2e-35.mjs` (47), `e2e-lang.mjs` (20) | all pass |
+| Synthetic speech | eSpeak NG robot speech in Chinese, English, French, Korean (24 clips + a 3-speaker scene) through the pitch analysis | measured pitch inside eSpeak's configured range for all 24; details in `docs/SMART_DUBBING.md` §6 |
+| Real services (Groq, Gemini, Azure, Gemini Live) | none | **not tested** (no keys here) |
+| Physical devices, real films | none | **not tested** |
+
+Not claimed: accuracy on real films, wrong-switch rate, Khmer voice replication in Gemini Live, availability of the two Azure Khmer voices on the owner's key (check `api/check.php`), delay on a phone, loudness balance between the two voices. Checklist: `docs/SMART_DUBBING.md` §8.
+
 
 ## 3.5.2 — Android compatibility hotfix (5 Dec 2026)
 

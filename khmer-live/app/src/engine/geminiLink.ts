@@ -1,3 +1,4 @@
+import { dub } from './dubDiag';
 import { isConfidential, type ClientMsg, type ErrorCode } from '../core/protocol';
 import { TranscriptAssembler } from '../live/protocol';
 import { GrantError, LiveSession, type LiveStop, type SocketLike } from '../live/session';
@@ -11,6 +12,8 @@ export interface GeminiLinkOptions {
   getToken: () => Promise<string | null>;
   /** the preset voice the user chose ('' = the server's default) */
   voice?: () => string;
+  /** 3.6: the voice-matching choice; 'auto' and 'original' ask for no preset voice (Google then imitates each speaker) */
+  match?: () => string;
   /** tests: a fake socket */
   open?: (url: string) => SocketLike;
   /** told when the engine cannot continue, instead of ending the session: the caller switches to Standard */
@@ -71,7 +74,12 @@ export function geminiLink(opts: GeminiLinkOptions): LinkFactory {
       api.ctx = { spend: 'free', confidential: false };
       const session = new LiveSession({
         grant: async (handle, resumption) => {
-          try { return await api.json<LiveGrant>('live_token.php', 'POST', { kind: 'tv', confidential: false, mode: 'free', voice: opts.voice?.() ?? '', handle, resumption }); }
+          try {
+            const g = await api.json<LiveGrant>('live_token.php', 'POST', { kind: 'tv', confidential: false, mode: 'free', voice: opts.voice?.() ?? '', match: opts.match?.() ?? '', handle, resumption });
+            // 3.6: what the server really granted. An older server sends no voiceMode: a preset voice when it names one.
+            dub.gemini = { voiceMode: g.voiceMode ?? (g.voice ? 'preset' : 'replicate'), voice: g.voice, gender: g.voiceGender ?? '', note: g.voiceNote ?? '' };
+            return g;
+          }
           catch (e) {
             if (!(e instanceof ApiError)) throw new GrantError('network');
             const kind: LiveStop | 'network' = e.code === 'free_exhausted' || e.code === 'limit_reached' ? 'quota' : e.code === 'not_approved' ? 'not_approved'

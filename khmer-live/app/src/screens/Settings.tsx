@@ -7,6 +7,7 @@ import { PARTNER_LANGS, langLabel, useT } from '../i18n';
 import { FIXED_SERVER, clearToken, getToken, login, type AppSettings } from '../store';
 import { TOUCH, font, useTheme } from '../theme';
 import { VoiceBoostPicker } from './VoiceBoostPicker';
+import { VoiceMatchPicker } from './VoiceMatchPicker';
 import { Button, Label, Section, Segmented, Stepper, ToggleRow, Txt } from '../ui/kit';
 
 export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling, onPreviewVoice }: { onPreviewVoice?: () => void; settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
@@ -63,6 +64,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
           <Label>{t.s_volume}</Label>
           <Stepper testID="volume" value={settings.volume} min={0.2} max={1.5} step={0.1} format={pct} onChange={(volume) => update({ volume })} />
           <VoiceBoostPicker value={settings.voiceBoost} onChange={(voiceBoost) => update({ voiceBoost })} />
+          <VoiceMatchPicker value={settings.voiceMatch} engine={settings.liveEngine} onChange={(voiceMatch) => update({ voiceMatch })} />
           <ToggleRow testID="speak" label={t.s_speak} hint={t.s_speakHint} value={settings.speak} onChange={(speak) => update({ speak })} />
         </Section>
 

@@ -26,6 +26,16 @@
     <string name="mode_only">Khmer strongest — the video stays quiet all the time</string>
     <string name="mode_only_note">Android does not let one app mute another. This mode only asks the video to stay quieter all the time — it is not muted, it stays faintly audible, and some apps may not lower their volume at all.</string>
     <string name="voice_title">Voice</string>
+    <string name="vm_auto">Automatic — Smart Dubbing</string>
+    <string name="vm_original">Original Voice Style (Gemini Live)</string>
+    <string name="vm_female">Female Voice</string>
+    <string name="vm_male">Male Voice</string>
+    <string name="vm_auto_std">The Khmer voice changes by itself with the speaker: a low voice → the male voice, a high voice → the female voice. Needs the natural voices (Azure). When unclear, the voice stays as it is. Not yet tested on real films.</string>
+    <string name="vm_auto_gem">Gemini Live imitates each speaker\'s voice by itself (experimental). Not yet tested in Khmer.</string>
+    <string name="vm_original_gem">Gemini Live keeps the tone, pace and pitch of the original speaker (experimental). Not yet tested in Khmer.</string>
+    <string name="vm_original_std">The Standard engine cannot imitate the original voice: it uses Smart Dubbing instead. Choose Gemini Live for the original voice style.</string>
+    <string name="vm_fixed_std">This voice is used for every speaker.</string>
+    <string name="vm_fixed_gem">Gemini Live uses one voice for every speaker. The male / female voice is set by the owner on the server; if not set, the ordinary voice is used.</string>
     <string name="voice_female">Female</string>
     <string name="voice_male">Male</string>
     <string name="speed_title">Speaking speed: %1$d%%</string>

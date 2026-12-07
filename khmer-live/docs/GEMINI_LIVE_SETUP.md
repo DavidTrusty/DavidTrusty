@@ -71,3 +71,7 @@ Possible first-contact failures that only a real key can reveal: wrong WebSocket
 ## 6. Switching it off
 
 Set `'enabled' => false` (or remove the section). The app then shows "not set up" if someone chooses Gemini Live and uses Standard.
+
+## 7. Voice matching (3.6)
+
+`live_token.php` now receives the app's Voice Matching choice. Automatic and Original Voice Style request **no preset voice**, so Google's model imitates each speaker (its documented default; untested in Khmer). Male Voice / Female Voice use `live.voice_male` / `live.voice_female` from `config.php` when you have set them (listen to Google's presets first: Google does not label them male or female), otherwise the ordinary `voice` with a note. `live.voice_matching => false` disables the imitation for everyone. Details: `docs/SMART_DUBBING.md` §4.

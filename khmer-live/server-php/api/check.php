@@ -37,6 +37,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $t0 = microtime(true);
             [$st, $out, $err] = kl_curl($cfg['azure']['token_url'] ?? "https://{$region}.api.cognitive.microsoft.com/sts/v1.0/issueToken", ['Ocp-Apim-Subscription-Key: ' . $cfg['azure']['key'], 'Content-Length: 0'], '', 10);
             $rows[] = ["Azure Speech key ({$region}, plan " . strtoupper((string) $cfg['azure']['plan']) . ')', $st === 200 && $out !== '', $st === 200 ? round((microtime(true) - $t0) * 1000) . ' ms' : "HTTP {$st} {$err} — check the key and the region"];
+            // 3.6: are the two Khmer voices really offered to this key? (a list request: no characters are used)
+            if ($st === 200) {
+                $vc = curl_init($cfg['azure']['voices_url'] ?? "https://{$region}.tts.speech.microsoft.com/cognitiveservices/voices/list");
+                curl_setopt_array($vc, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Ocp-Apim-Subscription-Key: ' . $cfg['azure']['key']], CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6]);
+                $vout = curl_exec($vc); $vs = (int) curl_getinfo($vc, CURLINFO_RESPONSE_CODE); curl_close($vc);
+                $list = json_decode((string) $vout, true);
+                $km = [];
+                if ($vs === 200 && is_array($list)) foreach ($list as $v) if (is_array($v) && ($v['Locale'] ?? '') === 'km-KH') $km[(string) ($v['ShortName'] ?? '')] = (string) ($v['Gender'] ?? '?');
+                $want = [(string) ($cfg['azure']['voice_female'] ?? 'km-KH-SreymomNeural'), (string) ($cfg['azure']['voice_male'] ?? 'km-KH-PisethNeural')];
+                $missing = array_values(array_filter($want, fn($n) => !isset($km[$n])));
+                $rows[] = ['Khmer voices for Smart Dubbing (Azure)', $vs === 200 && !$missing,
+                    $vs !== 200 ? "could not read the voice list (HTTP {$vs}); not verified" : 'Azure lists: ' . (implode(', ', array_map(fn($n, $g) => "$n ($g)", array_keys($km), $km)) ?: 'no Khmer voice') . ($missing ? ' — MISSING: ' . implode(', ', $missing) : ' — both configured voices are offered')];
+            }
         } else $rows[] = ['Azure Speech key', true, 'not set (optional): the Khmer voice will be the phone\'s own voice, or subtitles only'];
         $ls = kl_live_status($cfg, 'tv', false);
         $rows[] = ['Gemini Live (experimental engine)', true, $ls['available'] ? 'on — ' . $ls['model'] . ', used today about ' . $ls['usedMinutes'] . ' of ' . $ls['capMinutes'] . ' min (this server\'s own estimate; never tested from here)' : ['off' => 'off (optional): the Standard engine is used', 'no_key' => 'enabled but no key is set', 'billing_unconfirmed' => 'NOT used: set billing_disabled => true only after checking that the key\'s Google project has no billing account', 'daily_cap' => 'paused: this server\'s daily cap is reached', 'cooling' => 'paused: Google reported that the free allowance is used up'][$ls['reason']] ?? $ls['reason']];

@@ -51,6 +51,8 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 22. **Never gate by manufacturer; never a silent different interface (3.5.2).** Native Live Media depends only on the bridge and Android ≥ 10 (`core/DeviceFacts.kt`, `native/runtime.ts`); the maker may only select which instructions are shown. The website on an Android phone must say it is the website, not the app (`apk-needed`), and Diagnostics → "Device and app" must state why native Live Media is unavailable. The APK must not open the external browser on a redirect without a user gesture. `deviceStatus()` (bridge 5) gives a foreign origin nothing but `originOk:false`. Row test IDs are `dg-device-<row id>`; do not reuse them for buttons.
 
+23. **Smart Dubbing describes a sound, never a person (3.6).** Voice matching (`settings.voiceMatch`: auto / original / male / female) runs only in Live media. The Standard analysis (`core/speaker.ts`, Android `core/SpeakerMatch.kt`; keep the two identical) is local arithmetic on the recording already sent to recognition: no extra request, no paid speaker service, nothing stored or sent, temporary speaker numbers for the session only; no voice cloning, no voiceprints, no identification. Never write "male/female speaker" as a fact about a person: it is a low- or high-pitched voice. Uncertain → hold, then the saved fixed voice, reported as the fallback; never invent a confidence. There are two Khmer voices: pitch variants (±6 %) are the same voice, never called another voice. The device/browser voice is one voice: report matching as not active. Gemini Live: auto/original = no preset voice (Google's replication); do not assign gender to Google's presets (owner sets `live.voice_male` / `voice_female`). **The default stays the fixed voice until the owner has verified Smart Dubbing on real media.** See `docs/SMART_DUBBING.md`.
+
 21. **One voice loudness stage, one boost setting (3.5.1).** Every voice the web engine plays itself goes through `audio/loudness.ts` (`levelVoice`): normalisation, volume, boost (`voiceBoost`: normal / +3 / +6 / +9 dB), look-ahead limiter; +9 dB is held at +6 dB on headphones. Never play translated voice around it, never raise a `GainNode` above 1 instead. The Android service keeps the same choice (`setMediaOptions({voiceBoost})`, `VoiceLeveler`). A voice the device speaks by itself cannot be amplified: never report a boost for it (`noteUnboosted`, `voiceRows`, `LiveMetrics.boostDb = 0` on the direct path).
 
 ## Conventions
@@ -80,15 +82,15 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (304) + engine, relay and PHP backend (129; PHP tests need php on PATH, sync tests need MariaDB)
+npm test            # app (315) + engine, relay and PHP backend (137; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
 npm run typecheck
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
 npm run build       # → release/khmer-live-cpanel.zip
 npm run e2e         # 114 browser checks of the built package and the preview (Playwright Chromium + php)
 node tools/e2e-lang.mjs  # 20 targeted interface-language and layout checks (needs `npm run build` first)
-node tools/e2e-33.mjs    # 75 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
-node tools/e2e-35.mjs    # 39 targeted 3.5 checks (incl. 3.5.2 website-vs-app notices): desktop computer-sound capture with a FAKE sharing dialog, engine choice, fallback, engine diagnostics (needs `npm run build`)
-cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (214) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
+node tools/e2e-33.mjs    # 77 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
+node tools/e2e-35.mjs    # 47 targeted 3.5/3.6 checks (incl. 3.5.2 website-vs-app notices and 3.6 voice matching): desktop computer-sound capture with a FAKE sharing dialog, engine choice, fallback, engine diagnostics (needs `npm run build`)
+cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (225) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
 npm run preview     # http://127.0.0.1:8080, simulated, access code 000000
 # iOS: never built locally; run .github/workflows/khmer-live-ios.yml (workflow_dispatch), see docs/IOS_BUILD_WINDOWS.md
 ```

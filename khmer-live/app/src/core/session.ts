@@ -34,6 +34,7 @@ export interface SessionConfig {
 import { khmerSpeakable } from './khmerNumbers';
 import { boundedContext, cleanTranslation } from './prompt';
 import { Segmenter, tokenize, type Unit } from './segmenter';
+import { analyzeVoice, fixedVoice, isVoiceMatch, SpeakerTracker, type DubVoice } from './speaker';
 
 export interface Transport {
   sendJson(msg: ServerMsg): void;
@@ -41,7 +42,7 @@ export interface Transport {
   close(): void;
 }
 
-interface Pending { text: string; lang: string; endOfPhrase: boolean; cutAt: number; }
+interface Pending { text: string; lang: string; endOfPhrase: boolean; cutAt: number; voice: DubVoice; analysisMs: number; }
 
 interface TtsJob {
   id: number;
@@ -49,6 +50,8 @@ interface TtsJob {
   text: string;
   /** speed multiplier applied on top of the user's rate when the voice is behind */
   boost: number;
+  /** 3.6: the Khmer voice of this sentence (fixed, or matched to the original speaker's sound) */
+  voice: DubVoice;
   started: boolean;
   chunks: Uint8Array[];
   done: boolean;
@@ -88,6 +91,12 @@ export class Session {
   private sttBuffer: Uint8Array[] = [];
   private sttTimer: ReturnType<typeof setTimeout> | undefined;
   private queue: Pending[] = [];
+  // 3.6 Smart Dubbing: local, memory only, this session only
+  private tracker = new SpeakerTracker('female');
+  private dubBuf: Uint8Array[] = [];
+  private dubBytes = 0;
+  private dubVoice: DubVoice = fixedVoice('female');
+  private dubMs = 0;
   private translating = false;
   private jobs: TtsJob[] = [];
   private ttsRunning = 0;
@@ -207,6 +216,7 @@ export class Session {
       mode: s.mode === 'meeting' || s.mode === 'conversation' ? s.mode : 'tv',
       register: s.register === 'formal' ? 'formal' : 'everyday',
       voice: s.voice === 'male' ? 'male' : 'female',
+      voiceMatch: isVoiceMatch(s.voiceMatch) ? s.voiceMatch : undefined,
       rate: Math.min(1.5, Math.max(0.7, Number(s.rate) || 1)),
       partnerLang: s.partnerLang === 'auto' || langInfo(s.partnerLang ?? '') ? normLangOrAuto(s.partnerLang) : 'en',
       speak: s.speak !== false,
@@ -219,6 +229,8 @@ export class Session {
     };
     const before = this.listenLanguages().join();
     this.settings = clean;
+    this.tracker.setFallback(this.fixedGender());
+    if (!this.matching()) { this.dubBuf = []; this.dubBytes = 0; this.dubVoice = fixedVoice(this.fixedGender()); }
     if (this.stt && this.listenLanguages().join() !== before) {
       // different candidate languages: restart the recogniser
       this.flushPhrase();
@@ -253,7 +265,7 @@ export class Session {
       const live = () => !this.closed && this.stt === mine.s;
       mine.s = this.providers.stt.open(langs, {
         onPartial: (text, lang, stable) => { if (live()) { this.sttRetry = 0; this.onPartial(text, normLang(lang), stable); } },
-        onFinal: (text, lang) => { if (live()) { this.sttRetry = 0; this.onFinal(text, normLang(lang)); } },
+        onFinal: (text, lang, pcm) => { if (live()) { this.sttRetry = 0; this.onFinal(text, normLang(lang), pcm); } },
         onError: (err, fatal) => { if (live()) this.onSttError(err, fatal); },
       });
       this.stt = mine.s;
@@ -286,6 +298,11 @@ export class Session {
     const seconds = pcm.length / 32000;
     this.mem.usage.sttSeconds += seconds;
     this.ledger.add({ sttSeconds: seconds });
+    if (this.matching()) {
+      // the last 12 s heard, for recognisers that do not hand the recording back with the text
+      this.dubBuf.push(pcm); this.dubBytes += pcm.length;
+      while (this.dubBytes > 32000 * 12 && this.dubBuf.length > 1) this.dubBytes -= this.dubBuf.shift()!.length;
+    }
     if (this.stt) this.stt.write(pcm);
     else {
       this.sttBuffer.push(pcm);
@@ -316,12 +333,40 @@ export class Session {
     this.lastSpeechAt = this.now();
     this.noteLang(lang);
     if (text !== this.lastSrc) { this.lastSrc = text; this.tx.sendJson({ t: 'src', text: tail(text, 160), lang }); }
-    this.enqueue(this.seg.partial(text, this.now(), stable), lang);
+    const units = this.seg.partial(text, this.now(), stable);
+    if (units.length) this.matchVoice();
+    this.enqueue(units, lang);
   }
 
-  private onFinal(text: string, lang: string): void {
+  /** The fixed voice of this session: the "Male" / "Female" choice of voice matching, else the saved voice. */
+  private fixedGender(): 'male' | 'female' {
+    const m = this.settings?.voiceMatch;
+    return m === 'male' || m === 'female' ? m : this.settings?.voice === 'male' ? 'male' : 'female';
+  }
+  /** Smart Dubbing runs for Live media only (never meetings or conversations), and only when chosen. */
+  private matching(): boolean {
+    const m = this.settings?.voiceMatch;
+    return this.settings?.mode === 'tv' && (m === 'auto' || m === 'original');
+  }
+  /**
+   * 3.6: listen to how the speaker of the recording sounds and choose the Khmer voice for the sentences from it.
+   * Local arithmetic on audio that is already here: no request, nothing kept after the session.
+   */
+  private matchVoice(pcm?: Uint8Array): void {
+    if (!this.matching()) { this.dubVoice = fixedVoice(this.fixedGender()); this.dubMs = 0; return; }
+    const audio = pcm ?? (this.dubBuf.length === 1 ? this.dubBuf[0]! : concat(this.dubBuf));
+    this.dubBuf = []; this.dubBytes = 0;
+    if (!pcm && audio.length < 32000 * 0.5) return; // too little new sound since the last decision: keep it
+    const clock = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
+    const t0 = clock();
+    this.dubVoice = this.tracker.observe(analyzeVoice(audio.byteOffset % 2 ? audio.slice() : audio), this.now());
+    this.dubMs = Math.round((clock() - t0) * 10) / 10;
+  }
+
+  private onFinal(text: string, lang: string, pcm?: Uint8Array): void {
     if (this.paused || this.isEcho(lang)) { this.seg.reset(); return; }
     this.noteLang(lang);
+    this.matchVoice(pcm);
     this.lastSrc = '';
     if (this.cfg.wholeFinals) {
       this.seg.reset();
@@ -351,7 +396,7 @@ export class Session {
   private enqueue(units: Unit[], lang: string): void {
     for (const u of units) {
       if (!/[\p{L}\p{N}]/u.test(u.text)) continue;
-      this.queue.push({ text: u.text, lang, endOfPhrase: u.endOfPhrase, cutAt: this.now() });
+      this.queue.push({ text: u.text, lang, endOfPhrase: u.endOfPhrase, cutAt: this.now(), voice: this.dubVoice, analysisMs: this.dubMs });
     }
     if (units.length) void this.pump();
   }
@@ -438,6 +483,11 @@ export class Session {
     const id = this.mem.nextId++;
     const tgtLang = this.targetFor(p.lang);
     const base = { t: 'tr' as const, id, srcLang: p.lang, tgtLang, src: p.text };
+    if (this.settings.mode === 'tv' && this.settings.speak) {
+      const st = this.tracker.stats, v = p.voice;
+      this.tx.sendJson({ t: 'dub', id, auto: this.matching(), gender: v.gender, pitchPct: v.pitchPct, speaker: v.speaker, matched: v.matched, held: v.held,
+        confidence: v.confidence, f0: this.matching() ? st.lastF0 : 0, reason: v.reason, analysisMs: p.analysisMs, speakers: st.speakers, switches: st.switches });
+    }
     this.setState('translating');
     const lat: Latency = { sttMs: this.lastSpeechAt ? Math.max(0, p.cutAt - this.lastSpeechAt) : undefined };
     let acc = '', lastSent = 0, result = null;
@@ -458,7 +508,7 @@ export class Session {
       if (end <= spoken) return;
       const part = text.slice(spoken, end).trim();
       spoken = end;
-      if (part) this.speak(id, part, tgtLang, lat, p.cutAt);
+      if (part) this.speak(id, part, tgtLang, lat, p.cutAt, p.voice);
     };
     for (let attempt = 0; attempt < 2 && !result && !this.closed; attempt++) {
       if (spoken > 0) break; // part of it is already being spoken: a second, different answer would not match
@@ -528,9 +578,9 @@ export class Session {
     return client + pending;
   }
 
-  private speak(id: number, text: string, lang: string, lat: Latency, cutAt: number): void {
+  private speak(id: number, text: string, lang: string, lat: Latency, cutAt: number, voice: DubVoice = fixedVoice(this.fixedGender())): void {
     const job: TtsJob = {
-      id, lang, text, boost: 1, started: false, chunks: [], done: false, failed: false, skipped: false, seq: 0,
+      id, lang, text, voice, boost: 1, started: false, chunks: [], done: false, failed: false, skipped: false, seq: 0,
       estMs: (text.length * EST_MS_PER_CHAR) / this.settings.rate, lat, cutAt, translatedAt: this.now(), abort: new AbortController(),
     };
     const lag = this.lagMs();
@@ -555,7 +605,7 @@ export class Session {
       this.mem.usage.ttsChars += spoken.length;
       this.ledger.add({ ttsChars: spoken.length });
       this.providers.tts
-        .synthesize({ text: spoken, lang: job.lang, gender: this.settings.voice, rate: this.settings.rate * job.boost, format: this.settings.audioOut }, (audio) => {
+        .synthesize({ text: spoken, lang: job.lang, gender: job.voice.gender, pitchPct: job.voice.pitchPct, rate: this.settings.rate * job.boost, format: this.settings.audioOut }, (audio) => {
           if (job.lat.ttsFirstMs === undefined) { job.lat.ttsFirstMs = this.now() - job.translatedAt; job.lat.totalMs = this.now() - job.cutAt; }
           job.chunks.push(audio);
           this.drain();

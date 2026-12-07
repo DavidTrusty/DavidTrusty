@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30600,
+  "versionName": "3.6.0",
+  "apkUrl": "khmer-live-3.6.0.apk",
+  "sha256": "968eee850d58137af5e03d8ee94c689251616e5390ea17e7d8380000da1bdac1",
+  "size": 34593109,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "ការផ្គូផ្គងសំឡេងសម្រាប់ Live Media៖ ស្វ័យប្រវត្តិ — បញ្ចូលសំឡេងឆ្លាតវៃ (សំឡេងខ្មែរប្តូរតាមសំឡេងទាប ឬខ្ពស់របស់អ្នកនិយាយ), រចនាបថសំឡេងដើម (Gemini Live), សំឡេងប្រុស, សំឡេងស្រី។ លំនាំដើមនៅដដែល។",
+  "notesEn": "Voice Matching for Live Media: Automatic — Smart Dubbing (the Khmer voice follows the low or high pitch of the speaker), Original Voice Style (Gemini Live), Male Voice, Female Voice. The default is unchanged.",
+  "published": "2026-12-07"
+}

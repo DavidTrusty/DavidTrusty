@@ -110,6 +110,39 @@ describe.skipIf(!hasPhp)('Gemini Live on the PHP backend (fake token service)', 
     for (const p of ['dashboard.php', 'check.php', 'health.php']) expect(await (await fetch(base + '/api/' + p, { headers: { 'X-KL-Token': t } })).text(), p).not.toContain('GEMINI-PERMANENT-KEY');
   });
 
+  it('3.6 voice matching: Automatic / Original ask for NO preset voice; Male / Female use the owner\'s presets or say that none is set', async () => {
+    seen.length = 0; answer = null;
+    const base = await server(liveCfg()); const t = await login(base);
+    type G = { voice: string; voiceMode: string; voiceGender: string; voiceNote: string; setup: { generationConfig: Record<string, unknown> } };
+    const ask = async (b: string, match: string) => await (await post(b, 'live_token.php', { kind: 'tv', match }, t)).json() as G;
+    for (const m of ['auto', 'original']) {
+      const g = await ask(base, m);
+      expect(g).toMatchObject({ voice: '', voiceMode: 'replicate', voiceGender: '' });
+      expect(g.setup.generationConfig).not.toHaveProperty('speechConfig'); // Google's documented default: voice replication
+      expect(g.setup.generationConfig).toMatchObject({ translationConfig: { targetLanguageCode: 'km' } });
+    }
+    // no male / female preset configured: the ordinary preset, and the app is told why (never a claimed gender)
+    const m0 = await ask(base, 'male');
+    expect(m0).toMatchObject({ voice: 'Kore', voiceMode: 'preset', voiceGender: '' }); expect(m0.voiceNote).toMatch(/no male preset/);
+    // an app older than 3.6 sends no match: exactly the 3.5 behaviour
+    expect(await ask(base, '')).toMatchObject({ voice: 'Kore', voiceMode: 'preset', voiceNote: '' });
+    expect(await ask(base, 'robot')).toMatchObject({ voice: 'Kore', voiceMode: 'preset' });
+    // the token Google was asked for is locked to exactly the setup the app receives
+    expect(JSON.parse(seen[0]!.body).bidiGenerateContentSetup.generationConfig).not.toHaveProperty('speechConfig');
+
+    const base2 = await server(liveCfg("'voice_male' => 'Charon', 'voice_female' => 'Aoede',")); const t2 = await login(base2);
+    const g2 = await (await post(base2, 'live_token.php', { kind: 'tv', match: 'male' }, t2)).json() as G;
+    expect(g2).toMatchObject({ voice: 'Charon', voiceMode: 'preset', voiceGender: 'male', voiceNote: '' });
+    expect(g2.setup.generationConfig).toMatchObject({ speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } } });
+    expect(await (await post(base2, 'live_token.php', { kind: 'tv', match: 'female' }, t2)).json()).toMatchObject({ voice: 'Aoede', voiceGender: 'female' });
+    // the owner can switch replication off: Automatic then keeps the preset and says so
+    const base3 = await server(liveCfg("'voice_matching' => false,")); const t3 = await login(base3);
+    const g3 = await (await post(base3, 'live_token.php', { kind: 'tv', match: 'auto' }, t3)).json() as G;
+    expect(g3).toMatchObject({ voice: 'Kore', voiceMode: 'preset' }); expect(g3.voiceNote).toMatch(/switched off/);
+    // still public media only
+    expect((await post(base, 'live_token.php', { kind: 'meeting', match: 'auto' }, t)).status).not.toBe(200);
+  });
+
   it('public media only: meetings, conversations and confidential sessions are refused without asking Google', async () => {
     seen.length = 0; answer = null;
     const base = await server(liveCfg()); const t = await login(base);

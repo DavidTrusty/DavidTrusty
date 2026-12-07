@@ -60,10 +60,13 @@
             <TextView android:id="@+id/modeOnlyNote" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mode_only_note" />
 
             <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/voice_title" />
-            <RadioGroup android:id="@+id/voiceGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <RadioButton android:id="@+id/voiceFemale" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/voice_female" />
-                <RadioButton android:id="@+id/voiceMale" style="@style/Choice" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/voice_male" />
+            <RadioGroup android:id="@+id/voiceGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <RadioButton android:id="@+id/voiceAuto" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vm_auto" />
+                <RadioButton android:id="@+id/voiceOriginal" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vm_original" />
+                <RadioButton android:id="@+id/voiceFemale" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vm_female" />
+                <RadioButton android:id="@+id/voiceMale" style="@style/Choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vm_male" />
             </RadioGroup>
+            <TextView android:id="@+id/voiceMatchNote" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                 <Button android:id="@+id/testFemale" style="@style/BtnText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:text="@string/test_voice_female" />
                 <Button android:id="@+id/testMale" style="@style/BtnText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="56dp" android:text="@string/test_voice_male" />

@@ -78,7 +78,7 @@ try {
   // set some translation settings the switch must not touch
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('khmerlive.settings.v1') || '{}');
-    localStorage.setItem('khmerlive.settings.v1', JSON.stringify({ ...s, voice: 'male', partnerLang: 'zh', direction: 'toKhmer' }));
+    localStorage.setItem('khmerlive.settings.v1', JSON.stringify({ ...s, voice: 'male', voiceMatch: 'male', partnerLang: 'zh', direction: 'toKhmer' })); // 3.6: Male Voice and the saved voice are one choice
   });
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector(id('hub-media'));

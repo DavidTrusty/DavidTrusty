@@ -12,7 +12,7 @@ object BridgeJson {
     // 3 (3.4): mediaDiagnostics(), setMediaOptions(), openMediaSettings()
     // 5 (3.5.2): deviceStatus() (device, Android, capture support, consent, service, battery), openAppSettings("battery")
     // 4 (3.5): setMediaOptions({engine}), engine and Gemini Live facts in mediaDiagnostics()
-    const val BRIDGE_VERSION = 5
+    const val BRIDGE_VERSION = 6
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -99,6 +99,8 @@ object BridgeJson {
         val skipMusic: Boolean? = null, val pauseOnUnplug: Boolean? = null, val voiceBoost: String? = null,
         /** 3.5: "standard" | "gemini" (Live media only; Standard is the default) */
         val engine: String? = null,
+        /** 3.6: "auto" | "original" | "male" | "female" */
+        val voiceMatch: String? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -130,6 +132,7 @@ object BridgeJson {
             pauseOnUnplug = bool("pauseOnUnplug"),
             voiceBoost = pick("voiceBoost", setOf("normal", "enhanced", "strong", "maximum")),
             engine = pick("engine", setOf("standard", "gemini")),
+            voiceMatch = pick("voiceMatch", setOf("auto", "original", "male", "female")),
         )
     }
 
@@ -138,7 +141,7 @@ object BridgeJson {
      * numbers only — no key, no token, no heard or translated text. Times are medians of the last sentences, in ms;
      * null = not measured (no sentence yet, or a server older than 3.4 that does not report its own time).
      */
-    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics): String {
+    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics): String {
         val l = m.latency.summary()
         fun n(v: Long?): Any = v ?: JSONObject.NULL
         fun r(d: Double): Double = Math.round(d * 10) / 10.0
@@ -163,6 +166,13 @@ object BridgeJson {
             .put("liveDroppedMs", m.live?.droppedMs ?: 0).put("liveUsageCount", m.live?.reportedTokens?.takeIf { it >= 0 } ?: JSONObject.NULL)
             .put("liveSentSeconds", Math.round(m.live?.sentSeconds ?: 0.0))
             .put("liveFirstAudioMs", n(m.liveDelay.firstAudioMs.takeIf { it >= 0 })).put("liveDelayMs", n(m.liveDelay.median())).put("liveDelaySamples", m.liveDelay.samples())
+            // 3.6: voice matching. Numbers and names only; the speaker number is temporary and means nothing outside the session.
+            .put("voiceMatch", matchSetting).put("dubActive", com.chandyhack.khmerlive.core.DubReport.active(matchSetting, m))
+            .put("dubVoice", com.chandyhack.khmerlive.core.DubReport.voice(matchSetting, m))
+            .put("dubSpeaker", if (m.dubDecisions > 0) m.dubSpeaker else JSONObject.NULL).put("dubHeld", m.dubHeld).put("dubF0", m.dubF0)
+            .put("dubSpeakers", if (m.dubDecisions > 0) m.dubSpeakers else JSONObject.NULL)
+            .put("dubConfidence", m.dubConfidence ?: JSONObject.NULL).put("dubReason", m.dubReason).put("dubSwitches", m.dubSwitches).put("dubEvents", m.dubEvents())
+            .put("dubAnalysisMs", m.dubAnalysisMedian() ?: JSONObject.NULL).put("dubSamples", m.dubAnalysisSamples())
             .put("capture", "internal audio (MediaProjection)").put("feedback", "own playback excluded from the capture (uid)")
             .toString()
     }

@@ -16,7 +16,11 @@ object Ssml {
         return (if (p >= 0) "+" else "") + p + "%"
     }
 
-    fun khmer(text: String, voice: String, rate: Double): String =
-        "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"km-KH\">" +
-            "<voice name=\"${escape(voice)}\"><prosody rate=\"${ratePercent(rate)}\">${escape(text)}</prosody></voice></speak>"
+    /** [pitchPct] (3.6): documented relative prosody pitch for a second speaker of the same kind; 0 = the voice as it is. */
+    fun khmer(text: String, voice: String, rate: Double, pitchPct: Int = 0): String {
+        val p = pitchPct.coerceIn(-12, 12)
+        val pitch = if (p == 0) "" else " pitch=\"${if (p > 0) "+" else ""}$p%\""
+        return "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"km-KH\">" +
+            "<voice name=\"${escape(voice)}\"><prosody rate=\"${ratePercent(rate)}\"$pitch>${escape(text)}</prosody></voice></speak>"
+    }
 }

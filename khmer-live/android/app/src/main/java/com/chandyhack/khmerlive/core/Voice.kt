@@ -6,6 +6,9 @@ interface VoiceEngine {
     /** Fetches/prepares the audio for [text]. Throws when the engine cannot do it (ApiException for a server refusal). */
     @Throws(Exception::class)
     fun prepare(text: String, rate: Double): Any
+    /** 3.6: the same with the voice of this sentence (male / female, pitch variant). Engines with one voice ignore it. */
+    @Throws(Exception::class)
+    fun prepare(text: String, rate: Double, style: VoiceStyle?): Any = prepare(text, rate)
     /** Plays what [prepare] returned and returns when it has finished or [cancel] fired. */
     @Throws(Exception::class)
     fun play(prepared: Any, cancel: CancelToken)
@@ -17,6 +20,8 @@ interface VoiceEngine {
 interface Voice {
     /** null = no voice available for this sentence (subtitles only). Never throws. */
     fun prepare(text: String, rate: Double): Prepared?
+    /** 3.6: with the voice chosen for this sentence (null = the engine's own choice). */
+    fun prepare(text: String, rate: Double, style: VoiceStyle?): Prepared? = prepare(text, rate)
     fun play(p: Prepared, cancel: CancelToken)
     class Prepared(val engine: VoiceEngine, val data: Any, val durationMs: Long? = null)
 }
@@ -35,12 +40,14 @@ class VoiceChain(engines: List<VoiceEngine>, private val onChange: (from: String
 
     @Synchronized fun current(): String? = active.firstOrNull()?.name
 
-    override fun prepare(text: String, rate: Double): Voice.Prepared? {
+    override fun prepare(text: String, rate: Double): Voice.Prepared? = prepare(text, rate, null)
+
+    override fun prepare(text: String, rate: Double, style: VoiceStyle?): Voice.Prepared? {
         run {
             val candidates = synchronized(this) { active.toList() }
             for (e in candidates) {
                 try {
-                    val data = e.prepare(text, rate)
+                    val data = e.prepare(text, rate, style)
                     synchronized(this) { strikes[e.name] = 0 }
                     val ms = try { e.durationMs(data) } catch (_: Exception) { null }
                     return Voice.Prepared(e, data, ms)

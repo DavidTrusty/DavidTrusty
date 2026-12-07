@@ -8,7 +8,8 @@ export interface SttCallbacks {
   /** Unstable hypothesis of the current phrase. `stableText` = leading part the provider guarantees will not change. */
   onPartial(text: string, lang: string, stableText?: string): void;
   /** The phrase is finished (a pause followed). */
-  onFinal(text: string, lang: string): void;
+  /** `pcm` (3.6, optional): the recording this text came from (PCM16LE mono 16 kHz), for the local speaker analysis. */
+  onFinal(text: string, lang: string, pcm?: Uint8Array): void;
   /** The stream died. The session reopens a new one (with back-off) unless `fatal`. */
   onError(err: Error & { code?: string; resetAt?: number }, fatal: boolean): void;
 }
@@ -51,6 +52,8 @@ export interface TtsRequest {
   text: string;
   lang: string;
   gender: 'female' | 'male';
+  /** 3.6: pitch shift in percent for a second speaker of the same kind (0 / absent = the voice as it is). Engines that cannot do it ignore it. */
+  pitchPct?: number;
   /** 1.0 = normal speed. */
   rate: number;
   format: 'pcm' | 'mp3';

@@ -1,5 +1,18 @@
 # Changelog — Khmer Live
 
+## 3.6.0 — 2026-12-07 (Smart Dubbing and voice matching; simulated and synthetic-speech tests only — NOT tested on a real film, a real provider or any device)
+
+**New APK 3.6.0 / 30600 (same application ID and signature, updates in place) and new website ZIP; install both. Contains 3.5.0–3.5.2.** Full description, limits, results, free-tier check, device checklist and rollback: `docs/SMART_DUBBING.md`.
+
+- **Voice Matching** (Live media, Settings → Voice, the Android Live media screen and Android voice settings; one saved choice; Khmer and English): **Automatic — Smart Dubbing**, **Original Voice Style** (Gemini Live), **Male Voice**, **Female Voice**. **The default is unchanged** (the fixed voice already saved); Smart Dubbing becomes the default only after the owner has verified it.
+- **Standard engine, Smart Dubbing:** the pitch of each recording already sent to recognition is measured on the device (no new request, nothing sent, nothing stored); a low-pitched speaker gets `km-KH-PisethNeural`, a high-pitched one `km-KH-SreymomNeural`. Each distinguishable speaker keeps a voice during the session (temporary numbers only); music, tones, noise, whispering and overlapping voices never change the voice; a weak hint must be heard twice; when unsure the current voice is held, then the saved fixed voice is used and reported as the fallback. Only two Khmer voices exist: a second speaker of the same kind is the same voice with a ±6 % pitch change, never presented as another voice. It describes the sound of a voice, never a person's gender or identity.
+- **Gemini Live:** Automatic / Original ask for no preset voice, so Google's model imitates each speaker itself (documented behaviour; **untested in Khmer**); Male / Female use the owner's `live.voice_male` / `live.voice_female` presets (empty by default: Google gives its presets no gender labels); `live.voice_matching => false` turns it off. Still public media only, single-use token, free-tier gates.
+- **Diagnostics:** voice matching mode, whether automatic matching is really active (or why not), current Khmer voice, temporary speaker number, number of distinguishable speakers, pitch confidence (pitch evidence, not a probability), voice changes, speaker-analysis time. Nothing is reported when nothing was measured.
+- **`api/check.php`** lists the Khmer voices your Azure key really offers (free listing call).
+- Limits: one voice per recording (a man and a woman inside the same few seconds get one voice); the phone's or browser's own Khmer voice is a single voice, so matching is reported as not active there; Live media only, never meetings or conversations.
+- Protocol 5 (message `dub`), Android bridge 6 (`voiceMatch`, `dub*` diagnostics). Unchanged: capture, consent, background translation, ducking, boost and limiter, Bluetooth, floating controls, Windows computer sound, sign-in, documents, free-only operation.
+- Tests: Android 225 (11 new), app 315 (11 new), server/PHP 137 (8 new, 2 of them on eSpeak synthetic speech in zh/en/fr/ko), `tools/e2e-35.mjs` 47 (8 new), `tools/e2e-33.mjs` 77 (2 new), `tools/e2e.mjs` 114, `tools/e2e-lang.mjs` 20. **All simulated.**
+
 ## 3.5.2 — 2026-12-05 (hotfix: Android Live Media on non-Samsung phones; NOT confirmed on the Xiaomi or any device)
 
 **New APK 3.5.2 / 30502 (same application ID and signature, updates in place) and new website ZIP; install both. Contains 3.5.0 and 3.5.1** (never deployed). Investigation, evidence, instructions and the device tests still owed: `docs/ANDROID_COMPAT_3.5.2.md`.

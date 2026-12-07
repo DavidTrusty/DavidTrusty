@@ -27,6 +27,16 @@
     <string name="mode_only">ខ្មែរខ្លាំងបំផុត — វីដេអូតិចជានិច្ច</string>
     <string name="mode_only_note">Android មិនអនុញ្ញាតឱ្យកម្មវិធីមួយបិទសំឡេងកម្មវិធីផ្សេងទេ។ របៀបនេះគ្រាន់តែសុំឱ្យវីដេអូបន្ថយសំឡេងជានិច្ច មិនមែនបិទទេ — វីដេអូនៅតែឮតិចៗ ហើយកម្មវិធីខ្លះអាចមិនបន្ថយ។</string>
     <string name="voice_title">សំឡេងអ្នកនិយាយ</string>
+    <string name="vm_auto">ស្វ័យប្រវត្តិ — បញ្ចូលសំឡេងឆ្លាតវៃ</string>
+    <string name="vm_original">រចនាបថសំឡេងដើម (Gemini Live)</string>
+    <string name="vm_female">សំឡេងស្រី</string>
+    <string name="vm_male">សំឡេងប្រុស</string>
+    <string name="vm_auto_std">សំឡេងខ្មែរប្តូរដោយខ្លួនឯងតាមសំឡេងអ្នកនិយាយ៖ សំឡេងទាប → សំឡេងប្រុស សំឡេងខ្ពស់ → សំឡេងស្រី។ ត្រូវការសំឡេងធម្មជាតិ (Azure)។ ពេលមិនច្បាស់ ប្រើសំឡេងដដែល។ មិនទាន់បានសាកលើភាពយន្តពិតទេ។</string>
+    <string name="vm_auto_gem">Gemini Live ត្រាប់តាមសំឡេងអ្នកនិយាយម្នាក់ៗដោយខ្លួនវា (សាកល្បង)។ មិនទាន់បានសាកជាភាសាខ្មែរទេ។</string>
+    <string name="vm_original_gem">Gemini Live រក្សាសំនៀង ល្បឿន និងកម្រិតសំឡេងរបស់អ្នកនិយាយដើម (សាកល្បង)។ មិនទាន់បានសាកជាភាសាខ្មែរទេ។</string>
+    <string name="vm_original_std">ម៉ាស៊ីនស្តង់ដារមិនអាចត្រាប់សំឡេងដើមបានទេ៖ វាប្រើ «បញ្ចូលសំឡេងឆ្លាតវៃ» ជំនួស។ ជ្រើស Gemini Live សម្រាប់រចនាបថសំឡេងដើម។</string>
+    <string name="vm_fixed_std">ប្រើសំឡេងនេះសម្រាប់អ្នកនិយាយទាំងអស់។</string>
+    <string name="vm_fixed_gem">Gemini Live ប្រើសំឡេងតែមួយសម្រាប់អ្នកនិយាយទាំងអស់។ សំឡេងប្រុស/ស្រីត្រូវបានកំណត់ដោយម្ចាស់ក្នុងម៉ាស៊ីនមេ បើមិនទាន់កំណត់ ប្រើសំឡេងធម្មតា។</string>
     <string name="voice_female">ស្រី</string>
     <string name="voice_male">ប្រុស</string>
     <string name="speed_title">ល្បឿននិយាយ៖ %1$d%%</string>

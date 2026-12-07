@@ -1,3 +1,5 @@
+import { isVoiceMatch } from './core/speaker';
+import { dub } from './engine/dubDiag';
 import { isBoost, voiceOut } from './audio/loudness';
 import { native } from './native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,7 +41,7 @@ export function useApp() {
         link: engineLink({
           standard,
           gemini: (onStop) => BACKEND === 'php' && !PREVIEW
-            ? geminiLink({ base: () => ref.current.serverUrl, getToken, onStop })
+            ? geminiLink({ base: () => ref.current.serverUrl, getToken, onStop, match: () => ref.current.voiceMatch })
             : (h) => { const l = standard(h); setTimeout(() => onStop('unavailable', 0, 'preview'), 0); return l; },
           want: () => (mediaLive.current && ref.current.liveEngine === 'gemini' ? 'gemini' : 'standard'),
         }),
@@ -61,6 +63,8 @@ export function useApp() {
     if (e.event !== 'resume') return;
     const nb = native.mediaDiagnostics()?.boost;
     if (isBoost(nb) && nb !== ref.current.voiceBoost) { const next = { ...ref.current, voiceBoost: nb }; ref.current = next; voiceOut.boost = nb; setSettings(next); void saveSettings(next); }
+    const nm = native.mediaDiagnostics()?.voiceMatch;
+    if (isVoiceMatch(nm) && nm !== ref.current.voiceMatch) { const next = { ...ref.current, voiceMatch: nm, voice: nm === 'male' || nm === 'female' ? nm : ref.current.voice }; ref.current = next; dub.mode = nm; setSettings(next); void saveSettings(next); }
   }), []);
   useEffect(() => {
     void loadSettings().then(async (loadedSettings) => {
@@ -69,6 +73,10 @@ export function useApp() {
       // or on its own settings screen): its value is adopted, so there is one setting, not two.
       const nb = native.available ? native.mediaDiagnostics()?.boost : undefined;
       if (isBoost(nb) && nb !== s.voiceBoost) { s = { ...s, voiceBoost: nb }; void saveSettings(s); }
+      // 3.6: the Android service keeps the same voice-matching choice (it can be changed on its own screen)
+      const nm = native.available ? native.mediaDiagnostics()?.voiceMatch : undefined;
+      if (isVoiceMatch(nm) && nm !== s.voiceMatch) { s = { ...s, voiceMatch: nm, voice: nm === 'male' || nm === 'female' ? nm : s.voice }; void saveSettings(s); }
+      dub.mode = s.voiceMatch;
       voiceOut.boost = s.voiceBoost; voiceOut.volume = Math.max(0, Math.min(1.5, s.volume));
       setSettings(s);
       await autoLogin(s.serverUrl);
@@ -135,6 +143,11 @@ export function useApp() {
   const update = useCallback(
     (patch: Partial<AppSettings>) => {
       const next = { ...ref.current, ...patch };
+      // 3.6: "Male" / "Female" of voice matching and the saved voice are one choice, whichever control was used
+      if (patch.voiceMatch === 'male' || patch.voiceMatch === 'female') next.voice = patch.voiceMatch;
+      else if (patch.voice !== undefined && patch.voiceMatch === undefined && (next.voiceMatch === 'male' || next.voiceMatch === 'female')) next.voiceMatch = patch.voice;
+      dub.mode = next.voiceMatch;
+      if ((patch.voiceMatch !== undefined || patch.voice !== undefined) && native.available) native.setMediaOptions({ voiceMatch: next.voiceMatch, voice: next.voice });
       ref.current = next;
       setSettings(next);
       void saveSettings(next);

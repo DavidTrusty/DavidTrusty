@@ -317,6 +317,16 @@ class MediaActivity : Activity() {
         g.setOnCheckedChangeListener { _, id -> if (!binding) map[id]?.let { onChange(it); TranslateService.send(this, TranslateService.ACTION_REFRESH) } }
     }
 
+    /** What the chosen voice matching really does with the chosen engine: said plainly, limits included. */
+    private fun matchNote() {
+        val gemini = prefs.engine == "gemini"
+        findViewById<TextView>(R.id.voiceMatchNote).setText(when (prefs.voiceMatch) {
+            "auto" -> if (gemini) R.string.vm_auto_gem else R.string.vm_auto_std
+            "original" -> if (gemini) R.string.vm_original_gem else R.string.vm_original_std
+            else -> if (gemini) R.string.vm_fixed_gem else R.string.vm_fixed_std
+        })
+    }
+
     private fun switch(id: Int, value: Boolean, onChange: (Boolean) -> Unit) = findViewById<Switch>(id).apply {
         isChecked = value
         setOnCheckedChangeListener { _, on -> if (!binding) onChange(on) }
@@ -326,7 +336,9 @@ class MediaActivity : Activity() {
         binding = true
         radio(R.id.sourceGroup, prefs.source, mapOf(R.id.sourceMedia to "media", R.id.sourceMic to "mic")) { prefs.source = it }
         radio(R.id.modeGroup, prefs.audioMode, mapOf(R.id.modePriority to "priority", R.id.modeMixed to "mixed", R.id.modeOnly to "only")) { prefs.audioMode = it }
-        radio(R.id.voiceGroup, prefs.voice, mapOf(R.id.voiceFemale to "female", R.id.voiceMale to "male")) { prefs.voice = it }
+        // 3.6: one choice for the voice — Smart Dubbing, the original voice style (Gemini Live), or a fixed voice
+        radio(R.id.voiceGroup, prefs.voiceMatch, mapOf(R.id.voiceAuto to "auto", R.id.voiceOriginal to "original", R.id.voiceFemale to "female", R.id.voiceMale to "male")) { prefs.voiceMatch = it; matchNote() }
+        matchNote()
         radio(R.id.boostGroup, prefs.voiceBoost, mapOf(R.id.boostNormal to "normal", R.id.boostEnhanced to "enhanced", R.id.boostStrong to "strong", R.id.boostMax to "maximum")) { prefs.voiceBoost = it }
 
         val speedLabel = findViewById<TextView>(R.id.speedLabel)

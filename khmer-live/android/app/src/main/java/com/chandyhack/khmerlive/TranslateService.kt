@@ -27,6 +27,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Process
 import android.util.Log
+import com.chandyhack.khmerlive.core.SmartDubbing
 import com.chandyhack.khmerlive.core.ApiClient
 import com.chandyhack.khmerlive.core.ApiException
 import com.chandyhack.khmerlive.core.AzureTokenCache
@@ -251,7 +252,8 @@ class TranslateService : Service() {
         val engines = ArrayList<VoiceEngine>()
         val p = PcmPlayer(voiceAttrs, { prefs.volume }, { VoiceBoost.of(prefs.voiceBoost) }, { focus.headphones() }).also { player = it }
         for (name in info.tts) when (name) {
-            "azure" -> engines.add(AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { if (prefs.voice == "male") info.voiceMale else info.voiceFemale }, meter, p).also { azure = it })
+            "azure" -> engines.add(AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { if (prefs.voice == "male") info.voiceMale else info.voiceFemale }, meter, p,
+                voiceFor = { g -> if (g == "male") info.voiceMale else info.voiceFemale }).also { azure = it })
             "device" -> DeviceVoiceEngine(this, p) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
         }
         // open the connection to the natural voice now, not with the first sentence (no characters are used)
@@ -273,7 +275,13 @@ class TranslateService : Service() {
         standardVoice = { chain.current() }
 
         // 3. the pipeline
+        // 3.6 Smart Dubbing: Live media only. The voice of each sentence follows the pitch of its own recording
+        // (arithmetic on this phone, nothing sent, nothing kept); in any other source the fixed voice is used.
+        val dubbing = SmartDubbing({ if (source == "media") prefs.voiceMatch else prefs.voice }, { prefs.voice }) { style, stats, ms, auto ->
+            LiveMetrics.dubDecision(style, stats, ms, auto, System.currentTimeMillis())
+        }
         val pipe = Pipeline(api, chain, events, Pipeline.Options(
+            dubbing = dubbing,
             userRate = { prefs.speed / 100.0 }, dropAllowed = { source == "media" }, spellNumbers = { info.spellNumbers },
             metrics = LiveMetrics.latency,
             onProvider = { kind, name -> if (kind == "stt") LiveMetrics.sttProvider = name else LiveMetrics.translateProvider = name },
@@ -292,7 +300,7 @@ class TranslateService : Service() {
         }
         chunker = ch
         // 3b. Gemini Live, when chosen: it takes the sound instead of the chunker; the Standard pipeline above stays ready as the fallback
-        val runner = if (useGemini) GeminiRunner(api, p, geminiEvents) else null
+        val runner = if (useGemini) GeminiRunner(api, p, geminiEvents) { prefs.voiceMatch } else null
         LiveMetrics.engineActive = if (runner != null) "gemini" else "standard"
         if (runner != null) { LiveMetrics.live = runner.stats; LiveMetrics.sttProvider = "gemini-live"; LiveMetrics.translateProvider = info.liveModel; noteVoice("gemini", "") }
         timer = Executors.newScheduledThreadPool(2).also {

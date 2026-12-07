@@ -1,3 +1,4 @@
+import { noteDub } from './dubDiag';
 import { micProblem, shouldRetryAfterPermission, type PermState } from '../native/permissions';
 import { VoiceGate } from '../audio/pcm';
 import type { AudioIO, RouteInfo } from '../audio/types';
@@ -409,6 +410,7 @@ export class TranslatorClient {
         if (m.reason !== 'user') this.notify(m.reason === 'catch_up' ? 'catch_up' : 'tts_failed');
         break;
       }
+      case 'dub': noteDub(m); break; // 3.6: which Khmer voice and why (Diagnostics)
       case 'lag': this.set({ lagMs: Math.max(0, m.ms) }); break;
       case 'usage': this.set({ sessionUsd: m.sessionUsd }); break;
       case 'pong': this.lastPong = this.now(); this.set({ pingMs: Math.max(0, this.now() - m.ts), online: true }); break;

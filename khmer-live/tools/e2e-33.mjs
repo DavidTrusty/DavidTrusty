@@ -289,14 +289,14 @@ try {
   {
     const ctx = await browser.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
     await ctx.addInitScript(() => {
-      const st = (window.__android = { gum: 0, started: [], sent: [], options: [], boost: 'normal', media: { running: false, paused: false, source: 'playback', lang: '', lastKhmer: '', error: '' } });
+      const st = (window.__android = { gum: 0, started: [], sent: [], options: [], boost: 'normal', match: 'female', media: { running: false, paused: false, source: 'playback', lang: '', lastKhmer: '', error: '' } });
       const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.5.2', versionCode: 30502, sdk: 34, bridge: 5 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.6.0', versionCode: 30600, sdk: 34, bridge: 6 }),
         // bridge 5 (3.5.2): a SIMULATED Xiaomi with battery optimisation on and a refused consent dialog
-        deviceStatus: () => JSON.stringify({ bridge: 5, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.5.2', versionCode: 30502,
+        deviceStatus: () => JSON.stringify({ bridge: 6, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.6.0', versionCode: 30600,
           webView: 'com.google.android.webview 131.0', captureSupported: true, consent: st.consent ?? 'denied', captureActive: false, serviceRunning: st.media.running, batteryExempt: false, backgroundRestricted: false,
           notificationsOn: true, overlay: false, risks: ['battery_optimised'] }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
@@ -314,8 +314,12 @@ try {
           serverVoices: 'device', fallback: 'natural voice (Azure) not offered by the server', lastVoiceError: '', frameMs: 100, captureBufferMs: 1000, pace: 'balanced', pauseMs: 300,
           sentences: 9, samples: 9, segmentMs: 3400, sttMs: 620, sttProviderMs: 310, orderWaitMs: 4, translateMs: 900, translateFirstMs: 640, translateProviderMs: 700,
           voiceFirstAudioMs: 180, queueMs: 40, totalMs: 1750, totalWorstMs: 3100, lastTotalMs: 1600,
-          volumePercent: 100, boost: st.boost, boostDb: { normal: 0, enhanced: 3, strong: 6, maximum: 9 }[st.boost], normDb: 4.2, limiterDb: 1.5, channel: 'media', route: 'speaker', mediaVolume: '15/15' }),
-        setMediaOptions: (json) => { st.options.push(JSON.parse(json)); if (JSON.parse(json).voiceBoost) st.boost = JSON.parse(json).voiceBoost; },
+          volumePercent: 100, boost: st.boost, boostDb: { normal: 0, enhanced: 3, strong: 6, maximum: 9 }[st.boost], normDb: 4.2, limiterDb: 1.5, channel: 'media', route: 'speaker', mediaVolume: '15/15',
+          // bridge 6 (3.6): voice matching as the Android service reports it. SIMULATED values: this proves the display only.
+          voiceMatch: st.match, dubActive: st.match === 'auto' ? 'no — the voice in use (device) has only one Khmer voice: fixed voice. Smart Dubbing needs the natural Khmer voices (Azure)' : 'no — a fixed voice is chosen',
+          dubVoice: 'female-sounding Khmer voice · the phone\'s own voice (one voice)', dubSpeaker: st.match === 'auto' ? 2 : null, dubHeld: false, dubF0: st.match === 'auto' ? 212 : 0, dubSpeakers: st.match === 'auto' ? 2 : null,
+          dubConfidence: st.match === 'auto' ? 0.8 : null, dubReason: '', dubSwitches: st.match === 'auto' ? 1 : 0, dubEvents: '', dubAnalysisMs: st.match === 'auto' ? 3.1 : null, dubSamples: st.match === 'auto' ? 4 : 0 }),
+        setMediaOptions: (json) => { const o = JSON.parse(json); st.options.push(o); if (o.voiceBoost) st.boost = o.voiceBoost; if (o.voiceMatch) st.match = o.voiceMatch; },
         openMediaSettings: () => { st.sent.push('settings'); },
         pendingShares: () => '[]', canAuthenticate: () => 'unavailable', updateStatus: () => '', setSession: () => {}, keepScreenOn: () => {},
       };
@@ -361,6 +365,12 @@ try {
     const a3 = await page.evaluate(() => ({ options: window.__android.options, sent: window.__android.sent.at(-1), started: window.__android.started.length }));
     check('3.4: voice boost +6 dB is sent to the Android service; voice settings open without starting a capture',
       a3.options.length === 1 && a3.options[0].voiceBoost === 'strong' && a3.sent === 'settings' && a3.started === 1, JSON.stringify(a3));
+    // 3.6: voice matching on the native Live media screen goes to the Android service (bridge 6) and is one saved choice
+    check('3.6: the native Live media screen has the four voice matching choices', await visible(page, 'nm-match-auto') && await visible(page, 'nm-match-original') && await visible(page, 'nm-match-male') && await visible(page, 'nm-match-female'));
+    await page.locator(id('nm-match-auto')).scrollIntoViewIfNeeded();
+    await page.click(id('nm-match-auto'));
+    check('3.6: Automatic is sent to the Android service and saved', (await page.evaluate(() => window.__android.options.some((o) => o.voiceMatch === 'auto'))) && (await settings(page)).voiceMatch === 'auto');
+    await page.screenshot({ path: join(shots, '..', '3.6', 'native-voice-match-km.png') }).catch(() => undefined);
     // 3.5.1: the boost is ONE app-wide saved setting; a choice made on the Android voice-settings screen is taken over
     check('3.5.1: the boost chosen on the Live media screen is the saved app-wide setting', (await settings(page)).voiceBoost === 'strong');
     await page.evaluate(() => { window.__android.boost = 'maximum'; window.__klNative.emit('resume', {}); });
@@ -392,7 +402,7 @@ try {
     // 3.5.2 Diagnostics: the device, the app and why native Live media is or is not available (SIMULATED Xiaomi)
     const d = async (k) => (await page.textContent(id(`dg-device-${k}`)).catch(() => '')) ?? '';
     check('3.5.2 Diagnostics: running as the Android app, maker and model, Android version, APK and website version, bridge',
-      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.5.2 (30502)' && (await d('web')) === '3.5.2' && (await d('bridge')) === 'available, version 5');
+      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.6.0 (30600)' && (await d('web')) === '3.6.0' && (await d('bridge')) === 'available, version 6');
     check('3.5.2 Diagnostics: capture supported on a Xiaomi, consent refused, service, battery risk with the Xiaomi instructions',
       /supported \(Android 14, any maker\)/.test(await d('capture')) && /NOT allowed/.test(await d('consent')) && /not running|running/.test(await d('service')) && /battery optimisation ON/.test(await d('battery')) && (await d('reason')) === 'available'
       && /Autostart|Xiaomi/.test((await page.textContent(id('dg-device-advice'))) ?? ''));

@@ -155,6 +155,12 @@ return [
         'model' => 'gemini-4-live-translate',
         'voice' => 'Kore',           // preset voice (the one name Google's guide shows). '' = imitate each speaker
         'voices' => [],              // other preset names to offer in the app, e.g. ['Kore', '...'] from Google's voice list
+        // 3.6 voice matching. "Automatic" and "Original voice style" ask Google for NO preset voice: the model then
+        // imitates each speaker (Google's guide, read 7 Dec 2026). "Male voice" / "Female voice" need a preset each;
+        // Google's list has no male/female labels, so listen in AI Studio first and put the names here.
+        'voice_male' => '',          // '' = "Male voice" uses 'voice' above and the app says so
+        'voice_female' => '',        // '' = "Female voice" uses 'voice' above and the app says so
+        'voice_matching' => true,    // false = never use voice replication
         'daily_minutes_cap' => 120,  // this server's own safety cap per day, all devices together (0 = none)
     ],
 

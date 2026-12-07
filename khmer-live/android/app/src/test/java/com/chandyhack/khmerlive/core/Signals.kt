@@ -42,6 +42,20 @@ object Signals {
         }
     }
 
+    /** 3.6: a voice-like pulse train at a speaking pitch (the same generator as SpeakerMatchTest). SYNTHETIC, not a person. */
+    fun speaker(hz: Double, seconds: Double, level: Double = 0.5): ByteArray {
+        val n = (seconds * 16000).toInt(); val out = ByteArray(n * 2); var phase = 0.0
+        for (i in 0 until n) {
+            val t = i / 16000.0
+            val f = hz * Math.pow(2.0, (2.0 * sin(2 * PI * 0.9 * t) + 0.6 * sin(2 * PI * 3.1 * t)) / 12)
+            phase += 2 * PI * f / 16000
+            var v = 0.0; var k = 1
+            while (k <= 12 && k * f < 7500) { v += sin(k * phase) / k * (1 + 0.6 * kotlin.math.cos(k * f / 700)); k++ }
+            put(out, i, v * 0.3 * (if (sin(2 * PI * 2.2 * t) > -0.55) 1 else 0) * level)
+        }
+        return out
+    }
+
     fun noise(frames: Int, amp: Double, seed: Int = 1): List<ByteArray> {
         val rnd = Random(seed)
         return List(frames) { ByteArray(FRAME * 2).also { b -> for (i in 0 until FRAME) put(b, i, amp * rnd.nextDouble(-1.0, 1.0)) } }

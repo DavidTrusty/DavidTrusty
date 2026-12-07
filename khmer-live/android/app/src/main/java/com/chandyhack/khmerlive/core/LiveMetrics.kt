@@ -48,10 +48,74 @@ object LiveMetrics {
     @Volatile var live: LiveSession.Stats? = null
     val liveDelay = LiveDelay()
 
+    // ---- 3.6: voice matching (Smart Dubbing). Memory only; speaker numbers are temporary -----------------
+    @Volatile var dubDecisions = 0
+    @Volatile var dubAuto = false
+    @Volatile var dubMatched = false
+    @Volatile var dubHeld = false
+    @Volatile var dubGender = ""
+    @Volatile var dubPitchPct = 0
+    @Volatile var dubSpeaker = 0
+    @Volatile var dubSpeakers = 0
+    @Volatile var dubSwitches = 0
+    @Volatile var dubF0 = 0
+    @Volatile var dubConfidence: Double? = null
+    @Volatile var dubReason = ""
+    private val dubMs = ArrayList<Double>()
+    private val dubLog = ArrayList<String>()
+
+    @Synchronized fun dubDecision(style: VoiceStyle, stats: SpeakerTracker.Stats, analysisMs: Double, auto: Boolean, now: Long) {
+        if (auto && style.matched && (dubDecisions == 0 || style.speaker != dubSpeaker)) {
+            val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(now))
+            dubLog.add("$t speaker ${style.speaker} ${style.gender}"); while (dubLog.size > 5) dubLog.removeAt(0)
+        }
+        if (auto) { dubMs.add(analysisMs); while (dubMs.size > 50) dubMs.removeAt(0) }
+        dubDecisions++; dubAuto = auto; dubMatched = style.matched; dubHeld = style.held; dubGender = style.gender; dubPitchPct = style.pitchPct
+        dubSpeaker = style.speaker; dubSpeakers = stats.speakers; dubSwitches = stats.switches; dubF0 = if (auto) stats.lastF0 else 0
+        dubConfidence = style.confidence; dubReason = style.reason
+    }
+    @Synchronized fun dubEvents(): String = dubLog.joinToString(" | ")
+    @Synchronized fun dubAnalysisMedian(): Double? = if (dubMs.isEmpty()) null else dubMs.sorted()[dubMs.size / 2]
+    @Synchronized fun dubAnalysisSamples(): Int = dubMs.size
+    @Synchronized private fun dubReset() { dubMs.clear(); dubLog.clear(); dubDecisions = 0; dubAuto = false; dubMatched = false; dubHeld = false; dubGender = ""; dubPitchPct = 0; dubSpeaker = 0; dubSpeakers = 0; dubSwitches = 0; dubF0 = 0; dubConfidence = null; dubReason = "" }
+
     fun newSession(now: Long) {
+        dubReset()
         latency.reset(); startedAt = now
         sttProvider = ""; translateProvider = ""; voiceEngine = ""; voiceName = ""; fallback = ""; lastVoiceError = ""; serverVoices = ""
         deviceDirect = false; normDb = 0.0; limiterDb = 0.0
         engineActive = ""; engineFallback = ""; live = null; liveDelay.start(now)
+    }
+}
+
+/** 3.6: plain statements about voice matching for Diagnostics. Never a guess: what was chosen, what really runs, and why not. */
+object DubReport {
+    private val reasons = mapOf("too_short" to "too little speech in the recording", "unvoiced" to "no clear voice (noise, effects, whisper)",
+        "steady_tone" to "a held tone or music, not speech", "scattered" to "several pitches at once (overlapping voices or music)", "between" to "pitch between low and high")
+
+    fun active(match: String, m: LiveMetrics): String {
+        if (match != "auto" && match != "original") return "no — a fixed voice is chosen"
+        if (m.engineActive == "gemini") {
+            val l = m.live
+            return if (l?.voiceMode == "replicate") "yes — done by Gemini Live itself (it imitates each speaker; this app cannot measure how well)"
+            else if (l == null || l.voiceMode.isEmpty()) "not started yet"
+            else "no — Gemini Live is using one preset voice" + (if (l.voiceNote.isNotEmpty()) " (${l.voiceNote})" else "")
+        }
+        if (m.dubDecisions == 0) return "not started yet"
+        if (m.voiceEngine.isNotEmpty() && m.voiceEngine != "azure") return "no — the voice in use (${m.voiceEngine}) has only one Khmer voice: fixed voice. Smart Dubbing needs the natural Khmer voices (Azure)"
+        if (!m.dubMatched) return "fallback voice for now — " + (reasons[m.dubReason] ?: m.dubReason.ifEmpty { "no clear speaker yet" })
+        return if (match == "original") "yes — Smart Dubbing (the Standard engine cannot imitate a voice; it chooses between the two Khmer voices)" else "yes — chosen from the pitch of the original speaker"
+    }
+
+    /** Starts with "male" / "female" when the Standard engine chose by gender, so the screen can show it. */
+    fun voice(match: String, m: LiveMetrics): String {
+        if (m.engineActive == "gemini") {
+            val l = m.live ?: return ""
+            return if (l.voiceMode == "replicate") "imitated from each speaker by Gemini Live"
+            else if (l.voice.isNotEmpty()) "preset \"${l.voice}\"" + (if (l.voiceGender.isNotEmpty()) " (${l.voiceGender}, as set by the owner)" else "") else ""
+        }
+        if (m.dubDecisions == 0) return ""
+        val name = if (m.voiceEngine == "azure") m.voiceName else if (m.voiceEngine == "device") "the phone's own voice (one voice)" else m.voiceEngine
+        return "${m.dubGender}-sounding Khmer voice" + (if (name.isNotEmpty()) " · $name" else "")
     }
 }

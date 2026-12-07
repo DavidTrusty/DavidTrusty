@@ -133,3 +133,9 @@ bottom of the screen.
 - `openAppSettings("battery")` opens Android's battery-optimisation list. The app never requests the exemption itself.
 - A main-frame redirect to another origin without a user gesture no longer opens the external browser; the offline screen names the host.
 - Web side: `native.answers` (bridge present AND answering), `native.deviceStatus()`, `native/runtime.ts`.
+
+## Bridge version 6 (3.6)
+
+- `setMediaOptions({ voiceMatch })`: `"auto" | "original" | "male" | "female"` (unknown values are ignored; `male` / `female` also set the saved voice).
+- `mediaDiagnostics()` adds `voiceMatch`, `dubActive` (a plain sentence: yes / no / fallback and why), `dubVoice`, `dubSpeaker` (temporary number, null before the first decision), `dubHeld`, `dubF0` (Hz), `dubSpeakers`, `dubConfidence` (pitch evidence 0–1 or null; never invented), `dubReason`, `dubSwitches`, `dubEvents`, `dubAnalysisMs`, `dubSamples`. Numbers and names only: no audio, no text.
+- The web app shows the picker on the native Live media screen only when `bridge >= 6`.
