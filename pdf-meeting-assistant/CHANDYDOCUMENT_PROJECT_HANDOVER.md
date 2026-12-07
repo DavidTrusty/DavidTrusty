@@ -10,12 +10,12 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
 ## 2. Code, branch and versions
 - GitHub repository: `DavidTrusty/DavidTrusty`, folder `pdf-meeting-assistant/`.
 - Development branch: `claude/pdf-meeting-assistant-uqxz2r`.
-- **In production (to be confirmed by the hosting session): v3.4.2.** Release ZIP
-  `dist/archive/pdf-meeting-assistant-v3.4.2.zip`, SHA-256
-  `01b555ac1dcbde264eb97a7f99b69c165c55359fd0e26b2c0be59e65f7fba052`. Handover:
-  `docs/PRODUCTION-V3.4.2-UPDATE-HANDOVER.md`.
-- **On the branch: v3.5.0 (in development, NOT ready to deploy).** It adds the Claude connector (section 9). The
-  version number in the code is already 3.5.0. Do not package or deploy it until its tests pass.
+- **In production: v3.4.1** (`api/session.php`, checked 7 December 2026). v3.4.2 and v3.4.3 were never deployed.
+- **Ready to deploy: v3.5.0, one central library** (`docs/V3.5-CENTRAL-LIBRARY.md`). Release ZIP
+  `dist/archive/pdf-meeting-assistant-v3.5.0.zip`, SHA-256
+  `9a04e8b4f6a26bc1954474a8b38c31b226e0883af90512a01b2efc9f566bf0d2`. Handover:
+  `docs/PRODUCTION-V3.5-UPDATE-HANDOVER.md`. Owner device check: `docs/CENTRAL-LIBRARY-CHECK-KH.md`.
+- **In development: v3.6, the Claude connector** (section 9). Off by default (`claude_connector` => false).
 - History: `CHANGELOG.md`. Test results for each release: `docs/TESTING-REPORT.md`.
 
 ## 3. Architecture
@@ -60,11 +60,11 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
 ## 7. Where data is stored
 | Data | Place |
 |---|---|
-| Documents, folders, calendar, tasks, drafts, notes | Device (IndexedDB, encrypted) and `storage/sync` (ciphertext) |
+| Documents, folders, calendar, tasks, drafts, notes | **Central library** `storage/sync` (ciphertext, authoritative since v3.5) and a device cache (IndexedDB, encrypted) |
 | Password hash, two-step secret, sessions, remembered devices | `storage/auth.json`, `storage/totp*.json`, `storage/sessions/`, `storage/devices_*.json` |
 | News | `storage/news/` |
 | AI usage and costs | `storage/usage*` (metadata only, no content) |
-| Claude connector (v3.5) | `storage/claude.json` (token hashes only), `claude_activity.json`, `claude_bridge.json` (temporary, at most 10 minutes) |
+| Claude connector (v3.6) | `storage/claude.json` (token hashes only), `claude_activity.json`, `claude_bridge.json` (temporary, at most 10 minutes) |
 
 ## 8. News generation, cron and spending limits
 - Cron runs `php app/bin/news-cron.php` every 10 minutes. It collects feeds at the owner's chosen time and writes
@@ -74,7 +74,7 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
 - Caps can only be lowered from the app. Raising them needs `config.php`, a hosting change made by the owner.
 - Details: `docs/V3.4-NEWS-COSTS.md`, `docs/COST-REPORT.md`.
 
-## 9. Claude connector (v3.5, in development)
+## 9. Claude connector (v3.6, in development)
 The goal is for the owner to manage ChandyDocument by talking to his own Claude in Khmer.
 - **Design:**
   - `/mcp` is an MCP server (`public/api/mcp.php`, `app/lib/Mcp.php`).
@@ -116,7 +116,7 @@ The goal is for the owner to manage ChandyDocument by talking to his own Claude 
 - Details: `docs/DEPLOYMENT-ROLLBACK-PLAN.md`, `DEPLOYMENT_AND_ROLLBACK_GUIDE.md`.
 
 ## 12. Known limitations
-- The v3.5 Claude connector is unfinished (section 9).
+- The v3.6 Claude connector is unfinished (section 9).
 - The connector needs an open device for anything encrypted.
 - iOS limits background reminders and web push.
 - WebKit test suites run only through GitHub Actions (pending, #77).

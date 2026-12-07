@@ -25,7 +25,7 @@ v3.4.3 contains all of v3.4.1 and v3.4.2, plus:
   server, waiting to upload, waiting to download, not synced (and why), connected devices, last successful sync,
   and last error.
 - A check every 30 seconds while the app is open, so a new document reaches other devices within about a minute.
-- The unfinished Claude connector (v3.5 code) is **off** (`claude_connector` defaults to false). Its endpoints
+- The unfinished Claude connector (now planned for v3.6) is **off** (`claude_connector` defaults to false). Its endpoints
   answer 404 and its Settings section stays hidden.
 
 There is no database change. Existing documents, folders and keys are not changed. The server still stores

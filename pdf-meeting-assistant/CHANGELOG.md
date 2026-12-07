@@ -1,5 +1,34 @@
 # Changelog
 
+## v3.5.0 — one central library on chandyhack.com (not deployed; update prompt in docs/PRODUCTION-V3.5-UPDATE-HANDOVER.md)
+
+Owner request (7 December 2026): a server-first system. Open the site, sign in, and every document and folder is
+there on every device. Owner decisions: documents stay encrypted in the browser with the password key (model A);
+confidential documents migrate, still password-encrypted. Includes all of v3.4.1–v3.4.3. Details:
+`docs/V3.5-CENTRAL-LIBRARY.md`.
+
+- **Central library on by default** (`'central_library' => true`; a missing key means on). The server's encrypted
+  store is the authoritative library; each device keeps a cache that opens offline.
+- **Fast changes:** sent about 0.5 s after saving. Other devices make a tiny revision check (`head`) every 2 s while
+  in use, 5/15/60 s when idle, never while hidden, and at once on return, focus or reconnect. Measured 1.5–2.8 s
+  locally.
+- **Metadata first:** an empty device lists the whole library in 1–2 s; files download when opened and are checked.
+- **Automatic migration** of every document already on a device, from any earlier version, resumable after an
+  interruption, then read back and checked on the server. Report in Settings → Sync details. Local copies are kept,
+  and *Free up space* is refused until the server copy has been checked. Identical files are listed, never deleted.
+- **No lost updates:** document details are now written one change at a time on each device, so a sync can no
+  longer overwrite a rename or move made at the same moment (a real race found by the tests).
+- 300 documents: uploads back off when the server asks (HTTP 429), and the server allows 1 500 sync requests a
+  minute per session. The library list draws 200 rows at a time with "Show more".
+- No database change, no MySQL, no new cron or paid service. SQLite kept (assessment in the v3.5 document).
+- New tests: `tests/e2e-central-legacy.cjs` (a real v3.4.1 library upgraded, interrupted and checked; an empty
+  iPhone profile; SHA-256; folders both ways; sign out and in; unauthorised access refused) and
+  `tests/e2e-central-scale.cjs` (300 documents).
+
+## 3.6 — in development (Claude connector; not released, off by default)
+- Claude connector (OAuth 2.1 + MCP endpoint + device bridge, Settings → Claude). Code written; end-to-end test `tests/e2e-claude.cjs` not passing yet. Do not deploy.
+- Handover files: CLAUDE.md, CHANDYDOCUMENT_PROJECT_HANDOVER.md, OWNER_GUIDE_KH.md, CLAUDE_CONNECTION_GUIDE_KH.md, FEATURE_REGISTRY.md, DEPLOYMENT_AND_ROLLBACK_GUIDE.md.
+
 ## v3.4.3 — cross-device sync fix (not deployed; update prompt in docs/PRODUCTION-V3.4.3-UPDATE-HANDOVER.md)
 
 Owner report (7 December 2026): 6 documents and 1 folder on Windows, nothing on the iPhone. Includes all of v3.4.1 and v3.4.2.
@@ -21,10 +50,6 @@ Owner report (7 December 2026): 6 documents and 1 folder on Windows, nothing on 
 - New test `tests/e2e-sync-real.cjs` covers two independent browser profiles (computer and iPhone): 6 real files,
   a folder, an event, a task and a draft; byte-identical files after download; new documents, folders and moves
   both ways; sign out and in.
-
-## 3.5.0 — in development (not released; connector off by default)
-- Claude connector (OAuth 2.1 + MCP endpoint + device bridge, Settings → Claude). Code written; end-to-end test `tests/e2e-claude.cjs` not passing yet. Do not deploy.
-- Handover files: CLAUDE.md, CHANDYDOCUMENT_PROJECT_HANDOVER.md, OWNER_GUIDE_KH.md, CLAUDE_CONNECTION_GUIDE_KH.md, FEATURE_REGISTRY.md, DEPLOYMENT_AND_ROLLBACK_GUIDE.md.
 
 ## v3.4.2 — stay signed in on every device, and everything syncs (not deployed; update prompt in docs/PRODUCTION-V3.4.2-UPDATE-HANDOVER.md)
 

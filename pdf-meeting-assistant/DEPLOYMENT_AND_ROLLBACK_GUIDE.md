@@ -24,9 +24,9 @@
 2. Check the ZIP's SHA-256 against the handover.
 3. Upload and extract next to the current folder. Copy `app/config.php` and `storage/` into it, or replace only
    the files listed in the handover.
-4. Add any new `config.php` options from the handover. For v3.5 these are `claude_connector`,
-   `claude_redirect_uris` and `public_url`. The sample has safe defaults.
-5. For v3.5, check that `.htaccess` rewrites work: `https://<site>/.well-known/oauth-protected-resource` must
+4. Add any new `config.php` options from the handover. v3.5 needs none (`central_library` defaults to true). For
+   v3.6 (connector) these are `claude_connector`, `claude_redirect_uris` and `public_url`. The sample has safe defaults.
+5. For v3.6, check that `.htaccess` rewrites work: `https://<site>/.well-known/oauth-protected-resource` must
    return JSON, and `https://<site>/mcp` must return 401.
 6. Open the app on one device, check the version, sign in, open a document and check that sync is green.
 7. Keep the old folder for 7 days.

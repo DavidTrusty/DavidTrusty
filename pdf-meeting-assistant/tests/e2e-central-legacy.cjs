@@ -28,7 +28,13 @@ if (!OLD_CODE) {
   const dir = path.join(os.tmpdir(), 'cd-v341');
   OLD_CODE = path.join(dir, 'pdf-meeting-assistant');
   if (!fs.existsSync(path.join(OLD_CODE, 'app/bootstrap.php'))) {
-    execFileSync('git', ['worktree', 'add', '-f', '--detach', dir, '761bdfc'], { cwd: path.join(NEW_CODE, '..'), stdio: 'ignore' });
+    // the test runner copies tests into a snapshot that is not a git checkout; its dist/archive is a link back into
+    // the real checkout, so that link finds the repository
+    const repos = [path.join(NEW_CODE, '..'), process.cwd()];
+    try { repos.push(path.dirname(fs.realpathSync(path.join(NEW_CODE, 'dist/archive')))); } catch (_) { /* no link */ }
+    const repo = repos.find((d) => { try { execFileSync('git', ['cat-file', '-e', '761bdfc^{commit}'], { cwd: d, stdio: 'ignore' }); return true; } catch (_) { return false; } });
+    if (!repo) throw new Error('v3.4.1 code not found: set OLD_CODE to a checkout of commit 761bdfc');
+    execFileSync('git', ['worktree', 'add', '-f', '--detach', dir, '761bdfc'], { cwd: repo, stdio: 'ignore' });
   }
   if (!fs.existsSync(path.join(OLD_CODE, 'app/vendor'))) fs.symlinkSync(path.join(NEW_CODE, 'app/vendor'), path.join(OLD_CODE, 'app/vendor'));   // same composer.lock
 }

@@ -1,5 +1,49 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.5.0: one central library (targeted runs, Chromium only, emulated Desktop Chrome / iPhone 13 / iPad Pro 11, synthetic documents, local PHP server)
+
+Final targeted run on 7 December 2026: **15/15 suites passed** — unit 156/156, sync-api 53/53, sync-engine 47/47,
+e2e-sync 12/12, e2e-sync-real 9/9, e2e-syncchip 7/7, e2e-autosync 12/12, e2e-central-legacy 13/13 (re-run after the
+fix below), e2e-central-scale 4/4, security 90/90, plus the dependent e2e-docmgmt 15/15, e2e-knowledge 15/15,
+e2e-calendar-backup 4/4, e2e-vault-chromium 11/11 and api-smoke.
+
+**The owner's 10 mandatory checks** (`tests/e2e-central-legacy.cjs`, independent browser profiles):
+
+| # | Check | Result |
+|---|---|---|
+| 1 | 6 documents (PDF ×3, Word, photo, text) and a folder made by the **real v3.4.1 code** (commit 761bdfc, sync off) migrate | PASS: 6 found, 6 uploaded, 16 records + 6 pieces read back on the server, 0 missing |
+| 2 | An empty profile (iPhone 13) signs in | PASS |
+| 3 | Everything visible immediately | PASS: 1.3 s after opening the sign-in page, including typing; metadata only |
+| 4 | SHA-256 identical | PASS: 6/6 identical to device A and to the original files |
+| 5 | A new document appears by itself | PASS: 1.5 s, 1.5 s, 1.6 s |
+| 6 | Folder create, rename and move across devices | PASS: folder B→A 1.7 s, folder rename A→B 2.2 s, document rename B→A 2.0 s, move arrived; simultaneous rename settles the same on both, the other title kept as a conflict |
+| 7 | Annotations, calendar, notes (and task, draft) preserved | PASS: identical |
+| 8 | Sign out and in restores the library | PASS: 9 documents back |
+| 9 | Interrupted migration loses nothing | PASS: network cut after 3 pieces and tab closed; resumed and verified in 4.9 s; local copies unchanged |
+| 10 | Unauthorised access refused | PASS: no session 403, forged device token 401, `storage/` 403, `app/` 403 |
+
+Also checked: a third empty device changes nothing (server records 22 → 22); the server holds ciphertext only;
+an idle open device made 15 revision checks in 30 s (≈ 2 s apart) and no full downloads.
+
+**300 documents** (`tests/e2e-central-scale.cjs`, after the rate-limit change): import 3.6 s; all 300 on the server
+8.4 s after the first file was picked; 717 requests, 0 refused (before the change: 59.7 s with 26 HTTP 429 refusals);
+an empty iPad lists 300 in 1.8 s (metadata only); one list render 9 ms with 200 rows and "Show more"; rename A→B
+2.6 / 1.6 / 1.6 s; annotation B→A 2.4 / 2.4 / 2.5 s; 1.4 MB on the server (database 244 KB).
+
+**Bug found and fixed:** e2e-autosync step 9b failed in 2 of 3 runs. Sync read a document's details, then wrote them
+back, and could overwrite a rename made in between (a lost update). Document details are now written one change at a
+time (`vault.mutateDoc`), and sync defers its write if the details changed after it read them. After the fix: 3/3
+runs passed, and the final run passed.
+
+**Test changes (each justified in a comment):** `e2e-sync` 8b also accepts a removed device noticing its removal
+through the 2-second check; `e2e-sync-real` simulates a pre-3.5 server with `central_library => false`; the
+`sync-engine` fake vault gained `mutateDoc`; `e2e-central-legacy` finds the v3.4.1 code from the runner's snapshot
+(its first final run could not start for that reason; no assertion changed).
+
+**Not done:** no WebKit run (only Chromium is installed here; #77). No test on the real GoDaddy server or real
+devices: request times there are longer (estimate 2–4 s per change). The owner's device check
+(`docs/CENTRAL-LIBRARY-CHECK-KH.md`) confirms the live system after deployment.
+
 ## v3.4.3: cross-device sync fix (targeted runs, Chromium, emulated Desktop Chrome + iPhone 13, synthetic documents)
 
 Ran 13 suites, all passing:
