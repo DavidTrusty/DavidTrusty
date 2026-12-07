@@ -226,8 +226,17 @@ export class Vault {
     return { ...full, id };
   }
 
+  // v3.5: a document's details are read, changed and written ONE change at a time. Without this, a rename made while
+  // sync (now running within a second of every save) wrote the same record could be overwritten by the older copy.
+  _docLock(fn) { const run = (this._dl || Promise.resolve()).then(fn, fn); this._dl = run.catch(() => {}); return run; }
+  /** Atomic read-modify-write of a document's details: fn(current or null) → new details, or null to leave it. */
+  mutateDoc(id, fn) {
+    return this._docLock(async () => { const cur = await this.getDoc(id); const next = await fn(cur); return next ? this._putDocMetaRaw(id, next) : cur; });
+  }
+
   /** Replace the files of an existing document (e.g. pages added to a scan), atomically. */
-  async replaceFiles(id, files, patch = {}) {
+  replaceFiles(id, files, patch = {}) { return this._docLock(() => this._replaceFiles(id, files, patch)); }
+  async _replaceFiles(id, files, patch = {}) {
     const key = this._need();
     const cur = await this.getDoc(id);
     if (!cur) throw new VaultError('missing');
@@ -257,7 +266,8 @@ export class Vault {
     return { ...full, id };
   }
 
-  async updateDoc(id, patch) {
+  updateDoc(id, patch) { return this._docLock(() => this._updateDoc(id, patch)); }
+  async _updateDoc(id, patch) {
     const key = this._need();
     const cur = await this.getDoc(id);
     if (!cur) throw new VaultError('missing');
@@ -291,7 +301,8 @@ export class Vault {
   }
 
   /** Save the working state of a document (annotations, answers, position…) + metadata patch, atomically. */
-  async saveState(id, state, patch = {}) {
+  saveState(id, state, patch = {}) { return this._docLock(() => this._saveState(id, state, patch)); }
+  async _saveState(id, state, patch = {}) {
     const key = this._need();
     const cur = await this.getDoc(id);
     if (!cur) throw new VaultError('missing');
@@ -346,7 +357,8 @@ export class Vault {
    * v2.1 sync: write a document's metadata under a given id (a document that arrived from another device).
    * Existing files and state are left as they are.
    */
-  async putDocMeta(id, meta) {
+  putDocMeta(id, meta) { return this._docLock(() => this._putDocMetaRaw(id, meta)); }
+  async _putDocMetaRaw(id, meta) {
     const key = this._need();
     const full = { ...meta };
     delete full.id;

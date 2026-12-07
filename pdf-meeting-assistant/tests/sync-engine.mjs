@@ -34,6 +34,8 @@ class MemVault {
   async saveState(id, st) { this.state.set(id, clone(st)); this.docs.get(id).updatedAt = Date.now(); }
   async loadState(id) { return clone(this.state.get(id)) ?? null; }
   async putState(id, st) { this.state.set(id, clone(st)); }
+  // v3.5: the real vault's atomic read-modify-write of a document's details (same contract, in memory)
+  async mutateDoc(id, fn) { const cur = await this.getDoc(id).catch(() => null); const next = await fn(cur || null); return next ? this.putDocMeta(id, next) : cur; }
   async putDocMeta(id, meta) { const full = { ...clone(meta) }; delete full.id; if (!full.updatedAt) full.updatedAt = Date.now(); this.docs.set(id, full); return { ...full, id }; }
   async deleteDoc(id) { this.docs.delete(id); this.files.delete(id); this.state.delete(id); }
   async kvSet(k, v) { this.kv.set(k, clone(v)); }

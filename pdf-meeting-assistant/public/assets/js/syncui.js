@@ -45,6 +45,9 @@ async function api(a, body, token, retried = false) {
   try { j = await res.json(); } catch (_) { /* ignore */ }
   // v3.4.2: the server session ended → the remembered device starts a new one; send once more
   if (!res.ok && !retried && renewable(res.status, j.error) && (await renewSession())) return api(a, body, token, true);
+  // v3.5: the server's per-minute limit was reached (a migration of hundreds of documents): wait as told, then go on —
+  // the run pauses instead of failing and starting again later
+  if (res.status === 429 && j.error === 'rate_sync' && (retried === false || retried < 3)) { await sleep(Math.min(60, Math.max(1, Number(j.retry_after) || 5)) * 1000); return api(a, body, token, (retried || 0) + 1); }
   if (!res.ok) { const e = new Error(j.error || 'http_' + res.status); e.code = j.error || 'http_' + res.status; e.status = res.status; e.extra = j; throw e; }
   return j;
 }

@@ -26,7 +26,7 @@ if ($now - (int) $win['t'] >= 60) {
 }
 $win['n']++;
 $_SESSION['sync_rl'] = $win;
-if ($win['n'] > 900) {
+if ($win['n'] > 1500) {   // v3.5: room for a one-time migration of hundreds of documents (revision checks use ~30/min)
     json_out(['error' => 'rate_sync', 'retry_after' => 60 - ($now - (int) $win['t'])], 429);
 }
 session_write_close();   // sync requests may run in parallel; do not hold the session lock

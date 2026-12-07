@@ -62,6 +62,10 @@ const oid = await keys.oid('doc:synthetic-1');
 const v1 = await keys.seal(oid, 'doc:synthetic-1', { title: 'លិខិតសាកល្បង SYNTHETIC', folder: '' });
 r = await A.sync('put', { oid, base: 0, data: S.b64(v1) });
 ok(r.status === 200 && r.body.ver === 1, 'A stores version 1');
+// v3.5 revision check: tiny answer, needs a valid device, follows every write
+{ const h = await B.sync('head'); const i = await A.sync('info'); ok(h.status === 200 && h.body.head === i.body.head && h.body.head >= 1 && Object.keys(h.body).length === 2, 'v3.5 head: revision number only, equal to info.head', JSON.stringify(h.body)); }
+ok((await X.sync('head')).status === 401, 'v3.5 head: not signed in → 401');
+ok((await A.raw('/api/sync.php', { a: 'head' }, { 'x-sync-device': 'forged-token-000000000000000000000000' })).status === 401, 'v3.5 head: forged device token → 401');
 r = await B.sync('put', { oid, base: 0, data: S.b64(await keysB.seal(oid, 'doc:synthetic-1', { title: 'B' })) });
 ok(r.status === 409 && r.body.current?.ver === 1, 'B with an old base → 409 conflict + current version (no silent overwrite)');
 r = await B.sync('changes', { since: 0 });

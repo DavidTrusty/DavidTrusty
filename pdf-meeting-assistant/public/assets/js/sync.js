@@ -169,7 +169,7 @@ export class SyncEngine {
       if (kindOf(key) !== 'doc') continue;
       const base = await this._base(key);
       const d = await this.vault.getDoc(idOf(key)).catch(() => null);
-      if (d && base && base.files) { await this.vault.putDocMeta(d.id, { ...d, syncFiles: base.files }); this.idx[key].fgen = await this._fgen(d.id); }
+      if (d && base && base.files) { await this.vault.mutateDoc(d.id, (cur) => cur && { ...cur, syncFiles: base.files }); this.idx[key].fgen = await this._fgen(d.id); }
     }
     await this._saveIdx();
   }
@@ -348,7 +348,7 @@ export class SyncEngine {
       }
       merged = true;
     }
-    if (L === undefined || fpL !== fpR) await this._writeLocal(key, value, R);
+    if ((L === undefined || fpL !== fpR) && await this._writeLocal(key, value, R, kindOf(key) === 'doc' ? (L === undefined ? null : L.meta) : undefined) === 'changed') return 'deferred';
     // what both sides agreed on last is the server version; a merged value differs from it and is pushed next
     this.idx[key] = { oid: rec.oid, ver: rec.current, fp: fpR, fgen: kindOf(key) === 'doc' ? await this._fgen(idOf(key)) : undefined };
     byOid.set(rec.oid, key);
@@ -361,21 +361,23 @@ export class SyncEngine {
 
   async _fgen(id) { const d = await this.vault.getDoc(id).catch(() => null); return d ? fgenOf(d) : undefined; }
 
-  async _writeLocal(key, value, remote) {
+  async _writeLocal(key, value, remote, expect) {
     const kind = kindOf(key), id = idOf(key);
     if (kind === 'doc') {
-      const d = await this.vault.getDoc(id).catch(() => null);
       const files = value.files || (remote && remote.files) || [];
-      const sameFiles = d && d.syncFiles && JSON.stringify(d.syncFiles) === JSON.stringify(files);
-      if (!d) {
-        // arrived from another device: details now, the file itself is downloaded when opened (or in the background)
-        await this.vault.putDocMeta(id, { ...value.meta, files: files.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })), size: files.reduce((a, f) => a + (f.size || 0), 0), remote: true, syncFiles: files, openedAt: 0 });
-      } else if (value.files && !sameFiles && !d.remote) {
+      // v3.5: written inside the vault's one-at-a-time lock; if the document changed on this device since it was
+      // read for the merge (a rename a moment ago), nothing is written now and the record is looked at again next run
+      let changed = false;
+      await this.vault.mutateDoc(id, (d) => {
+        if (expect !== undefined && JSON.stringify(d ? pickMeta(d) : null) !== JSON.stringify(expect)) { changed = true; return null; }
+        const sameFiles = d && d.syncFiles && JSON.stringify(d.syncFiles) === JSON.stringify(files);
+        // arrived from another device: details now, the file itself is downloaded when opened
+        if (!d) return { ...value.meta, files: files.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })), size: files.reduce((a, f) => a + (f.size || 0), 0), remote: true, syncFiles: files, openedAt: 0 };
         // the file was replaced on the other device (e.g. pages added to a scan): download the new one on open
-        await this.vault.putDocMeta(id, { ...d, ...value.meta, remote: true, syncFiles: files });
-      } else {
-        await this.vault.putDocMeta(id, { ...d, ...value.meta, ...(value.files ? { syncFiles: value.files } : {}), ...(d.remote && value.files ? { files: value.files.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })) } : {}) });
-      }
+        if (value.files && !sameFiles && !d.remote) return { ...d, ...value.meta, remote: true, syncFiles: files };
+        return { ...d, ...value.meta, ...(value.files ? { syncFiles: value.files } : {}), ...(d.remote && value.files ? { files: value.files.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })) } : {}) };
+      });
+      if (changed) return 'changed';
       if (this.h.docsChanged) this.h.docsChanged();
     } else if (kind === 'state') await this.vault.putState(id, value);
     else if (kind === 'kv') await this.vault.kvSet(id, value);
@@ -479,8 +481,7 @@ export class SyncEngine {
       this.idx[key] = { oid, ver: r.ver, fp: await this._fp(key, value), fgen };
       await this._setBase(key, value);
       if (kindOf(key) === 'doc' && !this.staging) {       // a key change in progress keeps document records as they are
-        const d = await this.vault.getDoc(idOf(key)).catch(() => null);
-        if (d) await this.vault.putDocMeta(d.id, { ...d, syncFiles: value.files });
+        await this.vault.mutateDoc(idOf(key), (d) => d && { ...d, syncFiles: value.files });
         this.idx[key].fgen = await this._fgen(idOf(key));
       }
       res.pushed++;
@@ -571,7 +572,7 @@ export class SyncEngine {
       await this.keys.openPiece(pid, unb64(r.data), sha);          // throws if the piece does not decrypt or match
     }
     const nd = await this.vault.replaceFiles(id, [], { remote: true, updatedAt: false, syncFiles: list });
-    await this.vault.putDocMeta(id, { ...nd, id: undefined, files: list.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })), size: list.reduce((a, f) => a + (f.size || 0), 0) });
+    await this.vault.mutateDoc(id, (cur) => cur && { ...cur, files: list.map((f) => ({ name: f.name, type: f.type, role: f.role, info: f.info, size: f.size, chunks: 0 })), size: list.reduce((a, f) => a + (f.size || 0), 0) });
     ent.fgen = fgenOf(await this.vault.getDoc(id)); await this._saveIdx();
     if (this.h.docsChanged) this.h.docsChanged();
     return this.vault.getDoc(id);
