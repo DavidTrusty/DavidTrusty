@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ClaudeOAuth.php';
 require_once __DIR__ . '/Bridge.php';
+require_once __DIR__ . '/Sync.php';
 
 /**
  * v3.5 Claude connector — the MCP server (JSON-RPC over Streamable HTTP, stateless, JSON responses).
@@ -326,7 +327,7 @@ TXT;
             'disk_free_mb' => $free === false ? null : (int) ($free / 1048576),
             'config_file_present' => empty($cfg['_missing']),
             'https_forced' => (bool) $cfg['force_https'],
-            'sync_enabled' => !empty($cfg['sync_enabled']),
+            'sync_enabled' => Sync::configOn(),
             'stay_signed_in' => !empty($cfg['stay_signed_in']),
             'ai_key_set' => app_api_key() !== '',
             'ai_spending' => ['today_usd' => $lim['day_cost'] ?? null, 'month_usd' => $lim['month_cost'] ?? null, 'requests_today' => $lim['day_requests'] ?? null,

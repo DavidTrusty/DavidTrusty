@@ -11,13 +11,13 @@
  *    SKIP_WAITING), so an open document is never reloaded under the user.
  *  - Only this app's own "mas-…" caches are ever deleted. IndexedDB, localStorage and
  *    cookies are never touched. */
-const VERSION = 'mas-v3.4.3';
+const VERSION = 'mas-v3.5.0';
 const SHELL = [
   './',
   'manifest.webmanifest',
-  'assets/css/app.css?v=3.4.3',
-  'assets/js/app.js?v=3.4.3',
-  'assets/js/update.js?v=3.4.3',
+  'assets/css/app.css?v=3.5.0',
+  'assets/js/app.js?v=3.5.0',
+  'assets/js/update.js?v=3.5.0',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
   'assets/js/ai.js', 'assets/js/klib.js', 'assets/js/workcore.js', 'assets/js/work.js', 'assets/js/refpane.js', 'assets/js/briefcore.js', 'assets/js/writecore.js', 'assets/js/write.js', 'assets/js/redact.js', 'assets/js/recorder.js', 'assets/js/knowledge.js', 'assets/js/news.js', 'assets/js/newscore.js', 'assets/js/foldercore.js', 'assets/js/libexplorer.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
   'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/autobackup.js', 'assets/js/speak.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js', 'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js', 'assets/js/synccrypto.js', 'assets/js/syncmerge.js', 'assets/js/sync.js', 'assets/js/syncui.js', 'assets/js/claudebridge.js', 'assets/js/totpui.js', 'assets/js/secui.js', 'assets/js/biometric.js', 'assets/js/docmeta.js', 'assets/js/docintel.js', 'assets/js/bulkimport.js', 'assets/js/ocr.js',

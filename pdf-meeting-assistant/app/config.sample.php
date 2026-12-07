@@ -35,8 +35,12 @@ return [
     'schedule_model'      => '',
     'schedule_model_fast' => '',
 
-    // v2.1 encrypted sync between his devices (documents are encrypted on the device; the server stores only
-    // ciphertext in storage/sync/). OFF until the owner has approved keeping encrypted copies on this host.
+    // v3.5 central library (docs/V3.5-CENTRAL-LIBRARY.md): one library on this server for every signed-in device.
+    // Documents are encrypted in the browser with a key that only the account password opens; the server stores
+    // ciphertext only in storage/sync/. Owner decision of 7 December 2026 (model A). false = the pre-v3.5 behaviour,
+    // where 'sync_enabled' below decides.
+    'central_library' => true,
+    // pre-v3.5 switch, only read when 'central_library' => false
     'sync_enabled' => false,
     // space limit for ChandyDocument's sync data, so other sites on the hosting account are never starved
     'sync_quota_mb' => 15360,

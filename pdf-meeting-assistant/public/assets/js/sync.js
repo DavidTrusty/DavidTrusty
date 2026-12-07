@@ -32,7 +32,7 @@ const PART_MAX = 4 << 20;
 export class SyncError extends Error { constructor(code, extra) { super(code); this.code = code; this.extra = extra || {}; } }
 
 const pickMeta = (d) => { const o = {}; for (const k of Object.keys(d)) if (!LOCAL_ONLY.has(k)) o[k] = d[k]; return o; };
-const fgenOf = (d) => `${d.gen || 0}:${d.size || 0}:${(d.files || []).length}`;
+export const fgenOf = (d) => `${d.gen || 0}:${d.size || 0}:${(d.files || []).length}`;
 const kindOf = (key) => key.slice(0, key.indexOf(':'));
 const idOf = (key) => key.slice(key.indexOf(':') + 1);
 

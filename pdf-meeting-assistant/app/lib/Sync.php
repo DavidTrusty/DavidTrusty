@@ -24,6 +24,16 @@ final class Sync
         return storage_dir() . '/sync';
     }
 
+    /**
+     * v3.5 central library: the server copy is the shared library of every signed-in device, ON unless
+     * 'central_library' => false (then the older 'sync_enabled' switch decides, as before v3.5).
+     */
+    public static function configOn(): bool
+    {
+        $cfg = app_config();
+        return ($cfg['central_library'] ?? true) !== false || !empty($cfg['sync_enabled']);
+    }
+
     public static function available(): bool
     {
         return class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true);
@@ -204,20 +214,32 @@ final class Sync
         return ['ok' => true, 'device' => self::newDevice($label)];
     }
 
-    /** The device behind the X-Sync-Device token, or null. Updates last_seen. */
-    public static function device(string $token): ?array
+    /**
+     * The device behind the X-Sync-Device token, or null. Updates last_seen ($light: v3.5 revision checks every few
+     * seconds write it at most once a minute, so frequent checks do not turn into frequent database writes).
+     */
+    public static function device(string $token, bool $light = false): ?array
     {
         if ($token === '' || strlen($token) > 100) {
             return null;
         }
-        $st = self::db()->prepare('SELECT id, label, revoked FROM devices WHERE token_hash = ?');
+        $st = self::db()->prepare('SELECT id, label, revoked, last_seen FROM devices WHERE token_hash = ?');
         $st->execute([hash('sha256', $token)]);
         $d = $st->fetch(PDO::FETCH_ASSOC);
         if (!$d || (int) $d['revoked'] === 1) {
             return null;
         }
-        self::db()->prepare('UPDATE devices SET last_seen = ? WHERE id = ?')->execute([time(), $d['id']]);
+        if (!$light || time() - (int) $d['last_seen'] >= 60) {
+            self::db()->prepare('UPDATE devices SET last_seen = ? WHERE id = ?')->execute([time(), $d['id']]);
+        }
+        unset($d['last_seen']);
         return $d;
+    }
+
+    /** v3.5: the library's revision number (one indexed read). A device compares it with its own cursor. */
+    public static function head(): int
+    {
+        return (int) (self::metaGet('seq') ?? '0');
     }
 
     public static function devices(): array

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../_boot.php';
+require_once APP_DIR . '/lib/Sync.php';
 api_boot();
 
 $cfg = app_config();
@@ -17,7 +18,7 @@ json_out([
     'maxPdfMb' => (int) $cfg['max_pdf_mb'],
     'version' => APP_VERSION,
     // v3.4.3: is cloud sync switched on in config.php? (on/off only, so it can be checked from outside after an update)
-    'syncEnabled' => !empty($cfg['sync_enabled']),
+    'syncEnabled' => Sync::configOn(),              // v3.5: the central library (on/off only)
     'recording' => $authed && !empty($cfg['allow_recording']),      // v2.7: meeting audio recording switched on by the owner
     'usage' => $authed ? Limits::summary() : null,
     'google' => ($authed && $cfg['google_client_id'] !== '') ? ['clientId' => (string) $cfg['google_client_id'], 'apiKey' => (string) $cfg['google_api_key'], 'appId' => (string) $cfg['google_app_id']] : null,

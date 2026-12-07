@@ -21,7 +21,7 @@ let passed = 0, failed = 0;
 const assert = (c, m) => { if (!c) throw new Error(m); };
 async function step(name, fn) { try { const r = await fn(); console.log(`PASS  ${name}${r ? '  — ' + r : ''}`); passed++; } catch (e) { console.log(`FAIL  ${name}  — ${e.message.split('\n').slice(0, 4).join(' / ')}`); failed++; } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const syncOff = (off) => { const f = path.join(STORE, 'test-config.json'); if (off) fs.writeFileSync(f, JSON.stringify({ sync_enabled: false })); else if (fs.existsSync(f)) fs.unlinkSync(f); };
+const syncOff = (off) => { const f = path.join(STORE, 'test-config.json'); if (off) fs.writeFileSync(f, JSON.stringify({ sync_enabled: false, central_library: false }))  /* v3.5: a pre-3.5 server with sync off */; else if (fs.existsSync(f)) fs.unlinkSync(f); };
 
 const FILES = ['khmer-textlayer.pdf', 'khmer-draft-subdecree.pdf', 'khmer-long.pdf', 'docs/khmer-meeting.docx', 'docs/photo-1.jpg', 'docs/khmer-meeting.txt'];
 const FOLDER = 'SYNTHETIC-Ministry';

@@ -240,7 +240,9 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     const docsB = await B.evaluate(() => window.__mas.library.docs.length);
     const r = await syncNow(B);
     const stB = await B.evaluate(() => ({ state: window.__mas.syncui.engine.state, docs: window.__mas.library.docs.length }));
-    assert(r === 'device_revoked' && stB.docs === docsB, JSON.stringify([r, stB, docsB]));
+    // v3.5 (justified): B checks the server every ~2 s, so it usually finds out it was removed on its own before this
+    // explicit sync; either way it must end "revoked" and keep every document.
+    assert((r === 'device_revoked' || (r == null && stB.state === 'revoked')) && stB.docs === docsB, JSON.stringify([r, stB, docsB]));
     const v = await A.evaluate(() => window.__mas.syncui.engine.verify());
     assert(v.allGood && v.records >= 4, JSON.stringify(v));
     return doneText.slice(0, 90);

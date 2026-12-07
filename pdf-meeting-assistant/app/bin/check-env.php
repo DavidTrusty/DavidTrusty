@@ -28,7 +28,7 @@ $row('vendor installed', is_file(APP_DIR . '/vendor/autoload.php'));
 $row('password configured', Auth::passwordConfigured(), 'run setup.php or bin/set-password.php');
 // sync only (optional feature): the server index is a SQLite file in storage/sync — informational, never fails the check
 $sq = class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true);
-printf("[%s] %-34s %s\n", $sq ? ' OK ' : 'INFO', 'pdo_sqlite (needed for sync only)', $sq ? '' : 'not available: keep sync_enabled => false');
+printf("[%s] %-34s %s\n", $sq ? ' OK ' : 'INFO', 'pdo_sqlite (central library, v3.5)', $sq ? '' : 'NOT available: the central library cannot run on this PHP');
 
 if (in_array('--api', $argv, true) && app_api_key() !== '') {
     require APP_DIR . '/vendor/autoload.php';

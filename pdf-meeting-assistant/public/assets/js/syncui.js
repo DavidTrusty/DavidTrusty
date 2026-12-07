@@ -1,7 +1,7 @@
 // v2.1 sync — the screens: turning sync on (with backup prompt, preview, recovery code), connecting another device
 // (pairing with a comparison number, or the recovery code), the device list, conflicts, and the status shown in
 // Settings and in the header. The work itself is done by sync.js.
-import { SyncEngine } from './sync.js';
+import { SyncEngine, fgenOf } from './sync.js';
 import * as SC from './synccrypto.js';
 import { getCsrf, renewSession, renewable } from './ai.js';
 import { t, num, getLang } from './i18n.js';
@@ -9,13 +9,19 @@ import { t, num, getLang } from './i18n.js';
 // v3.4.3 honest sync status and diagnostics (own strings, Khmer and English)
 const S3 = {
   km: { local: 'នៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ', notConn: 'មិនទាន់ធ្វើសមកាលកម្ម', up: 'កំពុងផ្ញើទៅពពក…', down: 'កំពុងទាញយកពីពពក…', synced: 'បានធ្វើសមកាលកម្មរួច', pending: 'មានការផ្លាស់ប្តូររង់ចាំ', err: 'បញ្ហាសមកាលកម្ម', offline: 'គ្មានអ៊ីនធឺណិត', envNeeded: 'ឧបករណ៍ផ្សេងមិនទាន់អាចភ្ជាប់បាន',
-    connTitle: 'ភ្ជាប់ឧបករណ៍នេះទៅបណ្ណាល័យពពក', connBody: 'ឧបករណ៍នេះមិនទាន់ភ្ជាប់ទៅបណ្ណាល័យពពករបស់អ្នកទេ។ វាយពាក្យសម្ងាត់ ChandyDocument ម្តង ដើម្បីបើកសោបណ្ណាល័យនៅលើឧបករណ៍នេះ។ គ្មានអ្វីត្រូវបានលុបទេ — ឯកសារទាំងសងខាងត្រូវបានបញ្ចូលគ្នា។', connOk: 'ភ្ជាប់',
+    connTitle: 'ចូលបណ្ណាល័យរបស់អ្នក', connBody: 'វាយពាក្យសម្ងាត់ ChandyDocument ម្តង ដើម្បីបើកបណ្ណាល័យកណ្តាលរបស់អ្នកនៅលើឧបករណ៍នេះ។ គ្មានអ្វីត្រូវបានលុបទេ — ឯកសារដែលមាននៅលើឧបករណ៍នេះ ត្រូវបានបញ្ចូលទៅក្នុងបណ្ណាល័យ។', connOk: 'ភ្ជាប់',
     envTitle: 'អនុញ្ញាតឱ្យឧបករណ៍ផ្សេងភ្ជាប់', envBody: 'បណ្ណាល័យពពកនេះត្រូវបានបង្កើតដោយកំណែមុន។ វាយពាក្យសម្ងាត់ម្តង ដើម្បីឱ្យទូរស័ព្ទ និងកុំព្យូទ័រផ្សេងទៀតភ្ជាប់ដោយខ្លួនឯង នៅពេលចូល។', done: 'បានភ្ជាប់ — កំពុងធ្វើសមកាលកម្ម', wrong: 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ ឬបណ្ណាល័យពពកប្រើពាក្យសម្ងាត់ផ្សេង',
-    dTitle: 'ព័ត៌មានលម្អិតអំពីសមកាលកម្ម', dLocal: 'ឯកសារនៅលើឧបករណ៍នេះ', dCloud: 'ឯកសារនៅលើពពក (ដែលឧបករណ៍នេះស្គាល់)', dObjects: 'កំណត់ត្រាដែលបានអ៊ិនគ្រីបនៅលើម៉ាស៊ីនមេ', dUp: 'រង់ចាំផ្ញើ', dDown: 'រង់ចាំទាញយក', dNotHere: 'នៅលើពពក ប៉ុន្តែឯកសារមិនទាន់ទាញយកមកឧបករណ៍នេះ (បើកនៅពេលចុច)', dExcl: 'មិនធ្វើសមកាលកម្ម', dLast: 'សមកាលកម្មជោគជ័យចុងក្រោយ', dErr: 'បញ្ហាចុងក្រោយ', dServer: 'សមកាលកម្មនៅលើម៉ាស៊ីនមេ', dConn: 'ឧបករណ៍នេះភ្ជាប់', dDevices: 'ឧបករណ៍ដែលភ្ជាប់', yes: 'បាទ/ចាស', no: 'ទេ', none: 'គ្មាន', damaged: 'ខូច (មិនអាចអាន)', diag: 'ព័ត៌មានលម្អិត' },
+    dTitle: 'ព័ត៌មានលម្អិតអំពីសមកាលកម្ម', dLocal: 'ឯកសារនៅលើឧបករណ៍នេះ', dCloud: 'ឯកសារនៅលើពពក (ដែលឧបករណ៍នេះស្គាល់)', dObjects: 'កំណត់ត្រាដែលបានអ៊ិនគ្រីបនៅលើម៉ាស៊ីនមេ', dUp: 'រង់ចាំផ្ញើ', dDown: 'រង់ចាំទាញយក', dNotHere: 'នៅលើពពក ប៉ុន្តែឯកសារមិនទាន់ទាញយកមកឧបករណ៍នេះ (បើកនៅពេលចុច)', dExcl: 'មិនធ្វើសមកាលកម្ម', dLast: 'សមកាលកម្មជោគជ័យចុងក្រោយ', dErr: 'បញ្ហាចុងក្រោយ', dServer: 'សមកាលកម្មនៅលើម៉ាស៊ីនមេ', dConn: 'ឧបករណ៍នេះភ្ជាប់', dDevices: 'ឧបករណ៍ដែលភ្ជាប់', yes: 'បាទ/ចាស', no: 'ទេ', none: 'គ្មាន', damaged: 'ខូច (មិនអាចអាន)', diag: 'ព័ត៌មានលម្អិត',
+    dFolders: 'ថតឯកសារ', dOffline: 'ឯកសារដែលអាចបើកបានដោយគ្មានអ៊ីនធឺណិតនៅលើឧបករណ៍នេះ', dMoving: 'កំពុងផ្ទេរឥឡូវនេះ', dHead: 'កំណែបណ្ណាល័យ (ម៉ាស៊ីនមេ / ឧបករណ៍នេះ)',
+    mTitle: 'របាយការណ៍ផ្ទេរទៅបណ្ណាល័យកណ្តាល', mFound: 'ឯកសាររកឃើញនៅលើឧបករណ៍នេះ', mUp: 'នៅក្នុងបណ្ណាល័យកណ្តាល', mWait: 'រង់ចាំផ្ញើ', mVer: 'បានពិនិត្យនៅលើម៉ាស៊ីនមេ', mDup: 'ឯកសារដូចគ្នា (មិនបានលុប)', mNone: 'គ្មានឯកសារត្រូវផ្ទេរ',
+    s_uploaded: 'នៅក្នុងបណ្ណាល័យ ✓', s_cloud: 'នៅក្នុងបណ្ណាល័យ (មិនទាន់ទាញយកមកទីនេះ)', s_waiting: 'រង់ចាំផ្ញើ', s_damaged: 'មិនផ្ញើ — ឯកសារខូច', mDone: 'ឯកសារទាំង {n} ស្ថិតនៅក្នុងបណ្ណាល័យកណ្តាលហើយ (បានពិនិត្យ)' },
   en: { local: 'Saved on this device only', notConn: 'Not syncing', up: 'Uploading to cloud…', down: 'Downloading from cloud…', synced: 'Fully synced', pending: 'Changes waiting', err: 'Sync problem', offline: 'Offline', envNeeded: 'Other devices cannot join yet',
-    connTitle: 'Connect this device to your cloud library', connBody: 'This device is not connected to your cloud library yet. Type your ChandyDocument password once to unlock the library here. Nothing is deleted — documents on both sides are merged.', connOk: 'Connect',
+    connTitle: 'Open your library', connBody: 'Type your ChandyDocument password once to open your central library on this device. Nothing is deleted: documents already on this device are added to the library.', connOk: 'Connect',
     envTitle: 'Let your other devices join', envBody: 'This cloud library was created by an earlier version. Type your password once so your phone and other computers connect by themselves when you sign in.', done: 'Connected — syncing now', wrong: 'Wrong password, or the cloud library uses a different password',
-    dTitle: 'Sync details', dLocal: 'Documents on this device', dCloud: 'Documents in the cloud (known to this device)', dObjects: 'Encrypted records on the server', dUp: 'Waiting to upload', dDown: 'Waiting to download', dNotHere: 'In the cloud, file not yet downloaded here (opens on tap)', dExcl: 'Not synced', dLast: 'Last successful sync', dErr: 'Last error', dServer: 'Sync on the server', dConn: 'This device connected', dDevices: 'Connected devices', yes: 'yes', no: 'no', none: 'none', damaged: 'damaged (unreadable)', diag: 'Details' },
+    dTitle: 'Sync details', dLocal: 'Documents on this device', dCloud: 'Documents in the cloud (known to this device)', dObjects: 'Encrypted records on the server', dUp: 'Waiting to upload', dDown: 'Waiting to download', dNotHere: 'In the cloud, file not yet downloaded here (opens on tap)', dExcl: 'Not synced', dLast: 'Last successful sync', dErr: 'Last error', dServer: 'Sync on the server', dConn: 'This device connected', dDevices: 'Connected devices', yes: 'yes', no: 'no', none: 'none', damaged: 'damaged (unreadable)', diag: 'Details',
+    dFolders: 'Folders', dOffline: 'Documents that open offline on this device', dMoving: 'Transferring now', dHead: 'Library revision (server / this device)',
+    mTitle: 'Migration to the central library', mFound: 'Documents found on this device', mUp: 'In the central library', mWait: 'Waiting to upload', mVer: 'Checked on the server', mDup: 'Identical files (nothing deleted)', mNone: 'nothing to migrate',
+    s_uploaded: 'In the library ✓', s_cloud: 'In the library (not downloaded here)', s_waiting: 'Waiting to upload', s_damaged: 'Not sent — damaged file', mDone: 'All {n} documents are in your central library (checked)' },
 };
 const L3 = (k) => (S3[getLang()] || S3.km)[k] || S3.en[k] || k;
 
@@ -72,25 +78,57 @@ export class SyncUI {
     });
     await this.engine.load().catch(() => {});
     this.checkServer();
-    clearInterval(this.tick);
-    this.tick = setInterval(() => { if (!document.hidden) this._quickCheck(); }, 30 * 1000);   // v3.4.3: was a full sync every 3 minutes
-    this.soon(1500);
+    this.soon(300);
+    this._schedulePoll(1500);
     this.render();
-    // v3.4.3: a device that is signed in but not connected to the cloud library (remembered session, or sync switched
-    // on after it signed in) asks once for the password instead of staying silently local-only
+    // v3.5 central library: a device that is signed in but not connected yet (remembered session) asks for the
+    // account password once, straight away — the library is the server's, a device never stays local-only
     clearTimeout(this._askT);
-    this._askT = setTimeout(() => this._offerConnect(), 8000);
+    this._askT = setTimeout(() => this._offerConnect(), 1200);
   }
-  /** v3.4.3: one small request; a full sync only when the server has changes this device has not read (or local ones wait). */
-  async _quickCheck() {
+
+  // ------------------------------------------------------------------ v3.5 revision checks (adaptive, never overlapping)
+  // GoDaddy shared hosting: no WebSockets, and Server-Sent Events / long polling would hold one PHP worker per open
+  // device out of the pool the account's other sites share. A tiny "head" request (one indexed read, no database
+  // write) every 2 s while the app is in use, slower when idle, none while hidden, is the reliable choice.
+  _pollDelay() {
+    const idle = Date.now() - (this._lastAct || 0);
+    return idle < 60000 ? 2000 : idle < 5 * 60000 ? 5000 : idle < 30 * 60000 ? 15000 : 60000;
+  }
+  _schedulePoll(ms) {
+    clearTimeout(this.tick);
+    const d = ms == null ? this._pollDelay() : ms;
+    this._nextPoll = Date.now() + d;
+    this.tick = setTimeout(() => this._poll(), d);
+  }
+  async _poll() {
     const e = this.engine;
-    if (!e || !e.enabled || e.running || !this.c.online()) return;
-    try {
-      const i = await api('info', {}, e.conf.token);
-      e.info = i;
-      if ((i.head || 0) > (e.conf.cursor || 0) || this.dirtyAt > (e.conf.lastSync || 0) || this.chipState() !== 'synced') this.soon(0);
-    } catch (_) { this.soon(0); }
+    if (!e) return;
+    if (document.hidden) return;                 // resumes on visibilitychange / focus / pageshow
+    if (e.enabled && !e.running && !this._polling && this.c.online()) {
+      this._polling = true;
+      try {
+        const r = await api('head', {}, e.conf.token);
+        this.serverHead = r.head || 0;
+        this.polls = (this.polls || 0) + 1;
+        const last = e.conf.lastSync || 0;
+        const retry = (e.state === 'error' || e.state === 'offline' || e.state === 'waiting' || e.state === 'signin') && Date.now() - (this._lastRun || 0) > 15000;
+        if (this.serverHead > (e.conf.cursor || 0) || this.dirtyAt > last || retry) this.soon(0);
+        else if (e.state === 'offline') { e._set('synced'); }
+      } catch (x) {
+        if (x.code === 'device_revoked' || x.code === 'unknown_action') this.soon(0);   // the full run handles it (or an older server)
+        else if (x.code === 'net') { if (e.state !== 'offline') e._set('offline'); }
+      } finally { this._polling = false; }
+    }
+    this._schedulePoll();
   }
+  /** The person is using the app: check soon if the next check is far away. */
+  _active() {
+    this._lastAct = Date.now();
+    if (this.engine && this._nextPoll - Date.now() > 2500) this._schedulePoll(300);
+  }
+  /** Back in the foreground, focus, or online again: check and send at once. */
+  _wake() { this._lastAct = Date.now(); if (!this.engine) return; this.soon(200); this._schedulePoll(400); }
   async _offerConnect() {
     const e = this.engine, lib = this.c.library;
     if (!e || e.enabled || this.connecting || this._offered || !lib.active || !this.c.online()) return;
@@ -103,7 +141,7 @@ export class SyncUI {
     this.render();
     await this.connectHere();
   }
-  onLock() { clearInterval(this.tick); clearTimeout(this.timer); this.engine = null; this.ready = null; this.render(); }
+  onLock() { clearTimeout(this.tick); clearTimeout(this.timer); this.engine = null; this.ready = null; this.render(); }
 
   // ------------------------------------------------------------------ v3.3: sign in → sync (no codes, no pairing)
   /**
@@ -150,6 +188,11 @@ export class SyncUI {
         return 'pending';
       }
       lk.fill(0);
+      // v3.5: what this device held when it joined the central library (the migration report counts against it)
+      try {
+        const v = this.c.library.vault;
+        if (!(await v.kvGet('sync:migration'))) await v.kvSet('sync:migration', { startedAt: Date.now(), initial: (await v.listDocs()).filter((d) => !d.remote && !d.damaged).length });
+      } catch (_) { /* the report is made after the first run instead */ }
       this.accountNote = '';
       this.soon(0);
       this.render();
@@ -192,13 +235,15 @@ export class SyncUI {
   }
 
   /** Something was saved: sync a little later (changes are grouped). */
-  soon(ms = 4000) {
+  // v3.5: a change is sent within about half a second (was 4 s); quick successive saves still go in one run
+  soon(ms = 500) {
     if (!(this.engine && this.engine.running)) this.dirtyAt = Date.now();
     if (!this.engine || !this.engine.enabled) { this.render(); return; }
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (!this.c.online()) { this.engine._set('offline'); return; }
-      this.engine.sync().catch(() => { /* status shows it */ });
+      this._lastRun = Date.now();
+      this.engine.sync().then(() => this._afterRun(), () => { /* status shows it */ });
     }, ms);
   }
 
@@ -516,6 +561,9 @@ export class SyncUI {
     if (!this.engine || !this.engine.enabled) { const e = new Error('not_synced'); e.code = 'not_synced'; throw e; }
     if (!this.c.online()) { const e = new Error('offline'); e.code = 'offline'; throw e; }
     if (!this.engine.info) this.engine.info = await api('info', {}, this.engine.conf.token);
+    // v3.5: this device's copy is the recovery copy until the migration to the central library has been checked
+    const m = await this.c.library.vault.kvGet('sync:migration').catch(() => null);
+    if (m && m.initial && !m.verifiedAt) { const e = new Error('not_synced'); e.code = 'not_synced'; throw e; }
     return this.engine.release(id);
   }
 
@@ -536,8 +584,48 @@ export class SyncUI {
     const inf = e.info || this.serverInfo;
     if (inf && inf.accountEnvelope === false) return 'envNeeded';
     const last = (e.conf && e.conf.lastSync) || 0;
+    if ((this.serverHead || 0) > ((e.conf && e.conf.cursor) || 0)) return 'down';   // v3.5: newer library on the server
     if (st === 'synced' && last && !(this.dirtyAt > last) && !(lib.dirty)) return 'synced';
     return 'pending';
+  }
+
+  // ------------------------------------------------------------------ v3.5 migration report (documents from any older version)
+  /** Every document in this device's storage, and where it stands against the central library. Read-only. */
+  async migration() {
+    const e = this.engine, lib = this.c.library;
+    if (!e || !e.enabled || !lib.vault) return null;
+    const m = await lib.vault.kvGet('sync:migration').catch(() => null);
+    const idx = e.idx || {};
+    const rows = (await lib.vault.listDocs()).map((d) => {
+      const ent = idx['doc:' + d.id];
+      const status = d.damaged ? 'damaged' : d.remote ? 'cloud' : ent && ent.fgen === fgenOf(d) ? 'uploaded' : 'waiting';
+      return { id: d.id, title: d.title || d.name || d.id, sha: d.sha256 || '', status, folder: d.folder || '' };
+    });
+    const bySha = new Map();
+    for (const r of rows) if (r.sha) bySha.set(r.sha, [...(bySha.get(r.sha) || []), r.title]);
+    const count = (k) => rows.filter((r) => r.status === k).length;
+    return { m, rows, dups: [...bySha.values()].filter((l) => l.length > 1), counts: { uploaded: count('uploaded'), cloud: count('cloud'), waiting: count('waiting'), damaged: count('damaged') } };
+  }
+  /** After each finished run: once nothing waits, read the library back from the server (records + every piece). */
+  async _afterRun() {
+    const e = this.engine, lib = this.c.library;
+    if (!e || !e.enabled || e.state !== 'synced' || this._verifying) return;
+    try {
+      let m = await lib.vault.kvGet('sync:migration').catch(() => null);
+      if (m && m.verifiedAt) return;
+      if (m && m.lastVerify && Date.now() - m.lastVerify < 60000) return;
+      const r = await this.migration();
+      if (!m) m = { startedAt: Date.now(), initial: r.counts.uploaded + r.counts.waiting };
+      m.counts = r.counts;
+      if (!r.counts.waiting) {
+        this._verifying = true;
+        const v = await e.verify();
+        m.lastVerify = Date.now();
+        m.verify = { records: v.records, ok: v.ok, pieces: v.pieces, missing: v.missingPieces, mismatched: v.mismatched.length };
+        if (v.allGood) { m.verifiedAt = Date.now(); if (m.initial) this.c.toast(L3('mDone').replace('{n}', num(r.counts.uploaded)), 6000); }
+      }
+      await lib.vault.kvSet('sync:migration', m);
+    } catch (_) { /* checked again after the next run */ } finally { this._verifying = false; }
   }
 
   /** Real numbers for Settings: what is here, what the server holds, what is waiting, what is left out and why. */
@@ -546,7 +634,15 @@ export class SyncUI {
     const docs = (lib.all || []).filter((d) => !d.binnedAt);
     const out = { local: docs.filter((d) => !d.damaged).length, damaged: docs.filter((d) => d.damaged).map((d) => d.title || d.name || d.id),
       connected: !!(e && e.enabled), server: this.available, cloud: null, objects: null, devices: null, up: null, down: null, notHere: docs.filter((d) => d.remote).length,
-      last: e && e.conf ? e.conf.lastSync || 0 : 0, err: this._lastErr || '', errAt: this._lastErrAt || 0 };
+      last: e && e.conf ? e.conf.lastSync || 0 : 0, err: this._lastErr || '', errAt: this._lastErrAt || 0,
+      offline: docs.filter((d) => !d.remote && !d.damaged).length, moving: e && e.running && this.progress ? `${this.progress.phase === 'push' ? '↑' : '↓'} ${num(this.progress.done)}/${num(this.progress.total)}` : '',
+      head: this.serverHead, cursor: e && e.conf ? e.conf.cursor : null };
+    try {   // folders: the folder records plus any folder a document names (older data)
+      const fr = lib.vault ? await lib.vault.kvGet('folders').catch(() => null) : null;
+      const paths = new Set(Object.values((fr && fr.items) || {}).map((f) => f.path).filter(Boolean));
+      for (const d of docs) if (d.folder) paths.add(d.folder);
+      out.folders = paths.size;
+    } catch (_) { out.folders = null; }
     try {
       const info = await api('info', {}, e && e.conf ? e.conf.token : '');
       this.available = true; this.serverInfo = info;
@@ -558,6 +654,8 @@ export class SyncUI {
       out.up = docs.filter((d) => !d.damaged && !idx['doc:' + d.id]).length;
       out.localChanges = this.dirtyAt > out.last;
       try { const c = await api('changes', { since: e.conf.cursor || 0, limit: 1000 }, e.conf.token); out.down = (c.changes || []).filter((x) => !Object.values(idx).some((v) => v.oid === x.oid && v.ver >= x.ver)).length; } catch (_) { out.down = null; }
+      out.head = out.head ?? (this.serverInfo && this.serverInfo.head);
+      out.migration = await this.migration().catch(() => null);
     }
     return out;
   }
@@ -570,7 +668,20 @@ export class SyncUI {
       [L3('dDevices'), n(d.devices)], [L3('dUp'), n(d.up)], [L3('dDown'), n(d.down)], [L3('dNotHere'), n(d.notHere)],
       [L3('dExcl'), d.damaged.length ? d.damaged.map((x) => `${x} — ${L3('damaged')}`).join(', ') : L3('none')],
       [L3('dLast'), d.last ? ago(d.last) : '—'], [L3('dErr'), d.err ? `${d.err}${d.errAt ? ' · ' + ago(d.errAt) : ''}` : L3('none')]];
-    await this.c.dialog({ title: L3('dTitle'), html: `<table class="host-t" id="sync-diag">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join('')}</table>`, cancel: null });
+    rows.splice(5, 0, [L3('dFolders'), n(d.folders)], [L3('dOffline'), n(d.offline)]);
+    if (d.moving) rows.push([L3('dMoving'), d.moving]);
+    if (d.connected) rows.push([L3('dHead'), `${n(d.head)} / ${n(d.cursor)}`]);
+    let mig = '';
+    const mg = d.migration;
+    if (mg) {
+      const m = mg.m || {};
+      const mrows = [[L3('mFound'), n(mg.rows.length)], [L3('mUp'), n(mg.counts.uploaded + mg.counts.cloud)], [L3('mWait'), n(mg.counts.waiting)],
+        [L3('dExcl'), n(mg.counts.damaged)], [L3('mVer'), m.verifiedAt ? `${L3('yes')} · ${ago(m.verifiedAt)}${m.verify ? ` · ${num(m.verify.pieces)} pieces` : ''}` : L3('no')]];
+      if (mg.dups.length) mrows.push([L3('mDup'), mg.dups.map((l) => l.join(' = ')).join('; ')]);
+      mig = `<h4>${esc(L3('mTitle'))}</h4><table class="host-t" id="sync-mig">${mrows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join('')}</table>`
+        + (mg.rows.length ? `<details><summary>${esc(L3('diag'))}</summary><table class="host-t" id="sync-mig-docs">${mg.rows.map((r) => `<tr data-st="${esc(r.status)}"><th>${esc(r.title)}${r.folder ? ` <small class="muted">📁 ${esc(r.folder)}</small>` : ''}</th><td>${esc(L3('s_' + r.status))}</td></tr>`).join('')}</table></details>` : `<p class="muted">${esc(L3('mNone'))}</p>`);
+    }
+    await this.c.dialog({ title: L3('dTitle'), html: `<table class="host-t" id="sync-diag">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join('')}</table>${mig}`, cancel: null });
     return d;
   }
 
@@ -578,7 +689,8 @@ export class SyncUI {
   async chipTap() {
     const k = this.chipState();
     if (k === 'notConn') return this.connectHere();
-    if (k === 'envNeeded') return this.addEnvelope();
+    const e = this.engine, inf = e && (e.info || this.serverInfo);
+    if (k === 'envNeeded' || (e && e.enabled && inf && inf.accountEnvelope === false)) return this.addEnvelope();   // even mid-run
     if (k === 'err' || k === 'offline') { const b = $('btn-settings'); if (b) return b.click(); } // the Settings line names the error
     return this.showDiagnostics();
   }
@@ -621,7 +733,10 @@ export class SyncUI {
     on('btn-sync-off', this.turnOff); on('btn-sync-rotate', () => this.rotateKey()); on('btn-sync-conflicts', this.showConflicts);
     on('sync-chip', () => this.chipTap());
     on('btn-sync-diag', () => this.showDiagnostics());
-    window.addEventListener('online', () => this.soon(1000));
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.soon(1500); });
+    window.addEventListener('online', () => this._wake());
+    window.addEventListener('focus', () => this._wake());
+    window.addEventListener('pageshow', () => this._wake());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this._wake(); });
+    for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => this._active(), { passive: true, capture: true });
   }
 }

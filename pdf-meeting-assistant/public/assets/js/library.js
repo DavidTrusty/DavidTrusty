@@ -492,6 +492,9 @@ export class Library {
     if (lv) { lv.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view))); lv.hidden = this.docs.length < 2; }
     this._renderContinue();
     let lastMonth = '';
+    // v3.5: a large central library renders 200 at a time (the rest one tap away), so the list stays fast
+    const lim = this._lim || 200, hidden = Math.max(0, list.length - lim);
+    if (hidden) list = list.slice(0, lim);
     $('lib-list').innerHTML = (chip === 'cloud' && list.length ? `<li class="lib-none"><button type="button" class="btn-secondary" id="lib-keep-all">${esc(t('libKeepAll', { n: num(list.length) }))}</button></li>` : '') + list.map((d) => {
       let head = '';
       const e = tl.get(d.id);
@@ -516,7 +519,7 @@ export class Library {
           <span class="lib-main"><b>${esc(d.title || d.name || '?')}</b><small>${meta}</small></span></button>
         <button type="button" class="lib-star${d.fav ? ' on' : ''}" data-a="fav" aria-label="${esc(t('libFav'))}" aria-pressed="${d.fav ? 'true' : 'false'}"><svg><use href="#i-star"/></svg></button>
         <button type="button" class="lib-more" data-a="more" aria-label="${esc(t('libMore'))}"><svg><use href="#i-more"/></svg></button></li>`;
-    }).join('') || (this.docs.length && !browsing && !(q && !inBinView && this.c.extraSearch && this.c.extraSearch(q).length) ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
+    }).join('') + (hidden ? `<li class="lib-none"><button type="button" class="btn-secondary" id="lib-show-more">${esc(t('libShowMore', { n: num(hidden) }))}</button></li>` : '') || (this.docs.length && !browsing && !(q && !inBinView && this.c.extraSearch && this.c.extraSearch(q).length) ? `<li class="lib-none muted">${esc(t('libNoMatch'))}</li>` : '');
     // v3.1: the same words in drafts, minutes and their meeting records, and recording notes (all on this device)
     const extra = q && !inBinView && this.c.extraSearch ? this.c.extraSearch(q) : [];
     if (extra.length) {
@@ -1212,6 +1215,7 @@ export class Library {
     if ($('lib-adv')) $('lib-adv').addEventListener('click', (e) => { if (e.target.id === 'lib-adv-open') this.advSearch(); else if (e.target.id === 'lib-adv-clear') { this.adv = null; this.render(); } });
     $('lib-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-chip]'); if (b) { this.filter.chip = b.dataset.chip; this.render(); } });
     $('lib-list').addEventListener('click', (e) => {
+      if (e.target.closest('#lib-show-more')) { this._lim = (this._lim || 200) + 200; this.render(); return; }
       if (e.target.closest('#lib-keep-all')) { this.keepOnDevice(this.docs.filter((d) => d.remote).map((d) => d.id)); return; }
       const b = e.target.closest('button[data-a]'); if (!b) return;
       if (b.dataset.a === 'x') { if (this.c.openExtra) this.c.openExtra(b.closest('.lib-item').dataset.x, this.filter.q.trim()); return; }

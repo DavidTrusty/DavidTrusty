@@ -12,7 +12,7 @@ api_boot();
 
 $data = require_post_json_csrf();
 Auth::requireAuth();
-if (!app_config()['sync_enabled']) {
+if (!Sync::configOn()) {
     json_out(['error' => 'sync_off'], 403);
 }
 if (!Sync::available()) {
@@ -78,6 +78,15 @@ try {
         case 'pair-cancel':
             Sync::pairCancel($id('code', 8, 8));
             json_out(['ok' => true]);
+    }
+
+    // ---- v3.5 revision check (other devices ask every few seconds): the smallest possible answer
+    if ($a === 'head') {
+        $dev = Sync::device((string) ($_SERVER['HTTP_X_SYNC_DEVICE'] ?? ''), true);
+        if (!$dev) {
+            json_out(['error' => 'device_revoked'], 401);
+        }
+        json_out(['ok' => true, 'head' => Sync::head()]);
     }
 
     // ---- everything else needs a device that is still allowed
