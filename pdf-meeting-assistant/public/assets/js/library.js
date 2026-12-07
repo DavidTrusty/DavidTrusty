@@ -387,6 +387,15 @@ export class Library {
   async loadFolders() {
     try { this.fdata = F.normData(await this.vault.kvGet('folders')); } catch (_) { this.fdata = F.normData(null); }
     try { this.flocal = F.normData(await this.vault.kvGet('folders:local')); } catch (_) { this.flocal = F.normData(null); }
+    // v3.4.2 (owner decision: everything syncs): folders kept "on this device only" by v3.4.1 join the synced folder
+    // records once — same names, colours and icons; nothing is moved or renamed. The local record is then emptied.
+    const loc = Object.entries(this.flocal.items || {});
+    if (loc.length) {
+      const have = new Set(Object.values(this.fdata.items || {}).map((r) => r.path));
+      for (const [id, r] of loc) if (!have.has(r.path)) this.fdata.items[id] = { ...r, modified: Date.now() };
+      this.flocal = F.normData(null);
+      try { await this.vault.kvSet('folders', this.fdata); await this.vault.kvSet('folders:local', this.flocal); if (this.c.saved) this.c.saved(); } catch (_) { /* tried again next time */ }
+    }
   }
   async saveFolders(which = 'synced') {
     if (!this.active) return;

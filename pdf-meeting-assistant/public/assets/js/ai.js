@@ -13,6 +13,27 @@ let csrf = '';
 export function setCsrf(token) { csrf = token || ''; }
 export function getCsrf() { return csrf; }
 
+// v3.4.2 "stay signed in": when the server session has ended (idle, 12-hour limit, browser closed) the device
+// token starts a new one, and the request is sent once more with the new session's CSRF token. Shared by every
+// caller so a burst of requests asks only once.
+let renewing = null;
+const RENEWABLE = (status, code) => status === 401 || (status === 403 && code === 'bad_csrf');
+export function renewSession() {
+  if (!renewing) {
+    renewing = (async () => {
+      try {
+        const r = await fetch('api/session.php', { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) return false;
+        const s = await r.json();
+        if (s.csrf) csrf = s.csrf;
+        return !!(s.authenticated && s.staySignedIn);
+      } catch (_) { return false; }
+    })().finally(() => { setTimeout(() => { renewing = null; }, 0); });
+  }
+  return renewing;
+}
+export const renewable = RENEWABLE;
+
 // v2.2: requests that send document content to the AI pass through one check — the open document's classification
 // (restricted: never; confidential: asks). The guard is set by the app; it resolves true (go) or false (stop).
 // only requests that carry the open document's pages or text (meeting audio, calendar images and query words do not)
@@ -24,8 +45,8 @@ async function guardAi(url, body) {
   if (aiGuard && AI_URL.test(url) && !(await aiGuard(url, body || {}))) throw new ApiError('not_allowed', 0);
 }
 
-export async function postJson(url, body) {
-  await guardAi(url, body);
+export async function postJson(url, body, _retried = false) {
+  if (!_retried) await guardAi(url, body);
   let res;
   try {
     res = await fetch(url, {
@@ -40,6 +61,8 @@ export async function postJson(url, body) {
   }
   let data = {};
   try { data = await res.json(); } catch (_) { /* ignore */ }
+  // never for sign-in itself: a wrong password must stay a wrong password
+  if (!res.ok && !_retried && !/api\/(login|verify-password|change-password)\.php/.test(url) && RENEWABLE(res.status, data.error) && (await renewSession())) return postJson(url, body, true);
   if (!res.ok) throw new ApiError(data.error || 'http_' + res.status, res.status, data);
   return data;
 }
@@ -62,6 +85,7 @@ export function askStream(payload, h, url = 'api/ask.php') {
   let aborted = false;
   let gotText = false;
   let attempt = 0;
+  let renewed = false;
 
   const run = async () => {
     attempt++;
@@ -83,6 +107,10 @@ export function askStream(payload, h, url = 'api/ask.php') {
       if (!res.ok || !(res.headers.get('content-type') || '').includes('text/event-stream')) {
         let data = {};
         try { data = await res.json(); } catch (_) { /* ignore */ }
+        // v3.4.2: session ended before anything was answered → renew once and send again
+        if (!res.ok && !renewed && RENEWABLE(res.status, data.error) && (await renewSession())) {
+          renewed = true; clearTimeout(firstTimer); finished = true; return run();
+        }
         throw new ApiError(data.error || 'http_' + res.status, res.status, data);
       }
       const reader = res.body.getReader();

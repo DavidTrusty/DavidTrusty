@@ -20,7 +20,10 @@ import { merge3 } from './syncmerge.js';
 const KV_SYNCED = ['notes', 'chats', 'calendar', 'work', 'write', 'kc:history', 'kc:prefs', 'news', 'folders'];   // 'folders' (v3.4.1): folder records — never 'folders:local' (device-only folders)   // 'work' (v2.4): projects and tasks; 'kc:*' (v3.3): Knowledge Centre; 'news' (v3.4): news bookmarks, notes, topics, preferences
 // v3.3: removing this many documents in one go (here, or arriving from another device) is confirmed first
 /** v3.3: sync uploads only documents classified normal / internal (or unclassified). */
-export const uploadAllowed = (d) => !['confidential', 'restricted'].includes((d && d.classification) || 'normal');
+// v3.4.2 (owner decision, 7 December 2026): every document syncs to the owner's devices, confidential and restricted
+// included (still encrypted on the device; the server holds ciphertext only). The classification keeps deciding
+// what may be sent to the AI. Meeting recordings stay on the recording device (they are not library documents).
+export const uploadAllowed = (d) => !!d;
 export const isMassDeletion = (n, total) => n >= 25 || (n > 5 && n >= total * 0.2);
 // fields of a stored document that belong to this device only
 const LOCAL_ONLY = new Set(['id', 'files', 'size', 'gen', 'openedAt', 'remote', 'damaged', 'syncFiles']);
@@ -232,9 +235,7 @@ export class SyncEngine {
     const keys = [];
     for (const d of await this.vault.listDocs()) {
       if (d.damaged) continue;
-      // v3.3: confidential / restricted documents are not uploaded by sync — they stay on this device until the owner
-      // has authorised cloud storage for them. A document already in the cloud before it was classified keeps
-      // syncing (leaving it out here would read as a deletion and remove it from the other devices).
+      // v3.4.2: every document is sent (uploadAllowed is always true; kept so older call sites stay valid)
       if (!uploadAllowed(d) && !this.idx['doc:' + d.id]) continue;
       keys.push('doc:' + d.id, 'state:' + d.id);
     }

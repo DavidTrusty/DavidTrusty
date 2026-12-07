@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.4.2 — stay signed in on every device, and everything syncs (not deployed; update prompt in docs/PRODUCTION-V3.4.2-UPDATE-HANDOVER.md)
+
+Owner decision (7 December 2026): *"sign in once per device"* and *"sync everything"*. Includes all of v3.4.1.
+
+- **Stay signed in:** after the first sign-in on a device, the app opens straight away, with no password and no
+  screen lock. When the server session ends (idle, 12-hour limit, browser closed), a remembered-device token starts a
+  new one by itself, and a request that was refused is sent again. Offline, the saved documents open directly. The
+  token is random (256 bits), kept in an HttpOnly, Secure, SameSite=Strict cookie for up to 400 days, renewed on use.
+  The server stores only its SHA-256.
+- **Still ends it:** *Sign out* on that device, *Change password* or *Sign out everywhere* (every other device must
+  sign in again), or signing a session out in Settings. `'stay_signed_in' => false` in `config.php` restores the
+  screen lock and session limits.
+- **Everything syncs:** confidential and restricted documents now sync to all devices too (still encrypted on the
+  device; the server holds ciphertext only). The classification still decides what may be sent to the AI. The
+  "keep on this device only" folder option is removed; folders a v3.4.1 device kept locally join the synced folders
+  once, with their names, colours and icons, and nothing is moved. Meeting recordings still stay on the recording
+  device.
+- See docs/V3.4.2-STAY-SIGNED-IN.md for the trade-offs.
+
 ## v3.4.1 — Drive-style library folders, meeting folders, and news photographs (not deployed; update prompt in docs/PRODUCTION-V3.4.1-UPDATE-HANDOVER.md)
 
 - **Library explorer:** folders and subfolders (8 levels), breadcrumb, folder cards with counts, colours and icons,

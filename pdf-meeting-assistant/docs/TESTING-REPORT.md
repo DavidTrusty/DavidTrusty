@@ -1,5 +1,23 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.4.2: stay signed in, everything syncs (targeted runs, Chromium, emulated devices, synthetic documents)
+
+| Run | Result |
+|---|---|
+| `security` with 9 new checks: device cookie HttpOnly + SameSite=Strict, ~400 days; server stores only the token's SHA-256; a remembered device starts a session without the password and it works for API calls; invented and malformed tokens refused; token dead after signing out; `stay_signed_in = false` → no device cookie, lock back | 90/90 |
+| `e2e-folder-sync` (rewritten for v3.4.2, 4 new steps): v3.4.1 device-only folder joins the synced folders; confidential document arrives on the second device with its label; server holds ciphertext only; browser reopened with only the device cookie → unlocked, no password; server sessions deleted mid-use → sync continues on both devices; sign out on B forgets B, A stays; "sign out everywhere" on A ends B, not A | 11/11 |
+| `e2e-folders` and `e2e-folders-phone` (device-only step replaced: no device-only choice, migration, classification unchanged by a move) | 17/17 each |
+| `e2e-autosync` (step 9b now checks that a restricted document reaches the other device, labelled restricted) | 12/12 |
+| e2e-sync 12/12, sync-engine 47/47, sync-api 50/50, e2e-docmgmt 15/15 (Ask AI still asks for confidential, refuses restricted), e2e-knowledge 15/15, e2e-vault 11/11, e2e-calendar-backup 4/4, unit 156/156, api-smoke | all pass |
+
+Tests changed because the owner changed the rule (7 December 2026): the v3.4.1 "device-only folder" step and the v3.3
+"restricted stays on the device" step asserted the old behaviour; both now assert the new one. No check was removed
+without a replacement.
+
+Not tested: real Safari/WebKit (iPhone, iPad) cookie handling, which can differ (for example Safari's limits on
+cookie lifetime for some sites); a real HTTPS host (`__Host-` cookie name). Both are on the after-update device
+checklist.
+
 ## v3.4.1: library folders and news photographs (targeted runs, Chromium, synthetic documents and pictures, mock AI)
 
 | Run | Result |

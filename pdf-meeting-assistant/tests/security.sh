@@ -270,6 +270,42 @@ if grep -rq "សំណួរសម្ងាត់\|រាយការណ៍\|រ
 if grep -rq "មាត្រា" $S/*/logs 2>/dev/null; then ko "logs" "document text found in logs"; else ok "usage logs contain no document text"; fi
 grep -rh '"status"' $S/*/logs/*.log | head -1
 
+# --- v3.4.2 stay signed in on this device (owner decision): device token cookie
+start 8210 ok ""
+B=http://127.0.0.1:8210; J=$S/j8210
+APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8210\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+c0=$(curl -s -c $J -b $J $B/api/session.php | j csrf)
+H=$(curl -s -D - -o /dev/null -c $J -b $J -H "X-CSRF-Token: $c0" -H 'Content-Type: application/json' -d '{"password":"Strong-Pass-2026"}' $B/api/login.php)
+echo "$H" | grep -i '^set-cookie: masdev=' | grep -qi 'httponly' && echo "$H" | grep -i '^set-cookie: masdev=' | grep -qi 'samesite=strict' && ok "device cookie is HttpOnly and SameSite=Strict" || ko "device cookie flags" "$(echo "$H" | grep -i set-cookie)"
+EXP=$(echo "$H" | grep -i '^set-cookie: masdev=' | grep -o 'Max-Age=[0-9]*' | cut -d= -f2)
+[ -n "$EXP" ] && [ "$EXP" -gt 30000000 ] && ok "device cookie lasts about 400 days" || ko "device cookie age" "$EXP"
+TOK=$(awk '$6=="masdev"{print $7}' $J)
+ls $S/8210 | grep -q '^devices_[0-9a-f]\{64\}\.json$' && ! grep -rq "$TOK" $S/8210 && ok "server keeps only the SHA-256 of the device token" || ko "device token stored" "$(ls $S/8210)"
+JD=$S/jd; printf '127.0.0.1\tFALSE\t/\tFALSE\t0\tmasdev\t%s\n' "$TOK" > $JD     # browser closed: only the device cookie is left
+R=$(curl -s -c $JD -b $JD $B/api/session.php | j authenticated)
+[ "$R" = "True" ] && ok "a remembered device starts a new session without the password" || ko "resume" "$R"
+CD=$(curl -s -c $JD -b $JD $B/api/session.php | j csrf)
+R=$(curl -s -o /dev/null -w '%{http_code}' -c $JD -b $JD -H "X-CSRF-Token: $CD" -H 'Content-Type: application/json' -d '{}' $B/api/ping.php)
+[ "$R" = "200" ] && ok "the resumed session works for API requests" || ko "resumed ping" "$R"
+JF=$S/jf; printf '127.0.0.1\tFALSE\t/\tFALSE\t0\tmasdev\t%s\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > $JF
+R=$(curl -s -c $JF -b $JF $B/api/session.php | j authenticated)
+[ "$R" = "False" ] && ok "an invented device token signs nobody in" || ko "forged token" "$R"
+printf '127.0.0.1\tFALSE\t/\tFALSE\t0\tmasdev\t../../auth\n' > $JF
+R=$(curl -s -c $JF -b $JF $B/api/session.php | j authenticated)
+[ "$R" = "False" ] && ok "a malformed device token is ignored" || ko "malformed token" "$R"
+curl -s -o /dev/null -c $JD -b $JD -H "X-CSRF-Token: $CD" -H 'Content-Type: application/json' -d '{}' $B/api/logout.php
+printf '127.0.0.1\tFALSE\t/\tFALSE\t0\tmasdev\t%s\n' "$TOK" > $JF
+R=$(curl -s -c $JF -b $JF $B/api/session.php | j authenticated)
+[ "$R" = "False" ] && ok "after signing out, the old device token no longer works" || ko "token after logout" "$R"
+start 8220 ok ",\"stay_signed_in\":false"
+B=http://127.0.0.1:8220; J=$S/j8220
+APP_ENV=test APP_TEST_CONFIG="{\"storage_dir\":\"$S/8220\"}" php -r 'require "app/bootstrap.php"; Auth::setPassword("Strong-Pass-2026");'
+c0=$(curl -s -c $J -b $J $B/api/session.php | j csrf)
+H=$(curl -s -D - -o /dev/null -c $J -b $J -H "X-CSRF-Token: $c0" -H 'Content-Type: application/json' -d '{"password":"Strong-Pass-2026"}' $B/api/login.php)
+L=$(curl -s -c $J -b $J $B/api/session.php | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['lockAfterMinutes'],d['staySignedIn'])")
+! echo "$H" | grep -qi '^set-cookie: masdev=' && [ "$L" = "10 False" ] && ok "stay_signed_in = false: no device cookie, screen lock back" || ko "stay off" "$L $(echo "$H" | grep -i set-cookie)"
+
+pkill -f "mock-anthropic.mjs 92[12]0 " 2>/dev/null; pkill -f "127.0.0.1:82[12]0" 2>/dev/null
 pkill -f "mock-anthropic.mjs 9(1[0-9]0|200) " 2>/dev/null; pkill -f "127.0.0.1:81[0-9]0" 2>/dev/null; pkill -f "127.0.0.1:814" 2>/dev/null; pkill -f "127.0.0.1:8200" 2>/dev/null
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

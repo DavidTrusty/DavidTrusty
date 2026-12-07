@@ -4,8 +4,8 @@
 // document), so older versions keep working. Folders themselves are records (so a folder can exist while empty and
 // carry a colour, an icon, a favourite/pinned mark and dates):
 //   synced:      vault kv 'folders'        {v:1, items:{<id>: {path, color, icon, fav, pin, key, created, modified}}}
-//   this device: vault kv 'folders:local'  same shape, for folders kept on this device only (never synced; their
-//                documents are classified confidential so sync does not upload them either)
+//   this device: vault kv 'folders:local'  v3.4.1 only (folders kept on one device). Since v3.4.2 everything syncs:
+//                library.loadFolders() moves these records into 'folders' once and empties this record.
 // Items are keyed by a random id so two devices editing different folders merge field by field (syncmerge.js).
 // A folder that only exists because documents name it (older data, another device) is shown all the same.
 import { normFolder, parentOf } from './docmeta.js';

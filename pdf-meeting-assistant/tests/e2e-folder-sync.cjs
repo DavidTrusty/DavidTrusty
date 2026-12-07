@@ -1,7 +1,9 @@
-// v3.4.1 — folders across devices: the synced folder record (encrypted like everything else), device-only folders
-// that never leave the device, confidential documents never uploaded, field-by-field merge of folder changes made on
-// two devices, and a folder deleted on one device without losing documents on the other. EMULATED devices (browser
-// contexts on one local server with sync_enabled), SYNTHETIC documents only, no AI requests.
+// v3.4.1/v3.4.2 — folders across devices and "stay signed in". v3.4.2 owner decision (7 December 2026): every
+// document and folder syncs (confidential included, still encrypted; folders a v3.4.1 device kept locally join the
+// synced records), and each device stays signed in after the first sign-in. Also: field-by-field merge of folder
+// changes, a folder deleted on one device without losing documents, the server holding ciphertext only, and signing
+// out / "sign out everywhere" still ending a remembered device. EMULATED devices (browser contexts on one local server
+// with sync_enabled), SYNTHETIC documents only, no AI requests.
 // Usage: tests/run-local-port.sh L && BASE=http://127.0.0.1:83L0/ STORE=/tmp/mas-lane-L node tests/e2e-folder-sync.cjs
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -48,22 +50,26 @@ const PRIV = 'SYNTHETIC-PrivateHR';
   const okDialog = async (p) => { await p.waitForSelector('#dialog:not([hidden])'); await p.click('#dialog-ok'); await p.waitForSelector('#dialog', { state: 'hidden' }); };
   let A, B, idBoard, idPriv;
 
-  await step('1. Device A: a synced folder with colour and icon, a device-only folder, and a document in each', async () => {
+  await step('1. Device A: a folder with colour and icon, a folder left "on this device only" by v3.4.1 (joins the synced folders), and a confidential document in it', async () => {
     A = await signIn('Galaxy Tab S4 landscape');
     idBoard = await importPdf(A, 'khmer-textlayer.pdf');
     idPriv = await importPdf(A, 'khmer-draft-subdecree.pdf');
-    await A.evaluate(async ([b, pr]) => { const x = window.__mas.library.x; await x._setRec(b, { color: 'blue', icon: 'meeting' }, 'synced'); await x._setRec(pr, {}, 'local'); }, [BOARD, PRIV]);
+    await A.evaluate(async ([b, pr]) => {
+      const L = window.__mas.library, x = L.x;
+      await x._setRec(b, { color: 'blue', icon: 'meeting' }, 'synced');
+      await L.vault.kvSet('folders:local', { v: 1, items: { f9a1b2c3: { path: pr, color: 'red', icon: 'lock' } } });   // as v3.4.1 left it
+      await L.loadFolders();
+    }, [BOARD, PRIV]);
     await A.evaluate(([id, b]) => window.__mas.library.x.moveDocs([id], b), [idBoard, BOARD]);
-    const mv = A.evaluate(([id, pr]) => window.__mas.library.x.moveDocs([id], pr), [idPriv, PRIV]);
-    await okDialog(A);                    // "documents moved here become confidential" — confirmed
-    await mv;
+    await A.evaluate(([id, pr]) => window.__mas.library.x.moveDocs([id], pr), [idPriv, PRIV]);   // no confidentiality question any more
+    await A.evaluate((id) => window.__mas.library._patch(id, { classification: 'confidential' }), idPriv);
     const d = await docs(A);
     const priv = d.find((x) => x.id === idPriv);
     assert(d.find((x) => x.id === idBoard).folder === BOARD && priv.folder === PRIV && priv.cls === 'confidential', JSON.stringify(d));
     const r = await recs(A);
-    assert(r.synced.some((x) => x.path === BOARD && x.color === 'blue') && !r.synced.some((x) => x.path === PRIV) && r.local.some((x) => x.path === PRIV), JSON.stringify(r));
+    assert(r.synced.some((x) => x.path === BOARD && x.color === 'blue') && r.synced.some((x) => x.path === PRIV && x.color === 'red') && !r.local.length, JSON.stringify(r));
     assert(await syncNow(A) === 'ok', 'sync A');
-    return 'synced record: ' + BOARD + ' · device-only: ' + PRIV + ' (document confidential)';
+    return 'synced records: ' + BOARD + ', ' + PRIV + ' (migrated) · confidential document filed in ' + PRIV;
   });
 
   await step('2. The server holds only ciphertext: no folder name, no document title in readable form', async () => {
@@ -74,26 +80,24 @@ const PRIV = 'SYNTHETIC-PrivateHR';
     return `${all.length} server files checked`;
   });
 
-  await step('3. Device B signs in: the synced folder arrives with its colour, icon and document; the device-only folder and the confidential document do not', async () => {
+  await step('3. Device B signs in: both folders arrive with colour and icon, and both documents — the confidential one too, still labelled confidential', async () => {
     B = await signIn('iPhone 13');
     await syncNow(B);
     await B.waitForFunction((b) => Object.values(window.__mas.library.fdata.items).some((x) => x.path === b), BOARD, { timeout: 30000 });
-    // documents download after the small records: wait for the document too
-    await B.waitForFunction((id) => window.__mas.library.all.some((x) => x.id === id), idBoard, { timeout: 60000 }).catch(() => {});
+    // documents download after the small records: wait for both
+    await B.waitForFunction((ids) => ids.every((id) => window.__mas.library.all.some((x) => x.id === id)), [idBoard, idPriv], { timeout: 60000 }).catch(() => {});
     const r = await recs(B), d = await docs(B);
-    const rb = r.synced.find((x) => x.path === BOARD);
-    assert(rb.color === 'blue' && rb.icon === 'meeting', JSON.stringify(rb));
-    assert(!r.synced.concat(r.local).some((x) => x.path.includes(PRIV)), 'device-only folder record reached B');
+    const rb = r.synced.find((x) => x.path === BOARD), rp = r.synced.find((x) => x.path === PRIV);
+    assert(rb && rb.color === 'blue' && rb.icon === 'meeting', JSON.stringify(rb));
+    assert(rp && rp.color === 'red' && rp.icon === 'lock', 'migrated folder on B: ' + JSON.stringify(rp));
     assert(d.some((x) => x.id === idBoard && x.folder === BOARD), 'document not in its folder on B: ' + JSON.stringify(d));
-    assert(!d.some((x) => x.folder.includes(PRIV)), 'a document on B shows the device-only folder name');
-    const leaked = d.find((x) => x.id === idPriv);
-    // a document already uploaded before it became confidential keeps its earlier cloud copy (v3.3 rule; the owner is
-    // warned when moving it) — but never with the device-only folder or the new classification's content
+    const pv = d.find((x) => x.id === idPriv);
+    assert(pv && pv.folder === PRIV && pv.cls === 'confidential', 'confidential document on B: ' + JSON.stringify(pv));
     await B.evaluate(() => document.querySelector('#appnav [data-nav="docs"]') && document.querySelector('#appnav [data-nav="docs"]').click());
-    await B.evaluate((b) => window.__mas.library.x.go(''), BOARD);
+    await B.evaluate(() => window.__mas.library.x.go(''));
     const cards = await B.evaluate(() => [...document.querySelectorAll('#lx-folders .lx-folder')].map((li) => li.dataset.path));
-    assert(cards.includes(BOARD) && !cards.some((c) => c.includes(PRIV)), 'cards on B: ' + cards.join(','));
-    return `B sees ${BOARD} (blue, meeting) · ${leaked ? 'earlier cloud copy of the second document, outside any private folder' : 'confidential document not uploaded'}`;
+    assert(cards.includes(BOARD) && cards.includes(PRIV), 'cards on B: ' + cards.join(','));
+    return `B sees ${BOARD} and ${PRIV}; confidential document arrived (label kept)`;
   });
 
   await step('4. Changes made on both devices merge field by field (A pins, B changes the colour); nothing is lost', async () => {
@@ -105,15 +109,15 @@ const PRIV = 'SYNTHETIC-PrivateHR';
     return 'pin (A) + colour (B) on both devices';
   });
 
-  await step('5. A folder created on B with a subfolder appears on A; the device-only record on A is untouched by every sync', async () => {
+  await step('5. A folder created on B with a subfolder appears on A; every folder record is synced (none left on one device)', async () => {
     await B.evaluate(async (b) => { const x = window.__mas.library.x; await x._setRec(b + '/Minutes', { icon: 'note' }, 'synced'); }, BOARD);
     for (const p of [B, A]) await syncNow(p);
     await A.waitForFunction((b) => Object.values(window.__mas.library.fdata.items).some((x) => x.path === b + '/Minutes'), BOARD, { timeout: 30000 });
     const r = await recs(A);
-    assert(r.local.length === 1 && r.local[0].path === PRIV, 'local records on A: ' + JSON.stringify(r.local));
+    assert(!r.local.length, 'local records on A: ' + JSON.stringify(r.local));
     const tree = await A.evaluate(() => [...window.__mas.library.x.tree().keys()]);
     assert(tree.includes(BOARD + '/Minutes') && tree.includes(PRIV), tree.join(','));
-    return 'subfolder from B on A; device-only record kept';
+    return 'subfolder from B on A; no device-only records';
   });
 
   await step('6. Deleting a folder on A moves its documents to the bin there and on B; restoring brings them back', async () => {
@@ -130,6 +134,66 @@ const PRIV = 'SYNTHETIC-PrivateHR';
     await A.waitForFunction((id) => { const x = window.__mas.library.all.find((y) => y.id === id); return x && !x.binnedAt; }, idBoard, { timeout: 30000 });
     d = await docs(A);
     return 'binned on both, restored into ' + (d.find((x) => x.id === idBoard).folder || 'top level');
+  });
+
+  // ------------------------------------------------------------------ v3.4.2 stay signed in
+  const devFiles = () => fs.readdirSync(STORE).filter((f) => /^devices_[0-9a-f]{64}\.json$/.test(f));
+  const isUnlocked = (p) => p.evaluate(() => document.getElementById('lock').hidden && !!window.__mas.library.active);
+  const reopen = async (p) => {      // the app opened again: no password typed
+    await p.reload();
+    await p.waitForFunction(() => window.__mas && (document.getElementById('lock').hidden || !document.getElementById('lock-submit').disabled), null, { timeout: 30000 });
+    await p.waitForTimeout(800);
+    return isUnlocked(p);
+  };
+
+  await step('7. Browser closed and reopened on A (session cookie gone): the app opens signed in and unlocked, with no password', async () => {
+    const ctx = A.context();
+    const all = await ctx.cookies();
+    assert(all.some((c) => c.name === 'masdev' && c.httpOnly && c.sameSite === 'Strict' && c.expires > Date.now() / 1000 + 300 * 86400), 'device cookie: ' + JSON.stringify(all.map((c) => [c.name, c.httpOnly, c.sameSite, Math.round(c.expires)])));
+    assert(devFiles().length === 2, 'device records on the server: ' + devFiles().length);
+    const tok = all.find((c) => c.name === 'masdev').value;
+    const onServer = fs.readFileSync(path.join(STORE, devFiles()[0]), 'utf8') + fs.readFileSync(path.join(STORE, devFiles()[1]), 'utf8');
+    assert(!onServer.includes(tok), 'the server stores the device token itself');
+    await ctx.clearCookies();
+    await ctx.addCookies(all.filter((c) => c.name === 'masdev'));
+    assert(await reopen(A), 'A asked for the password');
+    assert(await syncNow(A) === 'ok', 'sync after reopening');
+    return 'unlocked without password; server keeps only a hash of the token';
+  });
+
+  await step('8. The server session ends while the app is open (idle limit): the next sync starts a new session by itself', async () => {
+    const sess = path.join(STORE, 'sessions');
+    for (const f of fs.readdirSync(sess)) fs.unlinkSync(path.join(sess, f));
+    await A.evaluate((b) => window.__mas.library.x._setRec(b, { fav: true }), BOARD);
+    assert(await syncNow(A) === 'ok', 'sync after the session ended');
+    await syncNow(B);
+    await B.waitForFunction((b) => { const x = Object.values(window.__mas.library.fdata.items).find((y) => y.path === b); return x && x.fav; }, BOARD, { timeout: 30000 });
+    assert(await isUnlocked(A) && await isUnlocked(B), 'a device locked');
+    return 'both devices kept working; change reached B';
+  });
+
+  await step('9. Signing out on B forgets that device (password asked again there); A stays signed in', async () => {
+    await B.evaluate(() => document.getElementById('btn-logout').click());
+    await B.waitForSelector('#lock:not([hidden])', { timeout: 20000 });
+    assert(!(await B.context().cookies()).some((c) => c.name === 'masdev'), 'device cookie kept on B');
+    assert(devFiles().length === 1, 'device records: ' + devFiles().length);
+    assert(!(await reopen(B)), 'B opened without a password after signing out');
+    assert(await reopen(A), 'A was signed out');
+    return 'B locked; A unlocked';
+  });
+
+  await step('10. "Sign out everywhere" on A ends B (signed in again) but not A', async () => {
+    await B.fill('#lock-password', PW); await B.click('#lock-submit'); await B.waitForSelector('#lock', { state: 'hidden' });
+    assert(devFiles().length === 2, 'B not remembered after signing in: ' + devFiles().length);
+    const r = await A.evaluate(async (pw) => {
+      const s = await (await fetch('api/session.php', { credentials: 'same-origin' })).json();
+      const res = await fetch('api/security.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': s.csrf }, body: JSON.stringify({ a: 'revoke-others', password: pw }) });
+      return res.status;
+    }, PW);
+    assert(r === 200, 'revoke-others status ' + r);
+    assert(!(await reopen(B)), 'B still signed in after "sign out everywhere"');
+    assert(await reopen(A), 'A was signed out by its own "sign out everywhere"');
+    return 'B asked for the password; A unlocked';
   });
 
   await step('No page errors', async () => { assert(!errors.length, errors.join(' | ')); return ''; });

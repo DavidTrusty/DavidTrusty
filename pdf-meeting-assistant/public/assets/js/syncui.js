@@ -3,7 +3,7 @@
 // Settings and in the header. The work itself is done by sync.js.
 import { SyncEngine } from './sync.js';
 import * as SC from './synccrypto.js';
-import { getCsrf } from './ai.js';
+import { getCsrf, renewSession, renewable } from './ai.js';
 import { t, num } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +13,7 @@ const ago = (ms) => { if (!ms) return '—'; const d = new Date(ms); return d.to
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** POST api/sync.php. Errors carry {code, status, extra} like the rest of the app. */
-async function api(a, body, token) {
+async function api(a, body, token, retried = false) {
   let res;
   try {
     res = await fetch('api/sync.php', {
@@ -24,6 +24,8 @@ async function api(a, body, token) {
   } catch (_) { const e = new Error('net'); e.code = 'net'; e.status = 0; throw e; }
   let j = {};
   try { j = await res.json(); } catch (_) { /* ignore */ }
+  // v3.4.2: the server session ended → the remembered device starts a new one; send once more
+  if (!res.ok && !retried && renewable(res.status, j.error) && (await renewSession())) return api(a, body, token, true);
   if (!res.ok) { const e = new Error(j.error || 'http_' + res.status); e.code = j.error || 'http_' + res.status; e.status = res.status; e.extra = j; throw e; }
   return j;
 }

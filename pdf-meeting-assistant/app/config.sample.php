@@ -93,6 +93,10 @@ return [
     'session_idle_minutes' => 30,
     // Session ends after this many hours regardless of activity.
     'session_max_hours' => 12,
+    // v3.4.2 (owner decision): sign in once on each device and it stays signed in — no screen lock, no password
+    // after the first sign-in; a new session starts by itself. Signing out, changing the password or "sign out
+    // everywhere" still end it. Set to false to go back to the lock and session limits above.
+    'stay_signed_in' => true,
     // A locked document is wiped from the tablet after this many minutes.
     'wipe_locked_document_after_minutes' => 60,
 

@@ -526,22 +526,35 @@ async function boot() {
   await refreshSession();
 }
 
+/** v3.4.2: how long the app may stay unused before it locks (Infinity when the device stays signed in). */
+function lockMs(s) { return s && s.staySignedIn ? Infinity : ((s && s.lockAfterMinutes) || 10) * 60_000; }
+function offlineSession() { return { offline: true, lockAfterMinutes: store.get('lockAfter', 10), staySignedIn: store.get('stay', false) }; }
+
 async function refreshSession() {
   try {
     const s = await getJson('api/session.php');
     state.session = s;
     setCsrf(s.csrf);
     state.offline = false;
-    store.set('lockAfter', s.lockAfterMinutes || 10);
+    store.set('lockAfter', s.lockAfterMinutes || 10); store.set('stay', !!s.staySignedIn);
     if (s.setupRequired) { showLock(t('setupRequired'), true); return; }
     if (s.authenticated) {
       // Signed in already (remembered session). Saved documents also need the device key:
       // it is kept only while the app was used within the auto-lock time, else the password is asked.
-      if (library.exists && !library.active && !(await library.tryCached((s.lockAfterMinutes || 10) * 60_000))) { showLock(t('lockedPrompt')); return; }
+      // v3.4.2: with "stay signed in" the device key is kept until the owner signs out or locks by hand.
+      if (library.exists && !library.active && !(await library.tryCached(lockMs(s)))) { showLock(t('lockedPrompt')); return; }
       unlockUI();
     } else showLock(state.doc ? t('lockedPrompt') : t('signInPrompt'));
   } catch (_) {
-    // No connection to the server. Saved documents can still be opened with the password.
+    // No connection to the server. Saved documents can still be opened with the password —
+    // or straight away on a device that stays signed in (v3.4.2).
+    if (library.exists && store.get('stay', false) && (library.active || (await library.tryCached(Infinity)))) {
+      state.offline = true;
+      if (!state.session) state.session = offlineSession();
+      unlockUI();
+      window.addEventListener('online', () => refreshSession(), { once: true });
+      return;
+    }
     if (library.exists) { state.offline = true; showLock(t('offlineUnlockPrompt')); }
     else showLock(t('needInternetLogin'), true);
     window.addEventListener('online', () => { if (state.locked) refreshSession(); }, { once: true });
@@ -690,7 +703,7 @@ $('lock-form').addEventListener('submit', async (e) => {
     state.session = s;
     state.offline = false;
     setCsrf(s.csrf);
-    store.set('lockAfter', s.lockAfterMinutes || 10);
+    store.set('lockAfter', s.lockAfterMinutes || 10); store.set('stay', !!s.staySignedIn);
     localThrottle(false);
     if ((await library.onPassword(pw)) === 'mismatch') await resolveVaultMismatch(pw);
     unlockUI();
@@ -713,7 +726,7 @@ $('lock-form').addEventListener('submit', async (e) => {
       else if (await library.tryLocal(pw)) {
         localThrottle(false);
         state.offline = true;
-        if (!state.session) state.session = { offline: true, lockAfterMinutes: store.get('lockAfter', 10) };
+        if (!state.session) state.session = offlineSession();
         unlockUI();
         toast(t('offlineMode'), 6000);
       } else if (fromBio) { Bio.disable(); $('lock-bio').hidden = true; $('lock-msg').textContent = t('bioStale'); }
@@ -745,7 +758,7 @@ setInterval(() => { if (!state.locked && Date.now() - state.lastActivity < 70_00
 setInterval(() => {
   if (state.locked || !state.session) return;
   const idle = Date.now() - state.lastActivity;
-  if (idle > (state.session.lockAfterMinutes || 10) * 60_000) lockNow();
+  if (idle > lockMs(state.session)) lockNow();
 }, 10_000);
 setInterval(async () => {
   if (state.locked || Date.now() - state.lastActivity > 5 * 60_000 || !navigator.onLine) return;
@@ -753,7 +766,7 @@ setInterval(async () => {
 }, 4 * 60_000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !state.locked && state.session) {
-    if (Date.now() - state.lastActivity > (state.session.lockAfterMinutes || 10) * 60_000) lockNow();
+    if (Date.now() - state.lastActivity > lockMs(state.session)) lockNow();
   }
   if (document.visibilityState === 'visible' && state.locked && state.lockedAt && state.doc) {
     const mins = (state.session && state.session.wipeLockedAfterMinutes) || 60;

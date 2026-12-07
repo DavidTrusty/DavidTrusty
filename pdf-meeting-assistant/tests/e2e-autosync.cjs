@@ -166,7 +166,9 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     return `asked once; kept; B back to 7 (listed from the cloud), A still has 7`;
   });
 
-  await step('9b. A document classified "restricted" is not uploaded: it stays on this device only', async () => {
+  // v3.4.2 (owner decision, 7 December 2026: "sync everything"): this step checked the opposite in v3.3–v3.4.1
+  // (restricted stayed on the device). It now checks that a restricted document reaches the other device with its label.
+  await step('9b. A document classified "restricted" syncs to the other device too (v3.4.2), keeping its label', async () => {
     await A.route('**/api/sync.php**', (r) => r.abort());            // no sync while it is imported and classified
     const before = await A.evaluate(() => window.__mas.library.docs.map((d) => d.id));
     await A.setInputFiles('#file-input', path.join(FIX, 'khmer-textlayer-long.pdf'));   // not in the library yet
@@ -179,9 +181,11 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(await syncNow(A) === 'ok', 'sync');
     const r = await A.evaluate((i) => ({ inIdx: !!window.__mas.syncui.engine.idx['doc:' + i], here: window.__mas.library.docs.some((d) => d.id === i) }), id);
     await syncNow(B);
+    await B.waitForFunction(() => window.__mas.library.all.some((d) => d.title === 'SYNTHETIC-RESTRICTED'), null, { timeout: 60000 }).catch(() => {});
     const tb = await titles(B);
-    assert(r.here && !r.inIdx && !tb.includes('SYNTHETIC-RESTRICTED'), JSON.stringify({ r, tb }));
-    return `kept on A only; B has ${tb.length} documents; not in the sync index`;
+    const cls = await B.evaluate(() => (window.__mas.library.all.find((d) => d.title === 'SYNTHETIC-RESTRICTED') || {}).classification);
+    assert(r.here && r.inIdx && tb.includes('SYNTHETIC-RESTRICTED') && cls === 'restricted', JSON.stringify({ r, tb, cls }));
+    return `in the sync index; on B, labelled ${cls}`;
   });
 
   await step('10. Settings: no set-up buttons in normal view; recovery options only under "Advanced"', async () => {

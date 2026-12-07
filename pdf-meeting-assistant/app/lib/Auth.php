@@ -175,6 +175,7 @@ final class Auth
         ];
         SecLog::add('login_ok');
         SecLog::sessionStart((string) $_SESSION['sid']);
+        self::rememberDevice();
         return ['ok' => true];
     }
 
@@ -194,6 +195,7 @@ final class Auth
         }
         self::setPassword($new);
         $_SESSION['gen'] = self::generation();
+        self::deviceFollowGeneration();
         SecLog::add('password_changed');
         SecLog::revoke((string) ($_SESSION['sid'] ?? ''), null);
         return ['ok' => true];
@@ -209,6 +211,7 @@ final class Auth
         $a['generation'] = bin2hex(random_bytes(8));
         Store::write(self::AUTH_FILE, $a);
         $_SESSION['gen'] = $a['generation'];
+        self::deviceFollowGeneration();
         $n = SecLog::revoke((string) ($_SESSION['sid'] ?? ''), null);
         SecLog::add('sessions_revoked');
         return $n;
@@ -216,6 +219,7 @@ final class Auth
 
     public static function logout(): void
     {
+        self::forgetThisDevice();
         if (!empty($_SESSION['auth'])) {
             SecLog::add('logout');
             SecLog::sessionEnd((string) ($_SESSION['sid'] ?? ''));
@@ -238,7 +242,7 @@ final class Auth
     public static function check(bool $touch = true): bool
     {
         if (empty($_SESSION['auth'])) {
-            return false;
+            return self::resumeDevice();
         }
         $cfg = app_config();
         $now = time();
@@ -253,7 +257,7 @@ final class Auth
             if ($csrf) {
                 $_SESSION['csrf'] = $csrf;
             }
-            return false;
+            return self::resumeDevice();
         }
         if ($touch) {
             $_SESSION['last'] = $now;
@@ -271,6 +275,152 @@ final class Auth
     {
         if (!self::check()) {
             json_out(['error' => 'unauthorized'], 401);
+        }
+    }
+
+    // ------------------------------------------------------------------ v3.4.2 stay signed in on this device
+    // Owner decision (7 December 2026): sign in once per device, then the device stays signed in. A random 256-bit
+    // device token is kept in an HttpOnly, Secure, SameSite=Strict cookie; the server stores only its SHA-256.
+    // When the normal session has ended (idle, 12-hour limit, browser closed) the token starts a new session
+    // silently. Changing the password or "sign out everywhere" ends every other device; signing out (or signing a
+    // session out from Settings) forgets that device. 'stay_signed_in' => false in config.php turns this off.
+    private const DEV_DIR = 'devices';
+    private const DEV_DAYS = 400;            // browsers keep a cookie at most 400 days; renewed on every resume
+
+    private static function stayOn(): bool
+    {
+        return !empty(app_config()['stay_signed_in']);
+    }
+
+    private static function devCookieName(): string
+    {
+        return is_https() ? '__Host-masdev' : 'masdev';
+    }
+
+    private static function devKey(string $hash): string
+    {
+        return self::DEV_DIR . '/' . $hash . '.json';
+    }
+
+    private static function devCookie(string $value, int $expires): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        setcookie(self::devCookieName(), $value, [
+            'expires' => $expires,
+            'path' => '/',
+            'secure' => is_https(),
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
+    }
+
+    /** The hash of this request's device token, or '' when there is none (or it is malformed). */
+    private static function devHash(): string
+    {
+        $tok = (string) ($_COOKIE[self::devCookieName()] ?? '');
+        return preg_match('/^[0-9a-f]{64}$/', $tok) ? hash('sha256', $tok) : '';
+    }
+
+    private static function rememberDevice(): void
+    {
+        if (!self::stayOn()) {
+            return;
+        }
+        $old = self::devHash();
+        if ($old !== '') {
+            @unlink(Store::path(self::devKey($old)));
+        }
+        $tok = bin2hex(random_bytes(32));
+        $hash = hash('sha256', $tok);
+        $now = time();
+        Store::write(self::devKey($hash), ['gen' => self::generation(), 'sid' => (string) ($_SESSION['sid'] ?? ''), 'at' => $now, 'used' => $now]);
+        $_SESSION['dev'] = $hash;
+        self::devCookie($tok, $now + self::DEV_DAYS * 86400);
+    }
+
+    /** Start a new session from a remembered device. */
+    private static function resumeDevice(): bool
+    {
+        if (!self::stayOn() || session_status() !== PHP_SESSION_ACTIVE) {
+            return false;
+        }
+        $hash = self::devHash();
+        if ($hash === '') {
+            return false;
+        }
+        $rec = Store::read(self::devKey($hash));
+        $gen = self::generation();
+        if (!$rec || $gen === '' || ($rec['gen'] ?? '') !== $gen || (!empty($rec['sid']) && SecLog::revoked((string) $rec['sid']))) {
+            @unlink(Store::path(self::devKey($hash)));
+            self::devCookie('', time() - 3600);
+            return false;
+        }
+        $now = time();
+        $csrf = (string) ($_SESSION['csrf'] ?? '');
+        // new session id (no fixation); the old file keeps its expired state, so a request racing this one also resumes
+        session_regenerate_id(false);
+        $_SESSION = [
+            'auth' => true,
+            'gen' => $gen,
+            'login_at' => $now,
+            'last' => $now,
+            'csrf' => $csrf !== '' ? $csrf : bin2hex(random_bytes(32)),
+            'sid' => bin2hex(random_bytes(12)),
+            'touched' => $now,
+            'dev' => $hash,
+            'resumed' => true,
+        ];
+        SecLog::sessionStart((string) $_SESSION['sid']);
+        $rec['sid'] = $_SESSION['sid'];
+        $rec['used'] = $now;
+        Store::write(self::devKey($hash), $rec);
+        self::devCookie((string) $_COOKIE[self::devCookieName()], $now + self::DEV_DAYS * 86400);
+        return true;
+    }
+
+    /** After a password change or "sign out everywhere": this device stays signed in, every other one does not. */
+    private static function deviceFollowGeneration(): void
+    {
+        $hash = self::devHash();
+        if ($hash === '') {
+            self::rememberDevice();
+            return;
+        }
+        $rec = Store::read(self::devKey($hash));
+        if ($rec) {
+            $rec['gen'] = self::generation();
+            $rec['sid'] = (string) ($_SESSION['sid'] ?? '');
+            Store::write(self::devKey($hash), $rec);
+        } else {
+            self::rememberDevice();
+        }
+    }
+
+    private static function forgetThisDevice(): void
+    {
+        $hash = self::devHash();
+        if ($hash !== '') {
+            @unlink(Store::path(self::devKey($hash)));
+        }
+        if (isset($_COOKIE[self::devCookieName()])) {
+            self::devCookie('', time() - 3600);
+        }
+    }
+
+    /** A session signed out from Settings: the device it belonged to is forgotten too. @param list<string> $sids */
+    public static function forgetDevicesOf(array $sids): void
+    {
+        if (!$sids) {
+            return;
+        }
+        // Store flattens 'devices/<hash>.json' to 'devices_<hash>.json' in the storage folder
+        foreach (glob(Store::path(self::DEV_DIR) . '_*.json') ?: [] as $f) {
+            $r = json_decode((string) @file_get_contents($f), true);
+            if (is_array($r) && in_array((string) ($r['sid'] ?? ''), $sids, true)) {
+                @unlink($f);
+            }
         }
     }
 }

@@ -190,7 +190,8 @@ final class SecLog
     public static function revoke(string $current, ?string $shownId): int
     {
         $n = 0;
-        Store::update(self::SESS, static function (array $s) use ($current, $shownId, &$n) {
+        $gone = [];
+        Store::update(self::SESS, static function (array $s) use ($current, $shownId, &$n, &$gone) {
             foreach ($s['list'] ?? [] as $id => $x) {
                 if ($id === $current) {
                     continue;
@@ -198,11 +199,13 @@ final class SecLog
                 if ($shownId === null || substr(hash('sha256', 'sess|' . $id), 0, 16) === $shownId) {
                     $s['revoked'][$id] = time();
                     unset($s['list'][$id]);
+                    $gone[] = (string) $id;
                     $n++;
                 }
             }
             return $s;
         });
+        Auth::forgetDevicesOf($gone);   // v3.4.2: a remembered device signed out from Settings stays signed out
         return $n;
     }
 }

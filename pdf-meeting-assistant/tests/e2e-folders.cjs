@@ -1,6 +1,6 @@
 // v3.4.1 folder explorer in the browser: starter folders (never moving documents), new / nested folders, breadcrumb,
 // multi-select move, drag-and-drop, rename (documents follow), colour and icon, copy, delete with confirmation and
-// restore from the recycle bin, device-only folders (confidential, never in the synced record), upload into the open
+// restore from the recycle bin, every folder synced (v3.4.2: no device-only folders), upload into the open
 // folder, on-device folder suggestion with accept, misplaced check, Knowledge Centre limited to a folder, long press
 // on touch screens, everything kept after a reload. SYNTHETIC documents only (written here), no AI request.
 // Usage: BASE=http://127.0.0.1:83L0/ STORE=/tmp/mas-lane-L node tests/e2e-folders.cjs   (after tests/run-local-port.sh L)
@@ -217,20 +217,25 @@ const LETTERS = {
     return 'binned 2, restored into Board meetings/Minutes';
   });
 
-  await step('Device-only folder: never in the synced record; documents moved in become confidential (confirmed)', async () => {
-    await newFolder('Private HR', true);
-    const recs = await M(async () => ({ s: Object.values(((await window.__mas.library.vault.kvGet('folders')) || { items: {} }).items).map((r) => r.path), l: Object.values(((await window.__mas.library.vault.kvGet('folders:local')) || { items: {} }).items).map((r) => r.path) }));
-    assert(!recs.s.includes('Private HR') && recs.l.includes('Private HR'), JSON.stringify(recs));
+  // v3.4.2 (owner decision, 7 December 2026): everything syncs. This step replaces the v3.4.1 "device-only folder"
+  // step: the option is gone, and folders a v3.4.1 device kept locally join the synced records without moving anything.
+  await step('Every folder syncs (v3.4.2): no device-only choice; a v3.4.1 device-only folder joins the synced folders; moving into a folder changes no classification', async () => {
+    await page.click('#lx-newf'); await dlg();
+    assert(!(await page.$('#lx-new-local')), 'the device-only checkbox is still offered');
+    await page.fill('#dialog-input', 'Private HR'); await ok();
+    // a folder record left in 'folders:local' by a v3.4.1 device
+    await M(async () => { const L = window.__mas.library; await L.vault.kvSet('folders:local', { v: 1, items: { f01d0001: { path: 'Old private', color: 'red', icon: 'lock' } } }); await L.loadFolders(); L.render(); });
+    const recs = await M(async () => ({ s: Object.values(((await window.__mas.library.vault.kvGet('folders')) || { items: {} }).items), l: Object.values(((await window.__mas.library.vault.kvGet('folders:local')) || { items: {} }).items).map((r) => r.path) }));
+    const moved = recs.s.find((r) => r.path === 'Old private');
+    assert(recs.s.some((r) => r.path === 'Private HR') && moved && moved.color === 'red' && moved.icon === 'lock' && !recs.l.length, JSON.stringify(recs));
     const d = await docBy('letter-hr');
     await page.click(`#lib-list .lib-item[data-id="${d.id}"] .lib-more`); await sheet('folder');
     await pick('Private HR');
-    await dlg(); await ok();      // confidential confirmation
+    await page.waitForTimeout(300);
+    assert(await page.isHidden('#dialog'), 'a confidentiality question appeared');
     const a = await docBy('letter-hr');
-    assert(a.folder === 'Private HR' && a.classification === 'confidential', JSON.stringify(a));
-    await go('Private HR');
-    assert(await page.isVisible('#lx-local'), 'device-only banner');
-    await go('');
-    return 'letter-hr: confidential, folder local';
+    assert(a.folder === 'Private HR' && (a.classification || 'normal') === 'normal', JSON.stringify(a));
+    return 'Private HR and Old private in the synced record; letter-hr moved, classification unchanged';
   });
 
   await step('Upload into the open folder: the new document is saved there', async () => {
@@ -327,7 +332,7 @@ const LETTERS = {
     return ev.folder;
   });
 
-  await step('Sort and list view; everything kept after a reload (records, locations, device-only folder)', async () => {
+  await step('Sort and list view; everything kept after a reload (records, locations, migrated folder)', async () => {
     const st = await M(() => ({ chip: window.__mas.library.filter.chip, q: window.__mas.library.filter.q, bar: !document.getElementById('lx-bar').hidden, x: !document.getElementById('lib-x').hidden, lib: !document.getElementById('lib').hidden }));
     assert(st.bar, 'explorer bar hidden: ' + JSON.stringify(st));
     await page.selectOption('#lx-sort', 'modified');
@@ -336,7 +341,7 @@ const LETTERS = {
     await page.reload(); await login();
     await page.waitForSelector('#lib-x:not([hidden])');
     const c = await cards();
-    assert(c.includes('Board meetings') && c.includes('Private HR') && c.includes('ឯកសារកិច្ចប្រជុំ'), 'cards: ' + c.join(','));
+    assert(c.includes('Board meetings') && c.includes('Private HR') && c.includes('Old private') && c.includes('ឯកសារកិច្ចប្រជុំ'), 'cards: ' + c.join(','));
     assert((await page.inputValue('#lx-sort')) === 'modified', 'sort kept');
     assert(await M(() => document.getElementById('lx-folders').classList.contains('list')), 'list view');
     assert((await folderOf('inv-water')) === 'Board meetings/Minutes', 'location kept');

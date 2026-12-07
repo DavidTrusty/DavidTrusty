@@ -141,17 +141,16 @@ export class Explorer {
 
   async newFolder(parent = this.cwd) {
     const tr = this.tree();
-    const parentLocal = parent && tr.get(parent) && tr.get(parent).local;
+    // v3.4.2 (owner decision): every folder syncs to all devices — no "this device only" choice any more
     const r = await this.c.dialog({ title: t('lxNew'), ok: t('lxCreate'), input: { type: 'text', value: '', placeholder: t('lxNamePh') },
-      html: `${parent ? `<p class="muted">${esc(t('lxInside', { f: parent }))}</p>` : ''}${parentLocal ? '' : `<label class="dm-row"><input type="checkbox" id="lx-new-local"> ${esc(t('lxLocalAsk'))}</label><p class="muted lx-note">${esc(t('lxLocalNote'))}</p>`}` });
+      html: parent ? `<p class="muted">${esc(t('lxInside', { f: parent }))}</p>` : '' });
     if (!r.ok) return null;
     const name = F.cleanName(r.value);
     if (!name) return null;
     const path = F.join(parent, name);
     if (path.split('/').length > 8 || path !== (parent ? parent + '/' + name : name)) { this.c.toast(t('lxTooDeep'), 5000); return null; }
     if (tr.has(path)) { this.c.toast(t('lxExists', { f: name }), 5000); return null; }
-    const local = !!parentLocal || !!document.querySelector('#lx-new-local:checked');
-    await this._setRec(path, {}, local ? 'local' : 'synced');
+    await this._setRec(path, {}, 'synced');
     this.c.toast(t('lxCreated', { f: name }));
     return path;
   }
