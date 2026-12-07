@@ -25,6 +25,27 @@ final class Store
     }
 
     /**
+     * v3.5: read under a shared lock, so a file being rewritten by update() is never seen half-written (used where a
+     * momentary empty read would matter: Claude connector tokens and bridge requests).
+     */
+    public static function readShared(string $name, array $default = []): array
+    {
+        $fh = @fopen(self::path($name), 'r');
+        if ($fh === false) {
+            return $default;
+        }
+        try {
+            flock($fh, LOCK_SH);
+            $raw = stream_get_contents($fh);
+            flock($fh, LOCK_UN);
+        } finally {
+            fclose($fh);
+        }
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        return is_array($data) ? $data : $default;
+    }
+
+    /**
      * Atomically read-modify-write a JSON file.
      * @param callable(array):array $fn
      */

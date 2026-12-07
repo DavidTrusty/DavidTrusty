@@ -99,6 +99,12 @@ final class Auth
         return Totp::enabled();
     }
 
+    /** v3.5: the password generation, so Claude connector grants end when the password changes. */
+    public static function currentGeneration(): string
+    {
+        return self::generation();
+    }
+
     private static function generation(): string
     {
         return (string) (Store::read(self::AUTH_FILE)['generation'] ?? '');

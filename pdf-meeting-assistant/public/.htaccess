@@ -15,6 +15,15 @@ ServerSignature Off
   RewriteRule (^|/)\. - [F,L]
   RewriteRule \.(bak|sql|log|json\.bak|ini|sh|md|lock)$ - [F,L]
   RewriteRule ^_boot\.php$ - [F,L]
+  # v3.5 Claude connector: pass the Authorization header to PHP (CGI/FastCGI hosts drop it otherwise)
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  # v3.5 Claude connector addresses (see docs/V3.5-CLAUDE-CONNECTOR.md)
+  RewriteRule ^mcp/?$ api/mcp.php [L,QSA]
+  RewriteRule ^\.well-known/oauth-protected-resource(/mcp)?/?$ api/oauth.php?op=prm [L]
+  RewriteRule ^\.well-known/(oauth-authorization-server|openid-configuration)(/.*)?$ api/oauth.php?op=asm [L]
+  RewriteRule ^oauth/(register|token|revoke)/?$ api/oauth.php?op=$1 [L]
+  RewriteRule ^oauth/authorize/?$ oauth-authorize.php [L,QSA]
 </IfModule>
 
 <IfModule mod_mime.c>

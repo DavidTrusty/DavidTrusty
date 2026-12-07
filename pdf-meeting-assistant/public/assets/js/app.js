@@ -39,6 +39,7 @@ import { detect, prepareDocument, prepareImage, thumbnail, decodeText, decodeIma
 import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
 import * as SP from './speak.js';
+import { ClaudeBridge } from './claudebridge.js';
 
 const $ = (id) => document.getElementById(id);
 // The previous version's page (kept by a browser without a service worker) running this version's script:
@@ -1902,6 +1903,19 @@ $('btn-hosting')?.addEventListener('click', async () => {
   await dialog({ title: t('hostingCheck'), html: `<table class="host-t">${rows.map(([k, v]) => `<tr><th>${escHtml(k)}</th><td>${escHtml(String(v))}</td></tr>`).join('')}</table><p class="muted">${escHtml(t('hostingNote'))} ${escHtml(h.not_visible_from_php.join(', '))}.</p>`, cancel: null });
 });
 
+// ------------------------------------------------------------------ v3.5 Claude connector (device side; see claudebridge.js)
+const claude = new ClaudeBridge({
+  postJson, dialog, toast, library, calendar, work, writer,
+  ready: () => state.locked === false && library.active,
+  version: () => (state.session && state.session.version) || '',
+  syncState: () => { const e = syncui && syncui.engine; return e ? { on: !!e.enabled, state: e.state || 'off', last_sync: e.conf && e.conf.lastSync ? new Date(e.conf.lastSync).toISOString() : null } : { on: false }; },
+  prefs: {
+    get: () => ({ language: settings.lang, text_size: settings.size, theme: settings.theme }),
+    set: (k, v) => { const key = { language: 'lang', text_size: 'size', theme: 'theme' }[k]; if (!key) return; settings[key] = v; store.set(key, v); applySettingsUI(); },
+  },
+});
+claude.start();
+
 // ------------------------------------------------------------------ v2.1 sync between devices
 syncui = new SyncUI({
   library, dialog, toast, actionSheet, busy,
@@ -2301,6 +2315,7 @@ $('btn-settings').addEventListener('click', async () => {
   $('settings').hidden = false;
   bioRefresh();
   voiceRefresh();
+  claude.renderSettings($('set-claude'));
   try {
     const s = await getJson('api/session.php');
     if (s.usage) updateUsage(s.usage);
@@ -2430,7 +2445,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, news, work, writer, redactor, recorder, refpane, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
+if (store.get("debug", false)) window.__mas = { takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, news, work, writer, redactor, recorder, refpane, claude, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 

@@ -1,0 +1,25 @@
+# ChandyDocument — feature registry
+
+| Area | Feature | Since | Status | Main files |
+|---|---|---|---|---|
+| Reader | PDF, Word and image reader, zoom, outline | 1.0 / 1.6 | Live | viewer, outline.js |
+| Pen | Ink, palm rejection, note pen, handwriting | 1.3 / 1.7 / 1.8 | Live | ink.js, penui.js, hwpad.js |
+| AI | Ask AI, compare, overview, search expansion | 1.2 / 1.6 / 1.8 | Live | chat.js, compare.js, api/ask.php |
+| Scan | Camera scanner, on-device Khmer OCR | 1.4 / 2.2 | Live | scanner.js, ocr.js |
+| Library | Encrypted vault, bin, versions, bulk import | 1.5 / 2.2 | Live | vault.js, library.js |
+| Folders | Drive-style explorer | 3.4.1 | Live | libexplorer.js, foldercore.js |
+| Calendar | Events, reminders, meeting folders, AI schedule reading | 2.0 / 3.4.1 | Live | calendar.js, schedule.js |
+| Work | Projects, tasks, briefings | 2.4 | Live | work.js, briefcore.js |
+| Writing | Official drafts, minutes from recordings | 2.6 / 2.7 | Live | write.js |
+| Recording | Visible meeting recording, transcripts (off unless enabled) | 2.7 | Live | recorder.js |
+| Knowledge | Questions across documents | 2.3 | Live | knowledge.js |
+| News | Daily Khmer briefing, archive, pictures, Ask AI | 3.4 / 3.4.1 | Live (cron needed) | News*.php, news.js |
+| Security | 2-step sign-in, history, sign out everywhere, signed updates | 2.1 / 3.0 | Live | Totp.php, SecLog.php |
+| Sync | End-to-end encrypted sync of everything | 3.3 / 3.4.2 | Live | sync.js, Sync.php |
+| Stay signed in | Remembered device token | 3.4.2 | Live | Auth.php |
+| Backups | Manual and automatic encrypted backups | 3.2 | Live | autobackup.js |
+| Claude connector | OAuth + MCP + device bridge | 3.5.0 | **In development, not tested, do not deploy** | ClaudeOAuth.php, Mcp.php, Bridge.php, claudebridge.js |
+| WebKit CI | WebKit suites in GitHub Actions | — | Pending (#77) | — |
+| Model comparison | Paid evaluation of a cheaper model | — | Waiting for approval (#52) | — |
+
+Add a row for every new feature, with its version and status.

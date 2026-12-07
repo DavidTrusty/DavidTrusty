@@ -564,6 +564,7 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-sec-others" type="button" data-i18n="secOthers">ចាកចេញពីឧបករណ៍ផ្សេងទៀតទាំងអស់</button>
       </div>
     </div>
+    <div class="set-group" id="set-claude" hidden></div>
     <div class="set-group" id="set-bio" hidden>
       <h3 data-i18n="bioTitle">ដោះសោដោយស្នាមម្រាមដៃ ឬមុខ</h3>
       <p class="muted" id="bio-status"></p>

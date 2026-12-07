@@ -2212,3 +2212,11 @@ html.fx-lite .lx-folder { background: var(--surface); }
   .v-small .nw-fig { width: 88px; height: 66px; }
   .nw-thumb { width: 76px; height: 52px; }
 }
+
+/* v3.5 Settings → Claude */
+#set-claude .cb-url { word-break: break-all; user-select: all; }
+#set-claude .cb-grants { list-style: none; margin: 6px 0; padding: 0; }
+#set-claude .cb-grant { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line, #d5dbe6); }
+#set-claude h4 { margin: 14px 0 4px; }
+.cb-activity { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; font-size: 15px; }
+.cb-q { font-size: 1.05em; }

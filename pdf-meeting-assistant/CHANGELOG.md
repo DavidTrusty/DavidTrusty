@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.0 — in development (not released)
+- Claude connector (OAuth 2.1 + MCP endpoint + device bridge, Settings → Claude). Code written; end-to-end test `tests/e2e-claude.cjs` not passing yet. Do not deploy.
+- Handover files: CLAUDE.md, CHANDYDOCUMENT_PROJECT_HANDOVER.md, OWNER_GUIDE_KH.md, CLAUDE_CONNECTION_GUIDE_KH.md, FEATURE_REGISTRY.md, DEPLOYMENT_AND_ROLLBACK_GUIDE.md.
+
 ## v3.4.2 — stay signed in on every device, and everything syncs (not deployed; update prompt in docs/PRODUCTION-V3.4.2-UPDATE-HANDOVER.md)
 
 Owner decision (7 December 2026): *"sign in once per device"* and *"sync everything"*. Includes all of v3.4.1.

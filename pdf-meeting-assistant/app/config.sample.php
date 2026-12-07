@@ -97,6 +97,14 @@ return [
     // after the first sign-in; a new session starts by itself. Signing out, changing the password or "sign out
     // everywhere" still end it. Set to false to go back to the lock and session limits above.
     'stay_signed_in' => true,
+
+    // v3.5 Claude connector (docs/V3.5-CLAUDE-CONNECTOR.md). The owner still has to switch it on in Settings → Claude,
+    // and approve each Claude account with the password. false here removes it completely.
+    'claude_connector' => true,
+    // Only these addresses may receive sign-in codes (Claude's own). Do not add other addresses.
+    'claude_redirect_uris' => ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
+    // The website's public address, e.g. 'https://doc.example.com' (no trailing slash). Empty = taken from the request.
+    'public_url' => '',
     // A locked document is wiped from the tablet after this many minutes.
     'wipe_locked_document_after_minutes' => 60,
 
