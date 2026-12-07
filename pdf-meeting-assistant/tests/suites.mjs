@@ -64,6 +64,7 @@ export const SUITES = [
   S('e2e-transcript', 'e2e-transcript.cjs', ['record', 'write', 'library'], {}, { serverEnv: { MAS_EXTRA_CONFIG: '"allow_recording":true' } }),
   S('e2e-autosync', 'e2e-autosync.cjs', ['sync', 'vault', 'guard']),
   S('e2e-syncchip', 'e2e-syncchip.cjs', ['sync']),
+  S('e2e-sync-real', 'e2e-sync-real.cjs', ['sync', 'vault', 'guard']),
   S('e2e-syncwork', 'e2e-syncwork.cjs', ['sync', 'work', 'write']),
   S('e2e-hostcheck', 'e2e-hostcheck.cjs', ['sync', 'core']),
   S('e2e-gdrive', 'e2e-gdrive.cjs', ['core', 'library'], {}, { serverEnv: { MAS_EXTRA_CONFIG: '"google_client_id":"test-client.apps.googleusercontent.com","google_api_key":"test-key","google_app_id":"123456"' } }),

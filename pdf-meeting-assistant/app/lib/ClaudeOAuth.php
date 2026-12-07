@@ -35,7 +35,7 @@ final class ClaudeOAuth
     // ------------------------------------------------------------------ configuration
     public static function available(): bool
     {
-        return (app_config()['claude_connector'] ?? true) !== false;
+        return (app_config()['claude_connector'] ?? false) === true;
     }
 
     /** The owner's switch in Settings (off until turned on). */

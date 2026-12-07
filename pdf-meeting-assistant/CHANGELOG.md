@@ -1,6 +1,28 @@
 # Changelog
 
-## 3.5.0 — in development (not released)
+## v3.4.3 — cross-device sync fix (not deployed; update prompt in docs/PRODUCTION-V3.4.3-UPDATE-HANDOVER.md)
+
+Owner report (7 December 2026): 6 documents and 1 folder on Windows, nothing on the iPhone. Includes all of v3.4.1 and v3.4.2.
+
+- **Cause:** the live site ran v3.4.1 (v3.4.2 was never deployed). A device that was not connected to sync made no
+  library, and the chip said "Saved" after the local save only. `sync_enabled` may also be off in the live config.
+- **Honest sync chip:** *Not syncing*, *Saved on this device only*, *Uploading…*, *Downloading…*, *Changes waiting*,
+  *Fully synced* (only after the server acknowledged every change), *Offline*, *Sync problem*, *Other devices cannot
+  join yet*.
+- **Connect this device:** a signed-in device that is not connected offers once to connect with the ChandyDocument
+  password. No codes, nothing deleted, both sides merged. A library made by an earlier version, with no
+  password-sealed key, is fixed with one tap and the password.
+- **Settings → Sync details:** local, cloud and server counts, waiting to upload or download, not synced (and why),
+  devices, last sync, last error.
+- **30-second check** while the app is open, so new documents arrive within about a minute.
+- `api/session.php` reports `syncEnabled` (on/off only). `api/sync.php info` reports record and device counts and
+  whether the account envelope exists.
+- The unfinished Claude connector is **off by default** (`claude_connector` => false).
+- New test `tests/e2e-sync-real.cjs` covers two independent browser profiles (computer and iPhone): 6 real files,
+  a folder, an event, a task and a draft; byte-identical files after download; new documents, folders and moves
+  both ways; sign out and in.
+
+## 3.5.0 — in development (not released; connector off by default)
 - Claude connector (OAuth 2.1 + MCP endpoint + device bridge, Settings → Claude). Code written; end-to-end test `tests/e2e-claude.cjs` not passing yet. Do not deploy.
 - Handover files: CLAUDE.md, CHANDYDOCUMENT_PROJECT_HANDOVER.md, OWNER_GUIDE_KH.md, CLAUDE_CONNECTION_GUIDE_KH.md, FEATURE_REGISTRY.md, DEPLOYMENT_AND_ROLLBACK_GUIDE.md.
 

@@ -2220,3 +2220,11 @@ html.fx-lite .lx-folder { background: var(--surface); }
 #set-claude h4 { margin: 14px 0 4px; }
 .cb-activity { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; font-size: 15px; }
 .cb-q { font-size: 1.05em; }
+
+/* v3.4.3 honest sync chip */
+.sync-chip[data-state="up"], .sync-chip[data-state="down"], .sync-chip[data-state="pending"] { background: var(--surface-2); color: var(--muted); }
+.sync-chip[data-state="up"] svg, .sync-chip[data-state="down"] svg { animation: sync-spin 1.4s linear infinite; }
+.sync-chip[data-state="notConn"], .sync-chip[data-state="envNeeded"], .sync-chip[data-state="local"] { background: #fff4e0; color: #7a4a00; border-color: #f0c36d; }
+.sync-chip[data-state="err"] { background: #b3261e; color: #fff; }
+.sync-chip[data-state="synced"] { background: #e6f4ea; color: #1e5f30; border-color: #a8d5b5; }
+@media (prefers-reduced-motion: reduce) { .sync-chip[data-state="up"] svg, .sync-chip[data-state="down"] svg { animation: none; } }

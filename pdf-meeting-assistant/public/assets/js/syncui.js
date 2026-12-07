@@ -4,7 +4,20 @@
 import { SyncEngine } from './sync.js';
 import * as SC from './synccrypto.js';
 import { getCsrf, renewSession, renewable } from './ai.js';
-import { t, num } from './i18n.js';
+import { t, num, getLang } from './i18n.js';
+
+// v3.4.3 honest sync status and diagnostics (own strings, Khmer and English)
+const S3 = {
+  km: { local: 'នៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ', notConn: 'មិនទាន់ធ្វើសមកាលកម្ម', up: 'កំពុងផ្ញើទៅពពក…', down: 'កំពុងទាញយកពីពពក…', synced: 'បានធ្វើសមកាលកម្មរួច', pending: 'មានការផ្លាស់ប្តូររង់ចាំ', err: 'បញ្ហាសមកាលកម្ម', offline: 'គ្មានអ៊ីនធឺណិត', envNeeded: 'ឧបករណ៍ផ្សេងមិនទាន់អាចភ្ជាប់បាន',
+    connTitle: 'ភ្ជាប់ឧបករណ៍នេះទៅបណ្ណាល័យពពក', connBody: 'ឧបករណ៍នេះមិនទាន់ភ្ជាប់ទៅបណ្ណាល័យពពករបស់អ្នកទេ។ វាយពាក្យសម្ងាត់ ChandyDocument ម្តង ដើម្បីបើកសោបណ្ណាល័យនៅលើឧបករណ៍នេះ។ គ្មានអ្វីត្រូវបានលុបទេ — ឯកសារទាំងសងខាងត្រូវបានបញ្ចូលគ្នា។', connOk: 'ភ្ជាប់',
+    envTitle: 'អនុញ្ញាតឱ្យឧបករណ៍ផ្សេងភ្ជាប់', envBody: 'បណ្ណាល័យពពកនេះត្រូវបានបង្កើតដោយកំណែមុន។ វាយពាក្យសម្ងាត់ម្តង ដើម្បីឱ្យទូរស័ព្ទ និងកុំព្យូទ័រផ្សេងទៀតភ្ជាប់ដោយខ្លួនឯង នៅពេលចូល។', done: 'បានភ្ជាប់ — កំពុងធ្វើសមកាលកម្ម', wrong: 'ពាក្យសម្ងាត់មិនត្រឹមត្រូវ ឬបណ្ណាល័យពពកប្រើពាក្យសម្ងាត់ផ្សេង',
+    dTitle: 'ព័ត៌មានលម្អិតអំពីសមកាលកម្ម', dLocal: 'ឯកសារនៅលើឧបករណ៍នេះ', dCloud: 'ឯកសារនៅលើពពក (ដែលឧបករណ៍នេះស្គាល់)', dObjects: 'កំណត់ត្រាដែលបានអ៊ិនគ្រីបនៅលើម៉ាស៊ីនមេ', dUp: 'រង់ចាំផ្ញើ', dDown: 'រង់ចាំទាញយក', dNotHere: 'នៅលើពពក ប៉ុន្តែឯកសារមិនទាន់ទាញយកមកឧបករណ៍នេះ (បើកនៅពេលចុច)', dExcl: 'មិនធ្វើសមកាលកម្ម', dLast: 'សមកាលកម្មជោគជ័យចុងក្រោយ', dErr: 'បញ្ហាចុងក្រោយ', dServer: 'សមកាលកម្មនៅលើម៉ាស៊ីនមេ', dConn: 'ឧបករណ៍នេះភ្ជាប់', dDevices: 'ឧបករណ៍ដែលភ្ជាប់', yes: 'បាទ/ចាស', no: 'ទេ', none: 'គ្មាន', damaged: 'ខូច (មិនអាចអាន)', diag: 'ព័ត៌មានលម្អិត' },
+  en: { local: 'Saved on this device only', notConn: 'Not syncing', up: 'Uploading to cloud…', down: 'Downloading from cloud…', synced: 'Fully synced', pending: 'Changes waiting', err: 'Sync problem', offline: 'Offline', envNeeded: 'Other devices cannot join yet',
+    connTitle: 'Connect this device to your cloud library', connBody: 'This device is not connected to your cloud library yet. Type your ChandyDocument password once to unlock the library here. Nothing is deleted — documents on both sides are merged.', connOk: 'Connect',
+    envTitle: 'Let your other devices join', envBody: 'This cloud library was created by an earlier version. Type your password once so your phone and other computers connect by themselves when you sign in.', done: 'Connected — syncing now', wrong: 'Wrong password, or the cloud library uses a different password',
+    dTitle: 'Sync details', dLocal: 'Documents on this device', dCloud: 'Documents in the cloud (known to this device)', dObjects: 'Encrypted records on the server', dUp: 'Waiting to upload', dDown: 'Waiting to download', dNotHere: 'In the cloud, file not yet downloaded here (opens on tap)', dExcl: 'Not synced', dLast: 'Last successful sync', dErr: 'Last error', dServer: 'Sync on the server', dConn: 'This device connected', dDevices: 'Connected devices', yes: 'yes', no: 'no', none: 'none', damaged: 'damaged (unreadable)', diag: 'Details' },
+};
+const L3 = (k) => (S3[getLang()] || S3.km)[k] || S3.en[k] || k;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,8 +64,8 @@ export class SyncUI {
         busy: (k) => this.c.isBusy(k),
         applied: (k, v) => this.c.applied(k, v),
         docsChanged: () => { clearTimeout(this._rt); this._rt = setTimeout(() => lib.refresh(), 300); },
-        status: (s, d) => { if (s === 'error' && d && d.code) this._lastErr = d.code; this.render(); },
-        progress: (p) => { this.progress = p; if (this._onProgress) this._onProgress(p); },
+        status: (s, d) => { if ((s === 'error' || s === 'signin') && d && d.code) { this._lastErr = d.code; this._lastErrAt = Date.now(); } this.render(); },
+        progress: (p) => { this.progress = p; if (this._onProgress) this._onProgress(p); this.render(); },
         beforeSync: () => lib.flush(),
         confirmMass: (m) => this._confirmMass(m),
       },
@@ -60,9 +73,35 @@ export class SyncUI {
     await this.engine.load().catch(() => {});
     this.checkServer();
     clearInterval(this.tick);
-    this.tick = setInterval(() => { if (!document.hidden) this.soon(0); }, 3 * 60 * 1000);
+    this.tick = setInterval(() => { if (!document.hidden) this._quickCheck(); }, 30 * 1000);   // v3.4.3: was a full sync every 3 minutes
     this.soon(1500);
     this.render();
+    // v3.4.3: a device that is signed in but not connected to the cloud library (remembered session, or sync switched
+    // on after it signed in) asks once for the password instead of staying silently local-only
+    clearTimeout(this._askT);
+    this._askT = setTimeout(() => this._offerConnect(), 8000);
+  }
+  /** v3.4.3: one small request; a full sync only when the server has changes this device has not read (or local ones wait). */
+  async _quickCheck() {
+    const e = this.engine;
+    if (!e || !e.enabled || e.running || !this.c.online()) return;
+    try {
+      const i = await api('info', {}, e.conf.token);
+      e.info = i;
+      if ((i.head || 0) > (e.conf.cursor || 0) || this.dirtyAt > (e.conf.lastSync || 0) || this.chipState() !== 'synced') this.soon(0);
+    } catch (_) { this.soon(0); }
+  }
+  async _offerConnect() {
+    const e = this.engine, lib = this.c.library;
+    if (!e || e.enabled || this.connecting || this._offered || !lib.active || !this.c.online()) return;
+    // test builds keep the older manual flow unless a test opts in (same rule as the sign-in auto-connect)
+    try { if (localStorage.getItem('mas.debug') === 'true' && localStorage.getItem('mas.autoSync') !== 'true') return; } catch (_) { /* private mode */ }
+    if (await lib.vault.kvGet('syncOptOut').catch(() => null)) return;
+    if (!(await this.serverOn())) return;
+    if (!document.getElementById('dialog').hidden) { this._askT = setTimeout(() => this._offerConnect(), 5000); return; }
+    this._offered = true;
+    this.render();
+    await this.connectHere();
   }
   onLock() { clearInterval(this.tick); clearTimeout(this.timer); this.engine = null; this.ready = null; this.render(); }
 
@@ -75,6 +114,10 @@ export class SyncUI {
    * Never asks anything during normal use. Returns a short outcome word (also used by the tests).
    */
   async autoConnect(password) {
+    this.connecting = true;
+    try { return await this._autoConnect(password); } finally { this.connecting = false; }
+  }
+  async _autoConnect(password) {
     try {
       if (this.ready) await this.ready;
       const e = this.engine;
@@ -95,7 +138,7 @@ export class SyncUI {
       if (!info.library) {
         lk = SC.LibraryKeys.generate();
         try { await e.create(lk, { account: await SC.wrapWithPassword(lk, password) }, this._label()); how = 'created'; }
-        catch (err) { if (err.code !== 'exists') throw err; lk.fill(0); lk = null; return this.autoConnect(password); }   // another device was quicker
+        catch (err) { if (err.code !== 'exists') throw err; lk.fill(0); lk = null; return this._autoConnect(password); }   // another device was quicker
       } else if (env.account) {
         try { lk = await SC.unwrapWithPassword(env.account.data, password); }
         catch (_) { this.accountNote = t('syncAccountOld'); this.render(); return 'password-mismatch'; }
@@ -150,7 +193,8 @@ export class SyncUI {
 
   /** Something was saved: sync a little later (changes are grouped). */
   soon(ms = 4000) {
-    if (!this.engine || !this.engine.enabled) return;
+    if (!(this.engine && this.engine.running)) this.dirtyAt = Date.now();
+    if (!this.engine || !this.engine.enabled) { this.render(); return; }
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (!this.c.online()) { this.engine._set('offline'); return; }
@@ -166,10 +210,11 @@ export class SyncUI {
     const st = e ? e.state : 'off';
     const chip = $('sync-chip');
     if (chip) {
-      // v3.3: a small, always-present indicator while sync is on: syncing / saved / offline / problem
-      chip.hidden = !on;
-      chip.dataset.state = st;
-      $('sync-chip-text').textContent = st === 'syncing' ? t('syncStSyncing') : st === 'offline' ? t('syncChipOffline') : (st === 'error' || st === 'signin') ? t('syncChipError') : st === 'waiting' ? t('syncChip') : t('syncChipSaved');
+      // v3.4.3: the chip never says "synced" unless the server acknowledged the last sync and nothing changed since.
+      const k = this.chipState();
+      chip.hidden = !k;
+      chip.dataset.state = k || '';
+      if (k) $('sync-chip-text').textContent = L3(k);
     }
     if (!g) return;
     g.hidden = !(this.c.library.active && (on || this.available || st === 'revoked'));
@@ -474,6 +519,99 @@ export class SyncUI {
     return this.engine.release(id);
   }
 
+  // ------------------------------------------------------------------ v3.4.3 honest status, diagnostics, self-repair
+  /** One word for the chip: local | notConn | envNeeded | up | down | synced | pending | err | offline | '' (hidden). */
+  chipState() {
+    const lib = this.c.library;
+    const e = this.engine;
+    const on = !!(e && e.enabled);
+    if (!on) {
+      if (!lib.active) return this.available ? 'notConn' : '';
+      return this.available ? 'notConn' : 'local';
+    }
+    const st = e.state;
+    if (st === 'syncing') return this.progress && this.progress.phase === 'push' ? 'up' : 'down';
+    if (st === 'offline') return 'offline';
+    if (st === 'error' || st === 'signin' || st === 'revoked') return 'err';
+    const inf = e.info || this.serverInfo;
+    if (inf && inf.accountEnvelope === false) return 'envNeeded';
+    const last = (e.conf && e.conf.lastSync) || 0;
+    if (st === 'synced' && last && !(this.dirtyAt > last) && !(lib.dirty)) return 'synced';
+    return 'pending';
+  }
+
+  /** Real numbers for Settings: what is here, what the server holds, what is waiting, what is left out and why. */
+  async diagnostics() {
+    const lib = this.c.library, e = this.engine;
+    const docs = (lib.all || []).filter((d) => !d.binnedAt);
+    const out = { local: docs.filter((d) => !d.damaged).length, damaged: docs.filter((d) => d.damaged).map((d) => d.title || d.name || d.id),
+      connected: !!(e && e.enabled), server: this.available, cloud: null, objects: null, devices: null, up: null, down: null, notHere: docs.filter((d) => d.remote).length,
+      last: e && e.conf ? e.conf.lastSync || 0 : 0, err: this._lastErr || '', errAt: this._lastErrAt || 0 };
+    try {
+      const info = await api('info', {}, e && e.conf ? e.conf.token : '');
+      this.available = true; this.serverInfo = info;
+      out.server = true; out.objects = info.objects ?? null; out.devices = info.devices ?? null;
+    } catch (x) { if (x.code === 'sync_off') out.server = false; }
+    if (out.connected) {
+      const idx = e.idx || {};
+      out.cloud = Object.keys(idx).filter((k) => k.startsWith('doc:')).length;
+      out.up = docs.filter((d) => !d.damaged && !idx['doc:' + d.id]).length;
+      out.localChanges = this.dirtyAt > out.last;
+      try { const c = await api('changes', { since: e.conf.cursor || 0, limit: 1000 }, e.conf.token); out.down = (c.changes || []).filter((x) => !Object.values(idx).some((v) => v.oid === x.oid && v.ver >= x.ver)).length; } catch (_) { out.down = null; }
+    }
+    return out;
+  }
+
+  async showDiagnostics() {
+    const d = await this.diagnostics();
+    const yn = (v) => (v === true ? L3('yes') : v === false ? L3('no') : '—');
+    const n = (v) => (v == null ? '—' : num(v));
+    const rows = [[L3('dServer'), yn(d.server)], [L3('dConn'), yn(d.connected)], [L3('dLocal'), n(d.local)], [L3('dCloud'), n(d.cloud)], [L3('dObjects'), n(d.objects)],
+      [L3('dDevices'), n(d.devices)], [L3('dUp'), n(d.up)], [L3('dDown'), n(d.down)], [L3('dNotHere'), n(d.notHere)],
+      [L3('dExcl'), d.damaged.length ? d.damaged.map((x) => `${x} — ${L3('damaged')}`).join(', ') : L3('none')],
+      [L3('dLast'), d.last ? ago(d.last) : '—'], [L3('dErr'), d.err ? `${d.err}${d.errAt ? ' · ' + ago(d.errAt) : ''}` : L3('none')]];
+    await this.c.dialog({ title: L3('dTitle'), html: `<table class="host-t" id="sync-diag">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join('')}</table>`, cancel: null });
+    return d;
+  }
+
+  /** The chip was tapped: repair what can be repaired (connect this device, or add the password envelope), else details. */
+  async chipTap() {
+    const k = this.chipState();
+    if (k === 'notConn') return this.connectHere();
+    if (k === 'envNeeded') return this.addEnvelope();
+    if (k === 'err' || k === 'offline') { const b = $('btn-settings'); if (b) return b.click(); } // the Settings line names the error
+    return this.showDiagnostics();
+  }
+
+  /** This device is signed in but not connected (e.g. a remembered session, or sync switched on later): one password. */
+  async connectHere() {
+    const lib = this.c.library;
+    const r = await this.c.dialog({ title: L3('connTitle'), html: `<p>${esc(L3('connBody'))}</p>`, ok: L3('connOk'), input: { type: 'password' } });
+    if (!r.ok || !r.value) return 'cancelled';
+    if (this.c.verifyPassword && !(await this.c.verifyPassword(r.value))) { this.c.toast(L3('wrong'), 6000); return 'wrong'; }
+    if (!lib.active) {
+      if (lib.exists) { if ((await lib.onPassword(r.value)) !== 'ok') { this.c.toast(L3('wrong'), 6000); return 'wrong'; } }
+      else { await lib.onPassword(r.value); if (!(await lib.enable())) return 'no-library'; }
+      if (this.ready) await this.ready;
+    }
+    await lib.vault.kvDel('syncOptOut').catch(() => {});
+    const how = await this.autoConnect(r.value);
+    await this.checkServer();
+    this.c.toast(['connected', 'envelope-updated', 'created', 'joined'].includes(how) ? L3('done') : `${L3('err')}: ${how}`, 6000);
+    this.soon(0);
+    return how;
+  }
+
+  async addEnvelope() {
+    const r = await this.c.dialog({ title: L3('envTitle'), html: `<p>${esc(L3('envBody'))}</p>`, ok: L3('connOk'), input: { type: 'password' } });
+    if (!r.ok || !r.value) return 'cancelled';
+    if (this.c.verifyPassword && !(await this.c.verifyPassword(r.value))) { this.c.toast(L3('wrong'), 6000); return 'wrong'; }
+    await this.passwordChanged(r.value);
+    await this.checkServer(); this.soon(0); // the next run refreshes the server info the chip reads
+    this.c.toast(L3('done'), 5000);
+    return 'ok';
+  }
+
   _bind() {
     const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => fn.call(this)); };
     on('btn-sync-on', this.enable); on('btn-sync-join', this.join); on('btn-sync-now', this.syncNow);
@@ -481,7 +619,8 @@ export class SyncUI {
     on('btn-sync-check', () => this.checkCode());
     on('btn-sync-code', () => this.newCode('recovery')); on('btn-sync-family', () => this.newCode('family'));
     on('btn-sync-off', this.turnOff); on('btn-sync-rotate', () => this.rotateKey()); on('btn-sync-conflicts', this.showConflicts);
-    on('sync-chip', () => { const b = $('btn-settings'); if (b) b.click(); });
+    on('sync-chip', () => this.chipTap());
+    on('btn-sync-diag', () => this.showDiagnostics());
     window.addEventListener('online', () => this.soon(1000));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.soon(1500); });
   }

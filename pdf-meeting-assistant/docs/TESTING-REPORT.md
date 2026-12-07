@@ -1,5 +1,47 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.4.3: cross-device sync fix (targeted runs, Chromium, emulated Desktop Chrome + iPhone 13, synthetic documents)
+
+Ran 13 suites, all passing:
+
+| Suite | Result |
+|---|---|
+| e2e-sync-real (new: two independent profiles, real document transfer) | 9/9 |
+| e2e-autosync | 12/12 |
+| e2e-syncchip | 7/7 |
+| e2e-sync | 12/12 |
+| sync-engine | 47/47 |
+| sync-api | 50/50 |
+| e2e-docmgmt | 15/15 |
+| e2e-vault | 11/11 |
+| e2e-knowledge | 15/15 |
+| e2e-calendar-backup | 4/4 |
+| unit | 156/156 |
+| security | 90/90 |
+| api-smoke | ok |
+
+e2e-sync-real follows the owner's 10 steps:
+1. Start with sync off, 6 files (3 PDF, Word, JPEG, text), a folder, an event, a task and a draft. The chip is not
+   "synced".
+2. Sync on → the connect offer → password once → local 6, cloud 6, waiting 0.
+3. The server holds ciphertext only (23 files checked).
+4. An empty iPhone profile signs in, and all documents, the folder, the event, the task and the draft appear by
+   themselves.
+5. The SHA-256 of all 6 files is identical after download and decryption.
+6–7. A new document on the computer arrives on the iPhone.
+8. A folder made on the iPhone arrives on the computer.
+9. A move shows on both devices.
+10. Sign out and back in on the iPhone; the library is restored (7 documents on both).
+
+**Test changes, justified in comments:**
+- e2e-syncchip and e2e-autosync now expect the honest wording (*Not syncing* while off, *Fully synced* instead of
+  *Saved*) and the up/down states.
+- e2e-syncchip now takes the one-tap envelope fix after the old pairing-code path, because that path stores no
+  password-sealed key.
+
+**Not verified:** the live site. It needs the deployment, `sync_enabled` on, and the owner's check on the real
+Windows computer and iPhone (`docs/SYNC-CHECK-OWNER-KH.md`). No WebKit run was made locally.
+
 ## v3.4.2: stay signed in, everything syncs (targeted runs, Chromium, emulated devices, synthetic documents)
 
 | Run | Result |

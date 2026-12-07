@@ -581,6 +581,7 @@ function localThrottle(failed) {
  */
 async function afterSignInSync(pw) {
   try {
+    if (syncui) syncui.checkServer().catch(() => {});      // v3.4.3: the chip shows "Not syncing" if this device stays unconnected
     if (!syncui || !pw) return;
     // test-only (debug builds): the older suites drive the manual "Advanced" set-up themselves
     // test builds (debug on) keep the older manual flow unless a test opts in, so suites written for it stay meaningful
@@ -1919,6 +1920,7 @@ claude.start();
 // ------------------------------------------------------------------ v2.1 sync between devices
 syncui = new SyncUI({
   library, dialog, toast, actionSheet, busy,
+  verifyPassword: async (pw) => { try { await postJson('api/verify-password.php', { password: pw }); return true; } catch (_) { return false; } },
   online: () => navigator.onLine,
   // never change what the user is looking at or typing: the open document, notes being typed, a calendar form
   isBusy: (k) => {

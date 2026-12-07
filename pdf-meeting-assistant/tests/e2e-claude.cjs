@@ -1,3 +1,4 @@
+// Needs 'claude_connector' => true for the test server (off by default since 3.4.3, the connector is unfinished).
 // v3.5 — Claude connector: OAuth 2.1 sign-in (registration, owner approval with password, PKCE, refresh rotation,
 // stolen-refresh detection, revocation), the MCP endpoint (initialize, tool list by scope, annotations, server tools),
 // and the device bridge in a real browser (library / calendar / tasks / drafts done on the device, approval dialogs,

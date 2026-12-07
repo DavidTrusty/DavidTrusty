@@ -99,8 +99,8 @@ return [
     'stay_signed_in' => true,
 
     // v3.5 Claude connector (docs/V3.5-CLAUDE-CONNECTOR.md). The owner still has to switch it on in Settings → Claude,
-    // and approve each Claude account with the password. false here removes it completely.
-    'claude_connector' => true,
+    // and approve each Claude account with the password. Off by default until the feature is finished and tested.
+    'claude_connector' => false, // unfinished (v3.5 in development): keep false until its tests pass
     // Only these addresses may receive sign-in codes (Claude's own). Do not add other addresses.
     'claude_redirect_uris' => ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
     // The website's public address, e.g. 'https://doc.example.com' (no trailing slash). Empty = taken from the request.

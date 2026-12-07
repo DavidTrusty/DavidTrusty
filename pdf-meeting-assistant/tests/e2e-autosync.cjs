@@ -44,7 +44,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(how === 'created', 'outcome ' + how);
     await synced(A);
     const r = await A.evaluate(() => ({ lib: window.__mas.library.active, dlg: window.__dlg, chip: !document.getElementById('sync-chip').hidden, chipText: document.getElementById('sync-chip-text').textContent }));
-    assert(r.lib && !r.dlg.length && r.chip && r.chipText === 'Saved', JSON.stringify(r));
+    assert(r.lib && !r.dlg.length && r.chip && r.chipText === 'Fully synced' /* v3.4.3: honest wording, only after the server acknowledged */, JSON.stringify(r));
     return `library on, sync ${how}, indicator "${r.chipText}", 0 dialogs`;
   });
 

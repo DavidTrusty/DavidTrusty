@@ -15,8 +15,8 @@
 | Knowledge | Questions across documents | 2.3 | Live | knowledge.js |
 | News | Daily Khmer briefing, archive, pictures, Ask AI | 3.4 / 3.4.1 | Live (cron needed) | News*.php, news.js |
 | Security | 2-step sign-in, history, sign out everywhere, signed updates | 2.1 / 3.0 | Live | Totp.php, SecLog.php |
-| Sync | End-to-end encrypted sync of everything | 3.3 / 3.4.2 | Live | sync.js, Sync.php |
-| Stay signed in | Remembered device token | 3.4.2 | Live | Auth.php |
+| Sync | End-to-end encrypted sync of everything, honest chip, Sync details | 3.3 / 3.4.2 / 3.4.3 | Live up to 3.4.1; 3.4.2–3.4.3 not deployed | sync.js, Sync.php |
+| Stay signed in | Remembered device token | 3.4.2 | Not deployed yet (ships with 3.4.3) | Auth.php |
 | Backups | Manual and automatic encrypted backups | 3.2 | Live | autobackup.js |
 | Claude connector | OAuth + MCP + device bridge | 3.5.0 | **In development, not tested, do not deploy** | ClaudeOAuth.php, Mcp.php, Bridge.php, claudebridge.js |
 | WebKit CI | WebKit suites in GitHub Actions | — | Pending (#77) | — |

@@ -150,6 +150,11 @@ final class Sync
             'quota' => self::quota(),
             'used' => self::metaGet('auth_hash') !== null ? self::used() : 0,
             'binDays' => self::BIN_DAYS,
+            // v3.4.3 diagnostics (counts only; the server cannot tell documents from other records — all encrypted)
+            'objects' => self::metaGet('auth_hash') !== null ? (int) self::db()->query('SELECT COUNT(*) FROM objects WHERE deleted = 0')->fetchColumn() : 0,
+            'devices' => self::metaGet('auth_hash') !== null ? (int) self::db()->query('SELECT COUNT(*) FROM devices WHERE revoked = 0')->fetchColumn() : 0,
+            'head' => (int) (self::metaGet('seq') ?? '0'),
+            'accountEnvelope' => self::metaGet('auth_hash') !== null && (bool) self::db()->query("SELECT 1 FROM envelopes WHERE kind = 'account'")->fetchColumn(),
         ];
     }
 

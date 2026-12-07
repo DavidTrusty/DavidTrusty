@@ -580,6 +580,7 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-sync-now" type="button" data-i18n="syncNow" hidden>ធ្វើសមកាលកម្មឥឡូវ</button>
         <button class="btn-secondary" id="btn-sync-conflicts" type="button" hidden></button>
         <button class="btn-secondary" id="btn-sync-devices" type="button" data-i18n="syncDevices" hidden>ឧបករណ៍</button>
+        <button class="btn-secondary" id="btn-sync-diag" type="button" data-i18n="syncDiag">ព័ត៌មានលម្អិតអំពីសមកាលកម្ម</button>
       </div>
       <!-- v3.3: sync starts by itself after sign-in; these are for emergencies only -->
       <details class="sync-adv" id="sync-adv">
