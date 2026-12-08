@@ -15,6 +15,9 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
   `dist/archive/pdf-meeting-assistant-v3.5.0.zip`, SHA-256
   `9a04e8b4f6a26bc1954474a8b38c31b226e0883af90512a01b2efc9f566bf0d2`. Handover:
   `docs/PRODUCTION-V3.5-UPDATE-HANDOVER.md`. Owner device check: `docs/CENTRAL-LIBRARY-CHECK-KH.md`.
+- **Ready to deploy after 3.5.0: v3.5.1, one login** (stay signed in on by default, no second password prompt, plain
+  status words). Handover: `docs/PRODUCTION-V3.5.1-UPDATE-HANDOVER.md`. ZIP `dist/archive/pdf-meeting-assistant-v3.5.1.zip`,
+  SHA-256 `96ca32af7a58de726bf8700cafdbbd228cfe1ffbb7b16965ae93cca193c86f4a`.
 - **In development: v3.6, the Claude connector** (section 9). Off by default (`claude_connector` => false).
 - History: `CHANGELOG.md`. Test results for each release: `docs/TESTING-REPORT.md`.
 

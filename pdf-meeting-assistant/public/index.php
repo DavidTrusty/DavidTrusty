@@ -187,7 +187,7 @@ $v = rawurlencode(APP_VERSION);
 </div>
 
 <!-- Lock / sign-in screen -->
-<div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+<div id="lock" class="lock restoring" role="dialog" aria-modal="true" aria-labelledby="lock-title">
   <form id="lock-form" class="lock-card" autocomplete="off">
     <img class="brand-logo" src="assets/icons/icon.svg" alt="" width="76" height="76">
     <h1 id="lock-title" class="brand-name">ChandyDocument</h1>
@@ -573,14 +573,28 @@ $v = rawurlencode(APP_VERSION);
         <button class="btn-secondary" id="btn-bio-off" type="button" data-i18n="bioOff" hidden>បិទនៅលើឧបករណ៍នេះ</button>
       </div>
     </div>
+    <div class="set-group">
+      <h3 data-i18n="aiSettings">AI (Claude)</h3>
+      <p class="muted" id="ai-status" data-i18n="aiNeedsNet">ចម្លើយ AI ត្រូវការអ៊ីនធឺណិត។ ការអាន ការស្កេន កំណត់ត្រា និងឯកសារដែលបានរក្សាទុក ដំណើរការដោយគ្មានអ៊ីនធឺណិត។</p>
+      <div class="set-btns"><button class="btn-secondary" id="btn-ai-test" type="button" data-i18n="aiTest">សាកល្បងការភ្ជាប់ AI</button></div>
+    </div>
+    <div class="set-note" id="usage-note"></div>
+    <p class="set-note"><button type="button" class="link-btn" id="btn-hosting" data-i18n="hostingCheck">ពិនិត្យម៉ាស៊ីនមេ (សម្រាប់ការធ្វើសមកាលកម្ម v2.1)</button></p>
+    <div class="set-group">
+      <div class="set-btns">
+        <button class="btn-secondary" id="btn-change-pw" type="button" data-i18n="changePw">ប្តូរពាក្យសម្ងាត់</button>
+        <button class="btn-secondary" id="btn-install-help" type="button" data-i18n="installHelp">របៀបដំឡើងលើអេក្រង់ដើម</button>
+      </div>
+    </div>
     <div class="set-group" id="set-sync" hidden>
-      <h3 data-i18n="syncTitle">ធ្វើសមកាលកម្មរវាងឧបករណ៍</h3>
+      <h3 data-i18n="syncTitle">កម្រិតខ្ពស់៖ បណ្ណាល័យ និងឧបករណ៍</h3>
       <p class="muted" id="sync-status" aria-live="polite"></p>
       <div class="set-btns">
         <button class="btn-secondary" id="btn-sync-now" type="button" data-i18n="syncNow" hidden>ធ្វើសមកាលកម្មឥឡូវ</button>
         <button class="btn-secondary" id="btn-sync-conflicts" type="button" hidden></button>
         <button class="btn-secondary" id="btn-sync-devices" type="button" data-i18n="syncDevices" hidden>ឧបករណ៍</button>
         <button class="btn-secondary" id="btn-sync-diag" type="button" data-i18n="syncDiag">ព័ត៌មានលម្អិតអំពីសមកាលកម្ម</button>
+        <button class="btn-secondary" id="btn-keep-all" type="button" hidden></button>
       </div>
       <!-- v3.3: sync starts by itself after sign-in; these are for emergencies only -->
       <details class="sync-adv" id="sync-adv">
@@ -597,19 +611,6 @@ $v = rawurlencode(APP_VERSION);
           <button class="btn-secondary" id="btn-sync-off" type="button" data-i18n="syncTurnOff" hidden>បិទលើឧបករណ៍នេះ</button>
         </div>
       </details>
-    </div>
-    <div class="set-group">
-      <h3 data-i18n="aiSettings">AI (Claude)</h3>
-      <p class="muted" id="ai-status" data-i18n="aiNeedsNet">ចម្លើយ AI ត្រូវការអ៊ីនធឺណិត។ ការអាន ការស្កេន កំណត់ត្រា និងឯកសារដែលបានរក្សាទុក ដំណើរការដោយគ្មានអ៊ីនធឺណិត។</p>
-      <div class="set-btns"><button class="btn-secondary" id="btn-ai-test" type="button" data-i18n="aiTest">សាកល្បងការភ្ជាប់ AI</button></div>
-    </div>
-    <div class="set-note" id="usage-note"></div>
-    <p class="set-note"><button type="button" class="link-btn" id="btn-hosting" data-i18n="hostingCheck">ពិនិត្យម៉ាស៊ីនមេ (សម្រាប់ការធ្វើសមកាលកម្ម v2.1)</button></p>
-    <div class="set-group">
-      <div class="set-btns">
-        <button class="btn-secondary" id="btn-change-pw" type="button" data-i18n="changePw">ប្តូរពាក្យសម្ងាត់</button>
-        <button class="btn-secondary" id="btn-install-help" type="button" data-i18n="installHelp">របៀបដំឡើងលើអេក្រង់ដើម</button>
-      </div>
     </div>
     <div class="set-privacy">
       <h3 data-i18n="privacyTitle">ឯកជនភាព</h3>

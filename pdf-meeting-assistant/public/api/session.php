@@ -11,8 +11,8 @@ json_out([
     'csrf' => csrf_token(),
     'setupRequired' => !Auth::passwordConfigured(),
     'apiConfigured' => app_api_key() !== '',
-    'lockAfterMinutes' => !empty($cfg['stay_signed_in']) ? 0 : (int) $cfg['lock_after_minutes'],   // 0 = never locks
-    'staySignedIn' => !empty($cfg['stay_signed_in']),
+    'lockAfterMinutes' => Auth::stayOn() ? 0 : (int) $cfg['lock_after_minutes'],   // 0 = never locks
+    'staySignedIn' => Auth::stayOn(),
     'wipeLockedAfterMinutes' => (int) $cfg['wipe_locked_document_after_minutes'],
     'sessionIdleMinutes' => (int) $cfg['session_idle_minutes'],
     'maxPdfMb' => (int) $cfg['max_pdf_mb'],

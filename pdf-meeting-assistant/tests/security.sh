@@ -278,7 +278,8 @@ c0=$(curl -s -c $J -b $J $B/api/session.php | j csrf)
 H=$(curl -s -D - -o /dev/null -c $J -b $J -H "X-CSRF-Token: $c0" -H 'Content-Type: application/json' -d '{"password":"Strong-Pass-2026"}' $B/api/login.php)
 echo "$H" | grep -i '^set-cookie: masdev=' | grep -qi 'httponly' && echo "$H" | grep -i '^set-cookie: masdev=' | grep -qi 'samesite=strict' && ok "device cookie is HttpOnly and SameSite=Strict" || ko "device cookie flags" "$(echo "$H" | grep -i set-cookie)"
 EXP=$(echo "$H" | grep -i '^set-cookie: masdev=' | grep -o 'Max-Age=[0-9]*' | cut -d= -f2)
-[ -n "$EXP" ] && [ "$EXP" -gt 30000000 ] && ok "device cookie lasts about 400 days" || ko "device cookie age" "$EXP"
+# v3.5.1: the remembered-device lifetime is configurable ('remember_days', default 90, renewed on every use; was a fixed 400 days)
+[ -n "$EXP" ] && [ "$EXP" -ge 7776000 ] && [ "$EXP" -le 7776100 ] && ok "device cookie lasts 90 days by default (renewed on use)" || ko "device cookie age" "$EXP"
 TOK=$(awk '$6=="masdev"{print $7}' $J)
 ls $S/8210 | grep -q '^devices_[0-9a-f]\{64\}\.json$' && ! grep -rq "$TOK" $S/8210 && ok "server keeps only the SHA-256 of the device token" || ko "device token stored" "$(ls $S/8210)"
 JD=$S/jd; printf '127.0.0.1\tFALSE\t/\tFALSE\t0\tmasdev\t%s\n' "$TOK" > $JD     # browser closed: only the device cookie is left

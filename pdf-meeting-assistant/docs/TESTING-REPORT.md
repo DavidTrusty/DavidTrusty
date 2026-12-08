@@ -1,5 +1,36 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v3.5.1: one login (targeted runs, Chromium only, emulated Desktop Chrome / iPhone 13, synthetic documents, local PHP server with the default configuration — no `stay_signed_in` line, like the live config)
+
+`tests/e2e-one-login.cjs` 10/10 — every password request (sign-in screen shown, or a dialog with a password field) is
+counted inside the page:
+
+| Check | Result |
+|---|---|
+| New computer: one password entry; library, key and central library open; no other prompt | PASS: 1 entry, 0 password dialogs |
+| New iPhone profile: one password entry, existing documents and folder appear | PASS: 1 entry, 0 dialogs; visible 1.1 s after opening (incl. typing) |
+| No cloud marks or filter; chip shows only plain words | PASS: chip "Saved" |
+| A document opens without a password | PASS |
+| Refresh, close and reopen, and an ended server session (PHP session cookie removed) | PASS: 0 password entries |
+| Short internet loss | PASS: still open, chip "Offline", then "Saved" |
+| Document added on the computer appears on the iPhone | PASS: 2.4 s |
+| Sign out | PASS: device key removed, refresh shows the sign-in screen, library API 401 |
+| Sign in again | PASS: 1 entry, library back |
+| Without signing in | PASS: library API 403, `storage/` 403, `app/` 403 |
+
+Targeted suites after the change: **15/15 passed** — unit 156, sync-api 53, sync-engine 47, e2e-sync 12, e2e-sync-real
+9, e2e-syncchip 7, e2e-autosync 12, e2e-one-login 10, e2e-central-legacy 13, security 90, e2e-bio 7 (earlier run),
+plus e2e-docmgmt, e2e-knowledge, e2e-calendar-backup, e2e-vault-chromium. e2e-syncchip step 5 failed once in a
+parallel run (timeout waiting for Settings after tapping the chip) and passed in the two runs after it, alone and in
+the runner.
+
+**Test changes (justified in comments):** e2e-syncchip and e2e-autosync expect the new chip words (the states checked
+are unchanged); e2e-sync checks the remote flag instead of the removed cloud mark and uses "Keep all" from Settings;
+security.sh expects the 90-day device cookie; e2e-central-legacy compares the server version with `app/bootstrap.php`
+and re-links a stale vendor link left by an earlier run.
+
+**Not done:** no WebKit run here (#77); no real-device test. The owner's devices confirm it after deployment.
+
 ## v3.5.0: one central library (targeted runs, Chromium only, emulated Desktop Chrome / iPhone 13 / iPad Pro 11, synthetic documents, local PHP server)
 
 Final targeted run on 7 December 2026: **15/15 suites passed** — unit 156/156, sync-api 53/53, sync-engine 47/47,

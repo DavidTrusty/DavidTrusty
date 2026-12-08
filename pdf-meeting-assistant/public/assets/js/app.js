@@ -515,6 +515,8 @@ function setupInstallHint() {
 }
 
 async function boot() {
+  // v3.5.1: a device that stays signed in shows only the logo while it reopens (no password field flashing up)
+  if (!store.get('stay', false)) $('lock').classList.remove('restoring');
   applySettingsUI();
   setupInstallHint();
   // v1.9 QA: "automatic" theme follows the device. The query is kept (not left to garbage collection), and the
@@ -619,6 +621,7 @@ function showLock(message, disabled = false) {
   sessionTabs.length = 0;          // decrypted texts are not kept while locked
   if (!state.lockedAt) state.lockedAt = Date.now();
   $('lock').hidden = false;
+  $('lock').classList.remove('restoring');
   $('app').classList.add('locked');
   $('lock-sub').textContent = message || t('signInPrompt');
   $('lock-msg').textContent = '';
@@ -707,6 +710,7 @@ $('lock-form').addEventListener('submit', async (e) => {
     setCsrf(s.csrf);
     store.set('lockAfter', s.lockAfterMinutes || 10); store.set('stay', !!s.staySignedIn);
     localThrottle(false);
+    if (syncui) syncui.pwSignIn = Date.now();   // v3.5.1: this sign-in connects the library with this password; no second prompt
     if ((await library.onPassword(pw)) === 'mismatch') await resolveVaultMismatch(pw);
     unlockUI();
     secui.afterLogin(r.security);   // v3.1: wrong passwords or codes since the previous sign-in

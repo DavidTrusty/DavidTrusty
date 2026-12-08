@@ -328,7 +328,7 @@ TXT;
             'config_file_present' => empty($cfg['_missing']),
             'https_forced' => (bool) $cfg['force_https'],
             'sync_enabled' => Sync::configOn(),
-            'stay_signed_in' => !empty($cfg['stay_signed_in']),
+            'stay_signed_in' => Auth::stayOn(),
             'ai_key_set' => app_api_key() !== '',
             'ai_spending' => ['today_usd' => $lim['day_cost'] ?? null, 'month_usd' => $lim['month_cost'] ?? null, 'requests_today' => $lim['day_requests'] ?? null,
                 'daily_limit_usd' => $lim['daily_budget'] ?? null, 'monthly_limit_usd' => $lim['monthly_budget'] ?? null],

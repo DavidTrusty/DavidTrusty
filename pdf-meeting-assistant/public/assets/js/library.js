@@ -444,11 +444,12 @@ export class Library {
     // v2.2: recently viewed and timeline views
     if (this.docs.some((d) => (d.openedAt || d.lastOpenedAt || 0) > 0)) chips.splice(2, 0, ['recent', '🕘 ' + t('libRecent')]);
     if (this.docs.length >= 2) chips.splice(this.docs.some((d) => (d.openedAt || d.lastOpenedAt || 0) > 0) ? 3 : 2, 0, ['time', '📅 ' + t('libTimeline')]);
-    const cloudOnly = this.docs.filter((d) => d.remote);
-    if (cloudOnly.length) chips.push(['cloud', '☁ ' + t('libCloudOnly') + ' (' + num(cloudOnly.length) + ')']);
+    // v3.5.1 (owner request): one library — documents not yet downloaded to this device look like every other one
+    // (they download when opened; "Keep on this device" stays in each document's menu)
     const binned = this.all.filter(M.inBin);
     if (binned.length) chips.push(['bin', '🗑 ' + t('libBin') + ' (' + num(binned.length) + ')']);
     if (!chips.some((c) => c[0] === this.filter.chip)) this.filter.chip = 'all';
+    { const kb = $('btn-keep-all'), rem = this.docs.filter((d) => d.remote).length; if (kb) { kb.hidden = !rem; kb.textContent = t('libKeepAll', { n: num(rem) }); } }   // v3.5.1: in Settings → Advanced
     $('lib-chips').innerHTML = chips.length > 2 || binned.length || this.docs.some((d) => d.fav) ? chips.map(([k, label]) => `<button type="button" class="chip${this.filter.chip === k ? ' on' : ''}" data-chip="${esc(k)}">${esc(label)}</button>`).join('') : '';
     const q = this.filter.q.trim();
     const inBinView = this.filter.chip === 'bin';
@@ -507,7 +508,7 @@ export class Library {
       const when = e ? [e.kind === 'doc' ? t('libTlDocDate', { d: d.docDate }) : t('libTlAdded', { d: fmtDate(e.added) }), e.kind === 'doc' ? t('libTlAdded', { d: fmtDate(e.added) }) : '', e.revised ? t('libTlRevised', { d: fmtDate(e.revised) }) : '']
         : chip === 'recent' ? [t('libOpenedOn', { d: fmtDate(Math.max(d.openedAt || 0, d.lastOpenedAt || 0)) })]
         : [fmtDate(d.updatedAt || d.createdAt || 0)];
-      const meta = [d.remote ? '☁ ' + t('syncCloud') : '', inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, ...when, d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
+      const meta = [inBinView ? t('libBinnedOn', { d: fmtDate(d.binnedAt) }) : pages, ...when, d.folder ? '📁 ' + d.folder : ''].filter(Boolean).map(esc).join(' · ')
         + (hits && hits.has(d.id) && !M.matches(d, { q }) ? ` <span class="lib-badge lib-intext">${esc(t('libInText'))}</span>` : '')
         + (adv && adv.get(d.id) && adv.get(d.id).length ? ` <span class="lib-badge lib-intext">${esc(t('advFoundIn', { where: adv.get(d.id).map((k) => t('advF_' + k)).join(', ') }))}</span>` : '')
         + (d.versions > 1 ? ` <span class="lib-badge">${esc(t('libVersionsN', { n: num(d.versions) }))}</span>` : '')
@@ -1210,6 +1211,7 @@ export class Library {
 
   // ------------------------------------------------------------------ events
   _bind() {
+    { const kb = $('btn-keep-all'); if (kb) kb.addEventListener('click', () => this.keepOnDevice(this.docs.filter((d) => d.remote).map((d) => d.id))); }   // v3.5.1: offline copies of everything
     $('lib-enable').addEventListener('click', () => this.enable());
     $('lib-search').addEventListener('input', (e) => { this.filter.q = e.target.value; this.render(); });
     if ($('lib-adv')) $('lib-adv').addEventListener('click', (e) => { if (e.target.id === 'lib-adv-open') this.advSearch(); else if (e.target.id === 'lib-adv-clear') { this.adv = null; this.render(); } });

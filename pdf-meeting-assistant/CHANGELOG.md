@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.5.1 — one login, one password entry (not deployed; update prompt in docs/PRODUCTION-V3.5.1-UPDATE-HANDOVER.md)
+
+Owner request (8 December 2026): open the site, type the password once, everything is there — like Dneth Apartment.
+
+- **Why the password was asked repeatedly:** the live `config.php` (written by an older version) has no
+  `'stay_signed_in'` line, and a missing line meant off: 10-minute screen lock, 30-minute idle session, nothing
+  remembered after closing the browser, and the device key removed at every lock. Also a second "Open your library"
+  prompt could follow sign-in, and the password field flashed while a signed-in device reopened.
+- **Stay signed in on by default** (`'stay_signed_in' => false` turns it off). New `'remember_days'` (default 90,
+  renewed on every use; was a fixed 400 days).
+- The sign-in password opens the library, the key and the central library in one step; no second prompt.
+- A signed-in device reopens behind the logo only.
+- Status chip: Saving… / Updating… / Saved / Offline / Connection problem. Same states underneath.
+- No cloud marks or "Cloud only" filter in the library. Settings section renamed "Advanced: library and devices";
+  "Keep all documents on this device" moved there.
+- No change to encryption, storage or data. New test `tests/e2e-one-login.cjs`.
+
 ## v3.5.0 — one central library on chandyhack.com (not deployed; update prompt in docs/PRODUCTION-V3.5-UPDATE-HANDOVER.md)
 
 Owner request (7 December 2026): a server-first system. Open the site, sign in, and every document and folder is

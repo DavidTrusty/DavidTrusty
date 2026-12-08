@@ -17,7 +17,7 @@
 | Security | 2-step sign-in, history, sign out everywhere, signed updates | 2.1 / 3.0 | Live | Totp.php, SecLog.php |
 | Sync | End-to-end encrypted sync of everything, honest chip, Sync details | 3.3 / 3.4.2 / 3.4.3 | Live up to 3.4.1; 3.4.2–3.4.3 not deployed | sync.js, Sync.php |
 | Central library | Server library on by default, 2 s revision check, metadata first, automatic checked migration, no lost updates | 3.5.0 | Tested locally; not deployed | Sync.php, api/sync.php, syncui.js, sync.js, vault.js |
-| Stay signed in | Remembered device token | 3.4.2 | Not deployed yet (ships with 3.4.3) | Auth.php |
+| Stay signed in | Remembered device token; on by default, one password entry per device, `remember_days` | 3.4.2 / 3.5.1 | 3.5.1 not deployed | Auth.php, app.js |
 | Backups | Manual and automatic encrypted backups | 3.2 | Live | autobackup.js |
 | Claude connector | OAuth + MCP + device bridge | 3.6 | **In development, not tested, do not deploy** | ClaudeOAuth.php, Mcp.php, Bridge.php, claudebridge.js |
 | WebKit CI | WebKit suites in GitHub Actions | — | Pending (#77) | — |

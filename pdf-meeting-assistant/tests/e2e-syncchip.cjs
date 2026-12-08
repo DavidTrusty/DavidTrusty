@@ -25,6 +25,8 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
   // v3.4.3 test change (justified): the owner asked (7 Dec 2026) that the app never look "Saved" while nothing reaches
   // the server. While sync is off the chip now honestly says "Not syncing" instead of being hidden, and a finished sync
   // says "Fully synced" instead of "Saved". The checks are as strict as before; only the expected wording changed.
+  // v3.5.1 (owner request, justified): the chip shows plain words only — Saving…/Updating…/Saved/Offline/Connection
+  // problem. The states (data-state) checked here are unchanged, so "Saved" still means the server acknowledged.
   await step('1. Before sync is on: the chip honestly says "Not syncing"; Settings offers "Turn on sync"', async () => {
     await p.goto(BASE);
     await p.waitForFunction(() => window.__mas && !document.getElementById('lock-submit').disabled, null, { timeout: 30000 });
@@ -32,7 +34,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await p.click('#lib-enable'); await p.waitForSelector('#lib:not([hidden])');
     await p.setInputFiles('#file-input', path.join(FIX, 'khmer-textlayer.pdf'));
     await p.waitForFunction(() => window.__mas.state.doc && window.__mas.state.doc.libId, null, { timeout: 60000 });
-    { const c0 = await chip(); assert(c0.shown && c0.state === 'notConn' && c0.text === 'Not syncing', 'sync off but chip says: ' + JSON.stringify(c0)); }
+    { const c0 = await chip(); assert(c0.shown && c0.state === 'notConn' && c0.text === 'Connection problem', 'sync off but chip says: ' + JSON.stringify(c0)); }
     await p.click('#btn-settings'); await p.evaluate(() => { document.getElementById('sync-adv').open = true; }); await p.waitForSelector('#btn-sync-on:not([hidden])', { timeout: 15000 });
     return 'off';
   });
@@ -53,7 +55,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await p.fill('#dialog-input', PW); await p.click('#dialog-ok');
     await p.waitForFunction(() => document.getElementById('sync-chip').dataset.state === 'synced', null, { timeout: 30000 });
     const c = await chip();
-    assert(c.shown && c.state === 'synced' && c.text === 'Fully synced', JSON.stringify(c));
+    assert(c.shown && c.state === 'synced' && c.text === 'Saved', JSON.stringify(c));
     const line = await p.textContent('#sync-status');
     assert(line.length > 3, 'empty Settings line');
     return 'Settings: ' + line.trim();
@@ -73,7 +75,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await ctx.setOffline(false);
     assert((await syncNow()) === 'ok', 'sync failed');
     const c = await chip();
-    assert(c.shown && c.state === 'synced' && c.text === 'Fully synced', JSON.stringify(c));
+    assert(c.shown && c.state === 'synced' && c.text === 'Saved', JSON.stringify(c));
     return 'Saved again';
   });
 
@@ -89,7 +91,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     assert(line.includes('server_error'), 'the error code is not named: ' + line);
     await p.unroute('**/api/sync.php**');
     assert((await syncNow()) === 'ok', 'did not recover');
-    { const c2 = await chip(); assert(c2.shown && c2.state === 'synced' && c2.text === 'Fully synced', 'not back to Saved after recovery: ' + JSON.stringify(c2)); }
+    { const c2 = await chip(); assert(c2.shown && c2.state === 'synced' && c2.text === 'Saved', 'not back to Saved after recovery: ' + JSON.stringify(c2)); }
     return `code ${r}; Settings: ${line}`;
   });
 
@@ -101,7 +103,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     const c = await chip();
     release(); await running; await p.unroute('**/api/sync.php**');
     // v3.4.3: the chip now says which way data moves (upload/download) instead of a generic "Syncing…".
-    assert(c.shown && ['up', 'down'].includes(c.state) && /^(Uploading to cloud…|Downloading from cloud…)$/.test(c.text), JSON.stringify(c));
+    assert(c.shown && ['up', 'down'].includes(c.state) && /^(Saving…|Updating…)$/.test(c.text), JSON.stringify(c));
     return `"${c.text}"`;
   });
 

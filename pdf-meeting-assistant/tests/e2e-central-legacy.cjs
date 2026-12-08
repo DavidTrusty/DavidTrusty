@@ -36,7 +36,9 @@ if (!OLD_CODE) {
     if (!repo) throw new Error('v3.4.1 code not found: set OLD_CODE to a checkout of commit 761bdfc');
     execFileSync('git', ['worktree', 'add', '-f', '--detach', dir, '761bdfc'], { cwd: repo, stdio: 'ignore' });
   }
-  if (!fs.existsSync(path.join(OLD_CODE, 'app/vendor'))) fs.symlinkSync(path.join(NEW_CODE, 'app/vendor'), path.join(OLD_CODE, 'app/vendor'));   // same composer.lock
+  // same composer.lock; a link left by an earlier run may point into a test snapshot that no longer exists: re-link
+  const ven = path.join(OLD_CODE, 'app/vendor');
+  if (!fs.existsSync(ven)) { try { fs.unlinkSync(ven); } catch (_) { /* no link */ } fs.symlinkSync(path.join(NEW_CODE, 'app/vendor'), ven); }
 }
 const PORT = Number(process.env.PORT || 8396), MOCK = PORT + 1000;
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -136,7 +138,9 @@ async function serve(code, extra = {}) {
   await step('2. Upgrade the same profile to v3.5 (IndexedDB kept); the first upload is interrupted (network drops, tab closed) and resumes on reopening', async () => {
     await A.close();
     const v = await serve(NEW_CODE);                        // central library is on by default
-    assert(v === '3.5.0', 'new server version ' + v);
+    // the new code's own version (was a fixed '3.5.0'; v3.5.1 keeps the same check against app/bootstrap.php)
+    const want = (fs.readFileSync(path.join(NEW_CODE, 'app/bootstrap.php'), 'utf8').match(/APP_VERSION = '([^']+)'/) || [])[1];
+    assert(v === want && v !== '3.4.1', 'new server version ' + v);
     A = await ctxA.newPage(); A.on('pageerror', (e) => errors.push('A: ' + e.message));
     // the "Update" button swaps the cached app for the new one; here: drop the old service worker + cache (NOT IndexedDB)
     await A.goto(BASE + 'api/ping.php');

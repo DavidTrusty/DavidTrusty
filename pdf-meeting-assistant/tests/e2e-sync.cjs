@@ -90,7 +90,7 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     const st = await B.evaluate(() => ({ docs: window.__mas.library.docs.map((d) => [d.title, !!d.remote]), notes: window.__mas.notes.cleanHtml, cal: window.__mas.calendar.events.map((e) => e.title) }));
     assert(st.docs.length === 1 && st.docs[0][1] === true, JSON.stringify(st.docs));
     assert(st.notes.includes('SYNTHETIC-NOTE') && st.cal.includes('ប្រជុំសាកល្បង SYNTHETIC-MEETING'), JSON.stringify(st));
-    assert((await B.textContent('#lib-list')).includes(await tr(B, 'syncCloud')), 'cloud marker shown');
+    // v3.5.1 (owner request): no "in the cloud" mark in the library any more; the remote state is checked above (st.docs)
   });
 
   await step('5. Opening the document on B downloads it, checks it and shows its pages', async () => {
@@ -125,13 +125,13 @@ async function step(name, fn) { try { const r = await fn(); console.log(`PASS  $
     await B.waitForFunction(() => window.__mas.library.docs[0] && window.__mas.library.docs[0].remote === true, null, { timeout: 30000 }).catch(async () => { throw new Error('not freed; toast: ' + await B.textContent('#toast') + ' onLine ' + await B.evaluate(() => navigator.onLine)); });
     const freed = await info();
     assert(freed.remote && freed.chunks === 0 && freed.files === before.files && freed.size === before.size && freed.title === before.title, JSON.stringify(freed));
-    assert((await B.textContent('#lib-list')).includes(await tr(B, 'syncCloud')), 'cloud marker shown again');
+    // v3.5.1: the cloud mark was removed from the list by owner request; freed.remote above checks the same state
     // a sync must not treat the freed copy as a deletion: A still has its file
     await syncNow(B); await syncNow(A);
     const a = await A.evaluate(async () => { const d = (await window.__mas.library.vault.listDocs())[0]; return { remote: !!d.remote, chunks: d.files.reduce((x, f) => x + (f.chunks || 0), 0), bin: !!d.deletedAt }; });
     assert(!a.remote && a.chunks > 0 && !a.bin, 'A unchanged ' + JSON.stringify(a));
-    // «In the cloud» filter → «Keep all on this device»
-    await B.click('[data-chip="cloud"]'); await B.click('#lib-keep-all');
+    // «Keep all on this device» — v3.5.1: moved from the removed «In the cloud» filter to Settings → Advanced
+    await B.evaluate(() => document.getElementById('btn-keep-all').click());
     await B.waitForFunction(() => window.__mas.library.all.length && window.__mas.library.all.every((d) => !d.remote), null, { timeout: 60000 });
     const kept = await info();
     assert(!kept.remote && kept.chunks === before.chunks, JSON.stringify(kept));

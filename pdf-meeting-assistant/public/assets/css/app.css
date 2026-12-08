@@ -96,6 +96,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   background: linear-gradient(160deg, #14284b 0%, #1e3a6e 60%, #23457f 100%);
   padding: 24px;
 }
+/* v3.5.1: while a signed-in device reopens, only the logo shows — the password field appears only if it is really needed */
+.lock.restoring .lock-sub, .lock.restoring .lock-tag, .lock.restoring input, .lock.restoring button, .lock.restoring .lock-msg { visibility: hidden; }
 .lock-card {
   width: min(420px, 100%); background: #fff; color: #1a2333; border-radius: 18px; padding: 36px 32px 24px;
   display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.3); text-align: center;

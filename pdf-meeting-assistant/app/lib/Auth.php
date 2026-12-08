@@ -291,11 +291,21 @@ final class Auth
     // silently. Changing the password or "sign out everywhere" ends every other device; signing out (or signing a
     // session out from Settings) forgets that device. 'stay_signed_in' => false in config.php turns this off.
     private const DEV_DIR = 'devices';
-    private const DEV_DAYS = 400;            // browsers keep a cookie at most 400 days; renewed on every resume
-
-    private static function stayOn(): bool
+    // v3.5.1: how long a device stays remembered without being used ('remember_days', default 90, at most 400 —
+    // browsers keep a cookie at most 400 days). Renewed on every resume, so a device in use never expires.
+    private static function devDays(): int
     {
-        return !empty(app_config()['stay_signed_in']);
+        return max(1, min(400, (int) (app_config()['remember_days'] ?? 90)));
+    }
+
+    /**
+     * v3.5.1: ON unless config.php says 'stay_signed_in' => false. Before, a config.php written by an older version
+     * (no such line, as on the live site) meant OFF: the screen locked after 10 minutes and the session ended after
+     * 30 idle minutes or when the browser closed, so the password was asked again and again.
+     */
+    public static function stayOn(): bool
+    {
+        return (app_config()['stay_signed_in'] ?? true) !== false;
     }
 
     private static function devCookieName(): string
@@ -343,7 +353,7 @@ final class Auth
         $now = time();
         Store::write(self::devKey($hash), ['gen' => self::generation(), 'sid' => (string) ($_SESSION['sid'] ?? ''), 'at' => $now, 'used' => $now]);
         $_SESSION['dev'] = $hash;
-        self::devCookie($tok, $now + self::DEV_DAYS * 86400);
+        self::devCookie($tok, $now + self::devDays() * 86400);
     }
 
     /** Start a new session from a remembered device. */
@@ -382,7 +392,7 @@ final class Auth
         $rec['sid'] = $_SESSION['sid'];
         $rec['used'] = $now;
         Store::write(self::devKey($hash), $rec);
-        self::devCookie((string) $_COOKIE[self::devCookieName()], $now + self::DEV_DAYS * 86400);
+        self::devCookie((string) $_COOKIE[self::devCookieName()], $now + self::devDays() * 86400);
         return true;
     }
 

@@ -23,6 +23,11 @@ const S3 = {
     mTitle: 'Migration to the central library', mFound: 'Documents found on this device', mUp: 'In the central library', mWait: 'Waiting to upload', mVer: 'Checked on the server', mDup: 'Identical files (nothing deleted)', mNone: 'nothing to migrate',
     s_uploaded: 'In the library ✓', s_cloud: 'In the library (not downloaded here)', s_waiting: 'Waiting to upload', s_damaged: 'Not sent — damaged file', mDone: 'All {n} documents are in your central library (checked)' },
 };
+// v3.5.1 (owner request): the chip shows only plain words. The states behind it are unchanged (data-state), so
+// "Saved" still appears only after the server acknowledged every change.
+S3.km = { ...S3.km, c_saving: 'កំពុងរក្សាទុក…', c_updating: 'កំពុងធ្វើបច្ចុប្បន្នភាព…', c_saved: 'បានរក្សាទុក', c_offline: 'គ្មានអ៊ីនធឺណិត', c_problem: 'បញ្ហាការតភ្ជាប់', mDone: 'ឯកសារទាំង {n} ត្រូវបានរក្សាទុកក្នុងគណនីរបស់អ្នកហើយ' };
+S3.en = { ...S3.en, c_saving: 'Saving…', c_updating: 'Updating…', c_saved: 'Saved', c_offline: 'Offline', c_problem: 'Connection problem', mDone: 'All {n} documents are saved in your account' };
+const CHIP_WORD = { up: 'c_saving', pending: 'c_saving', down: 'c_updating', synced: 'c_saved', offline: 'c_offline', err: 'c_problem', notConn: 'c_problem', envNeeded: 'c_problem', local: 'c_problem' };
 const L3 = (k) => (S3[getLang()] || S3.km)[k] || S3.en[k] || k;
 
 const $ = (id) => document.getElementById(id);
@@ -135,6 +140,9 @@ export class SyncUI {
   async _offerConnect() {
     const e = this.engine, lib = this.c.library;
     if (!e || e.enabled || this.connecting || this._offered || !lib.active || !this.c.online()) return;
+    // v3.5.1: the password was typed at sign-in moments ago — the sign-in connects with it (autoConnect). Never ask
+    // again here, even if that connection failed: the chip then shows "Connection problem", and a tap fixes it.
+    if (this.pwSignIn) return;
     // test builds keep the older manual flow unless a test opts in (same rule as the sign-in auto-connect)
     try { if (localStorage.getItem('mas.debug') === 'true' && localStorage.getItem('mas.autoSync') !== 'true') return; } catch (_) { /* private mode */ }
     if (await lib.vault.kvGet('syncOptOut').catch(() => null)) return;
@@ -144,7 +152,7 @@ export class SyncUI {
     this.render();
     await this.connectHere();
   }
-  onLock() { clearTimeout(this.tick); clearTimeout(this.timer); this.engine = null; this.ready = null; this.render(); }
+  onLock() { this.pwSignIn = 0; clearTimeout(this.tick); clearTimeout(this.timer); this.engine = null; this.ready = null; this.render(); }
 
   // ------------------------------------------------------------------ v3.3: sign in → sync (no codes, no pairing)
   /**
@@ -262,7 +270,7 @@ export class SyncUI {
       const k = this.chipState();
       chip.hidden = !k;
       chip.dataset.state = k || '';
-      if (k) $('sync-chip-text').textContent = L3(k);
+      if (k) $('sync-chip-text').textContent = L3(CHIP_WORD[k] || k);
     }
     if (!g) return;
     g.hidden = !(this.c.library.active && (on || this.available || st === 'revoked'));

@@ -101,6 +101,8 @@ return [
     // after the first sign-in; a new session starts by itself. Signing out, changing the password or "sign out
     // everywhere" still end it. Set to false to go back to the lock and session limits above.
     'stay_signed_in' => true,
+    // v3.5.1: a remembered device that is not used for this many days must sign in again (renewed on every use).
+    'remember_days' => 90,
 
     // v3.5 Claude connector (docs/V3.5-CLAUDE-CONNECTOR.md). The owner still has to switch it on in Settings → Claude,
     // and approve each Claude account with the password. Off by default until the feature is finished and tested.
