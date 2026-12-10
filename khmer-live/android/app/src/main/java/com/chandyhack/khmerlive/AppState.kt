@@ -4,7 +4,9 @@ import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.CopyOnWriteArraySet
 
-enum class Status { IDLE, STARTING, LISTENING, TRANSLATING, PAUSED, CALL, RECONNECTING }
+/** 3.6.1: OFFLINE = no network, it continues by itself; WAITING = a free service's per-minute limit, it continues by itself;
+ *  RECONNECTING = Gemini Live opening a new connection. None of them is ever shown while the session is not running. */
+enum class Status { IDLE, STARTING, LISTENING, TRANSLATING, PAUSED, CALL, RECONNECTING, OFFLINE, WAITING }
 
 /** One subtitle line. [khmer] is null while the translation is on its way or when it failed. */
 data class Line(val id: Int, val source: String, val khmer: String?, val failed: Boolean = false)
@@ -37,6 +39,10 @@ object AppState {
         val lagMs: Long = 0,
         /** why the session paused by itself (headphones disconnected, another app took the sound), already localised */
         val pauseReason: String = "",
+        /** 3.6.1: why the last session ended (user | screen_locked | projection_ended | quota | silence | offline | unauthorized | error); "" while running */
+        val endReason: String = "",
+        /** 3.6.1: while WAITING, when the free service said it can be asked again (ms since 1970), 0 = unknown */
+        val waitUntil: Long = 0,
     ) {
         val running: Boolean get() = status != Status.IDLE
         /** the last translated sentence, for the bridge, the overlay and "replay" */
@@ -76,5 +82,5 @@ object AppState {
     fun failed(id: Int) = update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(failed = true) else it }) }
 
     /** A session ended: nothing of what was heard stays in memory. */
-    fun sessionEnded(message: String = "") { voiceLevel = 0f; update { Snapshot(message = message, source = it.source) } }
+    fun sessionEnded(message: String = "", reason: String = "") { voiceLevel = 0f; update { Snapshot(message = message, source = it.source, endReason = reason) } }
 }

@@ -41,6 +41,7 @@ class GeminiLiveTest {
         val events = ArrayList<String>()
         var stop: Triple<LiveStop, Long, String>? = null
         var grantError: Exception? = null
+        var online = true
         val session = LiveSession({ h, r ->
             grantError?.let { throw it }
             grants.add(h to r)
@@ -49,7 +50,7 @@ class GeminiLiveTest {
             override fun onEvent(e: LiveEvent) { events.add(e.javaClass.simpleName) }
             override fun onState(state: String) { events.add("state:$state") }
             override fun onStop(why: LiveStop, resetAt: Long, detail: String) { stop = Triple(why, resetAt, detail) }
-        }, { loop.now })
+        }, { loop.now }, { online })
         fun frame(tag: Int) = ByteArray(3200).also { it[0] = tag.toByte() }
         fun ready(i: Int = sockets.size - 1) { sockets[i].l.onOpen(); sockets[i].l.onMessage("{\"setupComplete\":{}}"); loop.run() }
     }
@@ -110,11 +111,12 @@ class GeminiLiveTest {
         assertEquals(listOf(1), r.sockets[0].audioFrames())
         r.sockets[0].l.onMessage("{\"serverContent\":{\"turnComplete\":true}}"); r.loop.run() // quiet moment: replace now
         assertTrue(r.sockets[0].closed); assertEquals(2, r.sockets.size)
-        assertEquals("H1" to true, r.grants[1]) // a NEW single-use token, with the resumption handle
+        // 3.6.1: a goAway means Google is ending this session (its time limit): a NEW single-use token and a new session
+        assertEquals("" to true, r.grants[1])
         assertEquals("wss://a/Constrained?access_token=tok2", r.sockets[1].url)
         r.ready()
         assertEquals(listOf(2, 3), r.sockets[1].audioFrames())
-        assertEquals(1, r.session.stats.reconnections); assertEquals("used", r.session.stats.resumption); assertEquals(0, r.session.stats.droppedMs)
+        assertEquals(1, r.session.stats.reconnections); assertEquals(0, r.session.stats.droppedMs)
         // the old socket's late close changes nothing
         r.sockets[0].l.onClosed(1000, ""); r.loop.run()
         assertEquals(2, r.sockets.size); assertNull(r.stop)
@@ -164,7 +166,7 @@ class GeminiLiveTest {
 
         val ok = Rig(resumption = false)
         ok.session.start(); ok.loop.run(); ok.ready()
-        ok.loop.run(ok.loop.now + 600_000) // ten minutes later Google ends the connection
+        repeat(60) { ok.session.sendAudio(ok.frame(1)); ok.loop.run(ok.loop.now + 10_000) } // ten minutes of sound, then Google ends the connection
         ok.sockets[0].l.onClosed(1000, ""); ok.loop.run()
         assertEquals(2, ok.sockets.size); assertEquals(1, ok.session.stats.reconnections); assertNull(ok.stop)
         ok.session.close(); ok.loop.run(); ok.session.sendAudio(ok.frame(1)); ok.loop.run()
@@ -178,5 +180,101 @@ class GeminiLiveTest {
         d.frame(3000, false); d.frame(3800, false) // a pause
         d.frame(5000, true); d.audio(5900)
         assertEquals(2, d.samples()); assertEquals(2600, d.firstAudioMs); assertEquals(1600L, d.median())
+    }
+
+    // ---- 3.6.1: continuous Live Media. SIMULATED (fake socket, fake clock): Google's real limits were not exercised ----
+
+    private fun Rig.soundFor(seconds: Int, step: Int = 5) { var t = 0; while (t < seconds) { session.sendAudio(frame(1)); loop.run(loop.now + step * 1000L); t += step } }
+
+    @Test fun hiccupsSpreadOverALongSessionNeverAddUpToAStop() {
+        val r = Rig(resumption = false)
+        r.session.start(); r.loop.run(); r.ready()
+        repeat(6) {
+            r.soundFor(60)
+            r.sockets.last().l.onClosed(1011, "internal error"); r.loop.run(r.loop.now + 2000); r.ready()
+        }
+        assertNull(r.stop); assertEquals("live", r.session.stats.state)
+        assertTrue(r.session.stats.recoveries >= 6)
+    }
+
+    @Test fun noNetworkIsWaitedOutAndNeverEndsTheEngine() {
+        val r = Rig(); r.grantError = java.io.IOException("no route")
+        r.session.start(); r.loop.run(r.loop.now + 10 * 60_000)
+        assertNull(r.stop); assertTrue(r.sockets.isEmpty()); assertEquals("offline", r.session.stats.state)
+        r.grantError = null; r.loop.run(r.loop.now + 16_000); r.ready()
+        assertEquals("live", r.session.stats.state); assertNull(r.stop)
+        assertTrue(r.session.stats.outages >= 1)
+    }
+
+    @Test fun aConnectionThatFailsWithoutNetworkWaitsButGoogleRefusingWhileOnlineCounts() {
+        val r = Rig(resumption = false)
+        r.session.start(); r.loop.run(); r.online = false
+        repeat(6) { val n = r.sockets.size; r.sockets.last().l.onClosed(0, "java.net.UnknownHostException"); while (r.sockets.size == n) r.loop.run(r.loop.now + 1000) }
+        r.loop.run(r.loop.now + 30_000) // a setup that never answers while offline is not a failure either
+        assertNull(r.stop); assertEquals("offline", r.session.stats.state)
+        r.online = true; val n = r.sockets.size; while (r.sockets.size == n) r.loop.run(r.loop.now + 1000); r.ready()
+        assertEquals("live", r.session.stats.state)
+        var i = 0
+        while (r.stop == null && i++ < 6) { r.sockets.last().l.onClosed(0, "java.net.ConnectException"); r.loop.run(r.loop.now + 3000) }
+        assertEquals(LiveStop.UNAVAILABLE, r.stop!!.first) // Gemini unreachable while the phone is online → Standard
+    }
+
+    @Test fun googleClosingAnIdleSessionWaitsForSoundThenOpensANewSession() {
+        val r = Rig()
+        r.session.start(); r.loop.run(); r.ready()
+        r.sockets[0].l.onMessage("{\"sessionResumptionUpdate\":{\"newHandle\":\"H1\",\"resumable\":true}}")
+        r.session.sendAudio(r.frame(1)); r.loop.run(r.loop.now + 120_000)
+        r.sockets[0].l.onClosed(1008, "inactivity"); r.loop.run(r.loop.now + 10 * 60_000)
+        assertEquals(1, r.sockets.size); assertNull(r.stop); assertTrue("state:idle" in r.events)
+        r.session.sendAudio(r.frame(7)); r.loop.run()
+        assertEquals(2, r.sockets.size); assertEquals("" to true, r.grants[1]) // new session, not the expired handle
+        r.ready(); assertEquals(listOf(7), r.sockets[1].audioFrames())
+    }
+
+    @Test fun aResumedSessionThatGoogleRefusesIsReplacedByANewSession() {
+        val r = Rig()
+        r.session.start(); r.loop.run(); r.ready()
+        r.sockets[0].l.onMessage("{\"sessionResumptionUpdate\":{\"newHandle\":\"H1\",\"resumable\":true}}")
+        r.soundFor(60)
+        r.sockets[0].l.onClosed(1000, ""); r.loop.run()
+        assertEquals("H1" to true, r.grants[1])
+        r.sockets[1].l.onOpen(); r.sockets[1].l.onClosed(1011, "session not found"); r.loop.run()
+        assertEquals("" to true, r.grants[2]); r.ready()
+        assertNull(r.stop); assertTrue(r.session.stats.freshSessions >= 1)
+    }
+
+    @Test fun aSessionAtGooglesTimeLimitIsNotResumedButStartedAfresh() {
+        val r = Rig()
+        r.session.start(); r.loop.run(); r.ready()
+        r.sockets[0].l.onMessage("{\"sessionResumptionUpdate\":{\"newHandle\":\"H1\",\"resumable\":true}}")
+        r.soundFor(LiveSession.SESSION_LIMIT_MS.toInt() / 1000 + 60, step = 30)
+        r.sockets[0].l.onClosed(1000, ""); r.loop.run()
+        assertEquals("" to true, r.grants[1]); r.ready(); assertNull(r.stop)
+    }
+
+    /** SIMULATED four-hour film: a goAway every 10 minutes, drops every 37 minutes, a 2-minute outage, a 20-minute silence. */
+    @Test fun simulatedFourHourSessionNeverStops() {
+        val r = Rig()
+        r.session.start(); r.loop.run(); r.ready()
+        var sent = 0; var opened = 1; val hour = 3600
+        for (sec in 1..4 * hour) {
+            val silent = sec > 3 * hour && sec < 3 * hour + 1200
+            val outage = sec > 2 * hour && sec < 2 * hour + 120
+            r.online = !outage; r.grantError = if (outage) java.io.IOException("offline") else null
+            if (!silent) { r.session.sendAudio(r.frame(sec % 120)); sent++ }
+            val cur = r.sockets.last()
+            val live = r.session.stats.state == "live"
+            if (sec % 600 == 0 && live) cur.l.onMessage("{\"goAway\":{\"timeLeft\":\"50s\"}}")
+            if (sec % 600 == 5 && live) cur.l.onMessage("{\"serverContent\":{\"turnComplete\":true}}")
+            if (sec % (37 * 60) == 0 && live) cur.l.onClosed(1006, "")
+            if (sec == 2 * hour + 1) cur.l.onClosed(0, "java.net.SocketException")
+            if (sec == 3 * hour + 200) cur.l.onClosed(1008, "inactivity")
+            r.loop.run(r.loop.now + 1000)
+            if (r.sockets.size > opened) { opened = r.sockets.size; if (!outage) r.ready() else r.sockets.last().l.onClosed(0, "java.net.UnknownHostException") }
+        }
+        assertNull(r.stop); assertEquals("live", r.session.stats.state)
+        assertTrue(r.session.stats.reconnections > 20); assertTrue(r.session.stats.outages >= 1)
+        val delivered = r.sockets.sumOf { it.audioFrames().size }
+        assertTrue("delivered $delivered of $sent", sent - delivered < 200 && delivered <= sent)
     }
 }

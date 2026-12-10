@@ -12,7 +12,15 @@ import type { NativePermissions } from './permissions';
 import type { MediaDiagnostics } from './mediaDiag';
 
 export interface NativeInfo { platform: 'android' | 'ios'; versionName: string; versionCode: number; sdk: number; bridge: number }
-export interface MediaStatus { running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number }
+export interface MediaStatus {
+  running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number;
+  /** APK 3.6.1+: what the session is really doing; absent from older APKs */
+  state?: 'idle' | 'starting' | 'listening' | 'translating' | 'paused' | 'call' | 'reconnecting' | 'offline' | 'waiting';
+  /** while waiting: when it continues (ms since 1970), 0 = unknown */
+  until?: number;
+  /** why the last session ended: user | screen_locked | projection_ended | quota | silence | offline | unauthorized | error … */
+  endReason?: string;
+}
 export interface SharedItem { id: string; type: 'image' | 'audio' | 'text'; name: string; mime: string; size: number }
 export interface UpdateInfo { current: number; available: number | null; versionName: string | null; notesKm: string; notesEn: string; state: 'idle' | 'checking' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'error'; progress: number; error: string }
 

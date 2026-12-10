@@ -42,7 +42,7 @@ foreach (array_slice($providers, 0, 4) as $p) {
     $usd = ($in * (float) ($p['price_in'] ?? 0) + $out * (float) ($p['price_out'] ?? 0)) / 1e6;
     // an answer that is not usable minutes counts as a failed call for the router's bookkeeping only
     // when the provider itself failed; a 200 with unusable text is recorded as a success (it was billed)
-    kl_record($cfg, $p, $r['status'] === 200 ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $r['status'] === 200 ? ['tokens' => $in + $out, 'usd' => $usd] : []);
+    kl_record($cfg, $p, $r['status'] === 200 ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $r['status'] === 200 ? ['tokens' => $in + $out, 'usd' => $usd] : [], $r['body'] ?? '');
     if ($minutes) kl_json(['minutes' => $minutes, 'provider' => $p['name']]);
     $last = $p['name'] . ': HTTP ' . $r['status'] . ' ' . $r['error'];
     error_log('[khmer-live] summarize provider failed: ' . $last);

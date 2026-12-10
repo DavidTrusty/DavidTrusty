@@ -41,7 +41,7 @@ export interface Snapshot {
   liveSrc: string;
   problem: Problem;
   /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
-  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | 'engine_quota' | 'engine_unavailable' | null;
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | 'engine_quota' | 'engine_unavailable' | 'rate_limited' | 'offline' | 'reconnecting_live' | 'resumed' | null;
   /** estimated delay of the Khmer voice behind the original speech, ms (0 = live) */
   lagMs: number;
   /** unix seconds at which a used-up allowance comes back (with problem 'free_exhausted' / 'limit') */
@@ -467,6 +467,9 @@ export class TranslatorClient {
       if (code === 'translate_failed') this.notify('translate_failed');
       else if (code === 'tts_failed') this.notify('tts_failed');
       else if (code === 'provider_unavailable') this.notify('reconnecting_stt');
+      // 3.6.1: waiting is said plainly, and so is the recovery; the session carries on by itself
+      else if (code === 'rate_limited') this.notify('rate_limited', 12000);
+      else if (code === 'reconnecting') this.notify(message === 'offline' ? 'offline' : message === 'resumed' ? 'resumed' : 'reconnecting_live', message === 'resumed' ? 4000 : 30000);
       return;
     }
     const problem: Problem =

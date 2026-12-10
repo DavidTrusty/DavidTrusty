@@ -62,7 +62,7 @@ foreach (array_slice($providers, 0, 4) as $p) {
     $in = (int) ($j['usage']['prompt_tokens'] ?? ceil($size / 3));
     $out = (int) ($j['usage']['completion_tokens'] ?? ceil(strlen($raw) / 2));
     $usd = ($in * (float) ($p['price_in'] ?? 0) + $out * (float) ($p['price_out'] ?? 0)) / 1e6;
-    kl_record($cfg, $p, $r['status'] === 200 ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $r['status'] === 200 ? ['tokens' => $in + $out, 'usd' => $usd] : []);
+    kl_record($cfg, $p, $r['status'] === 200 ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $r['status'] === 200 ? ['tokens' => $in + $out, 'usd' => $usd] : [], $r['body'] ?? '');
     if ($clean) kl_json($clean + ['provider' => $p['name']]);
     $last = $p['name'] . ': HTTP ' . $r['status'] . ' ' . $r['error'];
     error_log('[khmer-live] assistant provider failed: ' . $last);

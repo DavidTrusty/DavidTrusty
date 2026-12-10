@@ -30,7 +30,7 @@ import kotlin.math.abs
  * players put their controls (OverlayGeometry). Position is kept as fractions of the screen, so it
  * survives rotation and folding. It draws its own small window only — it does not read the screen.
  */
-class Overlay(private val service: Context, private val prefs: Prefs) {
+class Overlay(private val service: Context, private val prefs: Prefs, keepScreenOn: Boolean = false) {
     private val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var view: View? = null
     private val params = WindowManager.LayoutParams(
@@ -38,7 +38,12 @@ class Overlay(private val service: Context, private val prefs: Prefs) {
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START }
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        // 3.6.1: Android 15 QPR1+ ends screen sharing when the screen locks. While Live Media runs with the floating
+        // controller shown, the screen is kept on (the user can still lock it with the power button).
+        if (keepScreenOn) flags = flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    }
 
     private val observer: (AppState.Snapshot) -> Unit = { render(it) }
     private val margin get() = (8 * service.resources.displayMetrics.density).toInt()

@@ -180,6 +180,6 @@ function kl_tools_chat(array $cfg, array $p, array $messages, int $timeout, int 
     $out = (int) ($j['usage']['completion_tokens'] ?? ceil(strlen($answer) / 2));
     $usd = ($in * (float) ($p['price_in'] ?? 0) + $out * (float) ($p['price_out'] ?? 0)) / 1e6;
     $ok = $r['status'] === 200;
-    kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['tokens' => $in + $out, 'usd' => $usd] : []);
+    kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['tokens' => $in + $out, 'usd' => $usd] : [], $r['body'] ?? '');
     return ['status' => $r['status'], 'answer' => $ok ? $answer : '', 'error' => $r['error']];
 }

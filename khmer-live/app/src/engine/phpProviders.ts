@@ -1,3 +1,4 @@
+import { isTemporary } from '../core/session';
 import { normLang } from '../core/languages';
 import type { SpendMode } from '../core/protocol';
 import type { Counters, Meter } from '../core/session';
@@ -269,8 +270,10 @@ export class WhisperHttpStt implements SttProvider {
         done.set(id, null);
         failures++;
         const err = e as ApiError;
-        const stop = ['free_exhausted', 'limit_reached', 'not_approved', 'unauthorized'].includes(err.code ?? '');
-        if (!closed) cb.onError(err.code ? err : new ProviderError('transcription: ' + err.message), stop || failures >= 6);
+        // 3.6.1: only a real stop (allowance gone for the day, not approved, signed out) ends the session. A per-minute
+        // limit or a run of failed recordings (network) does not: the session reopens with back-off until it works again.
+        const stop = ['free_exhausted', 'limit_reached', 'not_approved', 'unauthorized'].includes(err.code ?? '') && !isTemporary(err);
+        if (!closed) cb.onError(err.code ? err : new ProviderError('transcription: ' + err.message), stop);
       } finally {
         inFlight--;
         waiting.shift()?.();

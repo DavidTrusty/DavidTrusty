@@ -16,12 +16,12 @@ class FakeSocket implements SocketLike {
 }
 
 function rig(o: { resumption?: boolean; urls?: string[] } = {}) {
-  let now = 0;
+  let now = 0; let online = true;
   const timers: { at: number; fn: () => void }[] = [];
   const sockets: FakeSocket[] = [];
   const grants: [string, boolean][] = [];
   const events: string[] = [];
-  const r = { now: () => now, sockets, grants, events, stop: null as null | [LiveStop, number, string], grantError: null as GrantError | null,
+  const r = { now: () => now, setOnline: (v: boolean) => { online = v; }, sockets, grants, events, stop: null as null | [LiveStop, number, string], grantError: null as GrantError | null,
     session: null as unknown as LiveSession,
     async run(ms = 0) {
       const until = now + ms;
@@ -47,6 +47,7 @@ function rig(o: { resumption?: boolean; urls?: string[] } = {}) {
     onState: (s) => events.push('state:' + s),
     onStop: (why, resetAt, detail) => { r.stop = [why, resetAt, detail]; },
     now: () => now,
+    online: () => online,
     timers: { set: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; }, clear: (h) => { const i = timers.indexOf(h as { at: number; fn: () => void }); if (i >= 0) timers.splice(i, 1); } },
   });
   return r;
@@ -109,10 +110,11 @@ describe('Gemini Live session', () => {
     expect(r.sockets[0]!.frames()).toEqual([1]);
     r.sockets[0]!.onmessage!('{"serverContent":{"turnComplete":true}}'); await r.run();
     expect(r.sockets[0]!.closed).toBe(true); expect(r.sockets.length).toBe(2);
-    expect(r.grants[1]).toEqual(['H1', true]); // a NEW single-use token, with the resumption handle
+    // 3.6.1: a goAway means this session is ending (Google's limit): a NEW single-use token and a new session
+    expect(r.grants[1]).toEqual(['', true]);
     await r.ready();
     expect(r.sockets[1]!.frames()).toEqual([2, 3]);
-    expect(r.session.stats).toMatchObject({ reconnections: 1, resumption: 'used', droppedMs: 0 });
+    expect(r.session.stats).toMatchObject({ reconnections: 1, droppedMs: 0 });
     expect(r.stop).toBeNull();
   });
 
@@ -155,16 +157,100 @@ describe('Gemini Live session', () => {
     expect(r.stop?.[0]).toBe('unavailable'); expect(r.sockets.length).toBe(3);
 
     const ok = rig({ resumption: false });
-    ok.session.start(); await ok.run(); await ok.ready(); await ok.run(600000);
+    ok.session.start(); await ok.run(); await ok.ready();
+    for (let t = 0; t < 600; t += 10) { ok.session.sendAudio(ok.frame(1)); await ok.run(10000); }
     ok.sockets[0]!.onclose!(1000, ''); await ok.run();
     expect(ok.sockets.length).toBe(2); expect(ok.session.stats.reconnections).toBe(1); expect(ok.stop).toBeNull();
     ok.session.close(); ok.session.sendAudio(ok.frame(1));
     expect(ok.sockets[1]!.closed).toBe(true); expect(ok.sockets[1]!.frames()).toEqual([]);
   });
 
-  it('no connection to the token server is retried, then given up', async () => {
+  it('3.6.1: no network is waited out (never ends the engine), then it carries on by itself', async () => {
     const r = rig(); r.grantError = new GrantError('network');
-    r.session.start(); await r.run(5000);
-    expect(r.stop?.[0]).toBe('unavailable'); expect(r.sockets.length).toBe(0);
+    r.session.start(); await r.run(10 * 60_000);
+    expect(r.stop).toBeNull(); expect(r.sockets.length).toBe(0); expect(r.session.stats.state).toBe('offline');
+    expect(r.events).toContain('state:offline');
+    r.grantError = null; await r.run(16_000); await r.ready();
+    expect(r.session.stats.state).toBe('live'); expect(r.stop).toBeNull();
+    // a busy token server (429/5xx) is Gemini not answering: three in a row → Standard
+    const b = rig(); b.grantError = new GrantError('busy', 0, 'HTTP 503');
+    b.session.start(); await b.run(10_000);
+    expect(b.stop?.[0]).toBe('unavailable');
   });
+
+  it('3.6.1: hiccups spread over a long session never add up to a stop (failures count afresh after a stable connection)', async () => {
+    const r = rig({ resumption: false });
+    r.session.start(); await r.run(); await r.ready();
+    for (let i = 0; i < 6; i++) {
+      for (let t = 0; t < 60; t += 5) { r.session.sendAudio(r.frame(1)); await r.run(5000); }
+      r.sockets[r.sockets.length - 1]!.onclose!(1011, 'internal error'); await r.run(2000); await r.ready();
+    }
+    expect(r.stop).toBeNull(); expect(r.session.stats.state).toBe('live');
+    expect(r.session.stats.recoveries).toBeGreaterThanOrEqual(6);
+  });
+
+  it('3.6.1: a connection that fails while the device has no network only waits; Google refusing while online counts', async () => {
+    const r = rig({ resumption: false });
+    r.session.start(); await r.run(); r.setOnline(false);
+    for (let i = 0; i < 6; i++) { const n = r.sockets.length; r.sockets[n - 1]!.onclose!(1006, ''); while (r.sockets.length === n) await r.run(1000); }
+    await r.run(30_000); // and a connection that never answers while offline is not a failure either
+    expect(r.stop).toBeNull(); expect(r.session.stats.state).toBe('offline');
+    r.setOnline(true); const n = r.sockets.length; while (r.sockets.length === n) await r.run(1000); await r.ready();
+    expect(r.session.stats.state).toBe('live'); expect(r.stop).toBeNull();
+    // online, three refusals in a row: Gemini is unavailable → Standard
+    const k = r.sockets.length;
+    for (let i = 0; i < 6 && !r.stop; i++) { r.sockets[r.sockets.length - 1]!.onclose!(1006, ''); await r.run(3000); }
+    expect(r.stop?.[0]).toBe('unavailable'); expect(r.sockets.length).toBeLessThanOrEqual(k + 3);
+  });
+
+  it('3.6.1: Google closing an idle session (1008 after a long silence) waits for sound, then opens a new session', async () => {
+    const r = rig();
+    r.session.start(); await r.run(); await r.ready();
+    r.sockets[0]!.onmessage!('{"sessionResumptionUpdate":{"newHandle":"H1","resumable":true}}');
+    r.session.sendAudio(r.frame(1)); await r.run(120_000);
+    r.sockets[0]!.onclose!(1008, 'inactivity'); await r.run(10 * 60_000);
+    expect(r.sockets.length).toBe(1); expect(r.stop).toBeNull(); expect(r.events).toContain('state:idle');
+    r.session.sendAudio(r.frame(7)); await r.run();
+    expect(r.sockets.length).toBe(2); expect(r.grants[1]).toEqual(['', true]); // new session, not the expired handle
+    await r.ready(); expect(r.sockets[1]!.frames()).toEqual([7]);
+  });
+
+  it('3.6.1: a resumed session that Google refuses is replaced by a new session at once (no stop)', async () => {
+    const r = rig();
+    r.session.start(); await r.run(); await r.ready();
+    r.sockets[0]!.onmessage!('{"sessionResumptionUpdate":{"newHandle":"H1","resumable":true}}');
+    for (let t = 0; t < 60; t += 5) { r.session.sendAudio(r.frame(1)); await r.run(5000); }
+    r.sockets[0]!.onclose!(1000, ''); await r.run();
+    expect(r.grants[1]).toEqual(['H1', true]);
+    r.sockets[1]!.onopen!(); r.sockets[1]!.onclose!(1011, 'session not found'); await r.run();
+    expect(r.grants[2]).toEqual(['', true]); await r.ready();
+    expect(r.stop).toBeNull(); expect(r.session.stats.freshSessions).toBeGreaterThanOrEqual(1);
+  });
+
+  it('3.6.1 SIMULATED 4-hour session: goAway every 10 min, drops, a 2-minute outage and a 20-minute silence → never stops', async () => {
+    const r = rig();
+    r.session.start(); await r.run(); await r.ready();
+    let sent = 0; let opened = 1; const HOUR = 3600;
+    for (let sec = 1; sec <= 4 * HOUR; sec++) {
+      const silent = sec > 3 * HOUR && sec < 3 * HOUR + 1200;
+      const outage = sec > 2 * HOUR && sec < 2 * HOUR + 120;
+      r.setOnline(!outage); r.grantError = outage ? new GrantError('network') : null;
+      if (!silent) { r.session.sendAudio(r.frame(sec % 250)); sent++; }
+      const cur = r.sockets[r.sockets.length - 1]!;
+      if (sec % 600 === 0 && r.session.stats.state === 'live') cur.onmessage!('{"goAway":{"timeLeft":"50s"}}');
+      if (sec % 600 === 5 && r.session.stats.state === 'live') cur.onmessage!('{"serverContent":{"turnComplete":true}}');
+      if (sec % (37 * 60) === 0 && r.session.stats.state === 'live') cur.onclose!(1006, '');
+      if (sec === 2 * HOUR + 1) cur.onclose!(1006, '');
+      if (sec === 3 * HOUR + 200) cur.onclose!(1008, 'inactivity');
+      await r.run(1000);
+      if (r.sockets.length > opened) { opened = r.sockets.length; if (!outage) await r.ready(); else r.sockets[opened - 1]!.onclose!(1006, ''); }
+    }
+    expect(r.stop).toBeNull();
+    expect(r.session.stats.state).toBe('live');
+    expect(r.session.stats.reconnections).toBeGreaterThan(20);
+    expect(r.session.stats.outages).toBeGreaterThanOrEqual(1);
+    const delivered = r.sockets.reduce((n, k) => n + k.frames().length, 0);
+    // sound is lost only while there was no network at all (≤ the 2-minute outage plus a reconnect); never repeated
+    expect(sent - delivered).toBeLessThan(200); expect(delivered).toBeLessThanOrEqual(sent);
+  }, 60_000);
 });

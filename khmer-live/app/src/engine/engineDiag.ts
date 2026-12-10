@@ -10,6 +10,7 @@ export interface LiveQuota { available: boolean; reason: string; model: string; 
 export interface DiagRow { id: string; label: keyof Strings; value: string; warn?: boolean }
 
 const ms = (v: number | null | undefined): string => (v == null ? '–' : `${Math.round(v)} ms`);
+const sec = (v: number): string => `${(v / 1000).toFixed(1)} s`;
 const engine = (e: string): string => (e === 'gemini' ? 'Gemini Live (Experimental)' : e === 'standard' ? 'Standard (Reliable)' : '–');
 
 export function quotaText(q: LiveQuota | null | undefined, reported: number | null | undefined): string {
@@ -42,7 +43,8 @@ export function webEngineRows(o: { quota: LiveQuota | null; volume: number; rout
     { id: 'translate', label: 'dg_eTr', value: s.providers.translate || '–' },
     { id: 'voice', label: 'dg_eVoice', value: s.providers.tts || '–' },
     { id: 'conn', label: 'dg_eConn', value: g ? g.state : '–', warn: g?.state === 'reconnecting' },
-    { id: 'reconn', label: 'dg_eReconn', value: g ? `${g.reconnections} (connections ${g.connects})` : '–' },
+    { id: 'reconn', label: 'dg_eReconn', value: g ? `${g.reconnections} (connections ${g.connects}; new sessions ${g.freshSessions}; network outages ${g.outages}; recovered ${g.recoveries})` : '–' },
+    { id: 'events', label: 'dg_eEvents', value: g?.log.length ? g.log.join(' | ') : '–' },
     { id: 'resume', label: 'dg_eResume', value: g ? g.resumption : '–' },
     { id: 'close', label: 'dg_eLastClose', value: g?.lastClose || '–' },
     { id: 'quota', label: 'dg_eQuota', value: quotaText(o.quota, g?.reportedTokens) },
@@ -75,6 +77,22 @@ export function nativeEngineRows(d: MediaDiagnostics, quota: LiveQuota | null): 
     { id: 'first', label: 'dg_eFirst', value: gem ? ms(d.liveFirstAudioMs) : '–' },
     { id: 'delay', label: 'dg_eDelay', value: gem && d.liveDelayMs != null ? `${ms(d.liveDelayMs)} (median of ${d.liveDelaySamples ?? 0}, measured on this device)` : '–' },
     { id: 'lost', label: 'dg_eLost', value: gem ? `${d.liveDroppedMs ?? 0} ms` : '–', warn: (d.liveDroppedMs ?? 0) > 0 },
+    ...continuityRows(d),
+  ];
+}
+
+const dur = (s: number): string => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.floor(s / 60)} min ${s % 60} s`);
+
+/** 3.6.1: how long the Android session has run, every interruption and how it ended. Absent with an older APK. */
+export function continuityRows(d: MediaDiagnostics): DiagRow[] {
+  if (d.interruptions === undefined) return [];
+  const last = (d.lastEnd ?? '').split('|');
+  const lastText = last.length === 3 ? `${last[0]} after ${dur(Number(last[2]) || 0)} (${new Date(Number(last[1]) || 0).toISOString().slice(0, 16).replace('T', ' ')} UTC)` : '–';
+  return [
+    { id: 'length', label: 'dg_eLength', value: d.sessionSeconds ? dur(d.sessionSeconds) : '–' },
+    { id: 'interrupt', label: 'dg_eInterrupt', value: `${d.interruptions} (recovered ${d.recoveries ?? 0}; longest ${sec(d.longestInterruptionMs ?? 0)})${d.interruptedNow ? ` · now: ${d.interruptedNow}` : ''}`, warn: !!d.interruptedNow },
+    { id: 'events', label: 'dg_eEvents', value: [d.continuityLog, d.liveLog].filter(Boolean).join(' | ') || '–' },
+    { id: 'end', label: 'dg_eEnd', value: d.endReason || lastText, warn: ['screen_locked', 'projection_ended', 'quota', 'error', 'system', 'capture_failed'].includes(d.endReason || last[0] || '') },
   ];
 }
 

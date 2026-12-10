@@ -19,12 +19,28 @@ class ApiException(
     /** what the server's Retry-After header asked for (0 = nothing said) */
     val retryAfterMs: Long = 0,
 ) : Exception("$code (HTTP $status) $message".trim()) {
+    /**
+     * 3.6.1: a refusal that passes by itself within minutes (a per-minute limit, a provider's short cooldown):
+     * the session waits and goes on. Before 3.6.1 an older server answered these with 402 free_exhausted and a
+     * reset only seconds away, and the whole Live Media session stopped after about five minutes.
+     */
+    val temporary: Boolean get() = isTemporary(status, code, resetAt, System.currentTimeMillis())
+    /** how long to wait before asking again: what the server said, at most [BRIEF_WAIT_MS] */
+    val waitMs: Long get() = maxOf(retryAfterMs, if (resetAt > 0) resetAt * 1000 - System.currentTimeMillis() else 0L).coerceIn(0L, BRIEF_WAIT_MS)
     /** The session must stop and say why; retrying or switching service would be wrong. */
-    val fatal: Boolean get() = code in STOP_CODES || status == 401 || status == 402
+    val fatal: Boolean get() = !temporary && (code in STOP_CODES || status == 401 || status == 402)
     val unauthorized: Boolean get() = status == 401 || code == "unauthorized"
 
     companion object {
         val STOP_CODES = setOf("free_exhausted", "limit_reached", "not_approved", "unauthorized", "provider_unavailable", "https_required")
+        /** the same limit as the server's KL_BRIEF_WAIT and the web's BRIEF_WAIT_MS */
+        const val BRIEF_WAIT_MS = 15 * 60_000L
+
+        fun isTemporary(status: Int, code: String, resetAt: Long, nowMs: Long): Boolean = when {
+            code == "rate_limited" || (status == 429 && code !in STOP_CODES) -> true
+            code == "free_exhausted" || code == "limit_reached" -> resetAt > 0 && resetAt * 1000 - nowMs in -60_000L..BRIEF_WAIT_MS
+            else -> false
+        }
 
         fun from(status: Int, body: String, retryAfterMs: Long = 0): ApiException {
             var code = "http_$status"; var reset = 0L; var msg = ""

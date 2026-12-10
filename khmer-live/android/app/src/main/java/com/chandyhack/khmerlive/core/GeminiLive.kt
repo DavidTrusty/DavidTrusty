@@ -136,6 +136,18 @@ enum class LiveStop { QUOTA, UNAVAILABLE, NOT_APPROVED, UNAUTHORIZED }
  * after its warning, with the sound heard meanwhile kept and sent exactly once; session resumption is asked
  * for and dropped by itself if rejected; three failed connections in a row or a quota refusal stop the
  * engine ([Events.onStop]) and the caller continues with Standard. Nothing here selects a paid service.
+ *
+ * 3.6.1 (continuous Live media, after "it stops after about five minutes"):
+ *  - A dropped network is not a failure of the engine: it waits (1, 2, 4 … 15 s) as long as the user lets it
+ *    run, state "offline", and comes back by itself. Before, three quick tries without network ended Gemini.
+ *  - The count of failures starts again after a connection that worked for [STABLE_MS]. Before, it was reset
+ *    only after the FIRST connection, so three unrelated hiccups over an hour ended the engine.
+ *  - Google's warning (GoAway) and the end of its 60-minute translate session are answered with a NEW session
+ *    (no resumption handle): resuming a session that has reached its limit is refused again at once. A
+ *    resumption handle is still used after an unexpected drop; if the resumed session is refused, a new one starts.
+ *  - Google closes a session after 120 s without sound. With no sound for [IDLE_MS] the session is not
+ *    reopened until sound comes back (state "idle"), instead of minting a token every two minutes.
+ *  - [Stats.log] keeps the last interruptions: when, why, and whether and how fast it recovered.
  */
 class LiveSession(
     /** asks the server for a token; throws ApiException (refusal) or IOException (no connection). Runs on the loop thread. */
@@ -144,6 +156,9 @@ class LiveSession(
     private val loop: LiveLoop,
     private val events: Events,
     private val now: () -> Long = { System.currentTimeMillis() },
+    /** 3.6.1: does the device have a network right now (ConnectivityManager)? A connection that fails while it does
+     *  is Gemini being unreachable and counts toward the fallback to Standard; without one it is only waiting. */
+    private val online: () -> Boolean = { true },
 ) {
     interface Events {
         fun onEvent(e: LiveEvent)
@@ -162,6 +177,12 @@ class LiveSession(
         /** Google's own count for this connection, when it sends one (-1 = never sent) */
         @Volatile var reportedTokens = -1L
         @Volatile var sentSeconds = 0.0
+        /** 3.6.1: interruptions that were recovered, connections lost to the network, and the last few events (no text, no token) */
+        @Volatile var recoveries = 0; @Volatile var outages = 0; @Volatile var freshSessions = 0
+        private val events = ArrayList<String>()
+        @Synchronized fun log(at: Long, what: String) { events.add(clock(at) + " " + what); while (events.size > 8) events.removeAt(0) }
+        @Synchronized fun log(): String = events.joinToString(" | ")
+        private fun clock(at: Long): String = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(at))
     }
     val stats = Stats()
 
@@ -178,12 +199,22 @@ class LiveSession(
     private var cancelRetry: (() -> Unit)? = null
     private var cancelDrain: (() -> Unit)? = null
     private var draining = false
+    // 3.6.1
+    private var netWaitMs = 0L
+    private var lastAudioAt = 0L
+    private var dormant = false
+    private var downSince = 0L
+    private var downWhy = ""
+    private var resumedTry = false
 
-    fun start() = loop.post { setState("connecting"); connect() }
+    fun start() = loop.post { lastAudioAt = now(); setState("connecting"); connect() }
 
     /** PCM16LE mono 16 kHz, one 100 ms frame. Any thread. */
     fun sendAudio(pcm: ByteArray) = loop.post {
         if (closed) return@post
+        lastAudioAt = now()
+        // sound again after a long quiet stretch: reopen the session now (the frames wait in the buffer)
+        if (dormant) { dormant = false; stats.log(now(), "sound again: reconnecting"); setState("reconnecting"); connect() }
         val s = sock
         if (ready && s != null && !draining) { s.send(GeminiProtocol.audioMessage(pcm)); stats.sentSeconds += FRAME_MS / 1000.0; return@post }
         buffer.addLast(pcm)
@@ -215,7 +246,7 @@ class LiveSession(
                 else -> stop(LiveStop.UNAVAILABLE, 0, e.code)
             }
             return
-        } catch (e: Exception) { failed("token: no connection"); return }
+        } catch (e: Exception) { offline("token: no connection"); return }
         if (closed) return
         stats.model = g.model; stats.voice = g.voice
         stats.voiceMode = g.voiceMode.ifEmpty { if (g.voice.isEmpty()) "replicate" else "preset" }; stats.voiceGender = g.voiceGender; stats.voiceNote = g.voiceNote
@@ -232,6 +263,8 @@ class LiveSession(
                         is LiveEvent.Ready -> {
                             gotReady = true; readyAt = now(); ready = true; urlProven = true
                             if (stats.connects == 1) failures = 0
+                            netWaitMs = 0
+                            if (downSince > 0) { stats.recoveries++; stats.log(now(), "recovered after ${(now() - downSince + 50) / 100 / 10.0} s ($downWhy)"); downSince = 0 }
                             cancelSetup?.invoke(); cancelSetup = null
                             if (useResumption && handle.isNotEmpty()) stats.resumption = "used"
                             setState("live")
@@ -252,7 +285,14 @@ class LiveSession(
                 if (sock !== mine) return@post
                 sock = null; ready = false
                 stats.lastClose = "$code${if (reason.isNotEmpty()) " " + reason.take(120) else ""}"
-                if (GeminiProtocol.looksLikeQuota(reason)) { stop(LiveStop.QUOTA, 0, stats.lastClose); return@post }
+                if (GeminiProtocol.looksLikeQuota(reason)) { stats.log(now(), "closed for quota: ${stats.lastClose}"); stop(LiveStop.QUOTA, 0, stats.lastClose); return@post }
+                // no HTTP answer at all: the network, not Google's refusal
+                val network = code == 0 && !reason.startsWith("HTTP") && !online()
+                if (!gotReady && network) { offline("no network: ${stats.lastClose}"); return@post }
+                // a resumed session that is refused (it had reached its limit): start a new one, once, before counting a failure
+                if (resumedTry && handle.isNotEmpty() && (!gotReady || now() - readyAt < 3000)) {
+                    handle = ""; resumedTry = false; stats.freshSessions++; stats.log(now(), "resumed session refused (${stats.lastClose}): new session"); retry(0); return@post
+                }
                 if (!gotReady) {
                     // refused before the session existed: first without resumption (not documented for this model), then the next address
                     if (useResumption && g.resumption) { useResumption = false; handle = ""; stats.resumption = "rejected"; retry(0); return@post }
@@ -263,19 +303,40 @@ class LiveSession(
                 events.onEvent(LiveEvent.Turn)
                 // …ending again and again right after starting is a refusal, not the time limit
                 if (now() - readyAt < 3000) { failed("closed right after setup: ${stats.lastClose}"); return@post }
+                if (now() - readyAt >= STABLE_MS) failures = 0 // it worked: earlier hiccups no longer count
                 stats.reconnections++
+                markDown("closed ${stats.lastClose}")
+                // Google's session limit (60 min for translate) or its idle close: a new session, not a resumed one
+                if (now() - readyAt >= SESSION_LIMIT_MS || code == 1008) { handle = ""; stats.freshSessions++ }
+                // nothing to translate for a while (paused, silent film): reopen only when sound comes back
+                if (now() - lastAudioAt >= IDLE_MS) { dormant = true; downSince = 0; stats.log(now(), "no sound for a while: waiting for sound"); setState("idle"); return@post }
                 setState("reconnecting")
                 retry(0)
             }
         }
         val s = try { open(GeminiProtocol.wsAddress(url, g.token), listener) } catch (e: Exception) { failed("socket could not be opened"); return }
         mine = s; sock = s; ready = false; draining = false
+        resumedTry = useResumption && handle.isNotEmpty()
         stats.connects++
-        cancelSetup = loop.postDelayed(SETUP_TIMEOUT_MS) { if (sock === s && !ready) { stats.lastClose = "no answer to setup"; drop(); failed("no answer to setup") } }
+        cancelSetup = loop.postDelayed(SETUP_TIMEOUT_MS) { if (sock === s && !ready) { stats.lastClose = "no answer to setup"; drop(); if (!online()) offline("no network: no answer to setup") else failed("no answer to setup") } }
+    }
+
+    private fun markDown(why: String) { if (downSince == 0L) { downSince = now(); downWhy = why } }
+
+    /** 3.6.1: no network. Wait and try again for as long as the user lets the translation run; never ends the engine. */
+    private fun offline(detail: String) {
+        if (closed) return
+        if (downSince == 0L || netWaitMs == 0L) { stats.outages++; stats.log(now(), detail) }
+        markDown(detail)
+        netWaitMs = if (netWaitMs == 0L) 1000 else minOf(MAX_NET_WAIT_MS, netWaitMs * 2)
+        setState("offline")
+        retry(netWaitMs)
     }
 
     private fun failed(detail: String) {
         if (closed) return
+        markDown(detail)
+        stats.log(now(), "failed: $detail")
         failures++
         if (failures >= 3) { stop(LiveStop.UNAVAILABLE, 0, detail); return }
         setState(if (urlProven) "reconnecting" else "connecting")
@@ -299,13 +360,25 @@ class LiveSession(
         if (closed || !draining) return
         cancelDrain?.invoke(); cancelDrain = null
         drop()
+        // the server is ending this session (translate: at its 60-minute limit): continue in a NEW session
+        handle = ""; stats.freshSessions++
+        markDown("Google's GoAway")
         events.onEvent(LiveEvent.Turn)
         stats.reconnections++
         setState("reconnecting")
         connect()
     }
 
-    companion object { const val FRAME_MS = 100L; const val MAX_BUFFER = 100; const val SETUP_TIMEOUT_MS = 10_000L }
+    companion object {
+        const val FRAME_MS = 100L; const val MAX_BUFFER = 100; const val SETUP_TIMEOUT_MS = 10_000L
+        /** a connection that worked this long clears the count of failures */
+        const val STABLE_MS = 30_000L
+        /** without any sound for this long, a closed session is reopened only when sound returns (Google closes after 120 s) */
+        const val IDLE_MS = 90_000L
+        /** a session this old has reached Google's limit (translate: 60 minutes): continue in a new session */
+        const val SESSION_LIMIT_MS = 50 * 60_000L
+        const val MAX_NET_WAIT_MS = 15_000L
+    }
 }
 
 /** OkHttp's WebSocket as a LiveSocket. Google's messages are JSON, as text or as binary frames. */

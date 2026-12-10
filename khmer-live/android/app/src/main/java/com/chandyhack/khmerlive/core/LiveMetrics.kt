@@ -48,6 +48,12 @@ object LiveMetrics {
     @Volatile var live: LiveSession.Stats? = null
     val liveDelay = LiveDelay()
 
+    // ---- 3.6.1: continuity of a long session ------------------------------------------------------------------
+    val continuity = Continuity()
+    /** why the last session ended: user | screen_locked | projection_ended | quota | silence | offline | error … ("" = still running / none) */
+    @Volatile var endReason = ""
+    @Volatile var endedAt = 0L
+
     // ---- 3.6: voice matching (Smart Dubbing). Memory only; speaker numbers are temporary -----------------
     @Volatile var dubDecisions = 0
     @Volatile var dubAuto = false
@@ -85,6 +91,7 @@ object LiveMetrics {
         sttProvider = ""; translateProvider = ""; voiceEngine = ""; voiceName = ""; fallback = ""; lastVoiceError = ""; serverVoices = ""
         deviceDirect = false; normDb = 0.0; limiterDb = 0.0
         engineActive = ""; engineFallback = ""; live = null; liveDelay.start(now)
+        continuity.reset(); endReason = ""; endedAt = 0L
     }
 }
 

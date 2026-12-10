@@ -294,9 +294,9 @@ try {
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.6.0', versionCode: 30600, sdk: 34, bridge: 6 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.6.1', versionCode: 30601, sdk: 34, bridge: 6 }),
         // bridge 5 (3.5.2): a SIMULATED Xiaomi with battery optimisation on and a refused consent dialog
-        deviceStatus: () => JSON.stringify({ bridge: 6, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.6.0', versionCode: 30600,
+        deviceStatus: () => JSON.stringify({ bridge: 6, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.6.1', versionCode: 30601,
           webView: 'com.google.android.webview 131.0', captureSupported: true, consent: st.consent ?? 'denied', captureActive: false, serviceRunning: st.media.running, batteryExempt: false, backgroundRestricted: false,
           notificationsOn: true, overlay: false, risks: ['battery_optimised'] }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
@@ -352,6 +352,19 @@ try {
     const pausedLabel = await page.textContent(id('state-label'));
     await page.click(id('nm-pause')); await page.click(id('nm-skip')); await page.click(id('nm-replay'));
     check('Pause / Resume / Skip / Replay drive the Android service', pausedLabel !== 'កំពុងស្តាប់សំឡេងក្នុងឧបករណ៍' && (await page.evaluate(() => window.__android.sent.join())) === 'pause,resume,skip,replay');
+    // 3.6.1: a free service's per-minute limit / no network: the screen says so (never "listening"), then goes back by itself
+    await page.evaluate(() => { const s = window.__android; s.media = { ...s.media, state: 'waiting', until: Date.now() + 30000 }; window.__klNative.emit('media', JSON.stringify(s.media)); });
+    await page.waitForSelector(id('nm-state'), { timeout: 5000 }).catch(() => null);
+    const waitText = await page.textContent(id('nm-state')).catch(() => '');
+    const waitLabel = await page.textContent(id('state-label'));
+    await page.evaluate(() => { const s = window.__android; s.media = { ...s.media, state: 'offline' }; window.__klNative.emit('media', JSON.stringify(s.media)); });
+    await page.waitForTimeout(150);
+    const offText = await page.textContent(id('nm-state')).catch(() => '');
+    await page.evaluate(() => { const s = window.__android; s.media = { ...s.media, state: 'listening', until: 0 }; window.__klNative.emit('media', JSON.stringify(s.media)); });
+    await page.waitForTimeout(150);
+    check('3.6.1: waiting for a free limit / no internet is shown as such, then clears when translation resumes',
+      /ដែនកំណត់ក្នុងមួយនាទី/.test(waitText) && waitLabel === 'កំពុងរង់ចាំបន្តិច' && /គ្មានអ៊ីនធឺណិត/.test(offText)
+      && (await page.$(id('nm-state'))) === null && (await page.textContent(id('state-label'))) === 'កំពុងស្តាប់សំឡេងក្នុងឧបករណ៍', `${waitText} | ${waitLabel} | ${offText}`);
     // an app that blocks capture: the service's own explanation is shown; nothing falls back to the microphone
     await page.evaluate(() => { const s = window.__android; s.media = { ...s.media, error: 'កម្មវិធីនោះមិនអនុញ្ញាតឱ្យចាប់យកសំឡេង' }; window.__klNative.emit('media', JSON.stringify(s.media)); });
     await page.waitForSelector(id('nm-error'), { timeout: 5000 }).catch(() => null);
@@ -402,7 +415,7 @@ try {
     // 3.5.2 Diagnostics: the device, the app and why native Live media is or is not available (SIMULATED Xiaomi)
     const d = async (k) => (await page.textContent(id(`dg-device-${k}`)).catch(() => '')) ?? '';
     check('3.5.2 Diagnostics: running as the Android app, maker and model, Android version, APK and website version, bridge',
-      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.6.0 (30600)' && (await d('web')) === '3.6.0' && (await d('bridge')) === 'available, version 6');
+      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.6.1 (30601)' && (await d('web')) === '3.6.1' && (await d('bridge')) === 'available, version 6');
     check('3.5.2 Diagnostics: capture supported on a Xiaomi, consent refused, service, battery risk with the Xiaomi instructions',
       /supported \(Android 14, any maker\)/.test(await d('capture')) && /NOT allowed/.test(await d('consent')) && /not running|running/.test(await d('service')) && /battery optimisation ON/.test(await d('battery')) && (await d('reason')) === 'available'
       && /Autostart|Xiaomi/.test((await page.textContent(id('dg-device-advice'))) ?? ''));

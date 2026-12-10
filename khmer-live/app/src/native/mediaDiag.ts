@@ -29,6 +29,10 @@ export interface MediaDiagnostics {
   voiceMatch?: string; dubActive?: string; dubVoice?: string; dubSpeaker?: number | null; dubHeld?: boolean; dubF0?: number;
   dubSpeakers?: number | null; dubConfidence?: number | null; dubReason?: string; dubSwitches?: number; dubEvents?: string;
   dubAnalysisMs?: number | null; dubSamples?: number;
+  // 3.6.1 (APK 3.6.1; absent with an older Android app): continuity of a long session. Reasons, times and counts only.
+  liveRecoveries?: number; liveOutages?: number; liveFreshSessions?: number; liveLog?: string;
+  sessionSeconds?: number; interruptions?: number; recoveries?: number; longestInterruptionMs?: number; interruptedNow?: string;
+  continuityLog?: string; endReason?: string; lastEnd?: string;
 }
 
 export const ms = (v: number | null | undefined): string => (v == null ? '–' : `${Math.round(v)} ms`);

@@ -21,11 +21,11 @@ import java.util.concurrent.TimeUnit
  * boost and limiter apply; ducking follows [Callbacks.onSpeaking]). Never run against the real service or on a
  * device in the build environment.
  */
-class GeminiRunner(api: ApiClient, private val player: PcmPlayer, private val cb: Callbacks, private val match: () -> String = { "" }) {
+class GeminiRunner(api: ApiClient, private val player: PcmPlayer, private val cb: Callbacks, private val online: () -> Boolean = { true }, private val match: () -> String = { "" }) {
     interface Callbacks {
         fun onLine(id: Int, source: String, khmer: String, lang: String, done: Boolean)
         fun onSpeaking(speaking: Boolean)
-        /** "connecting" | "live" | "reconnecting" */
+        /** "connecting" | "live" | "reconnecting" | "offline" (no network, waiting) | "idle" (no sound for a while; reopened when sound returns) */
         fun onState(state: String)
         /** the engine cannot continue: the service goes on with Standard and says why */
         fun onStop(why: LiveStop, resetAt: Long, detail: String)
@@ -66,7 +66,7 @@ class GeminiRunner(api: ApiClient, private val player: PcmPlayer, private val cb
         }
         override fun onState(state: String) = cb.onState(state)
         override fun onStop(why: LiveStop, resetAt: Long, detail: String) = cb.onStop(why, resetAt, detail)
-    })
+    }, online = online)
     val stats: LiveSession.Stats get() = session.stats
 
     private val playThread = Thread({

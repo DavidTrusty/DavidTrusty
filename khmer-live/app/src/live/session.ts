@@ -12,7 +12,7 @@ export interface SocketLike {
 
 export type LiveStop = 'quota' | 'unavailable' | 'not_approved' | 'unauthorized';
 export class GrantError extends Error {
-  constructor(public kind: LiveStop | 'network', public resetAt = 0, message = '') { super(message || kind); }
+  constructor(public kind: LiveStop | 'network' | 'busy', public resetAt = 0, message = '') { super(message || kind); }
 }
 
 export interface LiveDeps {
@@ -21,15 +21,19 @@ export interface LiveDeps {
   open(url: string): SocketLike;
   onEvent(e: LiveEvent): void;
   /** connected / reconnecting, for the screen and Diagnostics */
-  onState(s: 'connecting' | 'live' | 'reconnecting'): void;
+  /** 3.6.1: 'offline' = no network, waiting to try again; 'idle' = no sound for a while, reopened when sound returns */
+  onState(s: 'connecting' | 'live' | 'reconnecting' | 'offline' | 'idle'): void;
   /** the engine cannot continue: the caller falls back to Standard and says why */
   onStop(why: LiveStop, resetAt: number, detail: string): void;
   now?: () => number;
+  /** 3.6.1: does the device have a network (navigator.onLine)? A connection that fails while it does is Gemini being
+   *  unreachable and counts toward the fallback to Standard; without one it is only waiting. */
+  online?: () => boolean;
   timers?: { set(fn: () => void, ms: number): unknown; clear(h: unknown): void };
 }
 
 export interface LiveStats {
-  state: 'idle' | 'connecting' | 'live' | 'reconnecting' | 'stopped';
+  state: 'idle' | 'connecting' | 'live' | 'reconnecting' | 'offline' | 'stopped';
   model: string; voice: string;
   connects: number; reconnections: number;
   lastClose: string;
@@ -39,11 +43,18 @@ export interface LiveStats {
   /** Google's own count for this connection, when it sends one */
   reportedTokens: number | null;
   sentSeconds: number;
+  /** 3.6.1: interruptions recovered, connections lost to the network, new sessions started, last events (no text, no token) */
+  recoveries: number; outages: number; freshSessions: number; log: string[];
 }
 
 const FRAME_MS = 100;
 const MAX_BUFFER = 100; // 10 s of sound kept while a connection is replaced
 const SETUP_TIMEOUT_MS = 10000;
+/** 3.6.1 — see the Android twin core/GeminiLive.kt */
+export const STABLE_MS = 30_000;
+export const IDLE_MS = 90_000;
+export const SESSION_LIMIT_MS = 50 * 60_000;
+const MAX_NET_WAIT_MS = 15_000;
 
 /**
  * One continuous translation session over as many connections as it takes.
@@ -54,9 +65,12 @@ const SETUP_TIMEOUT_MS = 10000;
  *  - session resumption is asked for, and dropped by itself if Google rejects it for this model;
  *  - three failed connections in a row, or a quota refusal, stop the engine (onStop): the caller
  *    continues with Standard. Nothing here ever selects a paid service.
+ * 3.6.1: no network = wait and retry (never ends the engine); failures counted afresh after a connection that
+ * worked; GoAway / the 60-minute translate limit / Google's idle close → a NEW session; no sound for a while →
+ * reopened only when sound returns. Same rules as android core/GeminiLive.kt.
  */
 export class LiveSession {
-  readonly stats: LiveStats = { state: 'idle', model: '', voice: '', connects: 0, reconnections: 0, lastClose: '', resumption: 'unknown', droppedMs: 0, reportedTokens: null, sentSeconds: 0 };
+  readonly stats: LiveStats = { state: 'idle', model: '', voice: '', connects: 0, reconnections: 0, lastClose: '', resumption: 'unknown', droppedMs: 0, reportedTokens: null, sentSeconds: 0, recoveries: 0, outages: 0, freshSessions: 0, log: [] };
   private sock: SocketLike | null = null;
   private ready = false;
   private closed = false;
@@ -69,6 +83,12 @@ export class LiveSession {
   private setupTimer: unknown; private retryTimer: unknown; private drainTimer: unknown;
   private draining = false;
   private gen = 0;
+  private netWaitMs = 0;
+  private lastAudioAt = 0;
+  private dormant = false;
+  private downSince = 0;
+  private downWhy = '';
+  private resumedTry = false;
   private now: () => number;
   private timers: NonNullable<LiveDeps['timers']>;
 
@@ -77,11 +97,29 @@ export class LiveSession {
     this.timers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
   }
 
-  start(): void { this.setState('connecting'); void this.connect(); }
+  start(): void { this.lastAudioAt = this.now(); this.setState('connecting'); void this.connect(); }
+
+  private log(what: string): void {
+    const d = new Date(this.now());
+    const t = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+    this.stats.log.push(`${t} ${what}`); if (this.stats.log.length > 8) this.stats.log.shift();
+  }
+  private markDown(why: string): void { if (!this.downSince) { this.downSince = this.now(); this.downWhy = why; } }
+  /** no network: wait and try again as long as the user lets it run; never ends the engine */
+  private offline(detail: string): void {
+    if (this.closed) return;
+    if (!this.downSince || !this.netWaitMs) { this.stats.outages++; this.log(detail); }
+    this.markDown(detail);
+    this.netWaitMs = this.netWaitMs ? Math.min(MAX_NET_WAIT_MS, this.netWaitMs * 2) : 1000;
+    this.setState('offline');
+    this.retry(this.netWaitMs);
+  }
 
   /** PCM16LE mono 16 kHz, 100 ms frames. */
   sendAudio(pcm: Uint8Array): void {
     if (this.closed) return;
+    this.lastAudioAt = this.now();
+    if (this.dormant) { this.dormant = false; this.log('sound again: reconnecting'); this.setState('reconnecting'); void this.connect(); }
     if (this.ready && this.sock && !this.draining) { this.sock.send(audioMessage(pcm)); this.stats.sentSeconds += FRAME_MS / 1000; return; }
     this.buffer.push(pcm);
     if (this.buffer.length > MAX_BUFFER) { this.buffer.shift(); this.stats.droppedMs += FRAME_MS; }
@@ -95,7 +133,7 @@ export class LiveSession {
     this.stats.state = 'stopped';
   }
 
-  private setState(s: 'connecting' | 'live' | 'reconnecting'): void { this.stats.state = s; this.deps.onState(s); }
+  private setState(s: 'connecting' | 'live' | 'reconnecting' | 'offline' | 'idle'): void { this.stats.state = s; this.deps.onState(s); }
   private clearTimers(): void { for (const t of [this.setupTimer, this.retryTimer, this.drainTimer]) if (t !== undefined) this.timers.clear(t); this.setupTimer = this.retryTimer = this.drainTimer = undefined; }
   private drop(): void {
     const s = this.sock; this.sock = null; this.ready = false;
@@ -116,7 +154,8 @@ export class LiveSession {
     catch (e) {
       if (this.closed || gen !== this.gen) return;
       const g = e instanceof GrantError ? e : new GrantError('network');
-      if (g.kind === 'network') { this.failed('token: no connection'); return; }
+      if (g.kind === 'network') { this.offline('token: no connection'); return; }
+      if (g.kind === 'busy') { this.failed('token: ' + g.message); return; }
       this.stop(g.kind, g.resetAt, g.message); return;
     }
     if (this.closed || gen !== this.gen) return;
@@ -127,6 +166,7 @@ export class LiveSession {
     let s: SocketLike;
     try { s = this.deps.open(wsAddress(url, grant.token)); } catch { this.failed('socket could not be opened'); return; }
     this.sock = s; this.ready = false; this.draining = false;
+    this.resumedTry = this.useResumption && !!this.handle;
     this.stats.connects++;
     let gotReady = false; let readyAt = 0;
     s.onopen = () => { if (this.sock === s) s.send(setupMessage(grant)); };
@@ -136,6 +176,8 @@ export class LiveSession {
         if (e.t === 'ready') {
           gotReady = true; readyAt = this.now(); this.ready = true; this.urlProven = true;
           if (this.stats.connects === 1) this.failures = 0;
+          this.netWaitMs = 0;
+          if (this.downSince) { this.stats.recoveries++; this.log(`recovered after ${((this.now() - this.downSince) / 1000).toFixed(1)} s (${this.downWhy})`); this.downSince = 0; }
           if (this.setupTimer !== undefined) { this.timers.clear(this.setupTimer); this.setupTimer = undefined; }
           if (this.useResumption && this.handle) this.stats.resumption = 'used';
           this.setState('live');
@@ -153,7 +195,12 @@ export class LiveSession {
       if (this.sock !== s) return;
       this.sock = null; this.ready = false;
       this.stats.lastClose = `${code}${reason ? ' ' + reason.slice(0, 120) : ''}`;
-      if (looksLikeQuota(reason)) { this.stop('quota', 0, this.stats.lastClose); return; }
+      if (looksLikeQuota(reason)) { this.log('closed for quota: ' + this.stats.lastClose); this.stop('quota', 0, this.stats.lastClose); return; }
+      // the browser reports a lost network as 1006 without a reason before the session existed
+      if (!gotReady && (code === 0 || code === 1006) && !reason.startsWith('HTTP') && this.deps.online?.() === false) { this.offline('no network: ' + this.stats.lastClose); return; }
+      if (this.resumedTry && this.handle && (!gotReady || this.now() - readyAt < 3000)) {
+        this.handle = ''; this.resumedTry = false; this.stats.freshSessions++; this.log(`resumed session refused (${this.stats.lastClose}): new session`); this.retry(0); return;
+      }
       if (!gotReady) {
         // refused before the session existed: first without resumption (not documented for this model), then the next address
         if (this.useResumption && grant.resumption) { this.useResumption = false; this.handle = ''; this.stats.resumption = 'rejected'; this.retry(0); return; }
@@ -165,15 +212,21 @@ export class LiveSession {
       this.deps.onEvent({ t: 'turn' });
       // …unless it ends again and again right after starting: that is a refusal, not a time limit
       if (this.now() - readyAt < 3000) { this.failed('closed right after setup: ' + this.stats.lastClose); return; }
+      if (this.now() - readyAt >= STABLE_MS) this.failures = 0; // it worked: earlier hiccups no longer count
       this.stats.reconnections++;
+      this.markDown('closed ' + this.stats.lastClose);
+      if (this.now() - readyAt >= SESSION_LIMIT_MS || code === 1008) { this.handle = ''; this.stats.freshSessions++; }
+      if (this.now() - this.lastAudioAt >= IDLE_MS) { this.dormant = true; this.downSince = 0; this.log('no sound for a while: waiting for sound'); this.setState('idle'); return; }
       this.setState('reconnecting');
       this.retry(0);
     };
-    this.setupTimer = this.timers.set(() => { if (this.sock === s && !this.ready) { this.stats.lastClose = 'no answer to setup'; this.drop(); this.failed('no answer to setup'); } }, SETUP_TIMEOUT_MS);
+    this.setupTimer = this.timers.set(() => { if (this.sock === s && !this.ready) { this.stats.lastClose = 'no answer to setup'; this.drop(); if (this.deps.online?.() === false) this.offline('no network: no answer to setup'); else this.failed('no answer to setup'); } }, SETUP_TIMEOUT_MS);
   }
 
   private failed(detail: string): void {
     if (this.closed) return;
+    this.markDown(detail);
+    this.log('failed: ' + detail);
     this.failures++;
     if (this.failures >= 3) { this.stop('unavailable', 0, detail); return; }
     this.setState(this.stats.connects > 1 || this.urlProven ? 'reconnecting' : 'connecting');
@@ -198,6 +251,8 @@ export class LiveSession {
     if (this.closed || !this.draining) return;
     if (this.drainTimer !== undefined) { this.timers.clear(this.drainTimer); this.drainTimer = undefined; }
     this.drop();
+    this.handle = ''; this.stats.freshSessions++; // the server is ending this session: continue in a NEW one
+    this.markDown("Google's GoAway");
     this.deps.onEvent({ t: 'turn' });
     this.stats.reconnections++;
     this.setState('reconnecting');

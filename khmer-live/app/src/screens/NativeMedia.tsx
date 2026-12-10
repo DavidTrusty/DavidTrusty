@@ -60,7 +60,9 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
   const wrongSource = running && st?.source === 'microphone';
   const start = () => { stopWeb(); if (wrongSource) native.stopMedia(); native.startMedia(nativeMediaOptions({ ...options, engine })); };
   const toggle = () => { if (running && !wrongSource) native.stopMedia(); else start(); };
-  const state = !running ? t.nm_ready : paused ? t.paused : t.nm_listening;
+  // 3.6.1: the label follows what the Android service really does (an older APK sends no state)
+  const state = !running ? t.nm_ready : paused ? t.paused : st?.state === 'offline' ? t.nm_lblOffline : st?.state === 'waiting' ? t.nm_lblWaiting
+    : st?.state === 'reconnecting' ? t.reconnecting : t.nm_listening;
   const lang = st?.lang && st.lang !== 'km' ? langLabel(st.lang, ui) : t.auto;
 
   return (
@@ -119,6 +121,10 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
             {diag?.voiceEngine === 'device' && diag.deviceDirect && boost !== 'normal' && <Txt testID="nm-boost-limit" size={12} weight="semibold" color={th.warn}>{t.vb_notApplied}</Txt>}
             {!running && <Button testID="nm-voice-settings" kind="ghost" icon="options-outline" label={t.nm_voiceSettings} onPress={() => native.openMediaSettings()} />}
           </Glass>
+        )}
+        {running && (st?.state === 'offline' || st?.state === 'waiting' || st?.state === 'reconnecting') && (
+          // 3.6.1: never "translating" while it is not; these states continue by themselves
+          <Banner testID="nm-state" tone="warn" icon="time-outline" text={st.state === 'offline' ? t.nm_stOffline : st.state === 'waiting' ? t.nm_stWaiting : t.nm_stReconnecting} />
         )}
         {!!st?.error && <Banner testID="nm-error" tone="error" text={st.error} />}
         {wrongSource && <Banner testID="nm-wrong-source" tone="warn" text={t.nm_wrongSource} />}

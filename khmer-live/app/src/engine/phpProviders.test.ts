@@ -177,6 +177,21 @@ describe('WhisperHttpStt', () => {
     await speak(s);
     expect(errors).toEqual([['free_exhausted', 1900000000, true]]);
   });
+
+  it('3.6.1 (the five-minute stop): a per-minute limit or a short cooldown is waited out, never the end of the session', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 40;
+    for (const res of [
+      () => new Response(`{"error":"rate_limited","resetAt":${soon},"retryAfter":40}`, { status: 429, headers: { 'Retry-After': '40' } }),
+      () => new Response(`{"error":"free_exhausted","resetAt":${soon}}`, { status: 402 }), // an older server's answer for a short wait
+    ]) {
+      stubFetch(res);
+      const errors: [string | undefined, boolean][] = [];
+      const s = new WhisperHttpStt(api).open(['en'], { onPartial: () => {}, onFinal: () => {}, onError: (e, fatal) => errors.push([e.code, fatal]) });
+      for (let i = 0; i < 8; i++) await speak(s); // many refusals in a row: still not a stop (3.6.0 stopped after 6)
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors.every(([, fatal]) => !fatal)).toBe(true);
+    }
+  });
 });
 
 describe('voices', () => {

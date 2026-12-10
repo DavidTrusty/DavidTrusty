@@ -89,7 +89,7 @@ class NativeBridge(private val host: Host) {
     /** Providers, timings, volume and route of the running or last live-media session. Never keys or text. */
     @JavascriptInterface fun mediaDiagnostics(): String = guarded("") {
         val p = host.prefs
-        BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace, p.voiceMatch)
+        BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace, p.voiceMatch, lastEnd = p.lastSessionEnd)
     }
 
     @JavascriptInterface fun stopMedia() = guarded(Unit) { host.send(TranslateService.ACTION_STOP) }
@@ -106,6 +106,7 @@ class NativeBridge(private val host: Host) {
             running = s.running, paused = s.status == Status.PAUSED,
             source = if (s.running) s.source else host.prefs.source,
             lang = s.lang, lastKhmer = s.lastKhmer, error = s.message, bookmarks = AppState.bookmarks.count(),
+            state = s.status.name.lowercase(), until = s.waitUntil, endReason = s.endReason,
         ))
     }
 

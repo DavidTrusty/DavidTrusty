@@ -3,6 +3,7 @@ package com.chandyhack.khmerlive.web
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BridgeJsonTest {
@@ -17,6 +18,24 @@ class BridgeJsonTest {
         assertEquals("playback", JSONObject(BridgeJson.media(BridgeJson.Media(false, false, "media", "", "", ""))).getString("source"))
         // every field of MediaStatus in bridge.ts is present
         for (k in listOf("running", "paused", "source", "lang", "lastKhmer", "error")) assert(j.has(k)) { k }
+    }
+
+    @Test fun mediaStatusSaysWhatTheSessionIsReallyDoing361() {
+        val j = JSONObject(BridgeJson.media(BridgeJson.Media(true, false, "media", "en", "", "", 0, state = "waiting", until = 1234L)))
+        assertEquals("waiting", j.getString("state")); assertEquals(1234L, j.getLong("until")); assertEquals("", j.getString("endReason"))
+        val e = JSONObject(BridgeJson.media(BridgeJson.Media(false, false, "media", "", "", "Android stopped…", endReason = "screen_locked")))
+        assertEquals("screen_locked", e.getString("endReason")); assertEquals(false, e.getBoolean("running"))
+    }
+
+    @Test fun diagnosticsCarryTheInterruptionLogButNoText361() {
+        val m = com.chandyhack.khmerlive.core.LiveMetrics
+        m.newSession(System.currentTimeMillis() - 3_600_000)
+        m.continuity.down("no network"); m.continuity.up(); m.continuity.down("free service limit")
+        val j = JSONObject(BridgeJson.diagnostics(true, 100, "normal", "media", "balanced", "auto", lastEnd = "user|1|3600"))
+        assertEquals(2, j.getInt("interruptions")); assertEquals(1, j.getInt("recoveries")); assertEquals("free service limit", j.getString("interruptedNow"))
+        assertTrue(j.getLong("sessionSeconds") >= 3599); assertEquals("user|1|3600", j.getString("lastEnd"))
+        assertTrue(j.getString("continuityLog").contains("recovered after"))
+        m.continuity.reset()
     }
 
     @Test fun settingsAreLenientAndValidated() {

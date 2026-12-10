@@ -66,6 +66,8 @@ class Pipeline(
         fun onAudioSkipped(id: Int, reason: String) {}
         fun onNoVoice(id: Int) {}
         fun onOnline(online: Boolean) {}
+        /** 3.6.1: a free service's per-minute limit or short cooldown: waiting until [untilMs], then it goes on by itself */
+        fun onLimited(untilMs: Long) {}
         fun onSpeaking(speaking: Boolean) {}
         fun onRemaining(requests: Int, source: String?) {}
         fun onStretch(stretch: Double) {}
@@ -255,7 +257,7 @@ class Pipeline(
                     val t = transcribeWithRetry(job, hint, prompt)
                     if (t != null) result = onTranscript(job, t)
                 } catch (e: ApiException) {
-                    if (e.fatal) fail(e) else wentOffline()
+                    if (e.fatal) fail(e) else wentOffline(if (e.temporary) e.waitMs else -1L)
                 } catch (e: IOException) {
                     wentOffline()
                 } finally {
@@ -336,19 +338,25 @@ class Pipeline(
         return out
     }
 
-    private fun wentOffline() {
-        val first: Boolean
+    /**
+     * The recogniser cannot be reached ([limitedMs] < 0: network / server) or asked us to wait ([limitedMs] ≥ 0: a
+     * per-minute limit, 3.6.1). Either way the session goes on: it probes again after the back-off or the wait the
+     * server asked for, and never gives up by itself (only the user, a used-up DAILY allowance or Android stop it).
+     */
+    private fun wentOffline(limitedMs: Long = -1L) {
+        val first: Boolean; val until: Long
         synchronized(lock) {
             if (closed || fatal) return
             first = !offline
             if (!first && !probing) return // another request already reported it
             offline = true; probing = false
-            nextAttemptAt = clock() + backoffMs
-            backoffMs = minOf(opts.backoffMaxMs, backoffMs * 2)
+            nextAttemptAt = clock() + maxOf(backoffMs, limitedMs)
+            until = nextAttemptAt
+            if (limitedMs < 0) backoffMs = minOf(opts.backoffMaxMs, backoffMs * 2)
             for (j in waiting) done[j.seq] = null
             waiting.clear()
         }
-        if (first) events.onOnline(false)
+        if (limitedMs >= 0) events.onLimited(until) else if (first) events.onOnline(false)
     }
 
     private fun fail(e: ApiException) {

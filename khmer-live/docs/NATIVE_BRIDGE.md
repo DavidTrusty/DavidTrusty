@@ -51,7 +51,7 @@ side; the native side cannot tell which frame called. Not verified on a device.
 | `stopMedia()`, `pauseMedia()`, `resumeMedia()` | Sent to the foreground service. [compiled-only] |
 | `skipMedia()` | Drops the sentence being spoken and everything queued (recordings, translation in flight, Khmer queue), clears the context; reported as skip events. [unit-tested] pipeline, service [compiled-only] |
 | `replayMedia()` | Speaks the last Khmer sentence once more, before anything queued. [unit-tested] pipeline |
-| `mediaStatus()` | `MediaStatus` JSON: `running`, `paused`, `source` (`"playback"` \| `"microphone"`), `lang`, `lastKhmer`, `error` — **plus an extra field `bookmarks`** (number of "remember this moment" marks waiting). [unit-tested] |
+| `mediaStatus()` | `MediaStatus` JSON: `running`, `paused`, `source` (`"playback"` \| `"microphone"`), `lang`, `lastKhmer`, `error` — **plus an extra field `bookmarks`** (number of "remember this moment" marks waiting). **3.6.1 (optional, absent from older APKs):** `state` (`idle` \| `starting` \| `listening` \| `translating` \| `paused` \| `call` \| `reconnecting` \| `offline` \| `waiting`), `until` (ms, while waiting), `endReason` (why the last session ended). `mediaDiagnostics()` adds the continuity fields (`sessionSeconds`, `interruptions`, `recoveries`, `longestInterruptionMs`, `interruptedNow`, `continuityLog`, `endReason`, `lastEnd`, `live*` recoveries/outages/fresh sessions/log). [unit-tested] |
 | `pendingShares()` | `SharedItem[]` JSON. [unit-tested] |
 | `readShare(id, offset, length)` | base64 of at most 1 MB per call (bridge.ts asks for 512 kB); `""` for an unknown id or a range outside the file. [unit-tested] |
 | `releaseShare(id)` | Deletes the copy. [unit-tested] |

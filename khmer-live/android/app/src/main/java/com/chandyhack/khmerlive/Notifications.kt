@@ -80,10 +80,21 @@ object Notifications {
     private data class Quad(val icon: Int, val label: Int, val action: String, val req: Int)
 
     /** Why the Khmer voice went quiet, for a listener who is in another app. */
-    fun stopped(ctx: Context, message: String): Notification = Notification.Builder(ctx, CH_INFO)
+    /**
+     * Why the translation stopped. 3.6.1: when Android itself ended the screen sharing ([canContinue]), the
+     * "Continue" action opens Live Media and asks Android's own sharing dialog again: the user still confirms it,
+     * nothing is started without that consent.
+     */
+    fun stopped(ctx: Context, message: String, canContinue: Boolean = false): Notification = Notification.Builder(ctx, CH_INFO)
         .setSmallIcon(R.drawable.ic_stat).setContentTitle(ctx.getString(R.string.n_stopped_title)).setColor(accent(ctx))
         .setContentText(message).setStyle(Notification.BigTextStyle().bigText(message)).setAutoCancel(true)
-        .setContentIntent(openMedia(ctx)).build()
+        .setContentIntent(if (canContinue) continueMedia(ctx) else openMedia(ctx))
+        .apply { if (canContinue) addAction(Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_stat), ctx.getString(R.string.n_continue), continueMedia(ctx)).build()) }
+        .build()
+
+    private fun continueMedia(ctx: Context): PendingIntent = PendingIntent.getActivity(ctx, 9,
+        Intent(ctx, MediaActivity::class.java).putExtra(MediaActivity.EXTRA_AUTOSTART, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** The meeting keeps recording in the web app while the father uses other apps. */
     fun meeting(ctx: Context, title: String, startedAt: Long): Notification {

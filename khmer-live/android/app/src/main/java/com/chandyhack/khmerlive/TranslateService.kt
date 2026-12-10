@@ -36,6 +36,7 @@ import com.chandyhack.khmerlive.core.DropReport
 import com.chandyhack.khmerlive.core.ErrorMessages
 import com.chandyhack.khmerlive.core.FocusPolicy
 import com.chandyhack.khmerlive.core.IdlePolicy
+import com.chandyhack.khmerlive.core.Continuity
 import com.chandyhack.khmerlive.core.LiveMetrics
 import com.chandyhack.khmerlive.core.LiveStop
 import com.chandyhack.khmerlive.core.VoiceBoost
@@ -83,7 +84,12 @@ class TranslateService : Service() {
     @Volatile private var running = false
     @Volatile private var paused = false
     @Volatile private var inCall = false
-    @Volatile private var offline = false
+    /** 3.6.1: why the translation is interrupted right now: "" | "offline" | "waiting" | "reconnecting" (Gemini) */
+    @Volatile private var down = ""
+    @Volatile private var waitUntil = 0L
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    @Volatile private var sessionStartedAt = 0L
     @Volatile private var speaking = false
     @Volatile private var resetChunker = false
     private val pending = HashSet<Int>()
@@ -154,7 +160,7 @@ class TranslateService : Service() {
             ACTION_BOOKMARK -> bookmark()
             ACTION_SHOW_OVERLAY -> setOverlayHidden(false)
             ACTION_HIDE_OVERLAY -> setOverlayHidden(true)
-            ACTION_STOP -> end("")
+            ACTION_STOP -> end("", reason = "user")
             // Restarted by Android without an intent: the capture permission is gone with the old
             // process and cannot be re-used, so there is nothing to resume. The user presses Start again.
             else -> if (!running) { stopSelf() }
@@ -180,9 +186,11 @@ class TranslateService : Service() {
             Log.w(TAG, "startForeground failed", e)
             AppState.sessionEnded(getString(R.string.m_start_failed)); stopSelf(); return
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_mic_needed_media)); return }
-        running = true; paused = false; offline = false; inCall = false; speaking = false; skipRequested = false
-        LiveMetrics.newSession(System.currentTimeMillis())
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { end(getString(R.string.perm_mic_needed_media), reason = "permission"); return }
+        running = true; paused = false; down = ""; waitUntil = 0L; inCall = false; speaking = false; skipRequested = false
+        sessionStartedAt = System.currentTimeMillis()
+        LiveMetrics.newSession(sessionStartedAt)
+        holdLocks(true)
         noteOutput()
         synchronized(pending) { pending.clear() }
         drops.reset()
@@ -193,15 +201,23 @@ class TranslateService : Service() {
             val mp = try {
                 if (data == null) null else getSystemService(MediaProjectionManager::class.java).getMediaProjection(intent.getIntExtra(EXTRA_CODE, Activity.RESULT_CANCELED), data)
             } catch (e: Exception) { Log.w(TAG, "getMediaProjection failed", e); null }
-            if (mp == null) { end(getString(R.string.m_capture_failed)); return }
+            if (mp == null) { end(getString(R.string.m_capture_failed), reason = "capture_failed"); return }
             // Android ends the projection itself in several cases (another capture starts, the user
             // taps the system "stop sharing" chip, on recent versions also when the screen locks).
             mp.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { LiveMetrics.consent = "ended"; if (running) end(getString(R.string.m_projection_ended), notify = true) }
+                override fun onStop() {
+                    LiveMetrics.consent = "ended"
+                    if (!running) return
+                    // 3.6.1: Android 15 QPR1 and later end every screen sharing when the screen locks. That cannot be
+                    // prevented or bypassed: say exactly that, and offer "Continue" (Android's own dialog asks again).
+                    val locked = screenLocked()
+                    end(getString(if (locked) R.string.m_projection_locked else R.string.m_projection_ended), notify = true,
+                        reason = if (locked) "screen_locked" else "projection_ended")
+                }
             }, main)
             projection = mp
         }
-        if (prefs.overlay && android.provider.Settings.canDrawOverlays(this)) overlay = Overlay(this, prefs).also { it.show() }
+        if (prefs.overlay && android.provider.Settings.canDrawOverlays(this)) overlay = Overlay(this, prefs, keepScreenOn = source == "media" && Build.VERSION.SDK_INT >= 35).also { it.show() }
         sessionThread = Thread({ runSession() }, "kl-session").also { it.start() }
         publish()
     }
@@ -224,18 +240,18 @@ class TranslateService : Service() {
                 flashNotice(getString(R.string.m_service_retrying))
                 serverAsked = minOf(10_000L, e.retryAfterMs)
             } catch (e: IOException) {
-                offline = true; publish()
-            } catch (e: Exception) { Log.w(TAG, "session", e); main.post { end(getString(R.string.no_internet), notify = true) }; return }
+                setDown("offline")
+            } catch (e: Exception) { Log.w(TAG, "session", e); main.post { end(getString(R.string.no_internet), notify = true, reason = "offline") }; return }
             if (info != null) break
             val next = idle.nextStartWait(System.currentTimeMillis() - firstTry, wait)
-            if (next == null) { main.post { if (running) end(getString(R.string.m_offline_gave_up), notify = true) }; return }
+            if (next == null) { main.post { if (running) end(getString(R.string.m_offline_gave_up), notify = true, reason = "offline") }; return }
             wait = next
             try { Thread.sleep(maxOf(next, serverAsked)) } catch (_: InterruptedException) { return }
         }
         if (!running || info == null) return
-        offline = false
+        setUp()
         // A server without real services answers "simulated": this app has no mock engines and never invents a translation.
-        if (info.simulated || info.stt == "demo" || info.translate == "demo") { end(getString(R.string.m_simulated)); return }
+        if (info.simulated || info.stt == "demo" || info.translate == "demo") { end(getString(R.string.m_simulated), reason = "simulated"); return }
 
         // 3.5: which engine. Gemini Live only when the user chose it, for internal media sound, and the server allows it
         // (set up, free only, under its daily cap). Otherwise Standard, with the reason shown.
@@ -300,7 +316,7 @@ class TranslateService : Service() {
         }
         chunker = ch
         // 3b. Gemini Live, when chosen: it takes the sound instead of the chunker; the Standard pipeline above stays ready as the fallback
-        val runner = if (useGemini) GeminiRunner(api, p, geminiEvents) { prefs.voiceMatch } else null
+        val runner = if (useGemini) GeminiRunner(api, p, geminiEvents, online = { networkUp() }) { prefs.voiceMatch } else null
         LiveMetrics.engineActive = if (runner != null) "gemini" else "standard"
         if (runner != null) { LiveMetrics.live = runner.stats; LiveMetrics.sttProvider = "gemini-live"; LiveMetrics.translateProvider = info.liveModel; noteVoice("gemini", "") }
         timer = Executors.newScheduledThreadPool(2).also {
@@ -402,7 +418,7 @@ class TranslateService : Service() {
                     }
                     // a long stretch of nothing heard: stop instead of using the battery for nothing (IdlePolicy)
                     if (idle.stopForSilence(silence.silentMs())) {
-                        main.post { if (running) end(getString(R.string.m_idle_stopped), notify = true) }
+                        main.post { if (running) end(getString(R.string.m_idle_stopped), notify = true, reason = "silence") }
                         break
                     }
                     if (gemini == null && prefs.detectTransitions) detector.feed(frame)?.let { t ->
@@ -424,7 +440,7 @@ class TranslateService : Service() {
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
             Log.w(TAG, "capture failed", e)
-            if (running) main.post { end(getString(R.string.m_capture_failed), notify = true) }
+            if (running) main.post { end(getString(R.string.m_capture_failed), notify = true, reason = "capture_failed") }
         } finally {
             activeRecord = null
             try { record?.stop() } catch (_: Exception) { }
@@ -440,7 +456,8 @@ class TranslateService : Service() {
         override fun onTranslateFailed(id: Int, source: String) { synchronized(pending) { pending.remove(id) }; AppState.failed(id); publish() }
         override fun onAudioSkipped(id: Int, reason: String) { if (drops.add(reason)) flushDrops() }
         override fun onRetrying() = flashNotice(getString(R.string.m_service_retrying))
-        override fun onOnline(online: Boolean) { offline = !online; publish() }
+        override fun onOnline(online: Boolean) { if (online) setUp() else setDown("offline") }
+        override fun onLimited(untilMs: Long) = setDown("waiting", untilMs)
         override fun onSpeaking(speaking: Boolean) { this@TranslateService.speaking = speaking; applyFocus(); publish() }
         override fun onRemaining(requests: Int, source: String?) = AppState.update { it.copy(remainingRequests = requests, remainingSource = source) }
         override fun onStretch(stretch: Double) { chunker?.stretch = stretch; AppState.update { it.copy(paceSeconds = minOf(25.0, Pace.of(prefs.pace).max * stretch)) } }
@@ -458,8 +475,12 @@ class TranslateService : Service() {
         override fun onSpeaking(speaking: Boolean) { this@TranslateService.speaking = speaking; applyFocus(); publish() }
         override fun onState(state: String) {
             gemini?.let { LiveMetrics.voiceName = it.stats.voice; if (it.stats.model.isNotEmpty()) LiveMetrics.translateProvider = it.stats.model }
-            offline = state == "reconnecting"
-            if (state == "reconnecting") flashNotice(getString(R.string.eg_reconnecting))
+            // 3.6.1: every interruption is shown and logged, and so is the recovery
+            when (state) {
+                "offline" -> setDown("offline")
+                "reconnecting" -> { if (down != "reconnecting") flashNotice(getString(R.string.eg_reconnecting)); setDown("reconnecting") }
+                "live", "idle" -> setUp()
+            }
             publish()
         }
         override fun onStop(why: LiveStop, resetAt: Long, detail: String) { main.post { geminiStopped(why, detail) } }
@@ -474,8 +495,9 @@ class TranslateService : Service() {
         gemini = null
         g.close()
         if (!running) return
-        if (why == LiveStop.UNAUTHORIZED) { tokens.clear(); end(errorText(ErrorMessages.Key.UNAUTHORIZED), notify = true); return }
-        offline = false; speaking = false; resetChunker = true
+        if (why == LiveStop.UNAUTHORIZED) { tokens.clear(); end(errorText(ErrorMessages.Key.UNAUTHORIZED), notify = true, reason = "unauthorized"); return }
+        setUp(quiet = true); speaking = false; resetChunker = true
+        LiveMetrics.continuity.note("switched to Standard: ${why.name.lowercase()}")
         LiveMetrics.engineActive = "standard"
         LiveMetrics.engineFallback = "${why.name.lowercase()}${if (detail.isNotEmpty()) ": " + detail.take(80) else ""}"
         LiveMetrics.sttProvider = ""; LiveMetrics.translateProvider = ""
@@ -493,7 +515,8 @@ class TranslateService : Service() {
         val key = ErrorMessages.key(e)
         if (key == ErrorMessages.Key.UNAUTHORIZED) tokens.clear()
         val msg = errorText(key) + if (ErrorMessages.showsReset(key)) reset else ""
-        main.post { end(msg, notify = true) }
+        val reason = when (key) { ErrorMessages.Key.FREE_EXHAUSTED, ErrorMessages.Key.LIMIT_REACHED -> "quota"; ErrorMessages.Key.UNAUTHORIZED -> "unauthorized"; else -> "error" }
+        main.post { end(msg, notify = true, reason = reason) }
     }
 
     private fun errorText(k: ErrorMessages.Key): String = errorText(this, k)
@@ -641,7 +664,7 @@ class TranslateService : Service() {
         if (!running) return
         AppState.update { it.copy(overlayHidden = hidden) }
         if (hidden) { overlay?.remove(); overlay = null }
-        else if (prefs.overlay && android.provider.Settings.canDrawOverlays(this) && overlay == null) overlay = Overlay(this, prefs).also { it.show() }
+        else if (prefs.overlay && android.provider.Settings.canDrawOverlays(this) && overlay == null) overlay = Overlay(this, prefs, keepScreenOn = source == "media" && Build.VERSION.SDK_INT >= 35).also { it.show() }
         publish()
     }
 
@@ -661,7 +684,7 @@ class TranslateService : Service() {
         if (!running) { stopSelf(); return }
         applyFocus()
         val want = prefs.overlay && android.provider.Settings.canDrawOverlays(this) && !AppState.snapshot.overlayHidden
-        if (want && overlay == null) overlay = Overlay(this, prefs).also { it.show() }
+        if (want && overlay == null) overlay = Overlay(this, prefs, keepScreenOn = source == "media" && Build.VERSION.SDK_INT >= 35).also { it.show() }
         if (!want) { overlay?.remove(); overlay = null }
         overlay?.refresh()
         publish()
@@ -671,7 +694,9 @@ class TranslateService : Service() {
         !running -> Status.IDLE
         paused -> Status.PAUSED
         inCall -> Status.CALL
-        offline -> Status.RECONNECTING
+        down == "offline" -> Status.OFFLINE
+        down == "waiting" -> Status.WAITING
+        down == "reconnecting" -> Status.RECONNECTING
         pipeline == null -> Status.STARTING
         speaking || synchronized(pending) { pending.isNotEmpty() } -> Status.TRANSLATING
         else -> Status.LISTENING
@@ -679,7 +704,7 @@ class TranslateService : Service() {
 
     private fun publish() {
         val st = status()
-        AppState.update { it.copy(status = st) }
+        AppState.update { it.copy(status = st, waitUntil = if (st == Status.WAITING) waitUntil else 0L) }
         val snap = AppState.snapshot
         val key = Triple(st, snap.lastKhmer + "\u0000" + snap.pauseReason, snap.overlayHidden)
         if (key != lastNotified && running) {
@@ -688,8 +713,62 @@ class TranslateService : Service() {
         }
     }
 
-    private fun end(message: String, notify: Boolean = false) {
-        if (!running && sessionThread == null) { AppState.sessionEnded(message); stopForegroundCompat(); stopSelf(); return }
+    /** 3.6.1: the translation is interrupted (no network, a free service's short limit, Gemini reconnecting). It goes on by itself. */
+    private fun setDown(kind: String, until: Long = 0L) {
+        if (!running) return
+        val was = down
+        down = kind; waitUntil = until
+        LiveMetrics.continuity.down(when (kind) { "offline" -> "no network"; "waiting" -> "free service limit"; else -> "Gemini reconnecting" })
+        if (kind == "waiting" && was != "waiting") flashNotice(getString(R.string.m_waiting_limit))
+        publish()
+    }
+
+    /** It works again: say so once (never silently "translating" while it was not, never silently back either). */
+    private fun setUp(quiet: Boolean = false) {
+        if (down.isEmpty()) return
+        down = ""; waitUntil = 0L
+        if (LiveMetrics.continuity.up() != null && !quiet) flashNotice(getString(R.string.m_resumed))
+        publish()
+    }
+
+    private fun networkUp(): Boolean = try {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (_: Exception) { true }
+
+    private fun screenLocked(): Boolean = try {
+        !getSystemService(android.os.PowerManager::class.java).isInteractive || getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+    } catch (_: Exception) { false }
+
+    /**
+     * 3.6.1: a partial wake lock and a Wi-Fi lock for the length of the session, so the processor and Wi-Fi do not
+     * sleep under the capture during a film with the screen off. Released when the session ends, whatever the reason.
+     */
+    @android.annotation.SuppressLint("WakelockTimeout")
+    private fun holdLocks(on: Boolean) {
+        try {
+            if (on) {
+                if (wakeLock == null) wakeLock = getSystemService(android.os.PowerManager::class.java)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "KhmerLive:live-media").apply { setReferenceCounted(false); acquire(12 * 60 * 60_000L) }
+                // Android 14+ ignores this mode (Wi-Fi no longer sleeps under active traffic); older versions honour it
+                if (wifiLock == null && Build.VERSION.SDK_INT < 34) wifiLock = (applicationContext.getSystemService(android.net.wifi.WifiManager::class.java))
+                    ?.createWifiLock(@Suppress("DEPRECATION") android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KhmerLive:live-media")
+                    ?.apply { setReferenceCounted(false); acquire() }
+            } else {
+                wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null
+                wifiLock?.let { if (it.isHeld) it.release() }; wifiLock = null
+            }
+        } catch (e: Exception) { Log.w(TAG, "locks", e) }
+    }
+
+    private fun end(message: String, notify: Boolean = false, reason: String = "error") {
+        if (!running && sessionThread == null) { holdLocks(false); AppState.sessionEnded(message, reason); stopForegroundCompat(); stopSelf(); return }
+        // 3.6.1: how and after how long the session ended, kept for Diagnostics (and across a restart of the app)
+        val endedAt = System.currentTimeMillis()
+        LiveMetrics.endReason = reason; LiveMetrics.endedAt = endedAt
+        LiveMetrics.continuity.note("ended: $reason")
+        if (sessionStartedAt > 0) prefs.lastSessionEnd = Continuity.endLine(reason, endedAt, (endedAt - sessionStartedAt) / 1000)
+        holdLocks(false)
         running = false
         synchronized(holdLock) { holdLock.notifyAll() }
         watchOutput(false)
@@ -718,11 +797,11 @@ class TranslateService : Service() {
             if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars, gemSeconds) }
         }, "kl-teardown").start()
         lastNotified = null
-        AppState.sessionEnded(message)
+        AppState.sessionEnded(message, reason)
         stopForegroundCompat()
         if (notify && message.isNotEmpty()) {
             // the user is probably in another app: say why the Khmer voice went quiet
-            try { getSystemService(NotificationManager::class.java).notify(Notifications.ID_STOPPED, Notifications.stopped(this, message)) } catch (_: Exception) { }
+            try { getSystemService(NotificationManager::class.java).notify(Notifications.ID_STOPPED, Notifications.stopped(this, message, canContinue = reason == "screen_locked" || reason == "projection_ended")) } catch (_: Exception) { }
         }
         stopSelf()
     }
@@ -730,7 +809,8 @@ class TranslateService : Service() {
     private fun stopForegroundCompat() { try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) { } }
 
     override fun onDestroy() {
-        if (running) end("")
+        if (running) end("", reason = "system")
+        holdLocks(false)
         super.onDestroy()
     }
 
@@ -781,7 +861,7 @@ class TranslateService : Service() {
         fun statusText(ctx: Context, st: Status): String = ctx.getString(when (st) {
             Status.IDLE -> R.string.st_idle; Status.STARTING -> R.string.st_starting; Status.LISTENING -> R.string.st_listening
             Status.TRANSLATING -> R.string.st_translating; Status.PAUSED -> R.string.st_paused; Status.CALL -> R.string.st_call
-            Status.RECONNECTING -> R.string.st_reconnecting
+            Status.RECONNECTING -> R.string.st_reconnecting; Status.OFFLINE -> R.string.st_offline; Status.WAITING -> R.string.st_waiting
         })
 
         /** Start (from the visible activity, after the capture dialog was accepted for the phone-audio source). */

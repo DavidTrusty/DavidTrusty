@@ -199,6 +199,51 @@ class PipelineTest {
         assertFalse(events.log.contains("online false"))
     }
 
+    /**
+     * 3.6.1 REGRESSION — the "stops after about five minutes" bug. A free recogniser's per-minute limit (429
+     * rate_limited, or an older server's 402 free_exhausted with a reset a few seconds away) ended the whole session.
+     * Now the session waits what the server asked, never reports a stop, and translates again by itself.
+     * SIMULATED: a scripted backend and clock; no real provider.
+     */
+    @Test fun perMinuteLimitsForMinutesNeverEndTheSessionAndItResumesByItself() {
+        val voice = FakeVoice(1)
+        val p = pipeline(voice)
+        val limited = java.util.concurrent.atomic.AtomicBoolean(true)
+        var older = false
+        backend.transcribeError = { if (!limited.get()) null
+            else if (older) ApiException(402, "free_exhausted", System.currentTimeMillis() / 1000 + 40)
+            else ApiException(429, "rate_limited", 0, "", 20_000) }
+        val limitedEvents = Collections.synchronizedList(ArrayList<Long>())
+        val ev = object : Pipeline.Events by events { override fun onLimited(untilMs: Long) { limitedEvents.add(untilMs) } }
+        pipe?.close()
+        val q = Pipeline(backend, voice, ev, Pipeline.Options(userRate = { 1.0 }, dropAllowed = { true }, retryDelayMs = 5, polish = false), clock = { now }).also { pipe = it }
+        p.close()
+        q.submit(rec(0))
+        waitFor("limited") { limitedEvents.isNotEmpty() }
+        assertEquals("waits what the server asked", now + 20_000, limitedEvents[0])
+        // six minutes of refusals, half of them in the older server's form
+        var n = 1
+        while (now < 6 * 60_000) { if (now > 3 * 60_000) older = true; now += 41_000; val before = backend.calls.size; q.submit(rec(n++ % 100)); waitFor("probe") { backend.calls.size > before } ; Thread.sleep(10) }
+        assertTrue("never a stop: ${events.of("fatal")}", events.of("fatal").isEmpty())
+        limited.set(false)
+        now += 60_000; q.submit(rec(101))
+        waitFor("translating again") { voice.spoken.isNotEmpty() }
+        assertTrue(events.log.contains("online true"))
+        assertTrue(events.of("fatal").isEmpty())
+    }
+
+    @Test fun aRefusalThatLastsUntilTomorrowStillStopsWithItsReason() {
+        // the real daily allowance used up is NOT temporary: stop and say when it comes back (rule 9)
+        val e = ApiException(402, "free_exhausted", System.currentTimeMillis() / 1000 + 6 * 3600)
+        assertTrue(e.fatal); assertFalse(e.temporary)
+        val brief = ApiException(402, "free_exhausted", System.currentTimeMillis() / 1000 + 90)
+        assertFalse(brief.fatal); assertTrue(brief.temporary); assertTrue(brief.waitMs in 80_000..91_000)
+        val r = ApiException(429, "rate_limited", 0, "", 30_000)
+        assertFalse(r.fatal); assertTrue(r.temporary); assertEquals(30_000, r.waitMs)
+        assertTrue(ApiException(403, "not_approved").fatal); assertTrue(ApiException(401, "unauthorized").fatal)
+        assertTrue(ErrorMessages.retryable(brief))
+    }
+
     @Test fun refusalDuringTranslationShowsTheWordsThenStops() {
         val p = pipeline(FakeVoice())
         backend.translateError = { ApiException(402, "free_exhausted", 123) }

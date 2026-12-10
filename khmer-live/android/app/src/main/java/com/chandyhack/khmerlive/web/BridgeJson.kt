@@ -22,13 +22,21 @@ object BridgeJson {
         val running: Boolean, val paused: Boolean, val source: String, val lang: String, val lastKhmer: String, val error: String,
         /** extra (not in bridge.ts v1, ignored by older pages): number of bookmarks waiting in mediaBookmarks() */
         val bookmarks: Int = 0,
+        /** 3.6.1: idle | starting | listening | translating | paused | call | reconnecting | offline | waiting */
+        val state: String = "",
+        /** while waiting: when it continues (ms since 1970), 0 = unknown */
+        val until: Long = 0,
+        /** why the last session ended ("" = running or never ended) */
+        val endReason: String = "",
     )
 
     /** MediaStatus. [source] in the app's terms ("media" | "mic") is mapped to bridge terms ("playback" | "microphone"). */
     fun media(m: Media): String = JSONObject()
         .put("running", m.running).put("paused", m.paused)
         .put("source", if (m.source == "mic" || m.source == "microphone") "microphone" else "playback")
-        .put("lang", m.lang).put("lastKhmer", m.lastKhmer).put("error", m.error).put("bookmarks", m.bookmarks).toString()
+        .put("lang", m.lang).put("lastKhmer", m.lastKhmer).put("error", m.error).put("bookmarks", m.bookmarks)
+        // 3.6.1: what the session is really doing, so the page never shows "translating" while it is not
+        .put("state", m.state).put("until", m.until).put("endReason", m.endReason).toString()
 
     fun auth(id: String, ok: Boolean, error: String): String = JSONObject().put("id", id).put("ok", ok).put("error", error).toString()
 
@@ -141,7 +149,7 @@ object BridgeJson {
      * numbers only — no key, no token, no heard or translated text. Times are medians of the last sentences, in ms;
      * null = not measured (no sentence yet, or a server older than 3.4 that does not report its own time).
      */
-    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics): String {
+    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics, lastEnd: String = ""): String {
         val l = m.latency.summary()
         fun n(v: Long?): Any = v ?: JSONObject.NULL
         fun r(d: Double): Double = Math.round(d * 10) / 10.0
@@ -165,6 +173,14 @@ object BridgeJson {
             .put("liveResumption", m.live?.resumption ?: "").put("liveLastClose", m.live?.lastClose ?: "")
             .put("liveDroppedMs", m.live?.droppedMs ?: 0).put("liveUsageCount", m.live?.reportedTokens?.takeIf { it >= 0 } ?: JSONObject.NULL)
             .put("liveSentSeconds", Math.round(m.live?.sentSeconds ?: 0.0))
+            // 3.6.1: continuity. Reasons, times and counts only
+            .put("liveRecoveries", m.live?.recoveries ?: 0).put("liveOutages", m.live?.outages ?: 0).put("liveFreshSessions", m.live?.freshSessions ?: 0)
+            .put("liveLog", m.live?.log() ?: "")
+            .put("sessionSeconds", if (m.startedAt > 0) ((if (running || m.endedAt == 0L) System.currentTimeMillis() else m.endedAt) - m.startedAt) / 1000 else 0)
+            .put("interruptions", m.continuity.interruptions).put("recoveries", m.continuity.recoveries)
+            .put("longestInterruptionMs", m.continuity.longestDownMs).put("interruptedNow", m.continuity.reason)
+            .put("continuityLog", m.continuity.log()).put("endReason", m.endReason)
+            .put("lastEnd", lastEnd)
             .put("liveFirstAudioMs", n(m.liveDelay.firstAudioMs.takeIf { it >= 0 })).put("liveDelayMs", n(m.liveDelay.median())).put("liveDelaySamples", m.liveDelay.samples())
             // 3.6: voice matching. Numbers and names only; the speaker number is temporary and means nothing outside the session.
             .put("voiceMatch", matchSetting).put("dubActive", com.chandyhack.khmerlive.core.DubReport.active(matchSetting, m))

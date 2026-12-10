@@ -38,7 +38,7 @@ It is **off** on the server and **Standard** is the default in the app.
 | Can the server see whether billing is off? | **No.** The API gives no such answer | — therefore the server requires your explicit confirmation (`billing_disabled => true`) and stays off without it |
 | Does an existing key that "works" prove it is free? | **No** | A key on a paid project works identically and is billed |
 | Does the app ever choose something paid when the allowance ends? | No. Google's "quota exhausted" answer → 15-minute cool-down → Standard engine (itself free-only). If Standard is also exhausted, translation stops with a message | Unit and PHP tests (simulated) |
-| Own protection | Server-side cap `daily_minutes_cap` (default 120 min/day, all devices), one single-use token per connection, at most 30 tokens per 10 minutes per network address | PHP tests |
+| Own protection | Server-side cap `daily_minutes_cap` (default 120 min/day, all devices; **this server's own spending safeguard, not a Google limit** — see `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md` §3; when reached, Live Media continues on Standard), one single-use token per connection, at most 30 tokens per 10 minutes per network address | PHP tests |
 
 ## 4. Setup (about 5 minutes; your deployment chat can do steps 4–5)
 

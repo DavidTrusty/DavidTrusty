@@ -1,5 +1,14 @@
 # Regression and test report — Khmer Live 3.6.0 (7 December 2026)
 
+## 3.6.1 — continuous Live Media (10 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated, simulated | Android 239 passed (14 new), app 323 (8 new), server/PHP 143 (6 new: real `php` against fake providers), `e2e.mjs` 114, `e2e-33.mjs` 78 (1 new, simulated bridge), `e2e-35.mjs` 47, `e2e-lang.mjs` 20; lint and debug APK passed |
+| Durations | 5 min to 4 h only on a **simulated clock** (one 4-hour test per engine twin covers them); no real-time run |
+| Real services | **none** — no Groq, Gemini, Gemini Live or Azure call was made |
+| Physical devices | **none** — the checklist in `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md` §6 is owed by the owner |
+
 ## 3.6.0 — Smart Dubbing and voice matching (7 Dec 2026)
 
 | Kind | What ran | Result |

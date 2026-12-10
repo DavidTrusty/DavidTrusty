@@ -82,16 +82,22 @@ export function geminiLink(opts: GeminiLinkOptions): LinkFactory {
           }
           catch (e) {
             if (!(e instanceof ApiError)) throw new GrantError('network');
-            const kind: LiveStop | 'network' = e.code === 'free_exhausted' || e.code === 'limit_reached' ? 'quota' : e.code === 'not_approved' ? 'not_approved'
-              : e.status === 401 ? 'unauthorized' : e.status === 429 || e.status >= 500 && e.code !== 'provider_unavailable' ? 'network' : 'unavailable';
+            const kind: LiveStop | 'network' | 'busy' = e.code === 'free_exhausted' || e.code === 'limit_reached' ? 'quota' : e.code === 'not_approved' ? 'not_approved'
+              : e.status === 401 ? 'unauthorized' : e.status === 429 || e.status >= 500 && e.code !== 'provider_unavailable' ? 'busy' : 'unavailable';
             throw new GrantError(kind, e.resetAt ?? 0, e.code);
           }
         },
         open: opts.open ?? browserSocket,
+        online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
         onState: (s) => {
           liveStats.gemini = session.stats;
           if (!open) return;
-          if (s === 'live') h.onMessage({ t: 'state', state: 'listening' });
+          // 3.6.1: every interruption is shown, and so is the recovery; nothing is silently "live" while it is not
+          if (s === 'offline' || s === 'reconnecting') { down = true; h.onMessage({ t: 'error', code: 'reconnecting', message: s, fatal: false }); }
+          if (s === 'live') {
+            if (down) { down = false; h.onMessage({ t: 'error', code: 'reconnecting', message: 'resumed', fatal: false }); }
+            h.onMessage({ t: 'state', state: 'listening' });
+          }
         },
         onEvent: (e) => {
           if (!open) return;
@@ -125,6 +131,7 @@ export function geminiLink(opts: GeminiLinkOptions): LinkFactory {
         },
       });
       let announced = false;
+      let down = false;
       live = session;
       liveStats.gemini = session.stats;
       session.start();

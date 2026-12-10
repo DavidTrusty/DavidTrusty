@@ -208,6 +208,26 @@ describe('Session pipeline', () => {
     expect(na.json.find((m) => m.t === 'error')).toMatchObject({ code: 'not_approved', fatal: true });
   });
 
+  it('3.6.1 (the five-minute stop): a per-minute limit or a short cooldown is waited out — the session goes on', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 30;
+    const stt = harness();
+    stt.stt.cb!.onError(Object.assign(new Error('rate_limited'), { code: 'rate_limited', resetAt: soon }), true);
+    stt.stt.cb!.onError(Object.assign(new Error('free_exhausted'), { code: 'free_exhausted', resetAt: soon }), true);
+    expect(stt.isClosed()).toBe(false);
+    expect(stt.json.filter((m) => m.t === 'error').every((m) => m.t === 'error' && !m.fatal)).toBe(true);
+    expect(stt.json.find((m) => m.t === 'error')).toMatchObject({ code: 'rate_limited', fatal: false });
+    stt.session.close();
+
+    let refusals = 2;
+    const tr = harness({ translateError: () => (refusals-- > 0 ? Object.assign(new Error('rate_limited'), { code: 'rate_limited', resetAt: soon }) : null) });
+    tr.stt.cb!.onFinal('Some words that were heard.', 'en');
+    tr.stt.cb!.onFinal('More words after the limit.', 'en');
+    await until(() => tr.done().length === 2);
+    expect(tr.isClosed()).toBe(false);
+    expect(tr.done()[1]!.text).toContain('More words'); // translation carries on after the per-minute limit
+    tr.session.close();
+  });
+
   // ---- 2.0: automatic two-way conversation -----------------------------------------------------------
 
   it('conversation: finds the other person\'s language by itself and remembers it for the reply', async () => {

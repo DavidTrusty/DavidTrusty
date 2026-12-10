@@ -71,7 +71,7 @@ foreach (array_slice($providers, 0, 4) as $p) {
     if (!$in) $in = (int) ceil((strlen($system) + strlen($user)) / 3);
     if (!$out) $out = (int) ceil($sent / 2);
     $usd = ($in * (float) ($p['price_in'] ?? 0) + $out * (float) ($p['price_out'] ?? 0)) / 1e6;
-    kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['tokens' => $in + $out, 'usd' => $usd] : []);
+    kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['tokens' => $in + $out, 'usd' => $usd] : [], $r['body'] ?? '');
     if ($ok) { $used = $p['name']; $ms = (int) round($r['ms']); break; }
     $lastError = $p['name'] . ': HTTP ' . $r['status'] . ' ' . $r['error'];
     error_log('[khmer-live] translate provider failed: ' . $lastError);

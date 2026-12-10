@@ -53,6 +53,8 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 23. **Smart Dubbing describes a sound, never a person (3.6).** Voice matching (`settings.voiceMatch`: auto / original / male / female) runs only in Live media. The Standard analysis (`core/speaker.ts`, Android `core/SpeakerMatch.kt`; keep the two identical) is local arithmetic on the recording already sent to recognition: no extra request, no paid speaker service, nothing stored or sent, temporary speaker numbers for the session only; no voice cloning, no voiceprints, no identification. Never write "male/female speaker" as a fact about a person: it is a low- or high-pitched voice. Uncertain → hold, then the saved fixed voice, reported as the fallback; never invent a confidence. There are two Khmer voices: pitch variants (±6 %) are the same voice, never called another voice. The device/browser voice is one voice: report matching as not active. Gemini Live: auto/original = no preset voice (Google's replication); do not assign gender to Google's presets (owner sets `live.voice_male` / `voice_female`). **The default stays the fixed voice until the owner has verified Smart Dubbing on real media.** See `docs/SMART_DUBBING.md`.
 
+24. **Live Media runs until the user stops it (3.6.1).** A refusal that passes by itself (429 `rate_limited`, or a reset within 15 minutes: `isTemporary` / `ApiException.temporary`, server `KL_BRIEF_WAIT`) is waited out, never a stop; only the real daily allowance, `not_approved`, `unauthorized` or Android ending the capture end a session. The server never answers a per-minute block with `free_exhausted`. No network never ends an engine; Gemini Live counts failures only while the device is online and afresh after a stable connection, opens a new session at GoAway or its time limit, and sleeps through silence. Every interruption has a visible state (waiting / no internet / reconnecting) and a recovery notice, and is logged in Diagnostics with the end reason; never show an active state after the session ended. Android 15+ screen lock ends MediaProjection: say so and offer Continue through Android's own consent dialog; never bypass or silently re-request consent. Do not "fix" a stop by raising a timeout without finding why. See `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md`.
+
 21. **One voice loudness stage, one boost setting (3.5.1).** Every voice the web engine plays itself goes through `audio/loudness.ts` (`levelVoice`): normalisation, volume, boost (`voiceBoost`: normal / +3 / +6 / +9 dB), look-ahead limiter; +9 dB is held at +6 dB on headphones. Never play translated voice around it, never raise a `GainNode` above 1 instead. The Android service keeps the same choice (`setMediaOptions({voiceBoost})`, `VoiceLeveler`). A voice the device speaks by itself cannot be amplified: never report a boost for it (`noteUnboosted`, `voiceRows`, `LiveMetrics.boostDb = 0` on the direct path).
 
 ## Conventions
@@ -82,15 +84,15 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (315) + engine, relay and PHP backend (137; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
+npm test            # app (323) + engine, relay and PHP backend (143; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
 npm run typecheck
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
 npm run build       # → release/khmer-live-cpanel.zip
 npm run e2e         # 114 browser checks of the built package and the preview (Playwright Chromium + php)
 node tools/e2e-lang.mjs  # 20 targeted interface-language and layout checks (needs `npm run build` first)
-node tools/e2e-33.mjs    # 77 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
+node tools/e2e-33.mjs    # 78 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
 node tools/e2e-35.mjs    # 47 targeted 3.5/3.6 checks (incl. 3.5.2 website-vs-app notices and 3.6 voice matching): desktop computer-sound capture with a FAKE sharing dialog, engine choice, fallback, engine diagnostics (needs `npm run build`)
-cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (225) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
+cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (239) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
 npm run preview     # http://127.0.0.1:8080, simulated, access code 000000
 # iOS: never built locally; run .github/workflows/khmer-live-ios.yml (workflow_dispatch), see docs/IOS_BUILD_WINDOWS.md
 ```

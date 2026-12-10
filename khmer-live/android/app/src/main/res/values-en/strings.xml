@@ -199,7 +199,7 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="m_service_retrying">The translation service had a problem — trying again…</string>
     <string name="m_service_stopped">The translation service had a problem and the translation stopped. Please press Start again in a moment.</string>
     <string name="m_offline_gave_up">No internet connection for 5 minutes, so the translation stopped. Press Start again when you are back online.</string>
-    <string name="m_idle_stopped">Nothing was heard for 15 minutes, so the translation stopped to save battery. Press Start when you want to watch again.</string>
+    <string name="m_idle_stopped">Nothing was heard for 2 hours, so the translation stopped to save battery. Press Start when you want to watch again.</string>
     <string name="unplug_paused">Headphones disconnected — paused</string>
     <string name="focus_paused">Another app is playing sound — paused. Press Resume to continue.</string>
     <string name="new_clip_cleared">⏭ New video — previous translation cleared</string>
@@ -228,4 +228,11 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="preview_azure_off">The natural voice (Azure) is not switched on on the server, so it cannot be played. Translations are spoken with the phone\'s own voice.</string>
     <string name="preview_failed">This voice could not be played (%1$s). No other voice was played in its place.</string>
     <string name="preview_device_none">This phone has no Khmer voice installed.</string>
+    <!-- 3.6.1 continuous Live Media -->
+    <string name="st_offline">No internet — will continue by itself</string>
+    <string name="st_waiting">Free service asked to wait — continuing shortly</string>
+    <string name="m_resumed">Translation resumed</string>
+    <string name="m_waiting_limit">The free service asked to wait a moment (per-minute limit). Translation continues by itself.</string>
+    <string name="m_projection_locked">Android stopped the screen sharing when the screen locked (Android 15 and later do this). Translation has stopped. Tap «Continue» and allow sharing again to go on.</string>
+    <string name="n_continue">Continue</string>
 </resources>

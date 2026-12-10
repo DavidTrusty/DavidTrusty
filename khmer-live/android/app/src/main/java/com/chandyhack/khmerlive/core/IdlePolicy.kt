@@ -13,7 +13,9 @@ class IdlePolicy(
     val offlineBudgetMs: Long = 5 * 60_000L,
     val firstWaitMs: Long = 1_000,
     val maxWaitMs: Long = 30_000,
-    val quietStopMs: Long = 15 * 60_000L,
+    /** 3.6.1: was 15 minutes, which ended films with long quiet scenes or a paused video. Two hours of
+     *  continuous silence means nothing is playing at all; only then is the capture stopped for the battery. */
+    val quietStopMs: Long = 2 * 60 * 60_000L,
     val pausedWaitMs: Long = 500,
 ) {
     /**

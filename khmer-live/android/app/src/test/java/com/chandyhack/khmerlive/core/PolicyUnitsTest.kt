@@ -209,13 +209,13 @@ class PolicyUnitsTest {
         assertNull(p.nextStartWait(5 * 60_000L, 30_000))
     }
 
-    @Test fun quietStopAfterFifteenMinutesOfSilence() {
+    @Test fun quietStopOnlyAfterTwoHoursOfSilence() {
         val p = IdlePolicy()
-        assertFalse(p.stopForSilence(14 * 60_000L))
-        assertTrue(p.stopForSilence(15 * 60_000L))
+        assertFalse(p.stopForSilence(119 * 60_000L)) // 3.6.1: was 15 minutes
+        assertTrue(p.stopForSilence(120 * 60_000L))
         // SilenceWatch counts continuous silence and forgets it at the first sound
         val w = SilenceWatch()
-        repeat(9_000) { w.feed(0.0, false) }
+        repeat(72_000) { w.feed(0.0, false) }
         assertTrue(p.stopForSilence(w.silentMs()))
         w.feed(0.1, false)
         assertEquals(0L, w.silentMs())

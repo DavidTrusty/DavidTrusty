@@ -1,5 +1,18 @@
 # Changelog — Khmer Live
 
+## 3.6.1 — 2026-12-10 (continuous Live Media reliability hotfix; simulated tests only — NOT tested on a real provider, a real Gemini connection or any device)
+
+**New APK 3.6.1 / 30601 (same application ID and signature, updates in place) and new website ZIP; install both — the server change is part of the fix.** Root cause, changes, the 120-minute question, device guidance, results and the physical checklist: `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md`.
+
+- **Root cause of "Live Media stops after about five minutes" (from the code, not confirmed on the phone):** a free provider's *per-minute* limit made the server answer 402 `free_exhausted` (as if the daily allowance were gone), Google's `retryDelay` was ignored and escalated to a next-day block, and the app ended the whole session on any 402.
+- **Server:** a short block answers 429 `rate_limited` + `Retry-After`; Google's `retryDelay` honoured; next-day block only on a real daily quota; cooldowns capped at 10 minutes. The daily allowance used up still stops with its reset time; nothing paid is tried.
+- **Android and web engines:** temporary refusals are waited out and translation resumes by itself (status "Waiting"); no network = "No internet", retried without end; no stop after 6 failed recordings (web).
+- **Gemini Live:** failures counted afresh after a stable connection; no network never ends it; GoAway / time limit → new session with a fresh single-use token; refused resumption → new session; idle close after silence → dormant, reopened by sound; Gemini unreachable while online → Standard with notice (unchanged).
+- **Android:** silence stop 15 min → 2 h; partial wake lock (+ Wi-Fi lock on Android ≤ 13) for the session; Android 15+ screen lock ends sharing → clear message + **Continue** (Android's own consent dialog again); floating controller keeps the screen on on Android 15+; honest statuses (Translating, Listening, Reconnecting, No internet, Waiting, Resumed, Switched to Standard, Free allowance used up, Screen-sharing permission required, Stopped); Diagnostics: session length, interruptions, recoveries, last events, why the last session ended (kept across restarts). New install-time permission `ACCESS_NETWORK_STATE`.
+- Protocol 6 (`rate_limited`, `reconnecting` notices). Bridge stays 6 (`mediaStatus` gains optional `state`, `until`, `endReason`).
+- Unchanged: Smart Dubbing, both engines, boost/limiter, ducking, internal capture, Windows capture, Bluetooth, floating controls, km/en, settings, spending safeguards (the 120-min Gemini cap is this server's own setting and stays).
+- Tests: Android 239 (14 new, incl. a simulated 4-hour session and the five-minute regression), app 323 (8 new), server/PHP 143 (6 new), `tools/e2e-33.mjs` 78 (1 new), `tools/e2e.mjs` 114, `tools/e2e-35.mjs` 47, `tools/e2e-lang.mjs` 20. **All simulated.**
+
 ## 3.6.0 — 2026-12-07 (Smart Dubbing and voice matching; simulated and synthetic-speech tests only — NOT tested on a real film, a real provider or any device)
 
 **New APK 3.6.0 / 30600 (same application ID and signature, updates in place) and new website ZIP; install both. Contains 3.5.0–3.5.2.** Full description, limits, results, free-tier check, device checklist and rollback: `docs/SMART_DUBBING.md`.

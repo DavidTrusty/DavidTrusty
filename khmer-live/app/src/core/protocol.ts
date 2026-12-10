@@ -10,7 +10,7 @@
  */
 
 import type { VoiceMatch } from './speaker';
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
@@ -137,6 +137,8 @@ export type ErrorCode =
   | 'translate_failed'
   | 'tts_failed'
   | 'provider_unavailable'
+  | 'rate_limited' // 3.6.1: the free services are at their per-minute limit; the session waits and continues by itself (never fatal)
+  | 'reconnecting' // 3.6.1: the engine lost its connection and is coming back by itself (message = 'offline' | 'reconnecting' | 'resumed')
   | 'internal';
 
 export interface AudioHeader {

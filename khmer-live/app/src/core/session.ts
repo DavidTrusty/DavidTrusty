@@ -71,6 +71,14 @@ export interface Memory { context: { src: string; tgt: string }[]; nextId: numbe
 const CONTEXT_PAIRS = 6;
 const TICK_MS = 250;
 /** Provider error codes that end the session with their own explanation. */
+/** 3.6.1: refusals that pass by themselves within minutes never end a session (they ended Live media after ~5 min). */
+export const BRIEF_WAIT_MS = 15 * 60_000;
+export function isTemporary(err: { code?: string; resetAt?: number }, nowMs = Date.now()): boolean {
+  if (err.code === 'rate_limited') return true;
+  if (err.code !== 'free_exhausted' && err.code !== 'limit_reached' || !err.resetAt) return false;
+  const left = err.resetAt * 1000 - nowMs;
+  return left >= -60_000 && left <= BRIEF_WAIT_MS;
+}
 const STOP_CODES: Record<string, ErrorCode> = { free_exhausted: 'free_exhausted', limit_reached: 'limit_reached', not_approved: 'not_approved', unauthorized: 'unauthorized' };
 /** Start speeding the voice up once this much audio is waiting… */
 const LAG_SOFT_MS = 2500;
@@ -280,6 +288,7 @@ export class Session {
     this.stt?.close();
     this.stt = null;
     this.flushPhrase();
+    if (fatal && isTemporary(err, this.now())) fatal = false;
     if (fatal) {
       this.tx.sendJson({ t: 'error', code: STOP_CODES[err.code ?? ''] ?? 'stt_failed', message: err.message || 'speech recognition is not available', fatal: true, resetAt: err.resetAt });
       this.close();
@@ -287,8 +296,11 @@ export class Session {
     }
     // transient: reopen with back-off; audio is buffered meanwhile (a few seconds at most)
     this.sttRetry++;
-    if (this.sttRetry === 3) this.tx.sendJson({ t: 'error', code: 'provider_unavailable', message: 'speech recognition is reconnecting', fatal: false });
-    const delay = Math.min(8000, 300 * 2 ** Math.min(this.sttRetry, 5));
+    // the free services are only at their per-minute limit: say so once, and wait as long as the server asked
+    if (isTemporary(err, this.now()) && this.sttRetry === 1) this.tx.sendJson({ t: 'error', code: 'rate_limited', message: 'the free services are busy for a moment', fatal: false, resetAt: err.resetAt });
+    else if (this.sttRetry === 3) this.tx.sendJson({ t: 'error', code: 'provider_unavailable', message: 'speech recognition is reconnecting', fatal: false });
+    const asked = isTemporary(err, this.now()) && err.resetAt ? err.resetAt * 1000 - this.now() : 0;
+    const delay = Math.max(Math.min(8000, 300 * 2 ** Math.min(this.sttRetry, 5)), Math.min(60_000, asked));
     clearTimeout(this.sttTimer);
     this.sttTimer = setTimeout(() => this.openStt(), delay);
   }
@@ -528,7 +540,7 @@ export class Session {
         if (this.closed) return;
         const err = e as Error & { code?: string; resetAt?: number };
         console.error(`[session ${this.id.slice(0, 8)}] translate error (attempt ${attempt + 1}):`, err.message);
-        const stop = STOP_CODES[err.code ?? ''];
+        const stop = isTemporary(err, this.now()) ? undefined : STOP_CODES[err.code ?? ''];
         if (stop) {
           // An allowance is used up (or the session is not permitted): retrying or silently
           // switching service would be wrong. Show the words that were heard, then stop and say why.

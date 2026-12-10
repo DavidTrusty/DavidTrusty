@@ -23,6 +23,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Keeps the processor awake during a meeting recorded with the screen off (released when the meeting stops; at most 6 h). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 3.6.1: Live Media tells "no network" (wait) from "Gemini refused" (fall back to Standard). Install-time, no dialog. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

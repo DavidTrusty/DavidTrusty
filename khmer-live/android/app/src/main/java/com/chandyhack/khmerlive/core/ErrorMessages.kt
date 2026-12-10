@@ -27,7 +27,7 @@ object ErrorMessages {
     fun showsReset(k: Key): Boolean = k == Key.FREE_EXHAUSTED || k == Key.LIMIT_REACHED
 
     /** A refusal that is worth trying again after a short wait (rate limit, server trouble). */
-    fun retryable(e: ApiException): Boolean = !e.fatal && (e.status == 429 || e.status in 500..599)
+    fun retryable(e: ApiException): Boolean = !e.fatal && (e.temporary || e.status == 429 || e.status in 500..599)
 }
 
 /**

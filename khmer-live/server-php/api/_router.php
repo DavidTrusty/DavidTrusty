@@ -113,6 +113,20 @@ function kl_azure(array $cfg, array &$d, string $use): array {
  * (confidential and nothing approved), 'exhausted' (allowances used up) or 'budget'; and the
  * earliest time something becomes available again.
  */
+/** 3.6.1: a service blocked for at most this long (seconds) is "busy for a moment", not "used up". */
+const KL_BRIEF_WAIT = 900;
+
+/**
+ * 3.6.1: what a refusal's body says about waiting. Google puts it in the body ("retryDelay": "37s", and a quota id
+ * naming "PerDay" when the daily allowance is gone); Groq and others use the Retry-After header. [seconds, daily]
+ */
+function kl_retry_hint(string $body): array {
+    $sec = 0.0;
+    if (preg_match('/"retryDelay"\s*:\s*"([\d.]+)s"/', $body, $m)) $sec = (float) $m[1];
+    $daily = (bool) preg_match('/PerDay/i', $body);
+    return [$sec, $daily];
+}
+
 function kl_candidates(array $cfg, string $kind, string $mode, bool $confidential, ?array &$why = null): array {
     $all = kl_providers($cfg, $kind);
     return kl_store('router', function (array &$d) use ($cfg, $all, $mode, $confidential, &$why) {
@@ -123,14 +137,22 @@ function kl_candidates(array $cfg, string $kind, string $mode, bool $confidentia
         if (!$approved) { $why['reason'] = 'not_approved'; return []; }
         $budget = kl_budget_block($cfg, $d);
         $free = []; $paid = []; $soonest = 0; $sawPaidBlocked = false;
+        // 3.6.1: are ALL the blocked services only briefly unavailable (their per-minute limit, a short cool-down)?
+        // Then the answer is "wait a moment" (429), never "the free allowance is used up" (402), which ended Live media.
+        $allBrief = true; $sawBlocked = false;
         foreach ($approved as $p) {
             if ($p['tier'] === 'paid' && ($mode === 'free' || $budget !== null)) { $sawPaidBlocked = $sawPaidBlocked || $mode !== 'free'; continue; }
-            [$ok, , $at] = kl_pavail($p, kl_pstate($d, $p), $now);
-            if (!$ok) { if ($at > 0 && ($soonest === 0 || $at < $soonest)) $soonest = $at; continue; }
+            [$ok, $state, $at] = kl_pavail($p, kl_pstate($d, $p), $now);
+            if (!$ok) {
+                $sawBlocked = true;
+                if (!in_array($state, ['busy', 'cooldown'], true) || $at <= 0 || $at - $now > KL_BRIEF_WAIT) $allBrief = false;
+                if ($at > 0 && ($soonest === 0 || $at < $soonest)) $soonest = $at;
+                continue;
+            }
             if ($p['tier'] === 'paid') $paid[] = $p; else $free[] = $p;
         }
         $list = $mode === 'premium' ? array_merge($paid, $free) : array_merge($free, $paid);
-        if (!$list) $why = ['reason' => $sawPaidBlocked && $budget !== null ? 'budget' : 'exhausted', 'resetAt' => $soonest];
+        if (!$list) $why = ['reason' => $sawPaidBlocked && $budget !== null ? 'budget' : ($sawBlocked && $allBrief ? 'busy' : 'exhausted'), 'resetAt' => $soonest];
         return $list;
     });
 }
@@ -167,8 +189,8 @@ function kl_reported(array $h, int $now): ?array {
  * Record the outcome of one call. $use: ['tokens' => n, 'audio' => seconds, 'usd' => paid cost].
  * A refusal puts the provider on a cool-down so the next request goes straight to the next one.
  */
-function kl_record(array $cfg, array $p, int $status, array $headers, float $ms, array $use = []): void {
-    kl_store('router', function (array &$d) use ($cfg, $p, $status, $headers, $ms, $use) {
+function kl_record(array $cfg, array $p, int $status, array $headers, float $ms, array $use = [], string $body = ''): void {
+    kl_store('router', function (array &$d) use ($cfg, $p, $status, $headers, $ms, $use, $body) {
         $now = time();
         $s = &kl_pstate($d, $p);
         $s['win'] = array_values(array_filter($s['win'] ?? [], fn($t) => $t > $now - 60));
@@ -179,6 +201,11 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
         $rep = kl_reported($headers, $now);
         if ($rep) $s['reported'] = $rep;
         $retry = isset($headers['retry-after']) ? kl_duration($headers['retry-after']) : 0.0;
+        [$bodyRetry, $daily] = $status === 200 ? [0.0, false] : kl_retry_hint($body);
+        if ($retry <= 0) $retry = $bodyRetry;
+        // the provider's own count says nothing is left today
+        $noneLeft = isset($headers['x-ratelimit-remaining-requests']) && (int) $headers['x-ratelimit-remaining-requests'] === 0
+            && isset($headers['x-ratelimit-limit-requests']) && (int) $headers['x-ratelimit-limit-requests'] >= 500;
         if ($status === 200) {
             $s['strikes'] = 0; $s['badKey'] = false; $s['cooldown'] = 0; $s['lastMs'] = (int) round($ms);
             $s['tok'] += (int) ($use['tokens'] ?? 0);
@@ -193,10 +220,14 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
             $s['badKey'] = true; $s['cooldown'] = $now + 3600;
         } elseif ($status === 429 || $status === 402) {
             $s['strikes'] = ($s['strikes'] ?? 0) + 1;
-            // the provider's own answer wins; otherwise wait longer each time, and after repeated
-            // refusals assume the daily allowance is gone
-            $wait = $retry > 0 ? min($retry, 26 * 3600) : [60, 300, 1800][min($s['strikes'], 3) - 1] ?? 0;
-            $s['cooldown'] = $s['strikes'] > 3 && $retry <= 0 ? kl_next_day($p['reset_tz']) : $now + (int) ceil(max(5, $wait));
+            // The provider's own answer wins. The daily allowance counts as gone only when the provider SAYS so
+            // (a per-day quota in its answer, or its own counter at 0). 3.6.1: before, four refusals of a
+            // per-minute limit in a row were taken for "used up until tomorrow", which stopped Live media.
+            if ($daily || ($noneLeft && $retry <= 0)) $s['cooldown'] = kl_next_day($p['reset_tz']);
+            else {
+                $wait = $retry > 0 ? min($retry, 26 * 3600) : [30, 60, 120, 300, 600][min($s['strikes'], 5) - 1];
+                $s['cooldown'] = $now + (int) ceil(max(5, $wait));
+            }
         } else {
             $s['cooldown'] = $now + 30; // server error or timeout: try the others for half a minute
         }
@@ -256,6 +287,12 @@ function kl_refuse(array $why): never {
         'not_approved' => kl_json(['error' => 'not_approved', 'message' => 'No provider is approved for confidential use'], 403),
         'budget' => kl_json(['error' => 'limit_reached', 'message' => 'The approved budget is used up', 'resetAt' => $at], 402),
         'exhausted' => kl_json(['error' => 'free_exhausted', 'message' => 'The free allowance is used up', 'resetAt' => $at], 402),
+        // 3.6.1: every free service is only at its per-minute limit or briefly cooling down: wait, do not stop
+        'busy' => (function () use ($at) {
+            $after = max(1, min(KL_BRIEF_WAIT, $at - time()));
+            header('Retry-After: ' . $after);
+            kl_json(['error' => 'rate_limited', 'message' => 'The free services are busy for a moment', 'resetAt' => $at, 'retryAfter' => $after], 429);
+        })(),
         default => kl_json(['error' => 'provider_unavailable', 'message' => 'No provider is configured'], 503),
     };
 }

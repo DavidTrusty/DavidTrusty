@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30601,
+  "versionName": "3.6.1",
+  "apkUrl": "khmer-live-3.6.1.apk",
+  "sha256": "f9556156a253ab0d30dacc40622be552c0eff4dc59bce9aaed9794e6a1fd0c3b",
+  "size": 34629673,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "Live Media បន្តបកប្រែយូរ៖ ដែនកំណត់ក្នុងមួយនាទីរបស់សេវាឥតគិតថ្លៃ និងការដាច់អ៊ីនធឺណិតខ្លីៗ លែងបញ្ឈប់ការបកប្រែទៀតហើយ — វារង់ចាំ ហើយបន្តដោយខ្លួនឯង។ Gemini Live តភ្ជាប់ឡើងវិញដោយខ្លួនឯង។ ពេល Android បញ្ឈប់ការចែករំលែកអេក្រង់ (អេក្រង់ចាក់សោ) កម្មវិធីប្រាប់ច្បាស់ ហើយមានប៊ូតុង «បន្ត»។",
+  "notesEn": "Continuous Live Media: a free service's per-minute limit and short network drops no longer stop the translation — it waits and continues by itself. Gemini Live reconnects by itself. When Android ends screen sharing (screen locked) the app says so and offers «Continue».",
+  "published": "2026-12-10"
+}

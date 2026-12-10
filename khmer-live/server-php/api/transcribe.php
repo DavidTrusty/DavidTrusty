@@ -50,7 +50,7 @@ foreach (array_slice($providers, 0, 3) as $p) {
     $ok = $r['status'] === 200 && is_array($j);
     // some services bill a minimum length per request; count what they bill so the estimate is not optimistic
     $billed = max($seconds, (float) ($p['min_billed_seconds'] ?? 0));
-    kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['audio' => $billed, 'usd' => $billed / 3600 * (float) ($p['price_per_hour_usd'] ?? 0)] : []);
+    kl_record($cfg, $p, $ok ? 200 : ($r['status'] ?: 599), $r['headers'], $r['ms'], $ok ? ['audio' => $billed, 'usd' => $billed / 3600 * (float) ($p['price_per_hour_usd'] ?? 0)] : [], $r['body'] ?? '');
     if (!$ok) { $last = $r['status']; error_log('[khmer-live] transcribe provider failed: ' . $p['name'] . ' HTTP ' . $r['status'] . ' ' . $r['error']); continue; }
     $state = kl_store('router', function (array &$d) use ($p) { kl_day_state($d); $d['days'][gmdate('Y-m-d')]['sttRequests']++; return kl_pstate($d, $p); });
     // how many more recordings today: the provider's own number when it reports one, else our count
