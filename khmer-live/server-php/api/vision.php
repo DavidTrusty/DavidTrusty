@@ -37,7 +37,7 @@ unset($bin, $url, $m, $b['image']);
 $task = ($b['task'] ?? '') === 'read' ? 'read' : 'translate';
 $tgt = kl_tools_lang($b['tgtLang'] ?? 'km');
 if ($tgt === 'und') $tgt = 'km';
-$register = ($b['register'] ?? '') === 'formal' ? 'formal' : 'everyday';
+$register = kl_register($b['register'] ?? '');
 $glossary = kl_tools_glossary_text($cfg, $b['glossary'] ?? '');
 
 // ---- providers: only those configured as vision-capable, chosen by the router ----

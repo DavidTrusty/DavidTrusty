@@ -1,6 +1,7 @@
 import { SOURCE_LANGS, langInfo, normLang } from './languages';
+import { GLOSSARY_KEEP_CHARS, relevantGlossary } from './glossary';
 import {
-  DEFAULT_SETTINGS, PROTOCOL_VERSION, TTS_PCM_SAMPLE_RATE,
+  DEFAULT_SETTINGS, PROTOCOL_VERSION, TTS_PCM_SAMPLE_RATE, isRegister,
   type AudioHeader, type ClientMsg, type EngineState, type ErrorCode, type Latency, type ServerMsg, type SessionSettings,
 } from './protocol';
 import type { Providers, SttStream } from './providers/types';
@@ -222,7 +223,7 @@ export class Session {
   private applySettings(s: SessionSettings): void {
     const clean: SessionSettings = {
       mode: s.mode === 'meeting' || s.mode === 'conversation' ? s.mode : 'tv',
-      register: s.register === 'formal' ? 'formal' : 'everyday',
+      register: isRegister(s.register) ? s.register : 'everyday',
       voice: s.voice === 'male' ? 'male' : 'female',
       voiceMatch: isVoiceMatch(s.voiceMatch) ? s.voiceMatch : undefined,
       rate: Math.min(1.5, Math.max(0.7, Number(s.rate) || 1)),
@@ -232,7 +233,7 @@ export class Session {
       audioOut: s.audioOut === 'mp3' ? 'mp3' : 'pcm',
       spend: s.spend === 'automatic' || s.spend === 'premium' ? s.spend : 'free',
       direction: s.direction === 'km' || s.direction === 'partner' ? s.direction : 'auto',
-      glossary: typeof s.glossary === 'string' ? s.glossary.slice(0, 2000) : '',
+      glossary: typeof s.glossary === 'string' ? s.glossary.slice(0, GLOSSARY_KEEP_CHARS) : '',
       confidential: s.confidential !== false,
     };
     const before = this.listenLanguages().join();
@@ -527,7 +528,9 @@ export class Session {
       acc = '';
       try {
         result = await this.providers.translate.translate(
-          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: boundedContext(this.mem.context), endOfPhrase: p.endOfPhrase, glossary: [this.glossary, this.settings.glossary].filter((g) => g.trim()).join('\n') },
+          { text: p.text, srcLang: p.lang, tgtLang, mode: this.settings.mode, register: this.settings.register, context: boundedContext(this.mem.context), endOfPhrase: p.endOfPhrase,
+            // 3.7: only the dictionary entries used in this sentence or its context (saves free tokens)
+            glossary: relevantGlossary([this.settings.glossary, this.glossary].filter((g) => g.trim()).join('\n'), [p.text, ...this.mem.context.slice(-2).map((c) => c.src)].join('\n')) },
           (d) => {
             if (lat.translateFirstMs === undefined) lat.translateFirstMs = this.now() - p.cutAt;
             acc += d;

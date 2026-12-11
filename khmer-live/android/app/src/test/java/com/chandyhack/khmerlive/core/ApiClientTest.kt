@@ -98,6 +98,23 @@ class ApiClientTest {
         assertEquals("tgt8", j.getJSONArray("context").getJSONObject(5).getString("tgt"))
     }
 
+    @Test fun translateSendsTheStyleAndOnlyTheDictionaryTermsUsed() {
+        // 3.7: Natural ("everyday") unless the page chose another style; the dictionary is filtered per sentence
+        var register = "everyday"
+        val terms = "Élysée = វិមានអេលីហ្សេ\nASEAN = អាស៊ាន\nart = សិល្បៈ"
+        val a = ApiClient({ server.url("/khmerlive/").toString() }, { token }, { spend }, register = { register }, glossary = { terms })
+        fun ok() = server.enqueue(MockResponse().setBody(Buffer().writeUtf8("ក").writeByte(0x1E).writeUtf8("{\"ok\":true}")))
+        ok(); a.translate("Au palais de l'Élysée", "fr", emptyList(), CancelToken())
+        var j = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals("everyday", j.getString("register")); assertEquals("Élysée = វិមានអេលីហ្សេ", j.getString("glossary"))
+        register = "casual"; ok(); a.translate("They started", "en", listOf("ASEAN summit" to "កិច្ចប្រជុំអាស៊ាន"), CancelToken())
+        j = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals("casual", j.getString("register")); assertEquals("ASEAN = អាស៊ាន", j.getString("glossary")) // from the context, not "art" in "started"
+        register = "bogus"; ok(); a.translate("nothing here", "en", emptyList(), CancelToken())
+        j = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals("everyday", j.getString("register")); assertFalse(j.has("glossary"))
+    }
+
     @Test fun translateFailures() {
         server.enqueue(MockResponse().setBody("សួស្តី")) // cut off: no trailer
         server.enqueue(MockResponse().setBody(Buffer().writeByte(0x1E).writeUtf8("{\"error\":\"translate_failed\",\"message\":\"x: HTTP 500\"}")))

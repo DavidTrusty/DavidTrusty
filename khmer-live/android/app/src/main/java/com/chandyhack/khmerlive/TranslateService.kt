@@ -141,7 +141,7 @@ class TranslateService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this); tokens = TokenStore(this)
-        api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend })
+        api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend }, register = { prefs.register }, glossary = { prefs.glossary })
         voiceAttrs = voiceAttributes(prefs)
         // another app takes the sound: hold the voice for a moment, or pause (microphone source only — see FocusPolicy)
         focus = FocusController(this, voiceAttrs, FocusPolicy { source == "mic" }) { a -> main.post { onFocus(a) } }

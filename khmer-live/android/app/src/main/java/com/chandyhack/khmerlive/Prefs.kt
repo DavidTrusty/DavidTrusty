@@ -53,6 +53,10 @@ class Prefs(ctx: Context) {
     /** Khmer voice boost: "normal" | "enhanced" (+3 dB) | "strong" (+6 dB) | "maximum" (+9 dB) */
     /** 3.5: Live media engine. Standard stays the default until real-device tests say otherwise. */
     var engine: String get() = str("engine35", "standard", setOf("standard", "gemini")); set(v) = put("engine35", v)
+    /** 3.7 translation style from the page: "everyday" (= Natural, default) | "formal" | "casual" | "literal" */
+    var register: String get() = str("register37", "everyday", setOf("everyday", "formal", "casual", "literal")); set(v) = put("register37", v)
+    /** 3.7 personal dictionary ("source = translation" lines) from the page; only matching terms are sent (core/Glossary) */
+    var glossary: String get() = str("glossary37", ""); set(v) = put("glossary37", v.take(com.chandyhack.khmerlive.core.Glossary.KEEP_CHARS))
     var voiceBoost: String get() = str("voiceBoost", "normal", setOf("normal", "enhanced", "strong", "maximum")); set(v) = put("voiceBoost", v)
     /** speaking speed in percent, 70…150 */
     var speed: Int get() = sp.getInt("speed", 100).coerceIn(70, 150); set(v) = sp.edit().putInt("speed", v).apply()

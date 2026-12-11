@@ -272,13 +272,21 @@ function DictionaryPage({ settings, update }: Props) {
   const [km, setKm] = useState('');
   const [cat, setCat] = useState<string>('gov');
   const [msg, setMsg] = useState('');
+  const [editing, setEditing] = useState<number | null>(null);
+  const [q, setQ] = useState('');
   const save = (terms: Term[]) => update({ terms, glossary: termsToGlossary(terms) });
   const add = () => {
     if (!src.trim() || !km.trim()) return;
-    const rest = settings.terms.filter((x) => x.src.trim().toLowerCase() !== src.trim().toLowerCase());
-    save([{ src: src.trim(), km: km.trim(), category: cat }, ...rest].slice(0, 500));
-    setSrc(''); setKm('');
+    const old = editing !== null ? settings.terms[editing] : undefined;
+    const rest = settings.terms.filter((x, j) => j !== editing && x.src.trim().toLowerCase() !== src.trim().toLowerCase());
+    const term: Term = { ...(old?.note ? { note: old.note } : {}), src: src.trim(), km: km.trim(), category: cat };
+    save([term, ...rest].slice(0, 500));
+    setSrc(''); setKm(''); setEditing(null);
   };
+  const edit = (i: number) => { const x = settings.terms[i]!; setEditing(i); setSrc(x.src); setKm(x.km); setCat(x.category); };
+  const cancelEdit = () => { setEditing(null); setSrc(''); setKm(''); };
+  const needle = q.trim().toLowerCase();
+  const shown = settings.terms.map((x, i) => [x, i] as const).filter(([x]) => !needle || x.src.toLowerCase().includes(needle) || x.km.includes(q.trim()));
   const catLabel = (c: string) => (t as unknown as Record<string, string>)[`dict_cat_${c}`] ?? c;
   const input = { minHeight: TOUCH, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.surface, color: th.text, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 17 } as const;
   const exportCsv = () => {
@@ -303,7 +311,8 @@ function DictionaryPage({ settings, update }: Props) {
   };
   return (
     <>
-      <Section title={t.dict_add}>
+      <Txt size={14} color={th.textDim}>{t.dict_hint}</Txt>
+      <Section title={editing !== null ? t.dict_edit : t.dict_add}>
         <TextInput testID="dict-src" value={src} onChangeText={setSrc} placeholder={t.dict_src} placeholderTextColor={th.textFaint} style={input} />
         <TextInput testID="dict-km" value={km} onChangeText={setKm} placeholder={t.dict_km} placeholderTextColor={th.textFaint} style={input} />
         <Label>{t.dict_category}</Label>
@@ -314,21 +323,23 @@ function DictionaryPage({ settings, update }: Props) {
             </Pressable>
           ))}
         </View>
-        <Button testID="dict-save" icon="add" label={t.dict_add} onPress={add} disabled={!src.trim() || !km.trim()} />
+        <Button testID="dict-save" icon={editing !== null ? 'checkmark' : 'add'} label={editing !== null ? t.dict_update : t.dict_add} onPress={add} disabled={!src.trim() || !km.trim()} />
+        {editing !== null && <Button testID="dict-cancel" kind="ghost" icon="close" label={t.d_cancel} onPress={cancelEdit} />}
       </Section>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button testID="dict-import" kind="ghost" icon="download-outline" label={t.dict_import} onPress={() => void importCsv()} />
         <Button testID="dict-export" kind="ghost" icon="share-outline" label={t.dict_export} onPress={exportCsv} disabled={!settings.terms.length} />
       </View>
       {msg ? <Txt testID="dict-msg" size={14} color={th.success}>{msg}</Txt> : null}
-      <Section title={t.p_dictionary} testID="dict-list">
-        {settings.terms.length === 0 ? <Txt size={15} color={th.textDim}>{t.dict_empty}</Txt> : settings.terms.map((x, i) => (
-          <View key={x.src + i} testID={`dict-term-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: TOUCH }}>
-            <View style={{ flex: 1 }}>
+      <Section title={`${t.p_dictionary} · ${settings.terms.length}/500`} testID="dict-list">
+        {settings.terms.length > 6 && <TextInput testID="dict-search" value={q} onChangeText={setQ} placeholder={t.dict_search} placeholderTextColor={th.textFaint} style={input} />}
+        {settings.terms.length === 0 ? <Txt size={15} color={th.textDim}>{t.dict_empty}</Txt> : shown.length === 0 ? <Txt testID="dict-nomatch" size={15} color={th.textDim}>{t.dict_noMatch}</Txt> : shown.map(([x, i]) => (
+          <View key={x.src + i} testID={`dict-term-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH }}>
+            <Pressable testID={`dict-edit-${i}`} accessibilityRole="button" accessibilityLabel={`${t.dict_edit}: ${x.src}`} onPress={() => edit(i)} style={{ flex: 1, minHeight: TOUCH, justifyContent: 'center' }}>
               <Txt size={16} weight="semibold">{x.src} → {x.km}</Txt>
-              <Txt size={12} color={th.textDim}>{catLabel(x.category)}</Txt>
-            </View>
-            <Pressable testID={`dict-del-${i}`} accessibilityRole="button" accessibilityLabel={t.lib_deleteForever} onPress={() => save(settings.terms.filter((_, j) => j !== i))} style={{ width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' }}>
+              <Txt size={12} color={th.textDim}>{catLabel(x.category)}{editing === i ? ` · ${t.dict_editing}` : ''}</Txt>
+            </Pressable>
+            <Pressable testID={`dict-del-${i}`} accessibilityRole="button" accessibilityLabel={t.lib_deleteForever} onPress={() => { if (editing !== null) cancelEdit(); save(settings.terms.filter((_, j) => j !== i)); }} style={{ width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="close-circle-outline" size={24} color={th.textFaint} />
             </Pressable>
           </View>

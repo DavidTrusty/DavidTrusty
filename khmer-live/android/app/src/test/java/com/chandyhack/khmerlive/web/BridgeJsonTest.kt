@@ -104,6 +104,15 @@ class BridgeJsonTest {
         assert(JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced")).isNull("totalMs"))
     }
 
+    @Test fun styleAndDictionaryAreReadLeniently() {
+        val s = BridgeJson.settings("""{"register":"formal","glossary":"A = ក"}""")
+        assertEquals("formal", s.register); assertEquals("A = ក", s.glossary)
+        assertEquals("everyday", BridgeJson.settings("""{"register":"natural"}""").register)
+        assertEquals(null, BridgeJson.settings("""{"register":"shouty","glossary":42}""").register)
+        assertEquals(null, BridgeJson.settings("""{"glossary":42}""").glossary)
+        assertEquals(com.chandyhack.khmerlive.core.Glossary.KEEP_CHARS, BridgeJson.settings("{\"glossary\":\"${"x".repeat(50000)}\"}").glossary!!.length)
+    }
+
     @Test fun voiceMatchingIsReadFromTheWebAppAndReportedHonestly() {
         assertEquals("auto", BridgeJson.settings("""{"voiceMatch":"auto"}""").voiceMatch)
         assertEquals("original", BridgeJson.settings("""{"voiceMatch":"original"}""").voiceMatch)

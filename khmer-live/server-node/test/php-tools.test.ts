@@ -244,6 +244,40 @@ describe.skipIf(!hasPhp)('translation tools on the PHP backend (real PHP, fake u
     expect(sent2.messages[1].content).toContain('language="English"');
   });
 
+  it('3.7 text.php: alternatives only for a short phrase and romanisation only where a standard exists, in the same request', async () => {
+    const s = await server(P.visionFree());
+    seen.length = 0;
+    textAnswer = JSON.stringify({ translation: '你好', srcLang: 'en', alternatives: [{ text: '您好', meaning: 'គួរសម' }, { text: '你好', meaning: 'dup' }, '喂', { text: 'a' }, { text: 'b' }], romanization: 'nǐ hǎo', extra: 'dropped' });
+    const r = (await (await s.call('text.php', { text: 'Hello', srcLang: 'auto', tgtLang: 'zh', alternatives: true, romanize: true }, s.token)).json()) as any;
+    expect(r).toEqual({ translation: '你好', srcLang: 'en', alternatives: [{ text: '您好', meaning: 'គួរសម' }, { text: '喂', meaning: '' }, { text: 'a', meaning: '' }], romanization: 'nǐ hǎo', provider: 'vision-free' });
+    expect(seen).toHaveLength(1);
+    const sys = JSON.parse(seen[0]!.body).messages[0].content as string;
+    expect(sys).toContain('"alternatives"');
+    expect(sys).toContain('Hanyu Pinyin');
+    // a long text never asks for alternatives; Khmer never gets a romanisation (none is reliable)
+    seen.length = 0;
+    const long = (await (await s.call('text.php', { text: 'Hello there.\nSecond line', tgtLang: 'km', alternatives: true, romanize: true }, s.token)).json()) as any;
+    expect(long.alternatives).toBeUndefined();
+    expect(long.romanization).toBeUndefined();
+    const sys2 = JSON.parse(seen[0]!.body).messages[0].content as string;
+    expect(sys2).not.toContain('"alternatives"');
+    expect(sys2).not.toContain('"romanization"');
+    // a model that answers in plain text: empty alternatives, never invented ones
+    textAnswer = '你好';
+    expect(await (await s.call('text.php', { text: 'Hi', tgtLang: 'zh', alternatives: true, romanize: true }, s.token)).json()).toEqual({ translation: '你好', srcLang: 'und', alternatives: [], romanization: '', provider: 'vision-free' });
+    textAnswer = null;
+  });
+
+  it('3.7: the app offers exactly the languages the server names (KL_TOOLS_LANGS = TEXT_LANGS, KL_TOOLS_ROMAN = ROMAN_LANGS)', () => {
+    const ts = readFileSync(join(phpDir, '..', 'app', 'src', 'tools', 'langPrefs.ts'), 'utf8');
+    const list = (name: string) => JSON.parse(ts.match(new RegExp(`${name} = (\\[[^\\]]*\\])`))![1]!.replace(/'/g, '"')) as string[];
+    const php = spawnSync('php', ['-r', `require '${join(phpDir, 'api', '_tools_prompt.php')}'; echo json_encode([array_keys(KL_TOOLS_LANGS), array_keys(KL_TOOLS_ROMAN)]);`], { encoding: 'utf8' });
+    const [langs, roman] = JSON.parse(php.stdout) as [string[], string[]];
+    expect([...list('TEXT_LANGS')].sort()).toEqual([...langs].sort());
+    expect([...list('ROMAN_LANGS')].sort()).toEqual([...roman].sort());
+    expect(roman).not.toContain('km');
+  });
+
   it('text.php validates input', async () => {
     const s = await server(P.visionFree());
     seen.length = 0;

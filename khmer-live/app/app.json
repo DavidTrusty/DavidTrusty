@@ -2,7 +2,7 @@
   "expo": {
     "name": "Khmer Live",
     "slug": "khmer-live",
-    "version": "3.6.1",
+    "version": "3.7.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

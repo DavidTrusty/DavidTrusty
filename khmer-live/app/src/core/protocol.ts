@@ -10,12 +10,15 @@
  */
 
 import type { VoiceMatch } from './speaker';
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7; // 7 (3.7): Register gains casual and literal
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
 export type Mode = 'tv' | 'meeting' | 'conversation';
-export type Register = 'formal' | 'everyday';
+/** 3.7: 'everyday' = Natural (the default; the wire value is kept for older servers and saved settings). */
+export type Register = 'everyday' | 'formal' | 'casual' | 'literal';
+export const REGISTERS: Register[] = ['everyday', 'formal', 'casual', 'literal'];
+export const isRegister = (v: unknown): v is Register => REGISTERS.includes(v as Register);
 export type VoiceGender = 'female' | 'male';
 export type AudioOut = 'pcm' | 'mp3';
 /**

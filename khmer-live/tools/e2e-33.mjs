@@ -294,9 +294,9 @@ try {
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.6.1', versionCode: 30601, sdk: 34, bridge: 6 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '3.7.0', versionCode: 30700, sdk: 34, bridge: 6 }),
         // bridge 5 (3.5.2): a SIMULATED Xiaomi with battery optimisation on and a refused consent dialog
-        deviceStatus: () => JSON.stringify({ bridge: 6, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.6.1', versionCode: 30601,
+        deviceStatus: () => JSON.stringify({ bridge: 6, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.7.0', versionCode: 30700,
           webView: 'com.google.android.webview 131.0', captureSupported: true, consent: st.consent ?? 'denied', captureActive: false, serviceRunning: st.media.running, batteryExempt: false, backgroundRestricted: false,
           notificationsOn: true, overlay: false, risks: ['battery_optimised'] }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
@@ -377,7 +377,10 @@ try {
     await page.click(id('nm-voice-settings'));
     const a3 = await page.evaluate(() => ({ options: window.__android.options, sent: window.__android.sent.at(-1), started: window.__android.started.length }));
     check('3.4: voice boost +6 dB is sent to the Android service; voice settings open without starting a capture',
-      a3.options.length === 1 && a3.options[0].voiceBoost === 'strong' && a3.sent === 'settings' && a3.started === 1, JSON.stringify(a3));
+      a3.options.filter((o) => !('register' in o)).length === 1 && a3.options.filter((o) => !('register' in o))[0].voiceBoost === 'strong' && a3.sent === 'settings' && a3.started === 1, JSON.stringify(a3));
+    // 3.7: at start the page hands the Android service the translation style (Natural) and the dictionary, nothing else
+    check('3.7: the style (Natural) and the personal dictionary are passed to the Android Live Media service at start',
+      a3.options[0]?.register === 'everyday' && a3.options[0]?.glossary === '' && Object.keys(a3.options[0]).length === 2, JSON.stringify(a3.options[0]));
     // 3.6: voice matching on the native Live media screen goes to the Android service (bridge 6) and is one saved choice
     check('3.6: the native Live media screen has the four voice matching choices', await visible(page, 'nm-match-auto') && await visible(page, 'nm-match-original') && await visible(page, 'nm-match-male') && await visible(page, 'nm-match-female'));
     await page.locator(id('nm-match-auto')).scrollIntoViewIfNeeded();
@@ -415,7 +418,7 @@ try {
     // 3.5.2 Diagnostics: the device, the app and why native Live media is or is not available (SIMULATED Xiaomi)
     const d = async (k) => (await page.textContent(id(`dg-device-${k}`)).catch(() => '')) ?? '';
     check('3.5.2 Diagnostics: running as the Android app, maker and model, Android version, APK and website version, bridge',
-      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.6.1 (30601)' && (await d('web')) === '3.6.1' && (await d('bridge')) === 'available, version 6');
+      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.7.0 (30700)' && (await d('web')) === '3.7.0' && (await d('bridge')) === 'available, version 6');
     check('3.5.2 Diagnostics: capture supported on a Xiaomi, consent refused, service, battery risk with the Xiaomi instructions',
       /supported \(Android 14, any maker\)/.test(await d('capture')) && /NOT allowed/.test(await d('consent')) && /not running|running/.test(await d('service')) && /battery optimisation ON/.test(await d('battery')) && (await d('reason')) === 'available'
       && /Autostart|Xiaomi/.test((await page.textContent(id('dg-device-advice'))) ?? ''));

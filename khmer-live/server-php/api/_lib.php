@@ -194,6 +194,9 @@ function kl_curl(string $url, array $headers, ?string $body, int $timeout = 20):
     return [$status, $out === false ? '' : (string) $out, $err];
 }
 
+/** 'formal' | 'casual' | 'literal' | 'everyday' (= Natural, the default); anything else is 'everyday'. */
+function kl_register(mixed $v): string { return in_array($v, ['formal', 'casual', 'literal'], true) ? $v : 'everyday'; }
+
 require_once __DIR__ . '/_router.php';
 require_once __DIR__ . '/_db.php';
 

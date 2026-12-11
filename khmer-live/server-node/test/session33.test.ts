@@ -119,4 +119,22 @@ describe('PHP prompt parity (3.3)', () => {
     const sys = spawnSync('php', ['-r', `require ${JSON.stringify(file)}; echo kl_system_prompt('tv','everyday','km','');`], { encoding: 'utf8' }).stdout;
     expect(sys).toBe(systemPrompt({ mode: 'tv', register: 'everyday', tgtLang: 'km', glossary: '' }));
   });
+
+  it('3.7: every translation style gives the same prompt in TS and PHP; films never become formal by themselves', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { join } = await import('node:path');
+    if (spawnSync('php', ['-v']).status !== 0) return;
+    const file = join(__dirname, '../../server-php/api/_prompt.php');
+    const cases: { mode: 'tv' | 'conversation' | 'meeting' | 'interpreter'; register: 'everyday' | 'formal' | 'casual' | 'literal'; tgtLang: string }[] = [];
+    for (const mode of ['tv', 'conversation', 'meeting', 'interpreter'] as const) for (const register of ['everyday', 'formal', 'casual', 'literal'] as const) for (const tgtLang of ['km', 'fr']) cases.push({ mode, register, tgtLang });
+    const code = `require ${JSON.stringify(file)}; foreach (json_decode(stream_get_contents(STDIN), true) as $c) echo kl_system_prompt($c['mode'], $c['register'], $c['tgtLang'], 'A = ក'), "\u{1E}";`;
+    const out = spawnSync('php', ['-r', code], { input: JSON.stringify(cases), encoding: 'utf8' }).stdout.split('\u001e');
+    cases.forEach((c, i) => expect(out[i], JSON.stringify(c)).toBe(systemPrompt({ ...c, glossary: 'A = ក' })));
+    const tv = systemPrompt({ mode: 'tv', register: 'everyday', tgtLang: 'km', glossary: '' });
+    expect(tv).not.toMatch(/Register: formal/); expect(tv).toMatch(/casual speech stays casual/);
+    expect(systemPrompt({ mode: 'tv', register: 'casual', tgtLang: 'km', glossary: '' })).toMatch(/informal spoken Khmer/);
+    expect(systemPrompt({ mode: 'tv', register: 'literal', tgtLang: 'km', glossary: '' })).toMatch(/literal translation/);
+    expect(systemPrompt({ mode: 'meeting', register: 'everyday', tgtLang: 'km', glossary: '' })).toMatch(/Register: formal/); // meetings stay formal (unchanged)
+    expect(tv).toMatch(/Idioms, proverbs, slang/); expect(tv).toMatch(/never convert units or currencies/);
+  });
 });

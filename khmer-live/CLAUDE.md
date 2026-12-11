@@ -55,6 +55,8 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 24. **Live Media runs until the user stops it (3.6.1).** A refusal that passes by itself (429 `rate_limited`, or a reset within 15 minutes: `isTemporary` / `ApiException.temporary`, server `KL_BRIEF_WAIT`) is waited out, never a stop; only the real daily allowance, `not_approved`, `unauthorized` or Android ending the capture end a session. The server never answers a per-minute block with `free_exhausted`. No network never ends an engine; Gemini Live counts failures only while the device is online and afresh after a stable connection, opens a new session at GoAway or its time limit, and sleeps through silence. Every interruption has a visible state (waiting / no internet / reconnecting) and a recovery notice, and is logged in Diagnostics with the end reason; never show an active state after the session ended. Android 15+ screen lock ends MediaProjection: say so and offer Continue through Android's own consent dialog; never bypass or silently re-request consent. Do not "fix" a stop by raising a timeout without finding why. See `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md`.
 
+25. **Natural is the default style and nothing becomes formal by itself (3.7).** Styles are `everyday` (shown as Natural; keep the wire value), `formal`, `casual`, `literal` (`isRegister`, `kl_register`); only the user or Meeting mode makes Khmer formal. The personal dictionary is sent only per request and only the terms that occur in the text or its context (`core/glossary.ts` = Android `core/Glossary.kt`, ≤ 2 000 chars); it is never uploaded anywhere else. Text translation never sends a request per keystroke (debounce + in-memory cache), asks for alternatives only for a short one-line phrase and a romanisation only for targets in `KL_TOOLS_ROMAN` (never Khmer), both inside the same `text.php` request; `TEXT_LANGS` (`tools/langPrefs.ts`) equals `KL_TOOLS_LANGS` (tested). The plan for 3.8–4.0 is `docs/ROADMAP_3.8-4.0.md`: one version at a time, each with its own rollback checkpoint. See `docs/RELEASE_3.7.md`.
+
 21. **One voice loudness stage, one boost setting (3.5.1).** Every voice the web engine plays itself goes through `audio/loudness.ts` (`levelVoice`): normalisation, volume, boost (`voiceBoost`: normal / +3 / +6 / +9 dB), look-ahead limiter; +9 dB is held at +6 dB on headphones. Never play translated voice around it, never raise a `GainNode` above 1 instead. The Android service keeps the same choice (`setMediaOptions({voiceBoost})`, `VoiceLeveler`). A voice the device speaks by itself cannot be amplified: never report a boost for it (`noteUnboosted`, `voiceRows`, `LiveMetrics.boostDb = 0` on the direct path).
 
 ## Conventions
@@ -84,15 +86,16 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (323) + engine, relay and PHP backend (143; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
+npm test            # app (334) + engine, relay and PHP backend (146; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
 npm run typecheck
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
 npm run build       # → release/khmer-live-cpanel.zip
 npm run e2e         # 114 browser checks of the built package and the preview (Playwright Chromium + php)
 node tools/e2e-lang.mjs  # 20 targeted interface-language and layout checks (needs `npm run build` first)
-node tools/e2e-33.mjs    # 78 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
+node tools/e2e-33.mjs    # 79 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
+node tools/e2e-37.mjs    # 24 targeted 3.7 checks: styles, text translation (picker, typing debounce, cache, alternatives, romanisation) and dictionary edit/search, with a FAKE text.php answered in the script (needs `npm run build`)
 node tools/e2e-35.mjs    # 47 targeted 3.5/3.6 checks (incl. 3.5.2 website-vs-app notices and 3.6 voice matching): desktop computer-sound capture with a FAKE sharing dialog, engine choice, fallback, engine diagnostics (needs `npm run build`)
-cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (239) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
+cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (246) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
 npm run preview     # http://127.0.0.1:8080, simulated, access code 000000
 # iOS: never built locally; run .github/workflows/khmer-live-ios.yml (workflow_dispatch), see docs/IOS_BUILD_WINDOWS.md
 ```

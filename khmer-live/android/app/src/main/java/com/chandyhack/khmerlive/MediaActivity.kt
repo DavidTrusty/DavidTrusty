@@ -65,7 +65,7 @@ class MediaActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this); tokens = TokenStore(this)
-        api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend })
+        api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend }, register = { prefs.register }, glossary = { prefs.glossary })
         setContentView(R.layout.activity_media)
         EdgeToEdge.apply(this, findViewById(R.id.scroll))
         // 3.3.3: Live Media is the device's internal sound only. The microphone source that this screen offered is

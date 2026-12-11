@@ -21,7 +21,7 @@ if ($text === '' || mb_strlen($text) > 4000) kl_fail(400, 'bad_request', 'text')
 $lang = fn($v) => preg_match('/^[a-z]{2,3}$/', (string) $v) ? (string) $v : 'und';
 $src = $lang($b['srcLang'] ?? ''); $tgt = $lang($b['tgtLang'] ?? 'km');
 $mode = in_array($b['mode'] ?? '', ['tv', 'meeting', 'conversation'], true) ? $b['mode'] : 'tv';
-$register = ($b['register'] ?? '') === 'formal' ? 'formal' : 'everyday';
+$register = kl_register($b['register'] ?? '');
 $context = [];
 foreach (array_slice(is_array($b['context'] ?? null) ? $b['context'] : [], -6) as $c) {
     if (is_array($c) && isset($c['src'], $c['tgt'])) $context[] = ['src' => mb_substr((string) $c['src'], 0, 1000), 'tgt' => mb_substr((string) $c['tgt'], 0, 1500)];

@@ -6,7 +6,7 @@ import { errorKey } from './client';
 import type { ToolStrings } from './strings';
 import type { Api } from '../engine/phpProviders';
 import type { Library } from '../docs/library';
-import type { SpendMode } from '../core/protocol';
+import type { Register, SpendMode } from '../core/protocol';
 
 /** Props every tool screen receives from the app (the lead wires them). */
 export interface ToolProps {
@@ -23,8 +23,8 @@ export interface ToolProps {
   initialText?: string;
   /** optional: start with the confidential switch on (default off) */
   confidential?: boolean;
-  /** optional: 'formal' | 'everyday' from the settings (default everyday) */
-  register?: 'formal' | 'everyday';
+  /** optional: the translation style from the settings (default everyday = Natural) */
+  register?: Register;
 }
 
 function when(resetAt?: number): string {

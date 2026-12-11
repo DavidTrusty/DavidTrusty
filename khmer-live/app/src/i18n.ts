@@ -533,6 +533,12 @@ const km = {
   dict_import: 'នាំចូល',
   dict_export: 'នាំចេញ',
   dict_empty: 'មិនទាន់មានពាក្យ។ ពាក្យដែលបន្ថែមនៅទីនេះ នឹងត្រូវបានប្រើក្នុងការបកប្រែទាំងអស់។',
+  dict_hint: 'ពាក្យនីមួយៗត្រូវបានផ្ញើទៅសេវាបកប្រែ តែពេលវាលេចឡើងក្នុងប្រយោគប៉ុណ្ណោះ (សេវាដែលបានអនុញ្ញាតដដែល)។ បញ្ជីទាំងមូលនៅតែលើឧបករណ៍នេះ។',
+  dict_edit: 'កែពាក្យ',
+  dict_update: 'រក្សាទុកការកែ',
+  dict_editing: 'កំពុងកែ',
+  dict_search: 'ស្វែងរកពាក្យ',
+  dict_noMatch: 'រកមិនឃើញពាក្យនេះទេ។',
   dict_cat_gov: 'ស្ថាប័នរដ្ឋ',
   dict_cat_title: 'ងារ និងតួនាទី',
   dict_cat_admin: 'រដ្ឋបាល',
@@ -672,8 +678,10 @@ const km = {
   s_speak: 'អានជាសំឡេង',
   s_speakHint: 'បិទ ប្រសិនបើចង់បានតែអក្សរ',
   s_translation: 'ការបកប្រែ',
-  s_formal: 'ភាសាផ្លូវការ',
-  s_everyday: 'ភាសាប្រចាំថ្ងៃ',
+  s_formal: 'ផ្លូវការ',
+  s_everyday: 'ធម្មជាតិ',
+  s_casual: 'សាមញ្ញ',
+  s_literal: 'តាមពាក្យ',
   s_partner: 'ភាសារបស់ដៃគូសន្ទនា',
   s_catchUp: 'តាមឱ្យទាន់ទូរទស្សន៍',
   s_catchUpHint: 'ពេលសំឡេងយឺតពេក រំលងសំឡេងប្រយោគចាស់ (អក្សរនៅដដែល)',
@@ -1234,6 +1242,12 @@ const en: Strings = {
   dict_import: 'Import',
   dict_export: 'Export',
   dict_empty: 'No terms yet. Terms added here are used in every translation.',
+  dict_hint: 'A term is sent to the translation service only when it appears in the sentence (the same approved services). The full list stays on this device.',
+  dict_edit: 'Edit term',
+  dict_update: 'Save changes',
+  dict_editing: 'editing',
+  dict_search: 'Search terms',
+  dict_noMatch: 'No term matches.',
   dict_cat_gov: 'Government institutions',
   dict_cat_title: 'Titles and positions',
   dict_cat_admin: 'Administrative',
@@ -1372,8 +1386,10 @@ const en: Strings = {
   s_speak: 'Read aloud',
   s_speakHint: 'Turn off for subtitles only',
   s_translation: 'Translation',
-  s_formal: 'Formal Khmer',
-  s_everyday: 'Everyday Khmer',
+  s_formal: 'Formal',
+  s_everyday: 'Natural',
+  s_casual: 'Casual',
+  s_literal: 'Literal',
   s_partner: "The other person's language",
   s_catchUp: 'Keep up with live TV',
   s_catchUpHint: 'When the voice is far behind, skip the audio of old sentences (text stays)',
@@ -1418,9 +1434,11 @@ export type UiLang = keyof typeof strings;
 /** Khmer names of the languages the app listens for (falls back to the code). */
 const LANG_KM: Record<string, string> = {
   fr: 'បារាំង', en: 'អង់គ្លេស', zh: 'ចិន', yue: 'កាតាំង', vi: 'វៀតណាម', th: 'ថៃ', ja: 'ជប៉ុន', ko: 'កូរ៉េ', ru: 'រុស្ស៊ី', de: 'អាល្លឺម៉ង់', es: 'អេស្ប៉ាញ', km: 'ខ្មែរ',
+  lo: 'ឡាវ', it: 'អ៊ីតាលី', pt: 'ព័រទុយហ្គាល់', id: 'ឥណ្ឌូណេស៊ី', ms: 'ម៉ាឡេ', ar: 'អារ៉ាប់', hi: 'ហិណ្ឌី', my: 'ភូមា', tl: 'ហ្វីលីពីន', nl: 'ហូឡង់', tr: 'ទួរគី', pl: 'ប៉ូឡូញ', uk: 'អ៊ុយក្រែន', bn: 'បង់ក្លាដែស',
 };
 const LANG_EN: Record<string, string> = {
   fr: 'French', en: 'English', zh: 'Chinese', yue: 'Cantonese', vi: 'Vietnamese', th: 'Thai', ja: 'Japanese', ko: 'Korean', ru: 'Russian', de: 'German', es: 'Spanish', km: 'Khmer',
+  lo: 'Lao', it: 'Italian', pt: 'Portuguese', id: 'Indonesian', ms: 'Malay', ar: 'Arabic', hi: 'Hindi', my: 'Burmese', tl: 'Filipino', nl: 'Dutch', tr: 'Turkish', pl: 'Polish', uk: 'Ukrainian', bn: 'Bengali',
 };
 export const PARTNER_LANGS = ['en', 'fr', 'zh', 'yue', 'vi', 'th', 'ja', 'ko', 'ru'];
 export function langLabel(code: string, ui: UiLang): string {

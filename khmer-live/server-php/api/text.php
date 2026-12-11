@@ -1,8 +1,12 @@
 <?php
 /**
- * POST {text (≤ 5000 characters), srcLang ("auto" or a code), tgtLang, register "formal"|"everyday",
- *       explain (bool), spend, confidential, glossary}
- *   -> JSON {translation, srcLang, provider, explanation?}
+ * POST {text (≤ 5000 characters), srcLang ("auto" or a code), tgtLang, register "everyday"(Natural)|"formal"|"casual"|"literal",
+ *       explain (bool), alternatives (bool), romanize (bool), spend, confidential, glossary}
+ *   -> JSON {translation, srcLang, provider, explanation?, alternatives?: [{text, meaning}], romanization?}
+ *
+ * 3.7: alternatives (other translations / other meanings) are produced only for a short one-line phrase and a
+ * romanisation only for targets with an established system (KL_TOOLS_ROMAN), both in the SAME request: no
+ * extra call to the provider.
  *
  * Translation of WRITTEN text (pasted or typed), not live speech. Plain JSON, not streamed: the
  * answer carries the detected source language and, when asked, a short Khmer explanation of
@@ -24,8 +28,10 @@ $src = ($b['srcLang'] ?? 'auto') === 'auto' ? 'auto' : kl_tools_lang($b['srcLang
 if ($src === 'und') $src = 'auto';
 $tgt = kl_tools_lang($b['tgtLang'] ?? 'km');
 if ($tgt === 'und') $tgt = 'km';
-$register = ($b['register'] ?? '') === 'formal' ? 'formal' : 'everyday';
+$register = kl_register($b['register'] ?? '');
 $explain = !empty($b['explain']);
+$alts = !empty($b['alternatives']) && mb_strlen($text) <= KL_TEXT_ALT_MAX && !str_contains($text, "\n");
+$roman = !empty($b['romanize']) && isset(KL_TOOLS_ROMAN[$tgt]);
 $glossary = kl_tools_glossary_text($cfg, $b['glossary'] ?? '');
 
 $why = null;
@@ -33,13 +39,13 @@ $providers = kl_candidates($cfg, 'llm', $ctx['mode'], $ctx['confidential'], $why
 if (!$providers) kl_refuse($why);
 @set_time_limit(90);
 
-$system = kl_text_system($register, $tgt, $explain, $glossary);
+$system = kl_text_system($register, $tgt, $explain, $glossary, $alts, $roman);
 $user = kl_text_user($text, $src);
 $messages = [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]];
 $last = '';
 foreach (array_slice($providers, 0, 4) as $p) {
     $r = kl_tools_chat($cfg, $p, $messages, 45, (int) ceil((strlen($system) + strlen($user)) / 3));
-    $out = $r['status'] === 200 ? kl_text_clean($r['answer'], $explain, $src) : null;
+    $out = $r['status'] === 200 ? kl_text_clean($r['answer'], $explain, $src, $alts, $roman) : null;
     if ($out !== null) {
         kl_store('router', function (array &$d) { kl_day_state($d); $d['days'][gmdate('Y-m-d')]['llmRequests']++; });
         kl_json($out + ['provider' => $p['name']]);

@@ -109,6 +109,9 @@ object BridgeJson {
         val engine: String? = null,
         /** 3.6: "auto" | "original" | "male" | "female" */
         val voiceMatch: String? = null,
+        /** 3.7: translation style and personal dictionary (text, at most Glossary.KEEP_CHARS) */
+        val register: String? = null,
+        val glossary: String? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -141,6 +144,8 @@ object BridgeJson {
             voiceBoost = pick("voiceBoost", setOf("normal", "enhanced", "strong", "maximum")),
             engine = pick("engine", setOf("standard", "gemini")),
             voiceMatch = pick("voiceMatch", setOf("auto", "original", "male", "female")),
+            register = pick("register", setOf("everyday", "formal", "casual", "literal"), mapOf("natural" to "everyday")),
+            glossary = if (j.has("glossary") && j.opt("glossary") is String) j.getString("glossary").take(com.chandyhack.khmerlive.core.Glossary.KEEP_CHARS) else null,
         )
     }
 

@@ -4,7 +4,8 @@ import { isBoost, type Boost } from './audio/loudness';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { UiLang } from './i18n';
-import { DEFAULT_SETTINGS, type SessionSettings } from './core/protocol';
+import { DEFAULT_SETTINGS, isRegister, type SessionSettings } from './core/protocol';
+import { GLOSSARY_KEEP_CHARS } from './core/glossary';
 import { DEFAULT_APPEARANCE, migrateAppearance, type Appearance } from './theme';
 import { deviceLabel } from './sync/device';
 
@@ -13,7 +14,7 @@ export interface Term { src: string; km: string; category: string; note?: string
 
 /** Flatten the dictionary into the `source = translation` lines the server's prompt expects. */
 export function termsToGlossary(terms: Term[]): string {
-  return terms.filter((t) => t.src.trim() && t.km.trim()).map((t) => `${t.src.trim()} = ${t.km.trim()}`).join('\n').slice(0, 2000);
+  return terms.filter((t) => t.src.trim() && t.km.trim()).map((t) => `${t.src.trim()} = ${t.km.trim()}`).join('\n').slice(0, GLOSSARY_KEEP_CHARS);
 }
 import type { Pace } from './engine/phpProviders';
 
@@ -141,6 +142,7 @@ export async function loadSettings(): Promise<AppSettings> {
     Object.assign(saved, migrateAppearance(saved)); // 3.2: Monochrome Glass becomes the default once
     // 3.3.1: Simple/Full mode was removed (one unified home); drop the old choice, keep every other setting
     delete (saved as { uiMode?: unknown }).uiMode;
+    if (!isRegister(saved.register)) delete saved.register; // 3.7: unknown style → Natural
     if (!isBoost(saved.voiceBoost)) delete saved.voiceBoost; // 3.5.1: unknown value → Normal
     // 3.6: no choice yet → the fixed voice the user already had (nothing changes by itself after the update)
     if (!isVoiceMatch(saved.voiceMatch)) saved.voiceMatch = saved.voice === 'male' ? 'male' : 'female';

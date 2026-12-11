@@ -289,11 +289,16 @@ describe('Session pipeline', () => {
     h.session.close();
   });
 
-  it('the user\'s own terminology is added to the owner\'s for every translation', async () => {
-    const h = harness({ settings: { glossary: 'Élysée = វិមានអេលីហ្សេ' }, glossary: 'UN = អង្គការសហប្រជាជាតិ' });
+  it('the user\'s own terminology and the owner\'s are sent, but only the terms used in the sentence (3.7)', async () => {
+    const h = harness({ settings: { glossary: 'Élysée = វិមានអេលីហ្សេ\nart = សិល្បៈ' }, glossary: 'UN = អង្គការសហប្រជាជាតិ' });
     h.stt.cb!.onFinal('At the Élysée today.', 'en');
     await until(() => h.translateCalls.length === 1);
-    expect(h.translateCalls[0]!.glossary).toBe('UN = អង្គការសហប្រជាជាតិ\nÉlysée = វិមានអេលីហ្សេ');
+    expect(h.translateCalls[0]!.glossary).toBe('Élysée = វិមានអេលីហ្សេ');
+    h.stt.cb!.onFinal('The UN started a new plan.', 'en'); // "art" inside "started" is not the word "art"
+    await until(() => h.translateCalls.length === 2);
+    // the previous sentence is context, so Élysée is still relevant; order is the dictionary's
+    expect(h.translateCalls[1]!.glossary).toBe('Élysée = វិមានអេលីហ្សេ\nUN = អង្គការសហប្រជាជាតិ');
+    expect(h.translateCalls[1]!.glossary).not.toContain('art =');
     h.session.close();
   });
 });

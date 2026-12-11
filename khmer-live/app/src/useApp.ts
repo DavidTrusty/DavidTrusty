@@ -76,6 +76,9 @@ export function useApp() {
       // 3.6: the Android service keeps the same voice-matching choice (it can be changed on its own screen)
       const nm = native.available ? native.mediaDiagnostics()?.voiceMatch : undefined;
       if (isVoiceMatch(nm) && nm !== s.voiceMatch) { s = { ...s, voiceMatch: nm, voice: nm === 'male' || nm === 'female' ? nm : s.voice }; void saveSettings(s); }
+      // 3.7: the Android Live Media service translates with the same style and personal dictionary (the service
+      // sends only the terms used in each sentence; the list stays on the phone)
+      if (native.available) native.setMediaOptions({ register: s.register, glossary: s.glossary });
       dub.mode = s.voiceMatch;
       voiceOut.boost = s.voiceBoost; voiceOut.volume = Math.max(0, Math.min(1.5, s.volume));
       setSettings(s);
@@ -156,6 +159,7 @@ export function useApp() {
       // 3.5.1: one boost for every mode; the Android Live Media service keeps its own copy of the same choice
       if (patch.voiceBoost !== undefined) { voiceOut.boost = next.voiceBoost; if (native.available) native.setMediaOptions({ voiceBoost: next.voiceBoost }); }
       if (patch.pauseOnUnplug !== undefined) client.setPauseOnUnplug(next.pauseOnUnplug);
+      if ((patch.register !== undefined || patch.glossary !== undefined) && native.available) native.setMediaOptions({ register: next.register, glossary: next.glossary });
     },
     [client],
   );

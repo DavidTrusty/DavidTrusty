@@ -1,5 +1,6 @@
 import { Api, ApiError } from '../engine/phpProviders';
 import type { Register, SpendMode } from '../core/protocol';
+import { relevantGlossary } from '../core/glossary';
 
 /**
  * Calls from the translation tools to the PHP backend. Every request carries the spending mode and
@@ -40,15 +41,23 @@ export async function visionTranslate(api: Api, req: { image: string; task?: 're
   };
 }
 
-export interface TextResult { translation: string; srcLang: string; explanation?: string; provider: string }
+export interface TextAlternative { text: string; meaning: string }
+export interface TextResult { translation: string; srcLang: string; explanation?: string; alternatives?: TextAlternative[]; romanization?: string; provider: string }
 
 export const TEXT_MAX = 5000;
 
-export function textTranslate(api: Api, req: { text: string; srcLang: string; tgtLang: string; register: Register; explain: boolean; glossary: string } & ToolCtx, signal?: AbortSignal): Promise<TextResult> {
-  return api.json<TextResult>('text.php', 'POST', {
+/** One text.php request. `alternatives` / `romanize` only ask; the server decides (short phrase, supported target). */
+export async function textTranslate(api: Api, req: { text: string; srcLang: string; tgtLang: string; register: Register; explain: boolean; glossary: string; alternatives?: boolean; romanize?: boolean } & ToolCtx, signal?: AbortSignal): Promise<TextResult> {
+  const r = await api.json<TextResult>('text.php', 'POST', {
     text: req.text, srcLang: req.srcLang, tgtLang: req.tgtLang, register: req.register, explain: req.explain,
-    glossary: req.glossary, spend: req.spend, confidential: req.confidential,
+    alternatives: !!req.alternatives, romanize: !!req.romanize,
+    glossary: relevantGlossary(req.glossary, req.text), spend: req.spend, confidential: req.confidential,
   }, signal);
+  const out: TextResult = { translation: String(r.translation ?? ''), srcLang: String(r.srcLang ?? 'und'), provider: String(r.provider ?? '') };
+  if (typeof r.explanation === 'string') out.explanation = r.explanation;
+  if (Array.isArray(r.alternatives)) out.alternatives = r.alternatives.filter((a) => a && typeof a.text === 'string' && a.text.trim()).slice(0, 3).map((a) => ({ text: a.text, meaning: typeof a.meaning === 'string' ? a.meaning : '' }));
+  if (typeof r.romanization === 'string' && r.romanization.trim()) out.romanization = r.romanization;
+  return out;
 }
 
 function b64utf8(s: string): string {

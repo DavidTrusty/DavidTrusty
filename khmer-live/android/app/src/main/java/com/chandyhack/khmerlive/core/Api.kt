@@ -156,6 +156,9 @@ class ApiClient(
     private val token: () -> String?,
     private val spend: () -> String = { "free" },
     http: OkHttpClient = OkHttpClient(),
+    /** 3.7: translation style ("everyday" = Natural) and personal dictionary, read at each request */
+    private val register: () -> String = { "everyday" },
+    private val glossary: () -> String = { "" },
 ) : Backend {
     private val http: OkHttpClient = http.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).writeTimeout(20, TimeUnit.SECONDS)
@@ -239,8 +242,11 @@ class ApiClient(
         for ((s, t) in context.takeLast(6)) ctx.put(JSONObject().put("src", s).put("tgt", t))
         val body = JSONObject()
             .put("text", text).put("srcLang", if (Langs.isWireCode(srcLang)) srcLang else "und").put("tgtLang", "km")
-            .put("mode", "tv").put("register", "everyday").put("endOfPhrase", true).put("context", ctx)
+            .put("mode", "tv").put("register", register().takeIf { it in REGISTERS } ?: "everyday").put("endOfPhrase", true).put("context", ctx)
             .put("spend", spend()).put("confidential", false)
+        // 3.7: only the dictionary entries used in this sentence (or the last two of context) go with it
+        val terms = Glossary.relevant(glossary(), (listOf(text) + context.takeLast(2).map { it.first }).joinToString("\n"))
+        if (terms.isNotEmpty()) body.put("glossary", terms)
         val call: Call = http.newCall(post("translate.php", body))
         cancel.onCancel { call.cancel() }
         call.execute().use { res ->
@@ -287,9 +293,11 @@ class ApiClient(
 
     fun ping(): Boolean = try { json(request("ping.php", auth = false).get().build()).optBoolean("ok", false) } catch (e: Exception) { false }
 
-    private companion object {
-        val JSON = "application/json".toMediaType()
-        val WAV = "audio/wav".toMediaType()
+    companion object {
+        /** 3.7 translation styles the server knows ("everyday" = Natural) */
+        val REGISTERS = setOf("everyday", "formal", "casual", "literal")
+        private val JSON = "application/json".toMediaType()
+        private val WAV = "audio/wav".toMediaType()
     }
 }
 

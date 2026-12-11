@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30700,
+  "versionName": "3.7.0",
+  "apkUrl": "khmer-live-3.7.0.apk",
+  "sha256": "df1bdcdee42bc6f382366d9090691c7344843de87c5000a28b26fb4ee1bf776e",
+  "size": 34629673,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "ការបកប្រែឆ្លាតជាងមុន៖ របៀបបកប្រែ ធម្មជាតិ (លំនាំដើម) ផ្លូវការ សាមញ្ញ និងតាមពាក្យ។ វចនានុក្រមផ្ទាល់ខ្លួនអាចកែ និងស្វែងរកបាន ហើយប្រើក្នុង Live Media ផងដែរ។ ការបកប្រែអត្ថបទ៖ ជ្រើសភាសាដោយស្វែងរក ភាសាប្រើថ្មីៗ បកប្រែពេលកំពុងវាយ ការបកប្រែផ្សេងទៀត និងការអានជាអក្សរឡាតាំង។",
+  "notesEn": "Smarter translation: styles Natural (default), Formal, Casual and Literal. The personal dictionary can be edited and searched and is now used in Live Media too. Text translation: searchable languages, recent languages, translate while typing, alternative translations and romanisation.",
+  "published": "2026-12-11"
+}

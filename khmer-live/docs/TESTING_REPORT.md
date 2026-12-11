@@ -1,4 +1,15 @@
-# Regression and test report — Khmer Live 3.6.0 (7 December 2026)
+# Regression and test report — Khmer Live 3.7.0 (11 December 2026)
+
+## 3.7.0 — translation styles, text translation, personal dictionary (11 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated | app 334 (11 new), Android 246 (7 new), lint and debug APK 3.7.0 / 30700 passed |
+| Automated, real `php` with fake providers | server/PHP 146 (3 new, 1 updated) |
+| Automated browser, simulated / FAKE text service | `e2e-37.mjs` 24 (new), `e2e.mjs` 114, `e2e-33.mjs` 79 (1 new), `e2e-35.mjs` 47, `e2e-lang.mjs` 20 |
+| Real services | **none** — the new styles, alternatives and romanisation have not been produced by a real model here |
+| Physical devices | **none** — checklist in `docs/RELEASE_3.7.md` §5 is owed by the owner |
+
 
 ## 3.6.1 — continuous Live Media (10 Dec 2026)
 

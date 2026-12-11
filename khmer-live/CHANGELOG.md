@@ -1,5 +1,16 @@
 # Changelog — Khmer Live
 
+## 3.7.0 — 2026-12-11 (translation intelligence, text translation, personal dictionary; automated tests with simulated/fake services only — NOT tested with a real provider or on any device)
+
+**New APK 3.7.0 / 30700 (same application ID and signature, updates 3.6.1 in place) and new website ZIP; install both.** Audit, details, free-tier and privacy check, results, device checklist, rollback and limitations: `docs/RELEASE_3.7.md`. The 3.8–4.0 roadmap: `docs/ROADMAP_3.8-4.0.md`.
+
+- **Translation styles:** Natural (default; follows the speaker's level, never makes films or chats formal), Formal, Casual, Literal — in Settings and Text translation. New prompt rules for idioms, slang, jokes, emotion, technical terms and numbers/dates/currencies/units (never converted); TS and PHP prompts identical.
+- **Personal dictionary:** edit and search; only the terms that appear in a sentence are sent (fewer tokens, room for 500 terms); **now also used by Android native Live Media**, together with the chosen style.
+- **Text translation:** searchable language list with recent languages, 26 languages (7 new), translate while typing (1.2 s pause; switch in the screen), in-memory cache, alternatives and alternative meanings for short phrases, romanisation for zh/yue/ja/ko/ru/uk/th/ar/hi/bn (not Khmer), read the original aloud — all in one request.
+- **Conversation:** audited; it already had auto direction, Khmer + partner recognition, face to face, hands-free playback and the feedback guard; unchanged apart from the styles and the dictionary.
+- Protocol 7 (`Register` gains `casual`, `literal`); bridge stays 6 (`setMediaOptions` accepts `register`, `glossary`). No new permission, no new provider, nothing paid.
+- Tests: app 334 (11 new), server/PHP 146 (3 new, 1 updated), Android 246 (7 new), new `tools/e2e-37.mjs`, regression suites in `docs/RELEASE_3.7.md` §4. **All automated/simulated.**
+
 ## 3.6.1 — 2026-12-10 (continuous Live Media reliability hotfix; simulated tests only — NOT tested on a real provider, a real Gemini connection or any device)
 
 **New APK 3.6.1 / 30601 (same application ID and signature, updates in place) and new website ZIP; install both — the server change is part of the fix.** Root cause, changes, the 120-minute question, device guidance, results and the physical checklist: `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md`.

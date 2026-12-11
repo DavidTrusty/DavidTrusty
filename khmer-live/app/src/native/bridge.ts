@@ -76,7 +76,7 @@ interface RawBridge {
   openAppSettings(page: string): void; // 'app' | 'overlay' | 'notifications'
   /** bridge 3 (3.4) */
   mediaDiagnostics(): string; // MediaDiagnostics JSON: providers, timings, voice, volume — never keys or text
-  setMediaOptions(optionsJson: string): void; // e.g. {"voiceBoost":"strong"}; applies at once, starts nothing
+  setMediaOptions(optionsJson: string): void; // e.g. {"voiceBoost":"strong"}; 3.7 also {register, glossary}; applies at once, starts nothing
   openMediaSettings(): void; // the native voice settings and previews
   /** bridge 5 (3.5.2) */
   deviceStatus(): string; // DeviceStatus JSON: phone, Android version, capture support, consent, service, battery — never keys

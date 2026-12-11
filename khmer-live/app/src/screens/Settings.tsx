@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { SpendMode } from '../core/protocol';
+import { GLOSSARY_KEEP_CHARS } from '../core/glossary';
 import type { Snapshot } from '../engine/TranslatorClient';
 import { PARTNER_LANGS, langLabel, useT } from '../i18n';
 import { FIXED_SERVER, clearToken, getToken, login, type AppSettings } from '../store';
@@ -69,7 +70,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
         </Section>
 
         <Section title={t.s_translation}>
-          <Segmented testID="register" value={settings.register} onChange={(register) => update({ register })} options={[{ value: 'everyday', label: t.s_everyday }, { value: 'formal', label: t.s_formal }]} />
+          <Segmented testID="register" value={settings.register} onChange={(register) => update({ register })} options={[{ value: 'everyday', label: t.s_everyday }, { value: 'formal', label: t.s_formal }, { value: 'casual', label: t.s_casual }, { value: 'literal', label: t.s_literal }]} />
           <Label>{t.s_partner}</Label>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {['auto', ...PARTNER_LANGS].map((c) => {
@@ -122,7 +123,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
 
         <Section title={t.g_title}>
           <Txt size={13} color={th.textFaint}>{t.g_hint}</Txt>
-          <TextInput testID="glossary" defaultValue={settings.glossary} onEndEditing={(e) => update({ glossary: e.nativeEvent.text.slice(0, 2000) })} multiline placeholder="Élysée = វិមានអេលីហ្សេ" placeholderTextColor={th.textFaint} style={{ ...input, minHeight: 110, paddingVertical: 10 }} />
+          <TextInput testID="glossary" defaultValue={settings.glossary} onEndEditing={(e) => update({ glossary: e.nativeEvent.text.slice(0, GLOSSARY_KEEP_CHARS) })} multiline placeholder="Élysée = វិមានអេលីហ្សេ" placeholderTextColor={th.textFaint} style={{ ...input, minHeight: 110, paddingVertical: 10 }} />
         </Section>
 
         <Section title={t.s_history}>
