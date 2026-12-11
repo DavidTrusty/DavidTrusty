@@ -39,7 +39,7 @@ def main(datadir, tessparent, out):
     manifest = json.load(open(os.path.join(datadir, "manifest.json"), encoding="utf-8"))
     scenes = json.load(open(os.path.join(datadir, "scenes", "scenes.json"), encoding="utf-8"))
     td = tempfile.mkdtemp()
-    from PIL import Image
+    from PIL import Image, ImageOps
     blank = os.path.join(td, "blank.png"); Image.new("L", (32, 32), 255).save(blank)
     R = dict(tesseract=subprocess.run(["tesseract", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
              cpu=open("/proc/cpuinfo").read().count("processor\t:"), lines={}, scenes={})
@@ -74,9 +74,21 @@ def main(datadir, tessparent, out):
                              ms_median_excl_startup=round(median(times) - median([x[0] for x in load])),
                              peak_rss_mb=round(max(rss)))
                 if cers:
-                    entry["truth_lines"] = len(cers)
-                    entry["line_cer_nospace_mean"] = round(sum(cers) / len(cers), 3)
-                    entry["lines_read_cer_le_10pct"] = sum(c <= 0.10 for c in cers)
+                    entry["accuracy"] = {"psm3": dict(truth_lines=len(cers), line_cer_nospace_mean=round(sum(cers) / len(cers), 3),
+                                                      lines_cer_le_10pct=sum(c <= 0.10 for c in cers))}
+                    # other strategies (accuracy only). "+inverted" = also OCR the inverted picture and
+                    # pool the lines (light-on-dark signs); order-free best match, so slightly optimistic.
+                    for name, psm, inv in (("psm11", 11, False), ("psm3+inverted", 3, True), ("psm11+inverted", 11, True)):
+                        cs = []
+                        for sc in [x for x in scenes if x["lang"] == lang]:
+                            txt = run(["tesseract", sc["path"], "-", "--tessdata-dir", tdir, "-l", lang, "--psm", str(psm)], datadir, 4)[2]
+                            if inv:
+                                ip = os.path.join(td, "inv.png")
+                                ImageOps.invert(Image.open(os.path.join(datadir, sc["path"])).convert("L")).save(ip)
+                                txt += "\n" + run(["tesseract", ip, "-", "--tessdata-dir", tdir, "-l", lang, "--psm", str(psm)], datadir, 4)[2]
+                            cs += scene_score(sc["truth"], txt)
+                        entry["accuracy"][name] = dict(truth_lines=len(cs), line_cer_nospace_mean=round(sum(cs) / len(cs), 3),
+                                                       lines_cer_le_10pct=sum(c <= 0.10 for c in cs))
                 R["scenes"][f"{key}_threads{threads}"] = entry
                 print(f"{key}_threads{threads}", entry, flush=True)
     json.dump(R, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

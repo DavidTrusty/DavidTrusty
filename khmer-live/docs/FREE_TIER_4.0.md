@@ -28,7 +28,7 @@ provider account, quota or bill was looked at.**
 | Connection lost mid-request | 1 attempt, no retry loop | e2e-40 `connection lost: exactly one attempt` |
 | Prompt: name consistency, film forms of address | 0 extra requests; about 100 tokens more in the system prompt (estimate from ≈ 400 characters; cached by providers that cache) | TS = PHP prompt test |
 | Offline translation model | **none shipped** (no Khmer model good and small enough — `OFFLINE_FEASIBILITY_4.0.md`) | — |
-| Offline OCR packs | see `OFFLINE_FEASIBILITY_4.0.md` §3; if offered they run on the device, 0 requests | — |
+| Offline OCR packs | none offered in 4.0 (`OFFLINE_FEASIBILITY_4.0.md` §3); a future pack would run on the device, 0 requests | — |
 | Website gzip | less data per visit, no provider cost | `PERFORMANCE_4.0.md` |
 
 ## 3. Quota audit of existing features (looked for duplicate processing)

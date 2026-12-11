@@ -25,9 +25,9 @@ Companion reports:
 | § | Request | What was done | Honest status |
 |---|---|---|---|
 | 1 | Offline translation models | Candidates and licences gathered; a full measurement harness written; FLORES-200 downloaded | **Model download refused by this session's permission check → no quality numbers from us.** No model shipped: smallest Khmer-capable model ≈ 632 MB, NLLB ≈ 895 MB and non-commercial, small OPUS-MT weak by its authors' figures. Online translation retained |
-| 1 | Offline language management screen | **Profile → Offline languages** (and from Text translation): status, saved phrases, cached translations (count, size, delete), camera/voice notes, downloads (size, progress, installed, storage, delete), seven languages with their real status, explanation | built; pack list OCR_PACKS_STATUS |
+| 1 | Offline language management screen | **Profile → Offline languages** (and from Text translation): status, saved phrases, cached translations (count, size, delete), camera/voice notes, downloads (size, progress, installed, storage, delete), seven languages with their real status, explanation | built; pack list empty in 4.0 (no pack passed: see §3 of the feasibility report) |
 | 2 | Online/offline switching with labels | Text translation: *Online AI* / *Cached translation* / *Saved phrase* label on every result; offline answers from the device only; unknown text waits; automatic single re-translation when the connection returns; weak-signal fallback | built (Chromium offline emulation) |
-| 3 | Offline speech and OCR | Speech: researched, nothing added (§4 of the feasibility report). OCR: Tesseract Khmer/Thai measured on synthetic camera-like images — OCR_VERDICT_SHORT | see feasibility §3 |
+| 3 | Offline speech and OCR | Speech: researched, nothing added (§4 of the feasibility report). OCR: Tesseract Khmer/Thai measured on synthetic camera-like images — good on clean print and cropped lines after preprocessing, weak on whole photos, prices and Thai numbers, real photos not tested → **not offered yet**; next step proposed | see feasibility §3 |
 | 4 | Google Translate-style usability | Text translation: result directly under the input, options folded into one row with a summary, offline banner with a link; Live media unchanged and still the wide card; a home "type to translate" bar **proposed, not built** (preview) | built (minor); home proposal awaits approval |
 | 5 | Accuracy | Prompt (TS ≡ PHP): a name already in the context keeps the same Khmer spelling; film dialogue uses natural Khmer forms of address. No extra request | prompt only; quality effect not measured on a real model |
 | 6 | Live Media final optimisation | Audit of the remaining delay (`PERFORMANCE_4.0.md` §4); no change to the live pipeline without real-provider measurement; every 3.4–3.9 capability kept (regression suites) | preserved; target not claimed |
@@ -49,7 +49,7 @@ Companion reports:
 - `android/app/build.gradle.kts`: version 4.0.0 / 40000; `jniLibs.excludes` for the Speech SDK keyword-spotting libraries.
 - Tests: `app/src/offline/offline.test.ts` (9), `tools/e2e-40.mjs` (32), `tools/perf-40.mjs` (measurement), e2e-37 updated for
   the folded options (+1 check), version stubs in e2e-33/38/39.
-- Research tools: `tools/offline-mt/` (harness, not run), `tools/ocr-eval/` (Tesseract evaluation).
+- Research tools: `tools/offline-mt/` (harness, not run), `tools/ocr-eval/` (Tesseract evaluation, run on synthetic images).
 
 ## 3. Test results (automated / simulated / fake services only)
 

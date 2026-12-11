@@ -1,0 +1,19 @@
+{
+ "used": 0,
+ "summary": "No openly licensed set of real Khmer (or Thai) camera photos with ground truth was reachable from this environment, so no real photo was tested.",
+ "searched": [
+  {"name": "EKYCSolutions/khmer-ocr-benchmark-dataset", "where": "github.com", "licence": "MIT",
+   "content": "Level 2 = 2 x 400 iPhone 13 scene-text photos of printed Khmer (good light / low light) with LabelMe labels; Level 1 = 15 government documents",
+   "result": "not usable here: the repository holds only the README, logos and an evaluation script; the images are on Google Drive, which this environment cannot reach. Best candidate for a real-photo test (download manually, then run eval_real.py)."},
+  {"name": "SoyVitou/Khmer-Text-Detection-0.2k", "where": "huggingface.co", "licence": "none stated",
+   "content": "about 200 Khmer scene-text images with polygons and transcriptions",
+   "result": "not used: no licence"},
+  {"name": "krotreaksmey/khmer-text-book, krotreaksmey/khmer-textline-ocr", "where": "huggingface.co", "licence": "MIT",
+   "content": "lines from Khmer maths textbooks with LaTeX formulas",
+   "result": "not used: document scans with maths, not camera photos of signs/menus"},
+  {"name": "Netra-Lab/khmer-scene-text-synthetic-contrast, Sokheng/khmer-synthetic-ocr-v1-100k and other Khmer OCR sets", "where": "huggingface.co",
+   "result": "not used: synthetic, gated or without a licence"},
+  {"name": "netra-ai-lab/Khmer-Text-Detection, seanghay/KhmerOCR, mrrtmob/kiri-ocr", "where": "github.com",
+   "result": "code/models, synthetic generators or a couple of document examples; no labelled real photos"}
+ ]
+}

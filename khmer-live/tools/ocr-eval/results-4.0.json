@@ -1,0 +1,8034 @@
+{
+ "title": "Khmer Live 4.0 - offline Tesseract OCR evaluation (Khmer, Thai)",
+ "date": "2026-12-11",
+ "machine": "shared cloud VM, 4 x86-64 cores (Intel Xeon 2.1 GHz, AVX-512), 15 GB RAM; NOT a phone",
+ "tesseract": "tesseract 5.3.4",
+ "synthetic_only": true,
+ "note": "All accuracy figures come from synthetic, rendered images with simulated camera effects. No real photograph was tested (none with a permissive licence and ground truth was reachable).",
+ "dataset": {
+  "khm_lines": 40,
+  "tha_lines": 25,
+  "fonts_per_line": 3,
+  "sizes_px": [
+   24,
+   36,
+   56
+  ],
+  "variants": [
+   "clean",
+   "rotate",
+   "perspective",
+   "blur",
+   "noise",
+   "jpeg60",
+   "shadow",
+   "lowcontrast",
+   "textured",
+   "camera"
+  ],
+  "images_per_variant": {
+   "khm": 360,
+   "tha": 225
+  }
+ },
+ "metrics": {
+  "cer": "Levenshtein / truth length on NFC code points, spaces kept",
+  "cer_nospace": "same, spaces removed (Khmer/Thai do not separate words with spaces)",
+  "cer_fixed": "cer_nospace after safe post-processing: \\u17c1\\u17b6 -> \\u17c4; \\u17c1\\u17b8 -> \\u17be; \\u0e4d\\u0e32 -> \\u0e33; \\u0e40\\u0e40 -> \\u0e41; \\u200b -> removed",
+  "exact": "share of lines read exactly (after fixes, spaces ignored)",
+  "word_acc": "1 - token WER over lines whose truth contains spaces"
+ },
+ "traineddata": {
+  "khm_fast": {
+   "bytes": 1446926,
+   "mb": 1.45,
+   "gzip9_bytes": 1077172,
+   "sha256": "47f110575341b322052f3becbefee61a3ecf1ef549352b5d4d33d28afe30d099",
+   "source": "https://github.com/tesseract-ocr/tessdata_fast/blob/main/khm.traineddata",
+   "licence": "Apache-2.0 (LICENSE file of the tessdata_fast repository)"
+  },
+  "tha_fast": {
+   "bytes": 1072600,
+   "mb": 1.07,
+   "gzip9_bytes": 905989,
+   "sha256": "294227cc2d1292b0acb28d61d4115c88252b96d466ca90b417cf4cf0c67bf07c",
+   "source": "https://github.com/tesseract-ocr/tessdata_fast/blob/main/tha.traineddata",
+   "licence": "Apache-2.0 (LICENSE file of the tessdata_fast repository)"
+  },
+  "khm_best": {
+   "bytes": 8104332,
+   "mb": 8.1,
+   "gzip9_bytes": 7522938,
+   "sha256": "3d2d975e67a319bf1cd67626b12fdebc1e417a4ebef9c9afee01d9927b512815",
+   "source": "https://github.com/tesseract-ocr/tessdata_best/blob/main/khm.traineddata",
+   "licence": "Apache-2.0 (LICENSE file of the tessdata_best repository)"
+  },
+  "tha_best": {
+   "bytes": 7614571,
+   "mb": 7.61,
+   "gzip9_bytes": 7236257,
+   "sha256": "ee8adab6dc69eb8df3d3c8307ae8295471b7bd7d86a06d9267aa8f479b064eac",
+   "source": "https://github.com/tesseract-ocr/tessdata_best/blob/main/tha.traineddata",
+   "licence": "Apache-2.0 (LICENSE file of the tessdata_best repository)"
+  }
+ },
+ "traineddata_finding": "For khm and tha, tessdata_fast has the same network and component sizes as tessdata_best converted to integer (lstmtraining --convert_to_int); accuracy of fast and best is practically identical here.",
+ "real_images": {
+  "used": 0,
+  "summary": "No openly licensed set of real Khmer (or Thai) camera photos with ground truth was reachable from this environment, so no real photo was tested.",
+  "searched": [
+   {
+    "name": "EKYCSolutions/khmer-ocr-benchmark-dataset",
+    "where": "github.com",
+    "licence": "MIT",
+    "content": "Level 2 = 2 x 400 iPhone 13 scene-text photos of printed Khmer (good light / low light) with LabelMe labels; Level 1 = 15 government documents",
+    "result": "not usable here: the repository holds only the README, logos and an evaluation script; the images are on Google Drive, which this environment cannot reach. Best candidate for a real-photo test (download manually, then run eval_real.py)."
+   },
+   {
+    "name": "SoyVitou/Khmer-Text-Detection-0.2k",
+    "where": "huggingface.co",
+    "licence": "none stated",
+    "content": "about 200 Khmer scene-text images with polygons and transcriptions",
+    "result": "not used: no licence"
+   },
+   {
+    "name": "krotreaksmey/khmer-text-book, krotreaksmey/khmer-textline-ocr",
+    "where": "huggingface.co",
+    "licence": "MIT",
+    "content": "lines from Khmer maths textbooks with LaTeX formulas",
+    "result": "not used: document scans with maths, not camera photos of signs/menus"
+   },
+   {
+    "name": "Netra-Lab/khmer-scene-text-synthetic-contrast, Sokheng/khmer-synthetic-ocr-v1-100k and other Khmer OCR sets",
+    "where": "huggingface.co",
+    "result": "not used: synthetic, gated or without a licence"
+   },
+   {
+    "name": "netra-ai-lab/Khmer-Text-Detection, seanghay/KhmerOCR, mrrtmob/kiri-ocr",
+    "where": "github.com",
+    "result": "code/models, synthetic generators or a couple of document examples; no labelled real photos"
+   }
+  ]
+ },
+ "configs": [
+  {
+   "lang": "khm",
+   "model": "fast",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0388,
+     "cer_nospace": 0.0394,
+     "cer_fixed": 0.0394,
+     "exact": 0.6833,
+     "word_acc": 0.7427
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0458,
+     "cer_nospace": 0.0457,
+     "cer_fixed": 0.0457,
+     "exact": 0.6556,
+     "word_acc": 0.7515
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0594,
+     "cer_nospace": 0.0611,
+     "cer_fixed": 0.0611,
+     "exact": 0.6139,
+     "word_acc": 0.6754
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0383,
+     "cer_nospace": 0.0394,
+     "cer_fixed": 0.0394,
+     "exact": 0.6833,
+     "word_acc": 0.7456
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.6722,
+     "word_acc": 0.7368
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0406,
+     "cer_nospace": 0.0413,
+     "cer_fixed": 0.0413,
+     "exact": 0.675,
+     "word_acc": 0.7456
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.1879,
+     "cer_nospace": 0.1831,
+     "cer_fixed": 0.1831,
+     "exact": 0.4583,
+     "word_acc": 0.5497
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0388,
+     "cer_nospace": 0.0394,
+     "cer_fixed": 0.0394,
+     "exact": 0.6833,
+     "word_acc": 0.7515
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0637,
+     "cer_nospace": 0.0583,
+     "cer_fixed": 0.0583,
+     "exact": 0.5917,
+     "word_acc": 0.6345
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.3775,
+     "cer_nospace": 0.3758,
+     "cer_fixed": 0.3758,
+     "exact": 0.3139,
+     "word_acc": 0.3743
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0108,
+     "camera": 0.3958
+    },
+    "muollight": {
+     "clean": 0.0946,
+     "camera": 0.3177
+    },
+    "notosans-bold": {
+     "clean": 0.0372,
+     "camera": 0.2993
+    },
+    "siemreap": {
+     "clean": 0.0139,
+     "camera": 0.4943
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0359,
+     "camera": 0.401
+    },
+    "36": {
+     "clean": 0.0382,
+     "camera": 0.3941
+    },
+    "56": {
+     "clean": 0.0442,
+     "camera": 0.3324
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0145,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.4106
+    },
+    "menu": {
+     "clean_cer": 0.1027,
+     "clean_word_acc": 0.537,
+     "camera_cer": 0.3897
+    },
+    "notice": {
+     "clean_cer": 0.0283,
+     "clean_word_acc": 0.9573,
+     "camera_cer": 0.3431
+    },
+    "sentence": {
+     "clean_cer": 0.0247,
+     "clean_word_acc": 0.8611,
+     "camera_cer": 0.3911
+    },
+    "sign": {
+     "clean_cer": 0.023,
+     "clean_word_acc": null,
+     "camera_cer": 0.3879
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 123,
+     "khm_vowel_sub": 58,
+     "khm_vowel_ins": 37,
+     "other_ins": 22,
+     "khm_vowel_del": 8,
+     "coeng_ins": 6,
+     "khm_sign_sub": 2,
+     "khm_sign_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 32
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 6
+     },
+     {
+      "op": "del",
+      "truth": "េ",
+      "ocr": "",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 1150,
+     "khm_vowel_del": 432,
+     "coeng_del": 215,
+     "other_sub": 180,
+     "native_digit_del": 150,
+     "khm_sign_del": 127,
+     "khm_vowel_sub": 75,
+     "other_ins": 67,
+     "native_digit_sub": 19,
+     "khm_vowel_ins": 18,
+     "khm_sign_sub": 6,
+     "coeng_sub": 6,
+     "coeng_ins": 3,
+     "khm_sign_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "្",
+      "ocr": "",
+      "truth_cp": "U+17D2",
+      "ocr_cp": "",
+      "count": 215
+     },
+     {
+      "op": "del",
+      "truth": "ា",
+      "ocr": "",
+      "truth_cp": "U+17B6",
+      "ocr_cp": "",
+      "count": 157
+     },
+     {
+      "op": "del",
+      "truth": "រ",
+      "ocr": "",
+      "truth_cp": "U+179A",
+      "ocr_cp": "",
+      "count": 115
+     },
+     {
+      "op": "del",
+      "truth": "ស",
+      "ocr": "",
+      "truth_cp": "U+179F",
+      "ocr_cp": "",
+      "count": 112
+     },
+     {
+      "op": "del",
+      "truth": "ក",
+      "ocr": "",
+      "truth_cp": "U+1780",
+      "ocr_cp": "",
+      "count": 100
+     },
+     {
+      "op": "del",
+      "truth": "ន",
+      "ocr": "",
+      "truth_cp": "U+1793",
+      "ocr_cp": "",
+      "count": 88
+     },
+     {
+      "op": "del",
+      "truth": "០",
+      "ocr": "",
+      "truth_cp": "U+17E0",
+      "ocr_cp": "",
+      "count": 74
+     },
+     {
+      "op": "del",
+      "truth": "ទ",
+      "ocr": "",
+      "truth_cp": "U+1791",
+      "ocr_cp": "",
+      "count": 63
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "fast",
+   "tess_lang": "khm",
+   "psm": 6,
+   "options": "",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0559,
+     "cer_nospace": 0.0551,
+     "cer_fixed": 0.0551,
+     "exact": 0.5722,
+     "word_acc": 0.617
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0542,
+     "cer_nospace": 0.0529,
+     "cer_fixed": 0.0529,
+     "exact": 0.6028,
+     "word_acc": 0.6959
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0741,
+     "cer_nospace": 0.0744,
+     "cer_fixed": 0.0744,
+     "exact": 0.5444,
+     "word_acc": 0.5965
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0404,
+     "cer_nospace": 0.0413,
+     "cer_fixed": 0.0413,
+     "exact": 0.65,
+     "word_acc": 0.7193
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0527,
+     "cer_nospace": 0.0525,
+     "cer_fixed": 0.0525,
+     "exact": 0.5694,
+     "word_acc": 0.6257
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0557,
+     "cer_nospace": 0.0549,
+     "cer_fixed": 0.0549,
+     "exact": 0.5667,
+     "word_acc": 0.6228
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.204,
+     "cer_nospace": 0.198,
+     "cer_fixed": 0.198,
+     "exact": 0.4,
+     "word_acc": 0.4678
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0567,
+     "cer_nospace": 0.056,
+     "cer_fixed": 0.056,
+     "exact": 0.5694,
+     "word_acc": 0.6316
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0971,
+     "cer_nospace": 0.0849,
+     "cer_fixed": 0.0849,
+     "exact": 0.5194,
+     "word_acc": 0.5585
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.3959,
+     "cer_nospace": 0.3531,
+     "cer_fixed": 0.3531,
+     "exact": 0.3194,
+     "word_acc": 0.0585
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.021,
+     "camera": 0.3826
+    },
+    "muollight": {
+     "clean": 0.1212,
+     "camera": 0.3436
+    },
+    "notosans-bold": {
+     "clean": 0.0415,
+     "camera": 0.2584
+    },
+    "siemreap": {
+     "clean": 0.0355,
+     "camera": 0.429
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.052,
+     "camera": 0.3794
+    },
+    "36": {
+     "clean": 0.0557,
+     "camera": 0.3343
+    },
+    "56": {
+     "clean": 0.0576,
+     "camera": 0.3458
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0676,
+     "clean_word_acc": 0.6667,
+     "camera_cer": 0.3623
+    },
+    "menu": {
+     "clean_cer": 0.1162,
+     "clean_word_acc": 0.4506,
+     "camera_cer": 0.3527
+    },
+    "notice": {
+     "clean_cer": 0.038,
+     "clean_word_acc": 0.906,
+     "camera_cer": 0.3358
+    },
+    "sentence": {
+     "clean_cer": 0.0494,
+     "clean_word_acc": 0.3889,
+     "camera_cer": 0.3447
+    },
+    "sign": {
+     "clean_cer": 0.0278,
+     "clean_word_acc": null,
+     "camera_cer": 0.4023
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 127,
+     "khm_vowel_sub": 74,
+     "khm_vowel_del": 53,
+     "other_ins": 42,
+     "khm_vowel_ins": 39,
+     "coeng_ins": 8,
+     "native_digit_ins": 4,
+     "other_del": 4,
+     "khm_sign_del": 3,
+     "khm_sign_ins": 2,
+     "khm_sign_sub": 2,
+     "coeng_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 31
+     },
+     {
+      "op": "del",
+      "truth": "ុ",
+      "ocr": "",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "",
+      "count": 30
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 18
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "del",
+      "truth": "ូ",
+      "ocr": "",
+      "truth_cp": "U+17BC",
+      "ocr_cp": "",
+      "count": 16
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 14
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 7
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 667,
+     "other_ins": 384,
+     "other_sub": 346,
+     "khm_vowel_del": 262,
+     "khm_vowel_sub": 145,
+     "coeng_del": 124,
+     "khm_sign_del": 77,
+     "native_digit_del": 73,
+     "khm_vowel_ins": 55,
+     "native_digit_sub": 52,
+     "coeng_sub": 45,
+     "khm_sign_sub": 33,
+     "khm_sign_ins": 19,
+     "coeng_ins": 14,
+     "native_digit_ins": 5
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "្",
+      "ocr": "",
+      "truth_cp": "U+17D2",
+      "ocr_cp": "",
+      "count": 124
+     },
+     {
+      "op": "del",
+      "truth": "ា",
+      "ocr": "",
+      "truth_cp": "U+17B6",
+      "ocr_cp": "",
+      "count": 95
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ន",
+      "truth_cp": "",
+      "ocr_cp": "U+1793",
+      "count": 68
+     },
+     {
+      "op": "del",
+      "truth": "រ",
+      "ocr": "",
+      "truth_cp": "U+179A",
+      "ocr_cp": "",
+      "count": 68
+     },
+     {
+      "op": "del",
+      "truth": "ស",
+      "ocr": "",
+      "truth_cp": "U+179F",
+      "ocr_cp": "",
+      "count": 55
+     },
+     {
+      "op": "del",
+      "truth": "ន",
+      "ocr": "",
+      "truth_cp": "U+1793",
+      "ocr_cp": "",
+      "count": 54
+     },
+     {
+      "op": "del",
+      "truth": "ក",
+      "ocr": "",
+      "truth_cp": "U+1780",
+      "ocr_cp": "",
+      "count": 52
+     },
+     {
+      "op": "del",
+      "truth": "០",
+      "ocr": "",
+      "truth_cp": "U+17E0",
+      "ocr_cp": "",
+      "count": 39
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "fast",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "-c thresholding_method=2",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0388,
+     "cer_nospace": 0.0396,
+     "cer_fixed": 0.0396,
+     "exact": 0.6722,
+     "word_acc": 0.7485
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0447,
+     "cer_nospace": 0.0436,
+     "cer_fixed": 0.0436,
+     "exact": 0.6528,
+     "word_acc": 0.7515
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0594,
+     "cer_nospace": 0.0611,
+     "cer_fixed": 0.0611,
+     "exact": 0.6222,
+     "word_acc": 0.6696
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0368,
+     "cer_nospace": 0.0381,
+     "cer_fixed": 0.0381,
+     "exact": 0.6972,
+     "word_acc": 0.7544
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0399,
+     "cer_fixed": 0.0399,
+     "exact": 0.6806,
+     "word_acc": 0.7339
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0399,
+     "cer_fixed": 0.0399,
+     "exact": 0.675,
+     "word_acc": 0.7427
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.0422,
+     "cer_nospace": 0.0433,
+     "cer_fixed": 0.0433,
+     "exact": 0.6556,
+     "word_acc": 0.7281
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.4192,
+     "cer_nospace": 0.4002,
+     "cer_fixed": 0.4002,
+     "exact": 0.1556,
+     "word_acc": 0.2427
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.4437,
+     "cer_nospace": 0.4378,
+     "cer_fixed": 0.4378,
+     "exact": 0.2889,
+     "word_acc": 0.3509
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.0538,
+     "cer_nospace": 0.0543,
+     "cer_fixed": 0.0543,
+     "exact": 0.5917,
+     "word_acc": 0.6901
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0138,
+     "camera": 0.0144
+    },
+    "muollight": {
+     "clean": 0.091,
+     "camera": 0.1218
+    },
+    "notosans-bold": {
+     "clean": 0.0378,
+     "camera": 0.0589
+    },
+    "siemreap": {
+     "clean": 0.0146,
+     "camera": 0.0209
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0368,
+     "camera": 0.0529
+    },
+    "36": {
+     "clean": 0.0368,
+     "camera": 0.0511
+    },
+    "56": {
+     "clean": 0.0451,
+     "camera": 0.0589
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0145,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.0193
+    },
+    "menu": {
+     "clean_cer": 0.0993,
+     "clean_word_acc": 0.5556,
+     "camera_cer": 0.1178
+    },
+    "notice": {
+     "clean_cer": 0.0292,
+     "clean_word_acc": 0.9573,
+     "camera_cer": 0.0517
+    },
+    "sentence": {
+     "clean_cer": 0.0277,
+     "clean_word_acc": 0.8333,
+     "camera_cer": 0.038
+    },
+    "sign": {
+     "clean_cer": 0.0201,
+     "clean_word_acc": null,
+     "camera_cer": 0.0259
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 117,
+     "khm_vowel_sub": 60,
+     "khm_vowel_ins": 37,
+     "other_ins": 19,
+     "khm_vowel_del": 8,
+     "coeng_ins": 6,
+     "khm_sign_del": 4,
+     "khm_sign_sub": 3,
+     "native_digit_sub": 2,
+     "khm_sign_ins": 2
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 40
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 31
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 14
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 6
+     },
+     {
+      "op": "del",
+      "truth": "េ",
+      "ocr": "",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "5",
+      "ocr": "០",
+      "truth_cp": "U+0035",
+      "ocr_cp": "U+17E0",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 153,
+     "khm_vowel_sub": 72,
+     "other_ins": 44,
+     "khm_vowel_ins": 32,
+     "khm_vowel_del": 17,
+     "other_del": 12,
+     "coeng_ins": 9,
+     "khm_sign_sub": 6,
+     "khm_sign_ins": 3,
+     "native_digit_sub": 2,
+     "coeng_del": 2,
+     "khm_sign_del": 1,
+     "coeng_sub": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 30
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 27
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 22
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 18
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 13
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "រ",
+      "truth_cp": "",
+      "ocr_cp": "U+179A",
+      "count": 12
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 8
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "fast",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "preprocess",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0383,
+     "cer_nospace": 0.039,
+     "cer_fixed": 0.039,
+     "exact": 0.6833,
+     "word_acc": 0.7427
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0472,
+     "cer_nospace": 0.0471,
+     "cer_fixed": 0.0471,
+     "exact": 0.6583,
+     "word_acc": 0.7427
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0599,
+     "cer_nospace": 0.0615,
+     "cer_fixed": 0.0615,
+     "exact": 0.6083,
+     "word_acc": 0.6696
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0376,
+     "cer_nospace": 0.0387,
+     "cer_fixed": 0.0387,
+     "exact": 0.6917,
+     "word_acc": 0.7515
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0379,
+     "cer_nospace": 0.0387,
+     "cer_fixed": 0.0387,
+     "exact": 0.6778,
+     "word_acc": 0.7368
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0394,
+     "cer_nospace": 0.0401,
+     "cer_fixed": 0.0401,
+     "exact": 0.675,
+     "word_acc": 0.7485
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.0397,
+     "cer_nospace": 0.0404,
+     "cer_fixed": 0.0404,
+     "exact": 0.6778,
+     "word_acc": 0.7427
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0377,
+     "cer_nospace": 0.0384,
+     "cer_fixed": 0.0384,
+     "exact": 0.6861,
+     "word_acc": 0.7485
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0395,
+     "cer_nospace": 0.0404,
+     "cer_fixed": 0.0404,
+     "exact": 0.6694,
+     "word_acc": 0.7456
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.0502,
+     "cer_nospace": 0.0511,
+     "cer_fixed": 0.0511,
+     "exact": 0.6139,
+     "word_acc": 0.693
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0108,
+     "camera": 0.0144
+    },
+    "muollight": {
+     "clean": 0.0928,
+     "camera": 0.1109
+    },
+    "notosans-bold": {
+     "clean": 0.0366,
+     "camera": 0.0576
+    },
+    "siemreap": {
+     "clean": 0.0146,
+     "camera": 0.0203
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0341,
+     "camera": 0.0589
+    },
+    "36": {
+     "clean": 0.0382,
+     "camera": 0.046
+    },
+    "56": {
+     "clean": 0.0447,
+     "camera": 0.0483
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0145,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.0242
+    },
+    "menu": {
+     "clean_cer": 0.1019,
+     "clean_word_acc": 0.5432,
+     "camera_cer": 0.117
+    },
+    "notice": {
+     "clean_cer": 0.0268,
+     "clean_word_acc": 0.9573,
+     "camera_cer": 0.0409
+    },
+    "sentence": {
+     "clean_cer": 0.0252,
+     "clean_word_acc": 0.8333,
+     "camera_cer": 0.0395
+    },
+    "sign": {
+     "clean_cer": 0.023,
+     "clean_word_acc": null,
+     "camera_cer": 0.0239
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 122,
+     "khm_vowel_sub": 57,
+     "khm_vowel_ins": 34,
+     "other_ins": 23,
+     "khm_vowel_del": 10,
+     "coeng_ins": 5,
+     "khm_sign_sub": 2,
+     "khm_sign_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 38
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 30
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 16
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     },
+     {
+      "op": "del",
+      "truth": "េ",
+      "ocr": "",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "5",
+      "ocr": "០",
+      "truth_cp": "U+0035",
+      "ocr_cp": "U+17E0",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 157,
+     "khm_vowel_sub": 74,
+     "other_ins": 35,
+     "khm_vowel_ins": 27,
+     "coeng_ins": 8,
+     "khm_vowel_del": 7,
+     "other_del": 6,
+     "native_digit_del": 6,
+     "khm_sign_sub": 6,
+     "native_digit_sub": 3,
+     "coeng_sub": 2,
+     "native_digit_ins": 1,
+     "coeng_del": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 33
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 22
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 15
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 8
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "fast",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "preprocess -c thresholding_method=2",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0386,
+     "cer_nospace": 0.0394,
+     "cer_fixed": 0.0394,
+     "exact": 0.6694,
+     "word_acc": 0.7485
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0438,
+     "cer_nospace": 0.0427,
+     "cer_fixed": 0.0427,
+     "exact": 0.65,
+     "word_acc": 0.7485
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0587,
+     "cer_nospace": 0.0603,
+     "cer_fixed": 0.0603,
+     "exact": 0.6194,
+     "word_acc": 0.6667
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0362,
+     "cer_nospace": 0.0374,
+     "cer_fixed": 0.0374,
+     "exact": 0.7056,
+     "word_acc": 0.7544
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0399,
+     "cer_fixed": 0.0399,
+     "exact": 0.6806,
+     "word_acc": 0.7339
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0386,
+     "cer_nospace": 0.0396,
+     "cer_fixed": 0.0396,
+     "exact": 0.6722,
+     "word_acc": 0.7456
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.0394,
+     "cer_nospace": 0.0402,
+     "cer_fixed": 0.0402,
+     "exact": 0.6667,
+     "word_acc": 0.7398
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.6611,
+     "word_acc": 0.7485
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0392,
+     "cer_nospace": 0.0399,
+     "cer_fixed": 0.0399,
+     "exact": 0.6611,
+     "word_acc": 0.7398
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.051,
+     "cer_nospace": 0.0516,
+     "cer_fixed": 0.0516,
+     "exact": 0.6111,
+     "word_acc": 0.7018
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0132,
+     "camera": 0.0156
+    },
+    "muollight": {
+     "clean": 0.0892,
+     "camera": 0.1163
+    },
+    "notosans-bold": {
+     "clean": 0.0372,
+     "camera": 0.0539
+    },
+    "siemreap": {
+     "clean": 0.0171,
+     "camera": 0.019
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0341,
+     "camera": 0.0534
+    },
+    "36": {
+     "clean": 0.0382,
+     "camera": 0.0479
+    },
+    "56": {
+     "clean": 0.046,
+     "camera": 0.0534
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0145,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.0242
+    },
+    "menu": {
+     "clean_cer": 0.101,
+     "clean_word_acc": 0.5556,
+     "camera_cer": 0.117
+    },
+    "notice": {
+     "clean_cer": 0.0292,
+     "clean_word_acc": 0.9573,
+     "camera_cer": 0.0502
+    },
+    "sentence": {
+     "clean_cer": 0.0257,
+     "clean_word_acc": 0.8333,
+     "camera_cer": 0.0311
+    },
+    "sign": {
+     "clean_cer": 0.0211,
+     "clean_word_acc": null,
+     "camera_cer": 0.0249
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 118,
+     "khm_vowel_sub": 57,
+     "khm_vowel_ins": 32,
+     "other_ins": 25,
+     "khm_vowel_del": 9,
+     "coeng_ins": 5,
+     "khm_sign_del": 4,
+     "khm_sign_sub": 3,
+     "native_digit_sub": 2,
+     "khm_sign_ins": 2
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 38
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 29
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 18
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 16
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     },
+     {
+      "op": "del",
+      "truth": "េ",
+      "ocr": "",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "5",
+      "ocr": "០",
+      "truth_cp": "U+0035",
+      "ocr_cp": "U+17E0",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 151,
+     "khm_vowel_sub": 66,
+     "other_ins": 37,
+     "khm_vowel_ins": 33,
+     "other_del": 14,
+     "khm_vowel_del": 13,
+     "coeng_ins": 7,
+     "native_digit_sub": 5,
+     "khm_sign_sub": 5,
+     "coeng_del": 2,
+     "native_digit_del": 2,
+     "coeng_sub": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 31
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 26
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 19
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 15
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "best",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.038,
+     "cer_nospace": 0.0387,
+     "cer_fixed": 0.0387,
+     "exact": 0.6833,
+     "word_acc": 0.7515
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0444,
+     "cer_nospace": 0.0444,
+     "cer_fixed": 0.0444,
+     "exact": 0.6583,
+     "word_acc": 0.7456
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0579,
+     "cer_nospace": 0.0595,
+     "cer_fixed": 0.0595,
+     "exact": 0.6167,
+     "word_acc": 0.6813
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0374,
+     "cer_nospace": 0.0385,
+     "cer_fixed": 0.0385,
+     "exact": 0.6917,
+     "word_acc": 0.7515
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0385,
+     "cer_nospace": 0.0393,
+     "cer_fixed": 0.0393,
+     "exact": 0.6778,
+     "word_acc": 0.7456
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0395,
+     "cer_nospace": 0.0402,
+     "cer_fixed": 0.0402,
+     "exact": 0.675,
+     "word_acc": 0.7515
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.184,
+     "cer_nospace": 0.1793,
+     "cer_fixed": 0.1793,
+     "exact": 0.4639,
+     "word_acc": 0.5556
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0385,
+     "cer_nospace": 0.0391,
+     "cer_fixed": 0.0391,
+     "exact": 0.6861,
+     "word_acc": 0.7544
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.063,
+     "cer_nospace": 0.058,
+     "cer_fixed": 0.058,
+     "exact": 0.5917,
+     "word_acc": 0.6462
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.3562,
+     "cer_nospace": 0.3521,
+     "cer_fixed": 0.3521,
+     "exact": 0.325,
+     "word_acc": 0.3684
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0102,
+     "camera": 0.3748
+    },
+    "muollight": {
+     "clean": 0.091,
+     "camera": 0.2984
+    },
+    "notosans-bold": {
+     "clean": 0.0359,
+     "camera": 0.2534
+    },
+    "siemreap": {
+     "clean": 0.0165,
+     "camera": 0.4854
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0331,
+     "camera": 0.3895
+    },
+    "36": {
+     "clean": 0.0382,
+     "camera": 0.3683
+    },
+    "56": {
+     "clean": 0.0447,
+     "camera": 0.2983
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0097,
+     "clean_word_acc": 0.9259,
+     "camera_cer": 0.3865
+    },
+    "menu": {
+     "clean_cer": 0.101,
+     "clean_word_acc": 0.5432,
+     "camera_cer": 0.3519
+    },
+    "notice": {
+     "clean_cer": 0.0273,
+     "clean_word_acc": 0.9573,
+     "camera_cer": 0.3124
+    },
+    "sentence": {
+     "clean_cer": 0.0227,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.3733
+    },
+    "sign": {
+     "clean_cer": 0.0268,
+     "clean_word_acc": null,
+     "camera_cer": 0.3822
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 125,
+     "khm_vowel_sub": 57,
+     "khm_vowel_ins": 33,
+     "other_ins": 22,
+     "khm_vowel_del": 8,
+     "coeng_ins": 4,
+     "khm_sign_sub": 2,
+     "khm_sign_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 29
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 18
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ច",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1785",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "េ",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 1070,
+     "khm_vowel_del": 397,
+     "coeng_del": 201,
+     "other_sub": 173,
+     "native_digit_del": 147,
+     "khm_sign_del": 119,
+     "other_ins": 72,
+     "khm_vowel_sub": 70,
+     "khm_vowel_ins": 18,
+     "native_digit_sub": 14,
+     "khm_sign_sub": 5,
+     "coeng_sub": 4,
+     "coeng_ins": 3,
+     "khm_sign_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "្",
+      "ocr": "",
+      "truth_cp": "U+17D2",
+      "ocr_cp": "",
+      "count": 201
+     },
+     {
+      "op": "del",
+      "truth": "ា",
+      "ocr": "",
+      "truth_cp": "U+17B6",
+      "ocr_cp": "",
+      "count": 143
+     },
+     {
+      "op": "del",
+      "truth": "ស",
+      "ocr": "",
+      "truth_cp": "U+179F",
+      "ocr_cp": "",
+      "count": 107
+     },
+     {
+      "op": "del",
+      "truth": "រ",
+      "ocr": "",
+      "truth_cp": "U+179A",
+      "ocr_cp": "",
+      "count": 103
+     },
+     {
+      "op": "del",
+      "truth": "ក",
+      "ocr": "",
+      "truth_cp": "U+1780",
+      "ocr_cp": "",
+      "count": 84
+     },
+     {
+      "op": "del",
+      "truth": "ន",
+      "ocr": "",
+      "truth_cp": "U+1793",
+      "ocr_cp": "",
+      "count": 84
+     },
+     {
+      "op": "del",
+      "truth": "០",
+      "ocr": "",
+      "truth_cp": "U+17E0",
+      "ocr_cp": "",
+      "count": 70
+     },
+     {
+      "op": "del",
+      "truth": "ទ",
+      "ocr": "",
+      "truth_cp": "U+1791",
+      "ocr_cp": "",
+      "count": 58
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "best",
+   "tess_lang": "khm",
+   "psm": 6,
+   "options": "",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0566,
+     "cer_nospace": 0.0559,
+     "cer_fixed": 0.0559,
+     "exact": 0.5667,
+     "word_acc": 0.6199
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0535,
+     "cer_nospace": 0.0523,
+     "cer_fixed": 0.0523,
+     "exact": 0.6,
+     "word_acc": 0.693
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0728,
+     "cer_nospace": 0.0731,
+     "cer_fixed": 0.0731,
+     "exact": 0.5444,
+     "word_acc": 0.5994
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0395,
+     "cer_nospace": 0.0404,
+     "cer_fixed": 0.0404,
+     "exact": 0.6583,
+     "word_acc": 0.7251
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0527,
+     "cer_nospace": 0.0525,
+     "cer_fixed": 0.0525,
+     "exact": 0.5694,
+     "word_acc": 0.6316
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0561,
+     "cer_nospace": 0.0554,
+     "cer_fixed": 0.0554,
+     "exact": 0.5611,
+     "word_acc": 0.6199
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.2002,
+     "cer_nospace": 0.1941,
+     "cer_fixed": 0.1941,
+     "exact": 0.4083,
+     "word_acc": 0.4708
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0567,
+     "cer_nospace": 0.056,
+     "cer_fixed": 0.056,
+     "exact": 0.5694,
+     "word_acc": 0.6316
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0908,
+     "cer_nospace": 0.0793,
+     "cer_fixed": 0.0793,
+     "exact": 0.5111,
+     "word_acc": 0.5673
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.3734,
+     "cer_nospace": 0.333,
+     "cer_fixed": 0.333,
+     "exact": 0.325,
+     "word_acc": 0.076
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.021,
+     "camera": 0.3634
+    },
+    "muollight": {
+     "clean": 0.1206,
+     "camera": 0.3309
+    },
+    "notosans-bold": {
+     "clean": 0.0421,
+     "camera": 0.2354
+    },
+    "siemreap": {
+     "clean": 0.0387,
+     "camera": 0.403
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0506,
+     "camera": 0.3688
+    },
+    "36": {
+     "clean": 0.0566,
+     "camera": 0.3117
+    },
+    "56": {
+     "clean": 0.0603,
+     "camera": 0.3186
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0676,
+     "clean_word_acc": 0.6667,
+     "camera_cer": 0.3865
+    },
+    "menu": {
+     "clean_cer": 0.1145,
+     "clean_word_acc": 0.4568,
+     "camera_cer": 0.3274
+    },
+    "notice": {
+     "clean_cer": 0.038,
+     "clean_word_acc": 0.906,
+     "camera_cer": 0.3202
+    },
+    "sentence": {
+     "clean_cer": 0.0504,
+     "clean_word_acc": 0.3889,
+     "camera_cer": 0.3156
+    },
+    "sign": {
+     "clean_cer": 0.0326,
+     "clean_word_acc": null,
+     "camera_cer": 0.3879
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 131,
+     "khm_vowel_sub": 73,
+     "khm_vowel_del": 54,
+     "other_ins": 44,
+     "khm_vowel_ins": 37,
+     "coeng_ins": 7,
+     "other_del": 5,
+     "native_digit_ins": 4,
+     "khm_sign_del": 3,
+     "khm_sign_ins": 3,
+     "khm_sign_sub": 2,
+     "coeng_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 35
+     },
+     {
+      "op": "del",
+      "truth": "ុ",
+      "ocr": "",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "",
+      "count": 30
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 29
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 19
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "del",
+      "truth": "ូ",
+      "ocr": "",
+      "truth_cp": "U+17BC",
+      "ocr_cp": "",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 13
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 656,
+     "other_ins": 320,
+     "other_sub": 315,
+     "khm_vowel_del": 254,
+     "coeng_del": 131,
+     "khm_vowel_sub": 131,
+     "khm_sign_del": 74,
+     "native_digit_del": 69,
+     "khm_vowel_ins": 54,
+     "native_digit_sub": 52,
+     "coeng_sub": 41,
+     "khm_sign_sub": 34,
+     "khm_sign_ins": 21,
+     "coeng_ins": 12,
+     "native_digit_ins": 6
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "្",
+      "ocr": "",
+      "truth_cp": "U+17D2",
+      "ocr_cp": "",
+      "count": 131
+     },
+     {
+      "op": "del",
+      "truth": "ា",
+      "ocr": "",
+      "truth_cp": "U+17B6",
+      "ocr_cp": "",
+      "count": 89
+     },
+     {
+      "op": "del",
+      "truth": "រ",
+      "ocr": "",
+      "truth_cp": "U+179A",
+      "ocr_cp": "",
+      "count": 71
+     },
+     {
+      "op": "del",
+      "truth": "ន",
+      "ocr": "",
+      "truth_cp": "U+1793",
+      "ocr_cp": "",
+      "count": 57
+     },
+     {
+      "op": "del",
+      "truth": "ស",
+      "ocr": "",
+      "truth_cp": "U+179F",
+      "ocr_cp": "",
+      "count": 55
+     },
+     {
+      "op": "del",
+      "truth": "ក",
+      "ocr": "",
+      "truth_cp": "U+1780",
+      "ocr_cp": "",
+      "count": 50
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ន",
+      "truth_cp": "",
+      "ocr_cp": "U+1793",
+      "count": 49
+     },
+     {
+      "op": "del",
+      "truth": "ល",
+      "ocr": "",
+      "truth_cp": "U+179B",
+      "ocr_cp": "",
+      "count": 37
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "best",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "-c thresholding_method=2",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0388,
+     "cer_nospace": 0.0396,
+     "cer_fixed": 0.0396,
+     "exact": 0.6611,
+     "word_acc": 0.7456
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0441,
+     "cer_nospace": 0.0431,
+     "cer_fixed": 0.0431,
+     "exact": 0.65,
+     "word_acc": 0.7485
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0569,
+     "cer_nospace": 0.0585,
+     "cer_fixed": 0.0585,
+     "exact": 0.6222,
+     "word_acc": 0.6813
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0355,
+     "cer_nospace": 0.0367,
+     "cer_fixed": 0.0367,
+     "exact": 0.7028,
+     "word_acc": 0.7632
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0388,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.6833,
+     "word_acc": 0.7456
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0399,
+     "cer_fixed": 0.0399,
+     "exact": 0.6667,
+     "word_acc": 0.7427
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.0417,
+     "cer_nospace": 0.0428,
+     "cer_fixed": 0.0428,
+     "exact": 0.6528,
+     "word_acc": 0.731
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.4171,
+     "cer_nospace": 0.3992,
+     "cer_fixed": 0.3992,
+     "exact": 0.1639,
+     "word_acc": 0.2515
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.4407,
+     "cer_nospace": 0.4354,
+     "cer_fixed": 0.4354,
+     "exact": 0.3028,
+     "word_acc": 0.3684
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.0554,
+     "cer_nospace": 0.056,
+     "cer_fixed": 0.056,
+     "exact": 0.5833,
+     "word_acc": 0.6959
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0126,
+     "camera": 0.018
+    },
+    "muollight": {
+     "clean": 0.0898,
+     "camera": 0.1206
+    },
+    "notosans-bold": {
+     "clean": 0.0366,
+     "camera": 0.0626
+    },
+    "siemreap": {
+     "clean": 0.0184,
+     "camera": 0.0215
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0341,
+     "camera": 0.0566
+    },
+    "36": {
+     "clean": 0.0391,
+     "camera": 0.0502
+    },
+    "56": {
+     "clean": 0.0456,
+     "camera": 0.0612
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0145,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.0193
+    },
+    "menu": {
+     "clean_cer": 0.1035,
+     "clean_word_acc": 0.5494,
+     "camera_cer": 0.1212
+    },
+    "notice": {
+     "clean_cer": 0.0283,
+     "clean_word_acc": 0.9487,
+     "camera_cer": 0.0541
+    },
+    "sentence": {
+     "clean_cer": 0.0252,
+     "clean_word_acc": 0.8611,
+     "camera_cer": 0.0375
+    },
+    "sign": {
+     "clean_cer": 0.022,
+     "clean_word_acc": null,
+     "camera_cer": 0.0287
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 122,
+     "khm_vowel_sub": 59,
+     "khm_vowel_ins": 29,
+     "other_ins": 24,
+     "khm_vowel_del": 8,
+     "coeng_ins": 4,
+     "khm_sign_del": 4,
+     "native_digit_sub": 3,
+     "khm_sign_sub": 3,
+     "khm_sign_ins": 2
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 26
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ច",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1785",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "េ",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 161,
+     "khm_vowel_sub": 73,
+     "other_ins": 44,
+     "khm_vowel_ins": 31,
+     "khm_vowel_del": 15,
+     "other_del": 14,
+     "coeng_ins": 11,
+     "khm_sign_sub": 6,
+     "khm_sign_ins": 3,
+     "native_digit_sub": 2,
+     "coeng_del": 2,
+     "coeng_sub": 2,
+     "khm_sign_del": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 31
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 27
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 19
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 13
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 12
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "រ",
+      "truth_cp": "",
+      "ocr_cp": "U+179A",
+      "count": 10
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "best",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "preprocess",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.038,
+     "cer_nospace": 0.0387,
+     "cer_fixed": 0.0387,
+     "exact": 0.6833,
+     "word_acc": 0.7515
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0472,
+     "cer_nospace": 0.0471,
+     "cer_fixed": 0.0471,
+     "exact": 0.6556,
+     "word_acc": 0.7398
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0582,
+     "cer_nospace": 0.0599,
+     "cer_fixed": 0.0599,
+     "exact": 0.6111,
+     "word_acc": 0.6842
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0376,
+     "cer_nospace": 0.0387,
+     "cer_fixed": 0.0387,
+     "exact": 0.6944,
+     "word_acc": 0.7485
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0385,
+     "cer_nospace": 0.0393,
+     "cer_fixed": 0.0393,
+     "exact": 0.6778,
+     "word_acc": 0.7456
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0395,
+     "cer_nospace": 0.0402,
+     "cer_fixed": 0.0402,
+     "exact": 0.6722,
+     "word_acc": 0.7515
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.0392,
+     "cer_nospace": 0.0399,
+     "cer_fixed": 0.0399,
+     "exact": 0.675,
+     "word_acc": 0.7456
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0374,
+     "cer_nospace": 0.0381,
+     "cer_fixed": 0.0381,
+     "exact": 0.6861,
+     "word_acc": 0.7602
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.675,
+     "word_acc": 0.7456
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.0483,
+     "cer_nospace": 0.0491,
+     "cer_fixed": 0.0491,
+     "exact": 0.6167,
+     "word_acc": 0.6988
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0102,
+     "camera": 0.015
+    },
+    "muollight": {
+     "clean": 0.091,
+     "camera": 0.1079
+    },
+    "notosans-bold": {
+     "clean": 0.0359,
+     "camera": 0.0564
+    },
+    "siemreap": {
+     "clean": 0.0165,
+     "camera": 0.0158
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0331,
+     "camera": 0.0548
+    },
+    "36": {
+     "clean": 0.0382,
+     "camera": 0.0451
+    },
+    "56": {
+     "clean": 0.0447,
+     "camera": 0.0474
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0097,
+     "clean_word_acc": 0.9259,
+     "camera_cer": 0.029
+    },
+    "menu": {
+     "clean_cer": 0.101,
+     "clean_word_acc": 0.5432,
+     "camera_cer": 0.117
+    },
+    "notice": {
+     "clean_cer": 0.0273,
+     "clean_word_acc": 0.9573,
+     "camera_cer": 0.039
+    },
+    "sentence": {
+     "clean_cer": 0.0227,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.0356
+    },
+    "sign": {
+     "clean_cer": 0.0268,
+     "clean_word_acc": null,
+     "camera_cer": 0.022
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 125,
+     "khm_vowel_sub": 56,
+     "khm_vowel_ins": 33,
+     "other_ins": 22,
+     "khm_vowel_del": 9,
+     "coeng_ins": 4,
+     "khm_sign_sub": 2,
+     "khm_sign_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 29
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 18
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ច",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1785",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "េ",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 153,
+     "khm_vowel_sub": 70,
+     "other_ins": 36,
+     "khm_vowel_ins": 28,
+     "other_del": 8,
+     "coeng_ins": 8,
+     "khm_vowel_del": 7,
+     "khm_sign_sub": 5,
+     "coeng_del": 2,
+     "coeng_sub": 2,
+     "native_digit_sub": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 32
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 24
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 20
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 15
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "្",
+      "truth_cp": "",
+      "ocr_cp": "U+17D2",
+      "count": 8
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "best",
+   "tess_lang": "khm",
+   "psm": 7,
+   "options": "preprocess -c thresholding_method=2",
+   "images": 3600,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.6611,
+     "word_acc": 0.7427
+    },
+    "rotate": {
+     "n": 360,
+     "cer": 0.0441,
+     "cer_nospace": 0.0431,
+     "cer_fixed": 0.0431,
+     "exact": 0.65,
+     "word_acc": 0.7485
+    },
+    "perspective": {
+     "n": 360,
+     "cer": 0.0572,
+     "cer_nospace": 0.0588,
+     "cer_fixed": 0.0588,
+     "exact": 0.6194,
+     "word_acc": 0.6813
+    },
+    "blur": {
+     "n": 360,
+     "cer": 0.0357,
+     "cer_nospace": 0.0368,
+     "cer_fixed": 0.0368,
+     "exact": 0.7028,
+     "word_acc": 0.7515
+    },
+    "noise": {
+     "n": 360,
+     "cer": 0.0386,
+     "cer_nospace": 0.0396,
+     "cer_fixed": 0.0396,
+     "exact": 0.6833,
+     "word_acc": 0.7485
+    },
+    "jpeg60": {
+     "n": 360,
+     "cer": 0.0386,
+     "cer_nospace": 0.0396,
+     "cer_fixed": 0.0396,
+     "exact": 0.6722,
+     "word_acc": 0.7427
+    },
+    "shadow": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.6667,
+     "word_acc": 0.7456
+    },
+    "lowcontrast": {
+     "n": 360,
+     "cer": 0.0389,
+     "cer_nospace": 0.0397,
+     "cer_fixed": 0.0397,
+     "exact": 0.6583,
+     "word_acc": 0.7456
+    },
+    "textured": {
+     "n": 360,
+     "cer": 0.0388,
+     "cer_nospace": 0.0394,
+     "cer_fixed": 0.0394,
+     "exact": 0.6556,
+     "word_acc": 0.7485
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.0498,
+     "cer_nospace": 0.0503,
+     "cer_fixed": 0.0503,
+     "exact": 0.6167,
+     "word_acc": 0.7018
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0126,
+     "camera": 0.015
+    },
+    "muollight": {
+     "clean": 0.0904,
+     "camera": 0.1121
+    },
+    "notosans-bold": {
+     "clean": 0.0366,
+     "camera": 0.0551
+    },
+    "siemreap": {
+     "clean": 0.0184,
+     "camera": 0.0177
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0341,
+     "camera": 0.0529
+    },
+    "36": {
+     "clean": 0.0391,
+     "camera": 0.0465
+    },
+    "56": {
+     "clean": 0.046,
+     "camera": 0.0516
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0145,
+     "clean_word_acc": 0.8889,
+     "camera_cer": 0.0193
+    },
+    "menu": {
+     "clean_cer": 0.1035,
+     "clean_word_acc": 0.5494,
+     "camera_cer": 0.1204
+    },
+    "notice": {
+     "clean_cer": 0.0283,
+     "clean_word_acc": 0.9487,
+     "camera_cer": 0.0468
+    },
+    "sentence": {
+     "clean_cer": 0.0252,
+     "clean_word_acc": 0.8333,
+     "camera_cer": 0.0301
+    },
+    "sign": {
+     "clean_cer": 0.023,
+     "clean_word_acc": null,
+     "camera_cer": 0.023
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 122,
+     "khm_vowel_sub": 59,
+     "khm_vowel_ins": 29,
+     "other_ins": 25,
+     "khm_vowel_del": 8,
+     "coeng_ins": 4,
+     "khm_sign_del": 4,
+     "native_digit_sub": 3,
+     "khm_sign_sub": 3,
+     "khm_sign_ins": 2
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 26
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 18
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 17
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 14
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ច",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1785",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "េ",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 150,
+     "khm_vowel_sub": 67,
+     "other_ins": 36,
+     "khm_vowel_ins": 27,
+     "other_del": 15,
+     "khm_vowel_del": 14,
+     "coeng_ins": 6,
+     "khm_sign_sub": 5,
+     "coeng_del": 3,
+     "native_digit_sub": 3,
+     "native_digit_ins": 1,
+     "coeng_sub": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 30
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 24
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 21
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 16
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 15
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "រ",
+      "truth_cp": "",
+      "ocr_cp": "U+179A",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 9
+     }
+    ]
+   }
+  },
+  {
+   "lang": "khm",
+   "model": "fast",
+   "tess_lang": "khm+eng",
+   "psm": 7,
+   "options": "",
+   "images": 720,
+   "by_variant": {
+    "clean": {
+     "n": 360,
+     "cer": 0.0544,
+     "cer_nospace": 0.0556,
+     "cer_fixed": 0.0556,
+     "exact": 0.6806,
+     "word_acc": 0.7193
+    },
+    "camera": {
+     "n": 360,
+     "cer": 0.398,
+     "cer_nospace": 0.3978,
+     "cer_fixed": 0.3978,
+     "exact": 0.3111,
+     "word_acc": 0.3713
+    }
+   },
+   "by_font": {
+    "battambang": {
+     "clean": 0.0156,
+     "camera": 0.4114
+    },
+    "muollight": {
+     "clean": 0.1374,
+     "camera": 0.3321
+    },
+    "notosans-bold": {
+     "clean": 0.0471,
+     "camera": 0.3426
+    },
+    "siemreap": {
+     "clean": 0.0203,
+     "camera": 0.5089
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0543,
+     "camera": 0.436
+    },
+    "36": {
+     "clean": 0.0493,
+     "camera": 0.407
+    },
+    "56": {
+     "clean": 0.0631,
+     "camera": 0.3504
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.0386,
+     "clean_word_acc": 0.8519,
+     "camera_cer": 0.4396
+    },
+    "menu": {
+     "clean_cer": 0.1465,
+     "clean_word_acc": 0.5123,
+     "camera_cer": 0.4217
+    },
+    "notice": {
+     "clean_cer": 0.04,
+     "clean_word_acc": 0.9487,
+     "camera_cer": 0.3601
+    },
+    "sentence": {
+     "clean_cer": 0.0365,
+     "clean_word_acc": 0.8056,
+     "camera_cer": 0.4138
+    },
+    "sign": {
+     "clean_cer": 0.023,
+     "clean_word_acc": null,
+     "camera_cer": 0.4052
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 145,
+     "khm_vowel_sub": 63,
+     "native_digit_sub": 43,
+     "khm_vowel_ins": 37,
+     "other_del": 20,
+     "other_ins": 18,
+     "khm_vowel_del": 14,
+     "coeng_sub": 5,
+     "khm_sign_sub": 5,
+     "coeng_del": 5,
+     "coeng_ins": 4,
+     "khm_sign_del": 2,
+     "native_digit_del": 1
+    },
+    "truth_counts": {
+     "khm_vowel": 1350,
+     "coeng": 639,
+     "khm_sign": 378,
+     "native_digit": 504
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "៖",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+17D6",
+      "count": 33
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "េ",
+      "truth_cp": "",
+      "ocr_cp": "U+17C1",
+      "count": 32
+     },
+     {
+      "op": "sub",
+      "truth": "០",
+      "ocr": "0",
+      "truth_cp": "U+17E0",
+      "ocr_cp": "U+0030",
+      "count": 25
+     },
+     {
+      "op": "sub",
+      "truth": "ោ",
+      "ocr": "ា",
+      "truth_cp": "U+17C4",
+      "ocr_cp": "U+17B6",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "៛",
+      "ocr": "រ",
+      "truth_cp": "U+17DB",
+      "ocr_cp": "U+179A",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "៖",
+      "truth_cp": "",
+      "ocr_cp": "U+17D6",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ុ",
+      "ocr": "ូ",
+      "truth_cp": "U+17BB",
+      "ocr_cp": "U+17BC",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "េ",
+      "ocr": "ព",
+      "truth_cp": "U+17C1",
+      "ocr_cp": "U+1796",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "០",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+17E0",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ច",
+      "ocr": "ប",
+      "truth_cp": "U+1785",
+      "ocr_cp": "U+1794",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "១",
+      "ocr": "9",
+      "truth_cp": "U+17E1",
+      "ocr_cp": "U+0039",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "ព",
+      "ocr": "េ",
+      "truth_cp": "U+1796",
+      "ocr_cp": "U+17C1",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 1189,
+     "khm_vowel_del": 438,
+     "coeng_del": 222,
+     "other_sub": 215,
+     "native_digit_del": 152,
+     "khm_sign_del": 135,
+     "khm_vowel_sub": 95,
+     "other_ins": 56,
+     "native_digit_sub": 43,
+     "khm_vowel_ins": 18,
+     "coeng_sub": 16,
+     "khm_sign_sub": 9,
+     "coeng_ins": 3,
+     "khm_sign_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "្",
+      "ocr": "",
+      "truth_cp": "U+17D2",
+      "ocr_cp": "",
+      "count": 222
+     },
+     {
+      "op": "del",
+      "truth": "ា",
+      "ocr": "",
+      "truth_cp": "U+17B6",
+      "ocr_cp": "",
+      "count": 155
+     },
+     {
+      "op": "del",
+      "truth": "រ",
+      "ocr": "",
+      "truth_cp": "U+179A",
+      "ocr_cp": "",
+      "count": 119
+     },
+     {
+      "op": "del",
+      "truth": "ស",
+      "ocr": "",
+      "truth_cp": "U+179F",
+      "ocr_cp": "",
+      "count": 118
+     },
+     {
+      "op": "del",
+      "truth": "ក",
+      "ocr": "",
+      "truth_cp": "U+1780",
+      "ocr_cp": "",
+      "count": 99
+     },
+     {
+      "op": "del",
+      "truth": "ន",
+      "ocr": "",
+      "truth_cp": "U+1793",
+      "ocr_cp": "",
+      "count": 92
+     },
+     {
+      "op": "del",
+      "truth": "០",
+      "ocr": "",
+      "truth_cp": "U+17E0",
+      "ocr_cp": "",
+      "count": 74
+     },
+     {
+      "op": "del",
+      "truth": "ង",
+      "ocr": "",
+      "truth_cp": "U+1784",
+      "ocr_cp": "",
+      "count": 65
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "fast",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.102,
+     "cer_nospace": 0.1082,
+     "cer_fixed": 0.0844,
+     "exact": 0.7289,
+     "word_acc": 0.663
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1141,
+     "cer_nospace": 0.1195,
+     "cer_fixed": 0.096,
+     "exact": 0.6444,
+     "word_acc": 0.6222
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.1011,
+     "cer_nospace": 0.1063,
+     "cer_fixed": 0.0834,
+     "exact": 0.6667,
+     "word_acc": 0.6444
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0859,
+     "cer_nospace": 0.0911,
+     "cer_fixed": 0.068,
+     "exact": 0.7067,
+     "word_acc": 0.663
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.1017,
+     "cer_nospace": 0.1079,
+     "cer_fixed": 0.0837,
+     "exact": 0.7111,
+     "word_acc": 0.6593
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1035,
+     "cer_nospace": 0.1098,
+     "cer_fixed": 0.086,
+     "exact": 0.7111,
+     "word_acc": 0.6556
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.2936,
+     "cer_nospace": 0.2902,
+     "cer_fixed": 0.2721,
+     "exact": 0.4667,
+     "word_acc": 0.437
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.0996,
+     "cer_nospace": 0.1056,
+     "cer_fixed": 0.0818,
+     "exact": 0.7156,
+     "word_acc": 0.663
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1615,
+     "cer_nospace": 0.1594,
+     "cer_fixed": 0.1369,
+     "exact": 0.6,
+     "word_acc": 0.5519
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.5188,
+     "cer_nospace": 0.515,
+     "cer_fixed": 0.506,
+     "exact": 0.2756,
+     "word_acc": 0.263
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0289,
+     "camera": 0.6667
+    },
+    "loma": {
+     "clean": 0.0175,
+     "camera": 0.4494
+    },
+    "notosans": {
+     "clean": 0.1244,
+     "camera": 0.5646
+    },
+    "notosans-bold": {
+     "clean": 0.1613,
+     "camera": 0.332
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0879,
+     "camera": 0.4879
+    },
+    "36": {
+     "clean": 0.0879,
+     "camera": 0.4647
+    },
+    "56": {
+     "clean": 0.0773,
+     "camera": 0.5652
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.3056,
+     "clean_word_acc": 0.75,
+     "camera_cer": 0.6204
+    },
+    "menu": {
+     "clean_cer": 0.1481,
+     "clean_word_acc": 0.6728,
+     "camera_cer": 0.5226
+    },
+    "notice": {
+     "clean_cer": 0.1389,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.5631
+    },
+    "sentence": {
+     "clean_cer": 0.0,
+     "clean_word_acc": null,
+     "camera_cer": 0.4228
+    },
+    "sign": {
+     "clean_cer": 0.014,
+     "clean_word_acc": null,
+     "camera_cer": 0.4904
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 161,
+     "other_ins": 63,
+     "thai_mark_ins": 58,
+     "native_digit_sub": 33,
+     "thai_mark_sub": 11,
+     "native_digit_ins": 6,
+     "native_digit_del": 4
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 53
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 24
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": ":",
+      "ocr": "ิ",
+      "truth_cp": "U+003A",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ี",
+      "truth_cp": "",
+      "ocr_cp": "U+0E35",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "2",
+      "ocr": "ป",
+      "truth_cp": "U+0032",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 1069,
+     "thai_mark_del": 197,
+     "other_sub": 173,
+     "native_digit_del": 59,
+     "other_ins": 35,
+     "native_digit_sub": 23,
+     "thai_mark_sub": 21,
+     "thai_mark_ins": 20,
+     "native_digit_ins": 2
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "า",
+      "ocr": "",
+      "truth_cp": "U+0E32",
+      "ocr_cp": "",
+      "count": 127
+     },
+     {
+      "op": "del",
+      "truth": "ร",
+      "ocr": "",
+      "truth_cp": "U+0E23",
+      "ocr_cp": "",
+      "count": 76
+     },
+     {
+      "op": "del",
+      "truth": "ท",
+      "ocr": "",
+      "truth_cp": "U+0E17",
+      "ocr_cp": "",
+      "count": 71
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 66
+     },
+     {
+      "op": "del",
+      "truth": "ก",
+      "ocr": "",
+      "truth_cp": "U+0E01",
+      "ocr_cp": "",
+      "count": 52
+     },
+     {
+      "op": "del",
+      "truth": "น",
+      "ocr": "",
+      "truth_cp": "U+0E19",
+      "ocr_cp": "",
+      "count": 52
+     },
+     {
+      "op": "del",
+      "truth": "ง",
+      "ocr": "",
+      "truth_cp": "U+0E07",
+      "ocr_cp": "",
+      "count": 49
+     },
+     {
+      "op": "del",
+      "truth": "ุ",
+      "ocr": "",
+      "truth_cp": "U+0E38",
+      "ocr_cp": "",
+      "count": 48
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "fast",
+   "tess_lang": "tha",
+   "psm": 6,
+   "options": "",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1324,
+     "cer_nospace": 0.1337,
+     "cer_fixed": 0.1072,
+     "exact": 0.6222,
+     "word_acc": 0.6407
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1333,
+     "cer_nospace": 0.1359,
+     "cer_fixed": 0.1098,
+     "exact": 0.5911,
+     "word_acc": 0.6148
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.1199,
+     "cer_nospace": 0.1227,
+     "cer_fixed": 0.0966,
+     "exact": 0.6,
+     "word_acc": 0.6333
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.1108,
+     "cer_nospace": 0.1111,
+     "cer_fixed": 0.0857,
+     "exact": 0.6622,
+     "word_acc": 0.6556
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.1369,
+     "cer_nospace": 0.1372,
+     "cer_fixed": 0.1105,
+     "exact": 0.6044,
+     "word_acc": 0.6407
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1327,
+     "cer_nospace": 0.1346,
+     "cer_fixed": 0.1082,
+     "exact": 0.6089,
+     "word_acc": 0.6333
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.3282,
+     "cer_nospace": 0.3214,
+     "cer_fixed": 0.3024,
+     "exact": 0.4,
+     "word_acc": 0.4296
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.1324,
+     "cer_nospace": 0.1333,
+     "cer_fixed": 0.1069,
+     "exact": 0.6044,
+     "word_acc": 0.6444
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.194,
+     "cer_nospace": 0.1787,
+     "cer_fixed": 0.1514,
+     "exact": 0.5511,
+     "word_acc": 0.5741
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.6463,
+     "cer_nospace": 0.5668,
+     "cer_fixed": 0.5527,
+     "exact": 0.2978,
+     "word_acc": 0.0
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0906,
+     "camera": 0.7402
+    },
+    "loma": {
+     "clean": 0.0256,
+     "camera": 0.5331
+    },
+    "notosans": {
+     "clean": 0.1303,
+     "camera": 0.5986
+    },
+    "notosans-bold": {
+     "clean": 0.1787,
+     "camera": 0.3293
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.115,
+     "camera": 0.4899
+    },
+    "36": {
+     "clean": 0.0966,
+     "camera": 0.3749
+    },
+    "56": {
+     "clean": 0.1101,
+     "camera": 0.7932
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.3056,
+     "clean_word_acc": 0.75,
+     "camera_cer": 0.6667
+    },
+    "menu": {
+     "clean_cer": 0.1632,
+     "clean_word_acc": 0.6358,
+     "camera_cer": 0.5446
+    },
+    "notice": {
+     "clean_cer": 0.1439,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.6818
+    },
+    "sentence": {
+     "clean_cer": 0.0216,
+     "clean_word_acc": null,
+     "camera_cer": 0.4545
+    },
+    "sign": {
+     "clean_cer": 0.0664,
+     "clean_word_acc": null,
+     "camera_cer": 0.5006
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 168,
+     "other_ins": 86,
+     "thai_mark_ins": 58,
+     "native_digit_sub": 33,
+     "thai_mark_sub": 29,
+     "thai_mark_del": 26,
+     "native_digit_ins": 11,
+     "native_digit_del": 4
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 53
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 24
+     },
+     {
+      "op": "del",
+      "truth": "่",
+      "ocr": "",
+      "truth_cp": "U+0E48",
+      "ocr_cp": "",
+      "count": 13
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ํ",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E4D",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": ":",
+      "ocr": "ิ",
+      "truth_cp": "U+003A",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 8
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 546,
+     "other_ins": 506,
+     "other_sub": 372,
+     "thai_mark_del": 123,
+     "thai_mark_sub": 63,
+     "thai_mark_ins": 57,
+     "native_digit_sub": 53,
+     "native_digit_del": 26,
+     "native_digit_ins": 14
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "า",
+      "ocr": "",
+      "truth_cp": "U+0E32",
+      "ocr_cp": "",
+      "count": 66
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ร",
+      "truth_cp": "",
+      "ocr_cp": "U+0E23",
+      "count": 50
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 42
+     },
+     {
+      "op": "del",
+      "truth": "ท",
+      "ocr": "",
+      "truth_cp": "U+0E17",
+      "ocr_cp": "",
+      "count": 42
+     },
+     {
+      "op": "del",
+      "truth": "ร",
+      "ocr": "",
+      "truth_cp": "U+0E23",
+      "ocr_cp": "",
+      "count": 33
+     },
+     {
+      "op": "del",
+      "truth": "ุ",
+      "ocr": "",
+      "truth_cp": "U+0E38",
+      "ocr_cp": "",
+      "count": 32
+     },
+     {
+      "op": "del",
+      "truth": "ก",
+      "ocr": "",
+      "truth_cp": "U+0E01",
+      "ocr_cp": "",
+      "count": 30
+     },
+     {
+      "op": "del",
+      "truth": "ง",
+      "ocr": "",
+      "truth_cp": "U+0E07",
+      "ocr_cp": "",
+      "count": 29
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "fast",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "-c thresholding_method=2",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1002,
+     "cer_nospace": 0.1063,
+     "cer_fixed": 0.0828,
+     "exact": 0.7244,
+     "word_acc": 0.6593
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1148,
+     "cer_nospace": 0.1198,
+     "cer_fixed": 0.0963,
+     "exact": 0.6444,
+     "word_acc": 0.6185
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.0978,
+     "cer_nospace": 0.1027,
+     "cer_fixed": 0.0799,
+     "exact": 0.6667,
+     "word_acc": 0.6444
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0871,
+     "cer_nospace": 0.0924,
+     "cer_fixed": 0.0692,
+     "exact": 0.7111,
+     "word_acc": 0.663
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.1005,
+     "cer_nospace": 0.1066,
+     "cer_fixed": 0.0824,
+     "exact": 0.7111,
+     "word_acc": 0.663
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1011,
+     "cer_nospace": 0.1072,
+     "cer_fixed": 0.0834,
+     "exact": 0.7156,
+     "word_acc": 0.6593
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.1056,
+     "cer_nospace": 0.1118,
+     "cer_fixed": 0.0876,
+     "exact": 0.6667,
+     "word_acc": 0.6333
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.5883,
+     "cer_nospace": 0.5784,
+     "cer_fixed": 0.5707,
+     "exact": 0.08,
+     "word_acc": 0.2296
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.5847,
+     "cer_nospace": 0.5858,
+     "cer_fixed": 0.5736,
+     "exact": 0.2711,
+     "word_acc": 0.2815
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.1044,
+     "cer_nospace": 0.1092,
+     "cer_fixed": 0.086,
+     "exact": 0.6311,
+     "word_acc": 0.6259
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0289,
+     "camera": 0.0381
+    },
+    "loma": {
+     "clean": 0.0162,
+     "camera": 0.0297
+    },
+    "notosans": {
+     "clean": 0.1221,
+     "camera": 0.1244
+    },
+    "notosans-bold": {
+     "clean": 0.1587,
+     "camera": 0.1467
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0841,
+     "camera": 0.085
+    },
+    "36": {
+     "clean": 0.0899,
+     "camera": 0.087
+    },
+    "56": {
+     "clean": 0.0744,
+     "camera": 0.086
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.2963,
+     "clean_word_acc": 0.7222,
+     "camera_cer": 0.3241
+    },
+    "menu": {
+     "clean_cer": 0.1454,
+     "clean_word_acc": 0.6728,
+     "camera_cer": 0.1344
+    },
+    "notice": {
+     "clean_cer": 0.1326,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.1351
+    },
+    "sentence": {
+     "clean_cer": 0.0029,
+     "clean_word_acc": null,
+     "camera_cer": 0.0043
+    },
+    "sign": {
+     "clean_cer": 0.0153,
+     "clean_word_acc": null,
+     "camera_cer": 0.0307
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 163,
+     "other_ins": 57,
+     "thai_mark_ins": 57,
+     "native_digit_sub": 34,
+     "thai_mark_sub": 11,
+     "native_digit_ins": 4,
+     "native_digit_del": 4
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 53
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 35
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 21
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": ":",
+      "ocr": "ิ",
+      "truth_cp": "U+003A",
+      "ocr_cp": "U+0E34",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 7
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "้",
+      "truth_cp": "",
+      "ocr_cp": "U+0E49",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "2",
+      "ocr": "ป",
+      "truth_cp": "U+0032",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "1",
+      "ocr": "ิ",
+      "truth_cp": "U+0031",
+      "ocr_cp": "U+0E34",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 169,
+     "thai_mark_ins": 55,
+     "other_ins": 54,
+     "native_digit_sub": 40,
+     "thai_mark_sub": 13,
+     "other_del": 3,
+     "native_digit_del": 3,
+     "thai_mark_del": 1,
+     "native_digit_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 51
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 17
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "๖",
+      "ocr": "๒",
+      "truth_cp": "U+0E56",
+      "ocr_cp": "U+0E52",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "๔",
+      "ocr": "๕",
+      "truth_cp": "U+0E54",
+      "ocr_cp": "U+0E55",
+      "count": 6
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "fast",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "preprocess",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1029,
+     "cer_nospace": 0.1092,
+     "cer_fixed": 0.0853,
+     "exact": 0.7244,
+     "word_acc": 0.663
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1117,
+     "cer_nospace": 0.1169,
+     "cer_fixed": 0.0934,
+     "exact": 0.6489,
+     "word_acc": 0.6259
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.102,
+     "cer_nospace": 0.1072,
+     "cer_fixed": 0.0844,
+     "exact": 0.6711,
+     "word_acc": 0.6407
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0905,
+     "cer_nospace": 0.096,
+     "cer_fixed": 0.0728,
+     "exact": 0.7067,
+     "word_acc": 0.6593
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.0993,
+     "cer_nospace": 0.1053,
+     "cer_fixed": 0.0812,
+     "exact": 0.7111,
+     "word_acc": 0.6593
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1017,
+     "cer_nospace": 0.1079,
+     "cer_fixed": 0.0841,
+     "exact": 0.7156,
+     "word_acc": 0.6593
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.0993,
+     "cer_nospace": 0.1053,
+     "cer_fixed": 0.0815,
+     "exact": 0.72,
+     "word_acc": 0.663
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.1002,
+     "cer_nospace": 0.1063,
+     "cer_fixed": 0.0824,
+     "exact": 0.7244,
+     "word_acc": 0.663
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1069,
+     "cer_nospace": 0.1134,
+     "cer_fixed": 0.0895,
+     "exact": 0.6978,
+     "word_acc": 0.6444
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.0987,
+     "cer_nospace": 0.1037,
+     "cer_fixed": 0.0799,
+     "exact": 0.6622,
+     "word_acc": 0.6407
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0276,
+     "camera": 0.0302
+    },
+    "loma": {
+     "clean": 0.0175,
+     "camera": 0.0283
+    },
+    "notosans": {
+     "clean": 0.1279,
+     "camera": 0.1138
+    },
+    "notosans-bold": {
+     "clean": 0.1627,
+     "camera": 0.1427
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.087,
+     "camera": 0.0802
+    },
+    "36": {
+     "clean": 0.086,
+     "camera": 0.085
+    },
+    "56": {
+     "clean": 0.0831,
+     "camera": 0.0744
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.3148,
+     "clean_word_acc": 0.75,
+     "camera_cer": 0.2778
+    },
+    "menu": {
+     "clean_cer": 0.1454,
+     "clean_word_acc": 0.6728,
+     "camera_cer": 0.1399
+    },
+    "notice": {
+     "clean_cer": 0.1427,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.1174
+    },
+    "sentence": {
+     "clean_cer": 0.0029,
+     "clean_word_acc": null,
+     "camera_cer": 0.0072
+    },
+    "sign": {
+     "clean_cer": 0.0128,
+     "clean_word_acc": null,
+     "camera_cer": 0.023
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 160,
+     "other_ins": 64,
+     "thai_mark_ins": 60,
+     "native_digit_sub": 34,
+     "thai_mark_sub": 12,
+     "native_digit_ins": 4,
+     "native_digit_del": 4,
+     "thai_mark_del": 1
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 53
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 23
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ฏ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E0F",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ี",
+      "truth_cp": "",
+      "ocr_cp": "U+0E35",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ม",
+      "truth_cp": "",
+      "ocr_cp": "U+0E21",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "2",
+      "ocr": "ป",
+      "truth_cp": "U+0032",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 165,
+     "thai_mark_ins": 59,
+     "other_ins": 39,
+     "native_digit_sub": 37,
+     "thai_mark_sub": 12,
+     "native_digit_del": 5,
+     "native_digit_ins": 2,
+     "other_del": 2,
+     "thai_mark_del": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 53
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 13
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "๖",
+      "ocr": "๒",
+      "truth_cp": "U+0E56",
+      "ocr_cp": "U+0E52",
+      "count": 6
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ี",
+      "truth_cp": "",
+      "ocr_cp": "U+0E35",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 6
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "fast",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "preprocess -c thresholding_method=2",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1029,
+     "cer_nospace": 0.1092,
+     "cer_fixed": 0.0853,
+     "exact": 0.7156,
+     "word_acc": 0.6593
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1138,
+     "cer_nospace": 0.1192,
+     "cer_fixed": 0.0957,
+     "exact": 0.6444,
+     "word_acc": 0.6148
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.0981,
+     "cer_nospace": 0.1031,
+     "cer_fixed": 0.0802,
+     "exact": 0.6667,
+     "word_acc": 0.6444
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0944,
+     "cer_nospace": 0.1002,
+     "cer_fixed": 0.077,
+     "exact": 0.7067,
+     "word_acc": 0.6667
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.0978,
+     "cer_nospace": 0.1037,
+     "cer_fixed": 0.0799,
+     "exact": 0.7111,
+     "word_acc": 0.6667
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.102,
+     "cer_nospace": 0.1082,
+     "cer_fixed": 0.0841,
+     "exact": 0.7244,
+     "word_acc": 0.663
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.0993,
+     "cer_nospace": 0.105,
+     "cer_fixed": 0.0812,
+     "exact": 0.7111,
+     "word_acc": 0.6556
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.1005,
+     "cer_nospace": 0.1066,
+     "cer_fixed": 0.0828,
+     "exact": 0.72,
+     "word_acc": 0.6593
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1053,
+     "cer_nospace": 0.1114,
+     "cer_fixed": 0.0882,
+     "exact": 0.6933,
+     "word_acc": 0.6407
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.0947,
+     "cer_nospace": 0.1002,
+     "cer_fixed": 0.077,
+     "exact": 0.6667,
+     "word_acc": 0.6519
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0289,
+     "camera": 0.0276
+    },
+    "loma": {
+     "clean": 0.0162,
+     "camera": 0.027
+    },
+    "notosans": {
+     "clean": 0.1256,
+     "camera": 0.1127
+    },
+    "notosans-bold": {
+     "clean": 0.1653,
+     "camera": 0.136
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.086,
+     "camera": 0.0734
+    },
+    "36": {
+     "clean": 0.0889,
+     "camera": 0.0754
+    },
+    "56": {
+     "clean": 0.0812,
+     "camera": 0.0821
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.3148,
+     "clean_word_acc": 0.7222,
+     "camera_cer": 0.2778
+    },
+    "menu": {
+     "clean_cer": 0.1413,
+     "clean_word_acc": 0.6728,
+     "camera_cer": 0.1358
+    },
+    "notice": {
+     "clean_cer": 0.1414,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.1124
+    },
+    "sentence": {
+     "clean_cer": 0.0058,
+     "clean_word_acc": null,
+     "camera_cer": 0.0043
+    },
+    "sign": {
+     "clean_cer": 0.0153,
+     "clean_word_acc": null,
+     "camera_cer": 0.023
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 161,
+     "other_ins": 65,
+     "thai_mark_ins": 59,
+     "native_digit_sub": 34,
+     "thai_mark_sub": 10,
+     "native_digit_del": 5,
+     "native_digit_ins": 4,
+     "thai_mark_del": 1
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 53
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 22
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ฏ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E0F",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "1",
+      "ocr": "ิ",
+      "truth_cp": "U+0031",
+      "ocr_cp": "U+0E34",
+      "count": 7
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "้",
+      "truth_cp": "",
+      "ocr_cp": "U+0E49",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "2",
+      "ocr": "ป",
+      "truth_cp": "U+0032",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 171,
+     "thai_mark_ins": 53,
+     "other_ins": 36,
+     "native_digit_sub": 32,
+     "thai_mark_sub": 11,
+     "native_digit_del": 5,
+     "other_del": 2,
+     "native_digit_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 35
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 7
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "๖",
+      "ocr": "๐",
+      "truth_cp": "U+0E56",
+      "ocr_cp": "U+0E50",
+      "count": 5
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "best",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.099,
+     "cer_nospace": 0.105,
+     "cer_fixed": 0.0812,
+     "exact": 0.7289,
+     "word_acc": 0.6667
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1151,
+     "cer_nospace": 0.1205,
+     "cer_fixed": 0.0973,
+     "exact": 0.6533,
+     "word_acc": 0.6259
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.1023,
+     "cer_nospace": 0.1076,
+     "cer_fixed": 0.0841,
+     "exact": 0.6667,
+     "word_acc": 0.6481
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.085,
+     "cer_nospace": 0.0902,
+     "cer_fixed": 0.067,
+     "exact": 0.7156,
+     "word_acc": 0.6667
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.099,
+     "cer_nospace": 0.105,
+     "cer_fixed": 0.0812,
+     "exact": 0.7067,
+     "word_acc": 0.663
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1011,
+     "cer_nospace": 0.1072,
+     "cer_fixed": 0.0834,
+     "exact": 0.7156,
+     "word_acc": 0.6556
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.2769,
+     "cer_nospace": 0.2721,
+     "cer_fixed": 0.2535,
+     "exact": 0.4711,
+     "word_acc": 0.4407
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.1005,
+     "cer_nospace": 0.1066,
+     "cer_fixed": 0.0824,
+     "exact": 0.7067,
+     "word_acc": 0.6593
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1466,
+     "cer_nospace": 0.1433,
+     "cer_fixed": 0.1208,
+     "exact": 0.6,
+     "word_acc": 0.5407
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.5134,
+     "cer_nospace": 0.5069,
+     "cer_fixed": 0.4966,
+     "exact": 0.28,
+     "word_acc": 0.2667
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0236,
+     "camera": 0.6522
+    },
+    "loma": {
+     "clean": 0.0175,
+     "camera": 0.4399
+    },
+    "notosans": {
+     "clean": 0.1197,
+     "camera": 0.5634
+    },
+    "notosans-bold": {
+     "clean": 0.1587,
+     "camera": 0.3187
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.086,
+     "camera": 0.4792
+    },
+    "36": {
+     "clean": 0.0821,
+     "camera": 0.458
+    },
+    "56": {
+     "clean": 0.0754,
+     "camera": 0.5527
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.287,
+     "clean_word_acc": 0.75,
+     "camera_cer": 0.6111
+    },
+    "menu": {
+     "clean_cer": 0.1385,
+     "clean_word_acc": 0.679,
+     "camera_cer": 0.5267
+    },
+    "notice": {
+     "clean_cer": 0.1376,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.5505
+    },
+    "sentence": {
+     "clean_cer": 0.0014,
+     "clean_word_acc": null,
+     "camera_cer": 0.404
+    },
+    "sign": {
+     "clean_cer": 0.0128,
+     "clean_word_acc": null,
+     "camera_cer": 0.4802
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 163,
+     "thai_mark_ins": 58,
+     "other_ins": 55,
+     "native_digit_sub": 32,
+     "thai_mark_sub": 10,
+     "native_digit_del": 5,
+     "native_digit_ins": 3
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 20
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ี",
+      "truth_cp": "",
+      "ocr_cp": "U+0E35",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "2",
+      "ocr": "ป",
+      "truth_cp": "U+0032",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "1",
+      "ocr": "ิ",
+      "truth_cp": "U+0031",
+      "ocr_cp": "U+0E34",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 1048,
+     "thai_mark_del": 197,
+     "other_sub": 159,
+     "native_digit_del": 59,
+     "other_ins": 43,
+     "thai_mark_ins": 23,
+     "native_digit_sub": 23,
+     "thai_mark_sub": 20,
+     "native_digit_ins": 2
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "า",
+      "ocr": "",
+      "truth_cp": "U+0E32",
+      "ocr_cp": "",
+      "count": 125
+     },
+     {
+      "op": "del",
+      "truth": "ร",
+      "ocr": "",
+      "truth_cp": "U+0E23",
+      "ocr_cp": "",
+      "count": 74
+     },
+     {
+      "op": "del",
+      "truth": "ท",
+      "ocr": "",
+      "truth_cp": "U+0E17",
+      "ocr_cp": "",
+      "count": 72
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 68
+     },
+     {
+      "op": "del",
+      "truth": "ก",
+      "ocr": "",
+      "truth_cp": "U+0E01",
+      "ocr_cp": "",
+      "count": 52
+     },
+     {
+      "op": "del",
+      "truth": "น",
+      "ocr": "",
+      "truth_cp": "U+0E19",
+      "ocr_cp": "",
+      "count": 51
+     },
+     {
+      "op": "del",
+      "truth": "ง",
+      "ocr": "",
+      "truth_cp": "U+0E07",
+      "ocr_cp": "",
+      "count": 49
+     },
+     {
+      "op": "del",
+      "truth": "ุ",
+      "ocr": "",
+      "truth_cp": "U+0E38",
+      "ocr_cp": "",
+      "count": 48
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "best",
+   "tess_lang": "tha",
+   "psm": 6,
+   "options": "",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1324,
+     "cer_nospace": 0.1333,
+     "cer_fixed": 0.1066,
+     "exact": 0.6178,
+     "word_acc": 0.6444
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1345,
+     "cer_nospace": 0.1372,
+     "cer_fixed": 0.1114,
+     "exact": 0.5956,
+     "word_acc": 0.6185
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.1208,
+     "cer_nospace": 0.1237,
+     "cer_fixed": 0.0969,
+     "exact": 0.6044,
+     "word_acc": 0.637
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.1108,
+     "cer_nospace": 0.1111,
+     "cer_fixed": 0.0857,
+     "exact": 0.6667,
+     "word_acc": 0.6593
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.1336,
+     "cer_nospace": 0.1337,
+     "cer_fixed": 0.1069,
+     "exact": 0.6089,
+     "word_acc": 0.6444
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.133,
+     "cer_nospace": 0.1346,
+     "cer_fixed": 0.1079,
+     "exact": 0.6133,
+     "word_acc": 0.6296
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.3133,
+     "cer_nospace": 0.3053,
+     "cer_fixed": 0.286,
+     "exact": 0.4044,
+     "word_acc": 0.4333
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.133,
+     "cer_nospace": 0.134,
+     "cer_fixed": 0.1072,
+     "exact": 0.6089,
+     "word_acc": 0.6407
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1903,
+     "cer_nospace": 0.1762,
+     "cer_fixed": 0.1494,
+     "exact": 0.5422,
+     "word_acc": 0.563
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.6718,
+     "cer_nospace": 0.5939,
+     "cer_fixed": 0.58,
+     "exact": 0.2756,
+     "word_acc": 0.0259
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0958,
+     "camera": 0.7743
+    },
+    "loma": {
+     "clean": 0.0256,
+     "camera": 0.5641
+    },
+    "notosans": {
+     "clean": 0.1256,
+     "camera": 0.6291
+    },
+    "notosans-bold": {
+     "clean": 0.176,
+     "camera": 0.3427
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.1198,
+     "camera": 0.513
+    },
+    "36": {
+     "clean": 0.0918,
+     "camera": 0.3874
+    },
+    "56": {
+     "clean": 0.1082,
+     "camera": 0.8396
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.287,
+     "clean_word_acc": 0.75,
+     "camera_cer": 0.6574
+    },
+    "menu": {
+     "clean_cer": 0.1674,
+     "clean_word_acc": 0.642,
+     "camera_cer": 0.5267
+    },
+    "notice": {
+     "clean_cer": 0.1414,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.7096
+    },
+    "sentence": {
+     "clean_cer": 0.0231,
+     "clean_word_acc": null,
+     "camera_cer": 0.531
+    },
+    "sign": {
+     "clean_cer": 0.0639,
+     "clean_word_acc": null,
+     "camera_cer": 0.5313
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 171,
+     "other_ins": 81,
+     "thai_mark_ins": 61,
+     "native_digit_sub": 32,
+     "thai_mark_sub": 28,
+     "thai_mark_del": 27,
+     "native_digit_ins": 9,
+     "native_digit_del": 5
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 20
+     },
+     {
+      "op": "del",
+      "truth": "่",
+      "ocr": "",
+      "truth_cp": "U+0E48",
+      "ocr_cp": "",
+      "count": 13
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 12
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ํ",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E4D",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 10
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ี",
+      "truth_cp": "",
+      "ocr_cp": "U+0E35",
+      "count": 8
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_ins": 585,
+     "other_del": 529,
+     "other_sub": 388,
+     "thai_mark_del": 116,
+     "thai_mark_sub": 71,
+     "thai_mark_ins": 58,
+     "native_digit_sub": 49,
+     "native_digit_del": 29,
+     "native_digit_ins": 19
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "า",
+      "ocr": "",
+      "truth_cp": "U+0E32",
+      "ocr_cp": "",
+      "count": 64
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ร",
+      "truth_cp": "",
+      "ocr_cp": "U+0E23",
+      "count": 54
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 41
+     },
+     {
+      "op": "del",
+      "truth": "ท",
+      "ocr": "",
+      "truth_cp": "U+0E17",
+      "ocr_cp": "",
+      "count": 38
+     },
+     {
+      "op": "del",
+      "truth": "ร",
+      "ocr": "",
+      "truth_cp": "U+0E23",
+      "ocr_cp": "",
+      "count": 33
+     },
+     {
+      "op": "del",
+      "truth": "ุ",
+      "ocr": "",
+      "truth_cp": "U+0E38",
+      "ocr_cp": "",
+      "count": 32
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "า",
+      "truth_cp": "",
+      "ocr_cp": "U+0E32",
+      "count": 31
+     },
+     {
+      "op": "del",
+      "truth": "ก",
+      "ocr": "",
+      "truth_cp": "U+0E01",
+      "ocr_cp": "",
+      "count": 29
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "best",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "-c thresholding_method=2",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.099,
+     "cer_nospace": 0.105,
+     "cer_fixed": 0.0812,
+     "exact": 0.7289,
+     "word_acc": 0.663
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1129,
+     "cer_nospace": 0.1176,
+     "cer_fixed": 0.0944,
+     "exact": 0.6578,
+     "word_acc": 0.6222
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.0996,
+     "cer_nospace": 0.1043,
+     "cer_fixed": 0.0815,
+     "exact": 0.6622,
+     "word_acc": 0.6333
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0859,
+     "cer_nospace": 0.0911,
+     "cer_fixed": 0.068,
+     "exact": 0.7111,
+     "word_acc": 0.6667
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.0984,
+     "cer_nospace": 0.1043,
+     "cer_fixed": 0.0808,
+     "exact": 0.7067,
+     "word_acc": 0.6667
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1014,
+     "cer_nospace": 0.1076,
+     "cer_fixed": 0.0837,
+     "exact": 0.7156,
+     "word_acc": 0.6593
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.105,
+     "cer_nospace": 0.1108,
+     "cer_fixed": 0.0866,
+     "exact": 0.6578,
+     "word_acc": 0.6296
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.5859,
+     "cer_nospace": 0.5758,
+     "cer_fixed": 0.5681,
+     "exact": 0.08,
+     "word_acc": 0.2296
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.5808,
+     "cer_nospace": 0.5829,
+     "cer_fixed": 0.57,
+     "exact": 0.2667,
+     "word_acc": 0.2741
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.1005,
+     "cer_nospace": 0.1053,
+     "cer_fixed": 0.0821,
+     "exact": 0.6311,
+     "word_acc": 0.6444
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0249,
+     "camera": 0.0367
+    },
+    "loma": {
+     "clean": 0.0162,
+     "camera": 0.0283
+    },
+    "notosans": {
+     "clean": 0.1185,
+     "camera": 0.115
+    },
+    "notosans-bold": {
+     "clean": 0.16,
+     "camera": 0.144
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.085,
+     "camera": 0.0831
+    },
+    "36": {
+     "clean": 0.086,
+     "camera": 0.087
+    },
+    "56": {
+     "clean": 0.0725,
+     "camera": 0.0763
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.2963,
+     "clean_word_acc": 0.7222,
+     "camera_cer": 0.287
+    },
+    "menu": {
+     "clean_cer": 0.1372,
+     "clean_word_acc": 0.679,
+     "camera_cer": 0.1358
+    },
+    "notice": {
+     "clean_cer": 0.1338,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.1225
+    },
+    "sentence": {
+     "clean_cer": 0.0043,
+     "clean_word_acc": null,
+     "camera_cer": 0.0087
+    },
+    "sign": {
+     "clean_cer": 0.014,
+     "clean_word_acc": null,
+     "camera_cer": 0.0281
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 166,
+     "thai_mark_ins": 57,
+     "other_ins": 54,
+     "native_digit_sub": 34,
+     "thai_mark_sub": 9,
+     "native_digit_del": 4,
+     "native_digit_ins": 2
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 20
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "้",
+      "truth_cp": "",
+      "ocr_cp": "U+0E49",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "2",
+      "ocr": "ป",
+      "truth_cp": "U+0032",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "1",
+      "ocr": "ิ",
+      "truth_cp": "U+0031",
+      "ocr_cp": "U+0E34",
+      "count": 6
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 172,
+     "thai_mark_ins": 53,
+     "other_ins": 44,
+     "native_digit_sub": 37,
+     "thai_mark_sub": 12,
+     "native_digit_del": 5,
+     "other_del": 2,
+     "native_digit_ins": 1,
+     "thai_mark_del": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 52
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 34
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 7
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "๖",
+      "ocr": "๒",
+      "truth_cp": "U+0E56",
+      "ocr_cp": "U+0E52",
+      "count": 5
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "best",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "preprocess",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.099,
+     "cer_nospace": 0.105,
+     "cer_fixed": 0.0812,
+     "exact": 0.7333,
+     "word_acc": 0.6667
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1151,
+     "cer_nospace": 0.1205,
+     "cer_fixed": 0.0973,
+     "exact": 0.6533,
+     "word_acc": 0.6259
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.102,
+     "cer_nospace": 0.1072,
+     "cer_fixed": 0.0837,
+     "exact": 0.6667,
+     "word_acc": 0.6481
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0893,
+     "cer_nospace": 0.0947,
+     "cer_fixed": 0.0715,
+     "exact": 0.7156,
+     "word_acc": 0.663
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.0981,
+     "cer_nospace": 0.104,
+     "cer_fixed": 0.0802,
+     "exact": 0.7067,
+     "word_acc": 0.663
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.102,
+     "cer_nospace": 0.1082,
+     "cer_fixed": 0.0844,
+     "exact": 0.7111,
+     "word_acc": 0.6556
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.1008,
+     "cer_nospace": 0.1069,
+     "cer_fixed": 0.0831,
+     "exact": 0.7156,
+     "word_acc": 0.6593
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.0993,
+     "cer_nospace": 0.1053,
+     "cer_fixed": 0.0815,
+     "exact": 0.7289,
+     "word_acc": 0.6667
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1044,
+     "cer_nospace": 0.1108,
+     "cer_fixed": 0.087,
+     "exact": 0.6889,
+     "word_acc": 0.6444
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.0959,
+     "cer_nospace": 0.1014,
+     "cer_fixed": 0.0779,
+     "exact": 0.6711,
+     "word_acc": 0.6519
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0236,
+     "camera": 0.0262
+    },
+    "loma": {
+     "clean": 0.0175,
+     "camera": 0.027
+    },
+    "notosans": {
+     "clean": 0.1209,
+     "camera": 0.1127
+    },
+    "notosans-bold": {
+     "clean": 0.1573,
+     "camera": 0.1413
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.086,
+     "camera": 0.0792
+    },
+    "36": {
+     "clean": 0.0821,
+     "camera": 0.0812
+    },
+    "56": {
+     "clean": 0.0754,
+     "camera": 0.0734
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.287,
+     "clean_word_acc": 0.75,
+     "camera_cer": 0.2593
+    },
+    "menu": {
+     "clean_cer": 0.1399,
+     "clean_word_acc": 0.679,
+     "camera_cer": 0.1427
+    },
+    "notice": {
+     "clean_cer": 0.1376,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.1111
+    },
+    "sentence": {
+     "clean_cer": 0.0014,
+     "clean_word_acc": null,
+     "camera_cer": 0.0043
+    },
+    "sign": {
+     "clean_cer": 0.0115,
+     "clean_word_acc": null,
+     "camera_cer": 0.0243
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 163,
+     "thai_mark_ins": 58,
+     "other_ins": 54,
+     "native_digit_sub": 32,
+     "thai_mark_sub": 11,
+     "native_digit_del": 5,
+     "native_digit_ins": 3
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 37
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 18
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 12
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ี",
+      "truth_cp": "",
+      "ocr_cp": "U+0E35",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 8
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ม",
+      "truth_cp": "",
+      "ocr_cp": "U+0E21",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "1",
+      "ocr": "ิ",
+      "truth_cp": "U+0031",
+      "ocr_cp": "U+0E34",
+      "count": 7
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 170,
+     "thai_mark_ins": 52,
+     "other_ins": 38,
+     "native_digit_sub": 35,
+     "thai_mark_sub": 12,
+     "native_digit_del": 4,
+     "native_digit_ins": 2,
+     "other_del": 2
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 51
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 35
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 14
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "๖",
+      "ocr": "๒",
+      "truth_cp": "U+0E56",
+      "ocr_cp": "U+0E52",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 6
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "best",
+   "tess_lang": "tha",
+   "psm": 7,
+   "options": "preprocess -c thresholding_method=2",
+   "images": 2250,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1002,
+     "cer_nospace": 0.1063,
+     "cer_fixed": 0.0824,
+     "exact": 0.7244,
+     "word_acc": 0.663
+    },
+    "rotate": {
+     "n": 225,
+     "cer": 0.1129,
+     "cer_nospace": 0.1182,
+     "cer_fixed": 0.095,
+     "exact": 0.6578,
+     "word_acc": 0.6222
+    },
+    "perspective": {
+     "n": 225,
+     "cer": 0.0987,
+     "cer_nospace": 0.1034,
+     "cer_fixed": 0.0805,
+     "exact": 0.6667,
+     "word_acc": 0.6333
+    },
+    "blur": {
+     "n": 225,
+     "cer": 0.0923,
+     "cer_nospace": 0.0979,
+     "cer_fixed": 0.0747,
+     "exact": 0.7111,
+     "word_acc": 0.6667
+    },
+    "noise": {
+     "n": 225,
+     "cer": 0.0984,
+     "cer_nospace": 0.1043,
+     "cer_fixed": 0.0808,
+     "exact": 0.7067,
+     "word_acc": 0.6667
+    },
+    "jpeg60": {
+     "n": 225,
+     "cer": 0.1011,
+     "cer_nospace": 0.1072,
+     "cer_fixed": 0.0834,
+     "exact": 0.7156,
+     "word_acc": 0.6593
+    },
+    "shadow": {
+     "n": 225,
+     "cer": 0.1014,
+     "cer_nospace": 0.1076,
+     "cer_fixed": 0.0841,
+     "exact": 0.7022,
+     "word_acc": 0.6481
+    },
+    "lowcontrast": {
+     "n": 225,
+     "cer": 0.1005,
+     "cer_nospace": 0.1066,
+     "cer_fixed": 0.0828,
+     "exact": 0.7244,
+     "word_acc": 0.663
+    },
+    "textured": {
+     "n": 225,
+     "cer": 0.1041,
+     "cer_nospace": 0.1105,
+     "cer_fixed": 0.0873,
+     "exact": 0.68,
+     "word_acc": 0.6407
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.0959,
+     "cer_nospace": 0.1014,
+     "cer_fixed": 0.0783,
+     "exact": 0.6622,
+     "word_acc": 0.6519
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.0249,
+     "camera": 0.0276
+    },
+    "loma": {
+     "clean": 0.0162,
+     "camera": 0.0243
+    },
+    "notosans": {
+     "clean": 0.1197,
+     "camera": 0.1185
+    },
+    "notosans-bold": {
+     "clean": 0.164,
+     "camera": 0.1373
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.085,
+     "camera": 0.0763
+    },
+    "36": {
+     "clean": 0.086,
+     "camera": 0.0783
+    },
+    "56": {
+     "clean": 0.0763,
+     "camera": 0.0802
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.2963,
+     "clean_word_acc": 0.7222,
+     "camera_cer": 0.2593
+    },
+    "menu": {
+     "clean_cer": 0.1413,
+     "clean_word_acc": 0.679,
+     "camera_cer": 0.144
+    },
+    "notice": {
+     "clean_cer": 0.1351,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.1136
+    },
+    "sentence": {
+     "clean_cer": 0.0043,
+     "clean_word_acc": null,
+     "camera_cer": 0.0043
+    },
+    "sign": {
+     "clean_cer": 0.014,
+     "clean_word_acc": null,
+     "camera_cer": 0.0217
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 168,
+     "thai_mark_ins": 57,
+     "other_ins": 56,
+     "native_digit_sub": 34,
+     "thai_mark_sub": 9,
+     "native_digit_del": 4,
+     "native_digit_ins": 2
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 20
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 11
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ิ",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "ป",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0E1B",
+      "count": 9
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ท",
+      "truth_cp": "",
+      "ocr_cp": "U+0E17",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "1",
+      "ocr": "ิ",
+      "truth_cp": "U+0031",
+      "ocr_cp": "U+0E34",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 8
+     },
+     {
+      "op": "sub",
+      "truth": "ก",
+      "ocr": "ค",
+      "truth_cp": "U+0E01",
+      "ocr_cp": "U+0E04",
+      "count": 7
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ม",
+      "truth_cp": "",
+      "ocr_cp": "U+0E21",
+      "count": 7
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_sub": 177,
+     "thai_mark_ins": 50,
+     "other_ins": 37,
+     "native_digit_sub": 33,
+     "thai_mark_sub": 12,
+     "native_digit_del": 4,
+     "other_del": 1,
+     "native_digit_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 54
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 33
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 11
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 10
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ิ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E34",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "๖",
+      "ocr": "๒",
+      "truth_cp": "U+0E56",
+      "ocr_cp": "U+0E52",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 7
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ท",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E17",
+      "count": 7
+     }
+    ]
+   }
+  },
+  {
+   "lang": "tha",
+   "model": "fast",
+   "tess_lang": "tha+eng",
+   "psm": 7,
+   "options": "",
+   "images": 450,
+   "by_variant": {
+    "clean": {
+     "n": 225,
+     "cer": 0.1014,
+     "cer_nospace": 0.1076,
+     "cer_fixed": 0.0844,
+     "exact": 0.7289,
+     "word_acc": 0.6111
+    },
+    "camera": {
+     "n": 225,
+     "cer": 0.5361,
+     "cer_nospace": 0.533,
+     "cer_fixed": 0.524,
+     "exact": 0.2711,
+     "word_acc": 0.2407
+    }
+   },
+   "by_font": {
+    "kinnari": {
+     "clean": 0.042,
+     "camera": 0.6929
+    },
+    "loma": {
+     "clean": 0.0283,
+     "camera": 0.4534
+    },
+    "notosans": {
+     "clean": 0.1068,
+     "camera": 0.5751
+    },
+    "notosans-bold": {
+     "clean": 0.1573,
+     "camera": 0.364
+    }
+   },
+   "by_size": {
+    "24": {
+     "clean": 0.0889,
+     "camera": 0.4918
+    },
+    "36": {
+     "clean": 0.0783,
+     "camera": 0.4773
+    },
+    "56": {
+     "clean": 0.086,
+     "camera": 0.6029
+    }
+   },
+   "by_category": {
+    "digits": {
+     "clean_cer": 0.463,
+     "clean_word_acc": 0.5556,
+     "camera_cer": 0.6574
+    },
+    "menu": {
+     "clean_cer": 0.1495,
+     "clean_word_acc": 0.6296,
+     "camera_cer": 0.5734
+    },
+    "notice": {
+     "clean_cer": 0.101,
+     "clean_word_acc": 0.5972,
+     "camera_cer": 0.5657
+    },
+    "sentence": {
+     "clean_cer": 0.0,
+     "clean_word_acc": null,
+     "camera_cer": 0.4228
+    },
+    "sign": {
+     "clean_cer": 0.0294,
+     "clean_word_acc": null,
+     "camera_cer": 0.507
+    }
+   },
+   "failure_modes_clean": {
+    "by_category": {
+     "other_sub": 187,
+     "native_digit_sub": 50,
+     "thai_mark_ins": 44,
+     "other_ins": 24,
+     "thai_mark_sub": 13,
+     "native_digit_del": 6,
+     "native_digit_ins": 5,
+     "other_del": 3,
+     "thai_mark_del": 2
+    },
+    "truth_counts": {
+     "thai_mark": 477,
+     "native_digit": 153
+    },
+    "top_edits": [
+     {
+      "op": "sub",
+      "truth": "ำ",
+      "ocr": "า",
+      "truth_cp": "U+0E33",
+      "ocr_cp": "U+0E32",
+      "count": 50
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ํ",
+      "truth_cp": "",
+      "ocr_cp": "U+0E4D",
+      "count": 36
+     },
+     {
+      "op": "ins",
+      "truth": "",
+      "ocr": "ป",
+      "truth_cp": "",
+      "ocr_cp": "U+0E1B",
+      "count": 10
+     },
+     {
+      "op": "sub",
+      "truth": "ท",
+      "ocr": "n",
+      "truth_cp": "U+0E17",
+      "ocr_cp": "U+006E",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "้",
+      "ocr": "ั",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "U+0E31",
+      "count": 9
+     },
+     {
+      "op": "sub",
+      "truth": "า",
+      "ocr": "i",
+      "truth_cp": "U+0E32",
+      "ocr_cp": "U+0069",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "O",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+004F",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "3",
+      "ocr": "0",
+      "truth_cp": "U+0033",
+      "ocr_cp": "U+0030",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": ":",
+      "ocr": "0",
+      "truth_cp": "U+003A",
+      "ocr_cp": "U+0030",
+      "count": 6
+     },
+     {
+      "op": "sub",
+      "truth": "บ",
+      "ocr": "v",
+      "truth_cp": "U+0E1A",
+      "ocr_cp": "U+0076",
+      "count": 5
+     },
+     {
+      "op": "sub",
+      "truth": "0",
+      "ocr": "ี",
+      "truth_cp": "U+0030",
+      "ocr_cp": "U+0E35",
+      "count": 5
+     },
+     {
+      "op": "sub",
+      "truth": "4",
+      "ocr": "0",
+      "truth_cp": "U+0034",
+      "ocr_cp": "U+0030",
+      "count": 5
+     }
+    ]
+   },
+   "failure_modes_camera": {
+    "by_category": {
+     "other_del": 1081,
+     "other_sub": 209,
+     "thai_mark_del": 199,
+     "native_digit_del": 60,
+     "native_digit_sub": 34,
+     "other_ins": 28,
+     "thai_mark_sub": 26,
+     "thai_mark_ins": 17,
+     "native_digit_ins": 1
+    },
+    "top_edits": [
+     {
+      "op": "del",
+      "truth": "า",
+      "ocr": "",
+      "truth_cp": "U+0E32",
+      "ocr_cp": "",
+      "count": 130
+     },
+     {
+      "op": "del",
+      "truth": "ร",
+      "ocr": "",
+      "truth_cp": "U+0E23",
+      "ocr_cp": "",
+      "count": 76
+     },
+     {
+      "op": "del",
+      "truth": "ท",
+      "ocr": "",
+      "truth_cp": "U+0E17",
+      "ocr_cp": "",
+      "count": 73
+     },
+     {
+      "op": "del",
+      "truth": "้",
+      "ocr": "",
+      "truth_cp": "U+0E49",
+      "ocr_cp": "",
+      "count": 68
+     },
+     {
+      "op": "del",
+      "truth": "น",
+      "ocr": "",
+      "truth_cp": "U+0E19",
+      "ocr_cp": "",
+      "count": 54
+     },
+     {
+      "op": "del",
+      "truth": "ก",
+      "ocr": "",
+      "truth_cp": "U+0E01",
+      "ocr_cp": "",
+      "count": 52
+     },
+     {
+      "op": "del",
+      "truth": "ง",
+      "ocr": "",
+      "truth_cp": "U+0E07",
+      "ocr_cp": "",
+      "count": 50
+     },
+     {
+      "op": "del",
+      "truth": "ุ",
+      "ocr": "",
+      "truth_cp": "U+0E38",
+      "ocr_cp": "",
+      "count": 49
+     }
+    ]
+   }
+  }
+ ],
+ "clean_misread_examples": {
+  "khm": [
+   {
+    "id": "khm_01_muollight_24",
+    "truth": "ភោជនីយដ្ឋាន",
+    "ocr": "៖តាជនីយដ្ឋាន"
+   },
+   {
+    "id": "khm_02_muollight_36",
+    "truth": "មន្ទីរពេទ្យ",
+    "ocr": "មន្ទីរេពទ្យ"
+   },
+   {
+    "id": "khm_03_siemreap_56",
+    "truth": "ឱសថស្ថាន",
+    "ocr": "ឱសចំស្ថាន"
+   },
+   {
+    "id": "khm_04_siemreap_36",
+    "truth": "ផ្សារធំថ្មី",
+    "ocr": "ផ្សារជំថ្មី"
+   },
+   {
+    "id": "khm_05_muollight_24",
+    "truth": "ច្រកចេញ",
+    "ocr": "ច្រកេចញ"
+   },
+   {
+    "id": "khm_07_muollight_24",
+    "truth": "បង្គន់អនាម័យ",
+    "ocr": "បង្អន់អនាម័យ"
+   },
+   {
+    "id": "khm_08_battambang_36",
+    "truth": "ហាមជក់បារី",
+    "ocr": "ហាមជាក់បារី"
+   },
+   {
+    "id": "khm_12_battambang_24",
+    "truth": "បាយឆា ៥០០០៛",
+    "ocr": "បាយឆា ៥០០០៖"
+   },
+   {
+    "id": "khm_13_siemreap_24",
+    "truth": "គុយទាវសាច់គោ ៨០០០៛",
+    "ocr": "គុយទាវសាច់គោ ៨០០០៖"
+   },
+   {
+    "id": "khm_14_notosans-bold_24",
+    "truth": "កាហ្វេទឹកដោះគោទឹកកក ៣៥០០៛",
+    "ocr": "កាហ្វេទឹកដោះគោទឹកកក ៣៥០០៖"
+   },
+   {
+    "id": "khm_16_battambang_24",
+    "truth": "ទឹកក្រូចឆ្មា 2500៛",
+    "ocr": "ទឹកក្រូចឆ្មា 2500៖"
+   },
+   {
+    "id": "khm_17_siemreap_36",
+    "truth": "បាយសាច់ជ្រូក $1.50",
+    "ocr": "បាយសាប់ជ្រូក $1.50"
+   },
+   {
+    "id": "khm_18_notosans-bold_24",
+    "truth": "អាម៉ុកត្រី ១២០០០៛",
+    "ocr": "អាម៉ូកត្រី ១២០០០៖"
+   },
+   {
+    "id": "khm_19_muollight_24",
+    "truth": "ទឹកសុទ្ធ ១ដប ១០០០៛",
+    "ocr": "ទឹកសុទ្ធ ១ដប ១០០០៖"
+   },
+   {
+    "id": "khm_21_muollight_24",
+    "truth": "ផ្លូវលេខ ២៧១",
+    "ocr": "ផ្លូវេលខ ២៧១"
+   },
+   {
+    "id": "khm_22_muollight_24",
+    "truth": "ផ្លូវព្រះនរោត្តម",
+    "ocr": "ផ្លូវព្រះនេរាត្តម"
+   },
+   {
+    "id": "khm_23_muollight_36",
+    "truth": "បន្ទប់សង្គ្រោះបន្ទាន់",
+    "ocr": "បន្ទប់សេង្គ្រាះបន្ទាន់"
+   },
+   {
+    "id": "khm_26_notosans-bold_24",
+    "truth": "ព្រះរាជាណាចក្រកម្ពុជា",
+    "ocr": "ព្រះរាជាណាចក្រកម្ពូជា"
+   },
+   {
+    "id": "khm_29_notosans-bold_24",
+    "truth": "ទូរស័ព្ទ ០១២ ៣៤៥ ៦៧៨",
+    "ocr": "ទ្វរស័ព្ទ ០១២ ៣៤៥ ៦៧៨"
+   },
+   {
+    "id": "khm_30_muollight_24",
+    "truth": "ការិយាល័យច្រកចេញចូលតែមួយ",
+    "ocr": "ការិយាល័យច្រកេចញ្ចចូលែតមួយ"
+   },
+   {
+    "id": "khm_31_muollight_24",
+    "truth": "សូមលាងដៃមុនពេលចូល",
+    "ocr": "សូមលាងៃដមុនេពលចូល"
+   },
+   {
+    "id": "khm_33_notosans-bold_24",
+    "truth": "សិស្សានុសិស្សត្រូវស្លៀកពាក់ឯកសណ្ឋាន",
+    "ocr": "សិស្សានូសិស្សត្រូវស្លៀកពាក់ឯកសណ្ឋាន"
+   },
+   {
+    "id": "khm_34_muollight_24",
+    "truth": "ការប្រជុំនឹងចាប់ផ្តើមនៅម៉ោងប្រាំបួនព្រឹក",
+    "ocr": "ការប្រជុំនឹងចាប់៖ផ្ទីមេនៅរម៉ោងប្រាំបួនព្រឹក"
+   },
+   {
+    "id": "khm_35_muollight_24",
+    "truth": "ស្ត្រីវ័យក្មេងកំពុងញ៉ាំអាហារពេលល្ងាច",
+    "ocr": "ស្ត្រីវ័យក្មងកំពុងញ៉ាំអាហារេពពលល្ងាច"
+   },
+   {
+    "id": "khm_37_notosans-bold_56",
+    "truth": "តម្លៃសំបុត្រ ២០០០០ រៀល ក្នុងម្នាក់",
+    "ocr": "តម្លៃសំបូ្យត្រ ២០០០០ រៀល ក្នុងម្នាក់"
+   },
+   {
+    "id": "khm_38_muollight_24",
+    "truth": "សូមអរគុណច្រើនសម្រាប់ជំនួយរបស់អ្នក",
+    "ocr": "សូមអរគុណេច្រីនសម្រាប់ជំនួយរបស់អ្នក"
+   },
+   {
+    "id": "khm_39_muollight_24",
+    "truth": "ឆ្នាំ២០២៦ ខែធ្នូ ថ្ងៃទី១១",
+    "ocr": "ឆ្នាំ២០២៦ ខែធ្នូ វថ្ងៃទី១១"
+   }
+  ],
+  "tha": [
+   {
+    "id": "tha_00_kinnari_56",
+    "truth": "ร้านกาแฟ",
+    "ocr": "รว้านกาแฟ"
+   },
+   {
+    "id": "tha_03_notosans-bold_56",
+    "truth": "ทางออก",
+    "ocr": "ทาจงออก"
+   },
+   {
+    "id": "tha_05_loma_24",
+    "truth": "ห้องน้ำ",
+    "ocr": "ห้องน้า"
+   },
+   {
+    "id": "tha_10_kinnari_24",
+    "truth": "ข้าวผัดกุ้ง ๖๐ บาท",
+    "ocr": "ข้าวผัดกุ้ง ๐๒๐ บาท"
+   },
+   {
+    "id": "tha_11_notosans-bold_24",
+    "truth": "ต้มยำกุ้ง 120 บาท",
+    "ocr": "ตัมยํากุ้ง ปีปิปี บาท"
+   },
+   {
+    "id": "tha_13_notosans-bold_24",
+    "truth": "กาแฟเย็น 45 บาท",
+    "ocr": "กาแฟเข็น ปิปี บาท"
+   },
+   {
+    "id": "tha_14_kinnari_24",
+    "truth": "น้ำเปล่า ๑๐ บาท",
+    "ocr": "น้าเปล่า ๑๐ บาท"
+   },
+   {
+    "id": "tha_15_notosans-bold_24",
+    "truth": "ส้มตำไทย 40 บาท",
+    "ocr": "สัมตําไทย ปีปิ บาท"
+   },
+   {
+    "id": "tha_16_notosans_36",
+    "truth": "ถนนสุขุมวิท ซอย ๑๑",
+    "ocr": "ถนนสุขุมวิท ซอย ๑๐๑"
+   },
+   {
+    "id": "tha_18_notosans-bold_24",
+    "truth": "เวลาทำการ 08:30 - 16:30 น.",
+    "ocr": "เวลาทําการ ทกมิมิ - ทฏิฏิฏิปิ นปิ"
+   },
+   {
+    "id": "tha_21_loma_24",
+    "truth": "โทร ๐๒ ๑๒๓ ๔๕๖๗",
+    "ocr": "โทร ๐๒ ๑๒๓ ๕๕๒"
+   },
+   {
+    "id": "tha_08_kinnari_56",
+    "truth": "ธนาคารกรุงเทพ",
+    "ocr": "ธนาคารกรงเทพ"
+   },
+   {
+    "id": "tha_22_notosans_56",
+    "truth": "ฉันอยากไปตลาดพรุ่งนี้เช้า",
+    "ocr": "อฉันอยากไปตลาดพรุ่งนี้เช้า"
+   },
+   {
+    "id": "tha_23_notosans_56",
+    "truth": "ขอบคุณมากสำหรับความช่วยเหลือ",
+    "ocr": "ขอบคุณมาคสําหรับความช่วยเหลือ"
+   }
+  ]
+ },
+ "native_speed": {
+  "tesseract": "tesseract 5.3.4",
+  "cpu": 4,
+  "lines": {
+   "khm_fast": {
+    "images": 40,
+    "mean_line_px": [
+     231,
+     79
+    ],
+    "startup_ms_median": 23,
+    "per_process_ms_median": 26,
+    "persistent_ms_per_line": 9,
+    "peak_rss_mb": 26
+   },
+   "khm_best": {
+    "images": 40,
+    "mean_line_px": [
+     231,
+     79
+    ],
+    "startup_ms_median": 43,
+    "per_process_ms_median": 54,
+    "persistent_ms_per_line": 18,
+    "peak_rss_mb": 39
+   },
+   "tha_fast": {
+    "images": 40,
+    "mean_line_px": [
+     218,
+     70
+    ],
+    "startup_ms_median": 23,
+    "per_process_ms_median": 26,
+    "persistent_ms_per_line": 9,
+    "peak_rss_mb": 31
+   },
+   "tha_best": {
+    "images": 40,
+    "mean_line_px": [
+     218,
+     70
+    ],
+    "startup_ms_median": 45,
+    "per_process_ms_median": 51,
+    "persistent_ms_per_line": 16,
+    "peak_rss_mb": 38
+   }
+  },
+  "scenes": {
+   "khm_fast_threads1": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 192,
+    "ms_median_excl_startup": 169,
+    "peak_rss_mb": 34,
+    "accuracy": {
+     "psm3": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.181,
+      "lines_cer_le_10pct": 14
+     },
+     "psm11": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.167,
+      "lines_cer_le_10pct": 17
+     },
+     "psm3+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.155,
+      "lines_cer_le_10pct": 17
+     },
+     "psm11+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.114,
+      "lines_cer_le_10pct": 19
+     }
+    }
+   },
+   "khm_fast_threads4": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 213,
+    "ms_median_excl_startup": 190,
+    "peak_rss_mb": 33
+   },
+   "khm_best_threads1": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 313,
+    "ms_median_excl_startup": 270,
+    "peak_rss_mb": 39,
+    "accuracy": {
+     "psm3": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.208,
+      "lines_cer_le_10pct": 12
+     },
+     "psm11": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.132,
+      "lines_cer_le_10pct": 17
+     },
+     "psm3+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.152,
+      "lines_cer_le_10pct": 17
+     },
+     "psm11+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.109,
+      "lines_cer_le_10pct": 19
+     }
+    }
+   },
+   "khm_best_threads4": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 247,
+    "ms_median_excl_startup": 204,
+    "peak_rss_mb": 39
+   },
+   "tha_fast_threads1": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 102,
+    "ms_median_excl_startup": 79,
+    "peak_rss_mb": 33,
+    "accuracy": {
+     "psm3": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.544,
+      "lines_cer_le_10pct": 10
+     },
+     "psm11": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.567,
+      "lines_cer_le_10pct": 7
+     },
+     "psm3+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.22,
+      "lines_cer_le_10pct": 16
+     },
+     "psm11+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.232,
+      "lines_cer_le_10pct": 14
+     }
+    }
+   },
+   "tha_fast_threads4": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 117,
+    "ms_median_excl_startup": 95,
+    "peak_rss_mb": 33
+   },
+   "tha_best_threads1": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 156,
+    "ms_median_excl_startup": 111,
+    "peak_rss_mb": 39,
+    "accuracy": {
+     "psm3": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.549,
+      "lines_cer_le_10pct": 9
+     },
+     "psm11": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.563,
+      "lines_cer_le_10pct": 8
+     },
+     "psm3+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.22,
+      "lines_cer_le_10pct": 16
+     },
+     "psm11+inverted": {
+      "truth_lines": 24,
+      "line_cer_nospace_mean": 0.23,
+      "lines_cer_le_10pct": 15
+     }
+    }
+   },
+   "tha_best_threads4": {
+    "scenes": 4,
+    "image": "1280x720 JPEG, 2 signs + 1 menu board, psm 3",
+    "ms_median_incl_startup": 140,
+    "ms_median_excl_startup": 96,
+    "peak_rss_mb": 39
+   }
+  }
+ },
+ "tesseract_js": {
+  "tesseract_js": "7.0.0",
+  "node": "v22.23.5",
+  "runs": {
+   "khm_fast": {
+    "init_ms": 108,
+    "lines": 40,
+    "line_ms_median": 19,
+    "line_sample_cer_nospace": 0.1815,
+    "scenes": 4,
+    "scene_1280x720_ms_median": 286,
+    "process_rss_before_mb": 50,
+    "process_peak_rss_mb": 172
+   },
+   "khm_best": {
+    "status": "failed",
+    "message": "Aborted(missing function: _ZN9tesseract13DotProductSSEEPKfS1_i)"
+   },
+   "tha_fast": {
+    "init_ms": 94,
+    "lines": 40,
+    "line_ms_median": 18,
+    "line_sample_cer_nospace": 0.2938,
+    "scenes": 4,
+    "scene_1280x720_ms_median": 136,
+    "process_rss_before_mb": 116,
+    "process_peak_rss_mb": 169
+   },
+   "tha_best": {
+    "status": "failed",
+    "message": "Aborted(missing function: _ZN9tesseract13DotProductSSEEPKfS1_i)"
+   }
+  }
+ }
+}

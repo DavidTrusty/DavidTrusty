@@ -10,7 +10,7 @@ or computer without internet — well enough to put in the app?
 | Offline **translation** to/from Khmer (en, zh, fr, th, vi, ja, ko) | **Not offered.** Every free model that knows Khmer is 630–900 MB (browser/ONNX form) or more, the small one is weak for Khmer by its own authors' figures, the best-known one is non-commercial. **Quality was NOT measured by us** (model download refused in this session — §1.3). | no model; an **offline layer** instead: saved phrases + cached translations, always labelled |
 | Offline **speech recognition** of Khmer | Not offered (no small, reliable free Khmer recogniser known; not measured) | no |
 | Offline **Khmer voice** | Only the phone's own text-to-speech, if a Khmer voice is installed; the natural voice stays online | no change |
-| Offline **OCR** (Khmer, Thai) | see §3 (Tesseract measured on synthetic camera-like images) | see §3 |
+| Offline **OCR** (Khmer, Thai) | Tesseract measured on 5 850 synthetic images: good on clean print and on a cropped line after preprocessing (Khmer ≈ 4–5 %, Thai ≈ 8 % character errors), weak on whole photos, prices and Thai numbers; **real photos not tested** → not offered yet | no (pack system ready) |
 | Existing on-device OCR (ML Kit: Latin, Chinese, Japanese, Korean, Devanagari) | kept unchanged | yes (3.8) |
 
 Kinds of evidence are kept apart: **measured here** (on this build machine), **published by the model's
@@ -89,7 +89,37 @@ fake text service, Chromium offline emulation.
 
 ## 3. Offline OCR (Khmer, Thai)
 
-OCR_SECTION
+**Measured here** (`tools/ocr-eval/`, full write-up in its README): Tesseract 5.3.4 (Apache-2.0) with `tessdata_fast` / `tessdata_best`
+`khm` and `tha` (Apache-2.0), natively and as tesseract.js 7 (WASM, the browser/WebView path), on **synthetic** images only:
+40 Khmer and 25 Thai lines × 3 fonts × 3 sizes × 10 variants (clean, rotation, perspective, blur, noise, JPEG, shadow, low
+contrast, textured sign, a combined "camera" variant) = 5 850 images, plus 8 photo-like 1280×720 scenes.
+**No real photograph was tested**: the one openly licensed real Khmer scene-text set found (EKYC khmer-ocr-benchmark, MIT,
+800 iPhone photos) is on Google Drive, which this environment cannot reach; another had no licence.
+
+| Character error rate % (fast, one line per image) | clean | shadow | textured | camera mix |
+|---|---|---|---|---|
+| Khmer, as is | 3.9 | 18.3 | 5.8 | **37.6** |
+| Khmer, with app-side preprocessing (invert light-on-dark, even out lighting, stretch contrast) | 3.9 | 4.0 | 4.0 | **5.1** |
+| Thai, as is | 8.4 | 27.2 | 13.7 | **50.6** |
+| Thai, with preprocessing | 8.5 | 8.2 | 8.9 | **8.0** |
+
+- Whole 1280×720 scenes with automatic layout: Khmer 18 % (14 of 24 lines good), Thai 54 % (10 of 24) — weak.
+- Typical errors: the riel sign ៛ read as ៖/រ on every price; Muol (sign) lettering puts vowels before the consonant
+  (9–11 % vs 1–2 % for Battambang/Siemreap); Thai **numbers** largely wrong (price/time/phone lines 14–31 %) while Thai words are
+  0–2 %.
+- Sizes (Apache-2.0): khm fast 1.45 MB, tha fast 1.07 MB (≈ 2 MB gzipped together); `best` 8 MB each and does not load in
+  tesseract.js at all. The WebView path would also need the tesseract WASM core (≈ 2.9 MB) in the website.
+- Speed on the build machine: one line ≈ 10 ms native / ≈ 19 ms tesseract.js; one 1280×720 scene ≈ 180 ms / ≈ 290 ms (Khmer);
+  tesseract.js ≈ 120 MB working memory. A phone is slower — not measured.
+
+**Verdict:** promising for **clean print and a cropped single line with preprocessing**; unreliable for whole photos, for
+prices (៛) and for Thai numbers; **quality on real camera photos is unmeasured**. Under the owner's rule "do not add unreliable
+models simply to advertise offline functionality", **no OCR pack is offered in 4.0**. The pack manager and the Offline languages
+screen are ready for it. Recommended next step (4.1, with the owner's approval): run `tools/ocr-eval/eval_real.py` on the EKYC
+photos (downloaded by the owner) and on 20–30 of the owner's own sign/menu photos; if Khmer stays ≲ 10 % CER on cropped lines,
+ship an **Experimental** Khmer/Thai pack (tessdata_fast, ≈ 2 MB, from the app's own server) used only after the user crops a
+line, with the recognised text always shown and editable, and a warning about prices and Thai numbers. Existing ML Kit reading
+(Latin, Chinese, Japanese, Korean, Devanagari) and the *Other languages (AI)* online path for Khmer/Thai stay as they are.
 
 ## 4. Offline speech (not measured; from public documentation and the existing app)
 

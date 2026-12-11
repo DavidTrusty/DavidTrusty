@@ -35,6 +35,18 @@ for (const lang of ['khm', 'tha']) {
   const sample = manifest.filter((m) => m.lang === lang && (m.variant === 'clean' || m.variant === 'camera'))
     .filter((_, i) => i % 9 === 0).slice(0, 40);
   for (const model of ['fast', 'best']) {
+    if (model === 'best') {
+      // Observed with tesseract.js 7.0.0 in Node 22: the float tessdata_best models abort the WASM core
+      // ("missing function: tesseract::DotProductSSE"); tesseract.js uses integer models. Run it in a
+      // child process so the abort is recorded instead of killing this benchmark.
+      const { spawnSync } = await import('node:child_process');
+      const code = `const T=require('tesseract.js');(async()=>{const w=await T.createWorker('${lang}',1,{langPath:${JSON.stringify(join(tessParent, 'tessdata_best'))},gzip:false,cacheMethod:'none'});const r=await w.recognize(${JSON.stringify(join(dataDir, sample[0].path))});console.log('OK',r.data.text.trim());await w.terminate();})()`;
+      const r = spawnSync(process.execPath, ['-e', code], { cwd: projectDir, encoding: 'utf8', timeout: 120000 });
+      const msg = `${r.stdout}${r.stderr}`.split('\n').find((l) => /OK|Aborted|Error/.test(l)) || `exit ${r.status}`;
+      result.runs[`${lang}_best`] = { status: r.status === 0 ? 'ok' : 'failed', message: msg.slice(0, 200) };
+      console.log(`${lang}_best`, JSON.stringify(result.runs[`${lang}_best`]));
+      continue;
+    }
     peak = process.memoryUsage().rss;
     const base = process.memoryUsage().rss;
     const t0 = performance.now();

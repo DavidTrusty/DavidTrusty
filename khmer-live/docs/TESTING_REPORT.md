@@ -8,7 +8,7 @@
 | Automated, real `php` with fake providers | server/PHP 149 (TS ≡ PHP prompt incl. the two 4.0 rules) |
 | Automated browser, FAKE text service + Chromium offline emulation / simulated bridges / fake devices | `e2e-40.mjs` 32 (new), `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 25 (1 new: folded options), `e2e-38.mjs` 36, `e2e-39.mjs` 41 — all against the final build, no failure |
 | Measurement, Chromium with 4× CPU slow-down on the build machine | `perf-40.mjs`: startup, navigation, heap, 5-minute simulated live session (`docs/PERFORMANCE_4.0.md`) |
-| Research | offline MT harness written, **not run** (model download refused); OCR_RESEARCH_LINE |
+| Research | offline MT harness written, **not run** (model download refused); Tesseract Khmer/Thai OCR measured on 5 850 **synthetic** images (no real photo available) — not shipped |
 | Real services | **none** |
 | Physical devices | **none** — the whole-app checklist is `docs/ACCEPTANCE_CHECKLIST_4.0.md` |
 
