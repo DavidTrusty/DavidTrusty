@@ -30,6 +30,8 @@ import android.util.Log
 import com.chandyhack.khmerlive.core.SmartDubbing
 import com.chandyhack.khmerlive.core.SpeakerAnalysis
 import com.chandyhack.khmerlive.core.TurnBudget
+import com.chandyhack.khmerlive.core.Output
+import com.chandyhack.khmerlive.core.SubtitleTimeline
 import com.chandyhack.khmerlive.core.Turns
 import com.chandyhack.khmerlive.core.ApiClient
 import com.chandyhack.khmerlive.core.ApiException
@@ -108,6 +110,11 @@ class TranslateService : Service() {
     private var azure: AzureVoiceEngine? = null
     private var device: DeviceVoiceEngine? = null
     private var overlay: Overlay? = null
+    /** 3.9 floating subtitles: what to show and when (memory only), and the optional window that shows it */
+    private val subs = SubtitleTimeline()
+    private var subtitleWin: SubtitleOverlay? = null
+    /** 3.9: Live media speaks unless the listener chose subtitles only (then no voice request is made) */
+    private fun speaks(): Boolean = source != "media" || Output.speaks(prefs.liveOutput)
     private var sessionThread: Thread? = null
     private var captureThread: Thread? = null
     @Volatile private var activeRecord: AudioRecord? = null
@@ -160,6 +167,7 @@ class TranslateService : Service() {
             ACTION_SKIP -> skip()
             ACTION_CATCH_UP -> catchUp()
             ACTION_REPLAY -> replay()
+            ACTION_REPLAY_LINE -> replayLine(replayLineId)
             ACTION_BOOKMARK -> bookmark()
             ACTION_SHOW_OVERLAY -> setOverlayHidden(false)
             ACTION_HIDE_OVERLAY -> setOverlayHidden(true)
@@ -193,6 +201,7 @@ class TranslateService : Service() {
         running = true; paused = false; down = ""; waitUntil = 0L; inCall = false; speaking = false; skipRequested = false
         sessionStartedAt = System.currentTimeMillis()
         LiveMetrics.newSession(sessionStartedAt)
+        AppState.clearHistory() // 3.9: the transcript of the previous session is gone when a new one starts
         holdLocks(true)
         noteOutput()
         synchronized(pending) { pending.clear() }
@@ -221,6 +230,7 @@ class TranslateService : Service() {
             projection = mp
         }
         if (prefs.overlay && android.provider.Settings.canDrawOverlays(this)) overlay = Overlay(this, prefs, keepScreenOn = source == "media" && Build.VERSION.SDK_INT >= 35).also { it.show() }
+        subs.clear(); syncSubtitleWindow()
         sessionThread = Thread({ runSession() }, "kl-session").also { it.start() }
         publish()
     }
@@ -304,6 +314,7 @@ class TranslateService : Service() {
             userRate = { prefs.speed / 100.0 }, dropAllowed = { source == "media" }, spellNumbers = { info.spellNumbers },
             metrics = LiveMetrics.latency,
             onProvider = { kind, name -> if (kind == "stt") LiveMetrics.sttProvider = name else LiveMetrics.translateProvider = name },
+            speak = { speaks() },
         ))
         pipeline = pipe
         // playback capture is digital and may be ducked while the Khmer voice speaks: a lower "sound" threshold than for a microphone
@@ -329,6 +340,8 @@ class TranslateService : Service() {
         chRef = ch
         // 3b. Gemini Live, when chosen: it takes the sound instead of the chunker; the Standard pipeline above stays ready as the fallback
         val runner = if (useGemini) GeminiRunner(api, p, geminiEvents, online = { networkUp() }) { prefs.voiceMatch } else null
+        // 3.9 subtitles only with Gemini Live: Google's service sends its voice anyway (no allowance is saved); it is not played
+        runner?.muted = { !speaks() }
         LiveMetrics.engineActive = if (runner != null) "gemini" else "standard"
         if (runner != null) { LiveMetrics.live = runner.stats; LiveMetrics.sttProvider = "gemini-live"; LiveMetrics.translateProvider = info.liveModel; noteVoice("gemini", "") }
         timer = Executors.newScheduledThreadPool(2).also {
@@ -438,6 +451,7 @@ class TranslateService : Service() {
                         ch.keepTail(t.boundaryAgoMs * Pcm.BYTES_PER_SEC / 1000)
                         drops.newVideo()
                         pipe.transition()
+                        subs.clear()
                         synchronized(pending) { pending.clear() }
                         flushDrops() // "New video — previous translation cleared", once
                         publish()
@@ -464,9 +478,15 @@ class TranslateService : Service() {
 
     private val events = object : Pipeline.Events {
         override fun onHeard(id: Int, text: String, lang: String) { synchronized(pending) { pending.add(id) }; AppState.heard(id, text, lang); publish() }
-        override fun onTranslated(id: Int, khmer: String) { synchronized(pending) { pending.remove(id) }; AppState.translated(id, khmer); publish() }
+        override fun onTranslated(id: Int, khmer: String) {
+            synchronized(pending) { pending.remove(id) }
+            subs.translated(id, khmer, AppState.snapshot.lines.firstOrNull { it.id == id }?.source.orEmpty(), voiceWillSpeak = speaks())
+            AppState.translated(id, khmer); publish()
+        }
+        override fun onVoiceStart(id: Int) = subs.voiceStarted(id)
+        override fun onNoVoice(id: Int) = subs.voiceDropped(id)
         override fun onTranslateFailed(id: Int, source: String) { synchronized(pending) { pending.remove(id) }; AppState.failed(id); publish() }
-        override fun onAudioSkipped(id: Int, reason: String) { if (drops.add(reason)) flushDrops() }
+        override fun onAudioSkipped(id: Int, reason: String) { subs.voiceDropped(id); if (drops.add(reason)) flushDrops() }
         override fun onRetrying() = flashNotice(getString(R.string.m_service_retrying))
         override fun onOnline(online: Boolean) { if (online) setUp() else setDown("offline") }
         override fun onLimited(untilMs: Long) = setDown("waiting", untilMs)
@@ -481,7 +501,7 @@ class TranslateService : Service() {
     private val geminiEvents = object : GeminiRunner.Callbacks {
         override fun onLine(id: Int, source: String, khmer: String, lang: String, done: Boolean) {
             AppState.heard(id, source, lang.substringBefore('-'))
-            if (khmer.isNotEmpty()) AppState.translated(id, khmer)
+            if (khmer.isNotEmpty()) { AppState.translated(id, khmer); subs.translated(id, khmer, source, voiceWillSpeak = false) }
             publish()
         }
         override fun onSpeaking(speaking: Boolean) { this@TranslateService.speaking = speaking; applyFocus(); publish() }
@@ -663,6 +683,13 @@ class TranslateService : Service() {
         if (pipeline?.replay() != true) flashNotice(getString(R.string.nothing_to_replay))
     }
 
+    /** 3.9: a line chosen in the session transcript is spoken again (only while the session runs). */
+    private fun replayLine(id: Int) {
+        if (!running || paused) return
+        val km = AppState.history.find(id)?.khmer
+        if (km == null || pipeline?.replayText(km) != true) flashNotice(getString(R.string.nothing_to_replay))
+    }
+
     /** Remember this moment (memory only; the web app takes the marks with mediaBookmarks()). */
     private fun bookmark() {
         if (!running) return
@@ -699,7 +726,17 @@ class TranslateService : Service() {
         if (want && overlay == null) overlay = Overlay(this, prefs, keepScreenOn = source == "media" && Build.VERSION.SDK_INT >= 35).also { it.show() }
         if (!want) { overlay?.remove(); overlay = null }
         overlay?.refresh()
+        syncSubtitleWindow()
         publish()
+    }
+
+    /** 3.9: the floating subtitle window exists while Live media runs with it switched on, subtitles in the output and the permission granted. */
+    private fun syncSubtitleWindow() {
+        val want = running && source == "media" && prefs.subWindow && Output.shows(prefs.liveOutput) && android.provider.Settings.canDrawOverlays(this)
+        if (want && subtitleWin == null) subtitleWin = SubtitleOverlay(this, prefs, subs).also { it.show() }
+        if (!want) { subtitleWin?.remove(); subtitleWin = null }
+        subtitleWin?.refresh()
+        LiveMetrics.subtitleWindow = subtitleWin?.showing == true
     }
 
     private fun status(): Status = when {
@@ -791,6 +828,7 @@ class TranslateService : Service() {
         val cap = captureThread; captureThread = null; sessionThread = null
         focus.release() // always given back (FocusController.release abandons unconditionally)
         overlay?.remove(); overlay = null
+        subtitleWin?.remove(); subtitleWin = null; subs.clear(); LiveMetrics.subtitleWindow = false
         try { projection?.stop() } catch (_: Exception) { }
         projection = null
         // tear down off the main thread; the last usage report goes out if the connection allows
@@ -842,6 +880,9 @@ class TranslateService : Service() {
         const val ACTION_SKIP = "com.chandyhack.khmerlive.SKIP"
         const val ACTION_CATCH_UP = "com.chandyhack.khmerlive.CATCH_UP"
         const val ACTION_REPLAY = "com.chandyhack.khmerlive.REPLAY"
+        const val ACTION_REPLAY_LINE = "com.chandyhack.khmerlive.REPLAY_LINE"
+        /** 3.9: the transcript line ACTION_REPLAY_LINE speaks (set by the bridge just before it sends the action) */
+        @Volatile var replayLineId = 0
         const val ACTION_BOOKMARK = "com.chandyhack.khmerlive.BOOKMARK"
         const val ACTION_SHOW_OVERLAY = "com.chandyhack.khmerlive.SHOW_OVERLAY"
         const val ACTION_HIDE_OVERLAY = "com.chandyhack.khmerlive.HIDE_OVERLAY"

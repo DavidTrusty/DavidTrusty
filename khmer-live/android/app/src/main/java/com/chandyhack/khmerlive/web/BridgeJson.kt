@@ -13,7 +13,7 @@ object BridgeJson {
     // 5 (3.5.2): deviceStatus() (device, Android, capture support, consent, service, battery), openAppSettings("battery")
     // 4 (3.5): setMediaOptions({engine}), engine and Gemini Live facts in mediaDiagnostics()
     // 7 (3.8): ocrImage(id, dataUrl, script) → event "ocr" (on-device ML Kit text recognition)
-    const val BRIDGE_VERSION = 7
+    const val BRIDGE_VERSION = 8
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -113,6 +113,9 @@ object BridgeJson {
         /** 3.7: translation style and personal dictionary (text, at most Glossary.KEEP_CHARS) */
         val register: String? = null,
         val glossary: String? = null,
+        /** 3.9 output and floating subtitles (Live media) */
+        val liveOutput: String? = null, val subWindow: Boolean? = null, val subDual: Boolean? = null, val subSize: String? = null,
+        val subOpacity: Int? = null, val subBg: String? = null, val subLayout: String? = null, val subVisible: Boolean? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -146,6 +149,12 @@ object BridgeJson {
             engine = pick("engine", setOf("standard", "gemini")),
             voiceMatch = pick("voiceMatch", setOf("auto", "original", "male", "female")),
             register = pick("register", setOf("everyday", "formal", "casual", "literal"), mapOf("natural" to "everyday")),
+            liveOutput = pick("liveOutput", com.chandyhack.khmerlive.core.Output.ALL),
+            subWindow = bool("subWindow"), subDual = bool("subDual"), subVisible = bool("subVisible"),
+            subSize = pick("subSize", setOf("s", "m", "l", "xl")),
+            subOpacity = if (j.has("subOpacity") && j.opt("subOpacity") is Number) j.getInt("subOpacity").coerceIn(0, 100) else null,
+            subBg = pick("subBg", setOf("dark", "light", "none")),
+            subLayout = pick("subLayout", setOf("compact", "expanded")),
             glossary = if (j.has("glossary") && j.opt("glossary") is String) j.getString("glossary").take(com.chandyhack.khmerlive.core.Glossary.KEEP_CHARS) else null,
         )
     }
@@ -155,7 +164,11 @@ object BridgeJson {
      * numbers only — no key, no token, no heard or translated text. Times are medians of the last sentences, in ms;
      * null = not measured (no sentence yet, or a server older than 3.4 that does not report its own time).
      */
-    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics, lastEnd: String = ""): String {
+    /** 3.9: the output and subtitle settings, so the page can show them (settings only, no text) */
+    data class SubtitleSettings(val output: String = "both", val window: Boolean = false, val dual: Boolean = false, val size: String = "m",
+                                val opacity: Int = 75, val bg: String = "dark", val layout: String = "compact", val visible: Boolean = true)
+
+    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics, lastEnd: String = "", subs: SubtitleSettings = SubtitleSettings()): String {
         val l = m.latency.summary()
         fun n(v: Long?): Any = v ?: JSONObject.NULL
         fun r(d: Double): Double = Math.round(d * 10) / 10.0
@@ -196,9 +209,22 @@ object BridgeJson {
             .put("dubConfidence", m.dubConfidence ?: JSONObject.NULL).put("dubReason", m.dubReason).put("dubSwitches", m.dubSwitches).put("dubEvents", m.dubEvents())
             .put("dubAnalysisMs", m.dubAnalysisMedian() ?: JSONObject.NULL).put("dubSamples", m.dubAnalysisSamples())
             .put("dubTurnCuts", m.dubTurnCuts).put("dubExpr", m.dubExpr)
+            // 3.9 output and floating subtitles. With Gemini Live, subtitles only mutes Google's voice: it is still produced (no allowance saved)
+            .put("liveOutput", subs.output).put("subtitleWindowShown", m.subtitleWindow)
+            .put("geminiVoiceMuted", m.engineActive == "gemini" && subs.output == "subtitles")
+            .put("subtitles", JSONObject().put("output", subs.output).put("window", subs.window).put("dual", subs.dual).put("size", subs.size)
+                .put("opacity", subs.opacity).put("bg", subs.bg).put("layout", subs.layout).put("visible", subs.visible))
             .put("capture", "internal audio (MediaProjection)").put("feedback", "own playback excluded from the capture (uid)")
             .toString()
     }
 
     fun stringList(items: List<String>): String = JSONArray(items).toString()
+
+    /** 3.9: transcript lines for the app's own page (bridge 8). khmer null = not translated (yet) or failed. */
+    fun transcript(lines: List<com.chandyhack.khmerlive.core.SessionHistory.Entry>): String = JSONArray().also { a ->
+        lines.forEach { e ->
+            a.put(JSONObject().put("id", e.id).put("source", e.source).put("khmer", e.khmer ?: JSONObject.NULL)
+                .put("lang", e.lang).put("at", e.at).put("failed", e.failed))
+        }
+    }.toString()
 }

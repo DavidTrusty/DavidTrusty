@@ -50,6 +50,15 @@ object AppState {
         val lastSource: String get() = lines.lastOrNull { it.khmer != null }?.source ?: ""
     }
 
+    /**
+     * 3.9 session transcript: the original and Khmer lines of the current (or last) Live media session, at most
+     * [HISTORY_MAX], in memory only — never written to storage, never sent anywhere. Kept after Stop so the listener can
+     * still read, copy or save lines (saving goes through the web app's own opt-in history); cleared when the next
+     * session starts, with [clearHistory], or when Android ends the app. No audio is ever kept (rule 5).
+     */
+    val history = com.chandyhack.khmerlive.core.SessionHistory(HISTORY_MAX)
+    const val HISTORY_MAX = 300
+
     /** "Remember this moment" marks, memory only, taken by the web app (bridge mediaBookmarks()). */
     val bookmarks = com.chandyhack.khmerlive.core.Bookmarks()
 
@@ -74,12 +83,13 @@ object AppState {
         main.post { val s = snapshot; observers.forEach { it(s) } }
     }
 
-    fun heard(id: Int, source: String, lang: String) = update { s ->
+    fun heard(id: Int, source: String, lang: String) = history.heard(id, source, lang, System.currentTimeMillis()).let { update { s ->
         s.copy(lang = lang, lines = (s.lines.filter { it.id != id } + Line(id, source, null)).takeLast(MAX_LINES))
-    }
+    } }
 
-    fun translated(id: Int, khmer: String) = update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(khmer = khmer) else it }) }
-    fun failed(id: Int) = update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(failed = true) else it }) }
+    fun translated(id: Int, khmer: String) { history.translated(id, khmer); update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(khmer = khmer) else it }) } }
+    fun failed(id: Int) { history.failed(id); update { s -> s.copy(lines = s.lines.map { if (it.id == id) it.copy(failed = true) else it }) } }
+    fun clearHistory() = history.clear()
 
     /** A session ended: nothing of what was heard stays in memory. */
     fun sessionEnded(message: String = "", reason: String = "") { voiceLevel = 0f; update { Snapshot(message = message, source = it.source, endReason = reason) } }

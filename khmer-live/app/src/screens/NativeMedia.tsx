@@ -11,6 +11,11 @@ import type { VoiceMatch } from '../core/speaker';
 import { RADIUS, useTheme } from '../theme';
 import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
 import { EnginePicker, type LiveEngine } from './EnginePicker';
+import { SubtitleSettings } from './SubtitleSettings';
+import { Transcript } from './Transcript';
+import type { Line } from '../engine/TranslatorClient';
+import type { NativeLine } from '../native/bridge';
+import { fromNative } from '../native/transcript';
 
 /** The options handed to the Android capture service: Live Media is ALWAYS the device's own sound, never the microphone. */
 export function nativeMediaOptions(base: object): object & { source: 'playback' } {
@@ -22,7 +27,9 @@ export function nativeMediaOptions(base: object): object & { source: 'playback' 
  * device's internal sound (MediaProjection + AudioPlaybackCapture). The web engine, which can only
  * listen through the microphone, is never used here, and there is no fallback to it.
  */
-export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, onMatch }: {
+export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, onMatch, showSource = true, onSaveLines }: {
+  /** 3.9: show the original words in the transcript; save chosen lines (encrypted library on this device) */
+  showSource?: boolean; onSaveLines?: (lines: Line[]) => Promise<void>;
   /** 3.6: the voice-matching choice (saved setting); onMatch saves it and sends it to the Android service */
   match: VoiceMatch; onMatch: (m: VoiceMatch) => void;
   /** 3.5.1: the app-wide voice boost (saved setting); onBoost saves it and sends it to the Android service */
@@ -65,6 +72,28 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
     : st?.state === 'reconnecting' ? t.reconnecting : t.nm_listening;
   const lang = st?.lang && st.lang !== 'km' ? langLabel(st.lang, ui) : t.auto;
 
+  // 3.9: the session transcript (memory only on the phone), read while the screen shows it
+  const subs = native.canSubtitles();
+  const [showT, setShowT] = useState(false);
+  const [tLines, setTLines] = useState<NativeLine[]>([]);
+  const [marked, setMarked] = useState<Set<number>>(() => new Set());
+  useEffect(() => {
+    if (!showT) return;
+    const read = () => setTLines(native.mediaTranscript());
+    read();
+    const iv = setInterval(read, 1500);
+    return () => clearInterval(iv);
+  }, [showT]);
+  if (showT) {
+    const lines = fromNative(tLines, marked);
+    return (
+      <Transcript lines={lines} showSource={showSource} onClose={() => setShowT(false)} note={t.tr_nativeNote}
+        replay={{ can: () => running && !paused, play: (id) => native.replayMediaLine(id) }}
+        mark={(id) => setMarked((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+        onSaveMoments={onSaveLines} />
+    );
+  }
+
   return (
     <View testID="native-media-screen" style={{ flex: 1, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
       <ScreenHeader title={t.f_media} onBack={onBack} testID="back" />
@@ -92,6 +121,7 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
               <View style={{ flex: 1, minWidth: 130 }}><Button testID="nm-replay" kind="ghost" icon="refresh" label={t.replay} onPress={() => native.replayMedia()} /></View>
             </View>
           )}
+          {subs && <Button testID="nm-transcript" kind="ghost" icon="document-text-outline" label={t.tr_open} onPress={() => setShowT(true)} />}
           {running && <Button testID="nm-open" kind="ghost" icon="options-outline" label={t.nm_open} onPress={() => native.startMedia(nativeMediaOptions(options))} />}
         </Glass>
         {native.canEngine() && (
@@ -116,6 +146,7 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
                 deviceVoice={running && diag?.voiceEngine === 'device'}
                 now={running && diag?.dubSpeaker != null && (diag.voiceMatch === 'auto' || diag.voiceMatch === 'original') ? { speaker: diag.dubSpeaker, gender: /^male/.test(diag.dubVoice ?? '') ? 'male' : 'female', matched: diag.dubSpeaker > 0 } : null} />
             )}
+            {subs && <SubtitleSettings engine={engine} running={running} />}
             <VoiceBoostPicker testID="nm-boost" compact value={boost} onChange={onBoost} />
             <Txt size={12} color={th.textFaint}>{t.nm_boostNote}</Txt>
             {diag?.voiceEngine === 'device' && diag.deviceDirect && boost !== 'normal' && <Txt testID="nm-boost-limit" size={12} weight="semibold" color={th.warn}>{t.vb_notApplied}</Txt>}

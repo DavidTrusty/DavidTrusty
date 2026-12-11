@@ -37,6 +37,7 @@ const MODE: Record<VoiceMatch, string> = { auto: 'Automatic — Smart Dubbing', 
 const median = (a: number[]): number => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)]! : 0; };
 const voiceName = (g: string, pitch: number): string => `${g === 'male' ? 'male-sounding' : 'female-sounding'} Khmer voice${pitch ? ` (same voice, pitch ${pitch > 0 ? '+' : ''}${pitch} %)` : ''}`;
 
+const EXPR: Record<string, string> = { '': 'normal', raised: 'raised (a little faster and higher)', soft: 'soft (a little slower and lower)' };
 export interface DubRow { id: string; label: keyof Strings; value: string; warn?: boolean }
 
 /** Is automatic matching really choosing the voice right now, and if not, why not. Never a guess. */
@@ -68,6 +69,7 @@ export function dubRows(): DubRow[] {
     { id: 'dcount', label: 'dg_dubCount', value: gem ? 'not reported by Gemini Live' : l && l.auto ? String(l.speakers) : '–' },
     { id: 'dconf', label: 'dg_dubConf', value: gem ? 'not reported by Gemini Live' : l && l.auto ? (l.confidence == null ? `none — ${REASON[l.reason] || l.reason}` : `${l.confidence} (0–1, from the pitch only; not a probability)`) : '–' },
     { id: 'dswitch', label: 'dg_dubSwitch', value: gem ? 'not reported by Gemini Live' : l && l.auto ? `${l.switches}${dub.events.length ? ' · ' + dub.events.slice(-5).map((e) => `${new Date(e.at).toISOString().slice(11, 19)} speaker ${e.speaker} ${e.gender}`).join(' | ') : ''}` : '–' },
+    { id: 'dturn', label: 'dg_dubTurn', value: gem ? 'not reported by Gemini Live' : l && l.auto ? `${l.turns ?? 0} recordings cut at a speaker change; this sentence: ${EXPR[l.expr ?? ''] ?? l.expr}` : '–' },
     { id: 'dms', label: 'dg_dubMs', value: gem ? 'none in this app' : dub.analysis.length ? `${median(dub.analysis)} ms per recording (median of ${dub.analysis.length}, measured here; runs on this device, no request)` : '–' },
   ];
 }
@@ -86,6 +88,7 @@ export function nativeDubRows(d: MediaDiagnostics): DubRow[] {
     { id: 'dcount', label: 'dg_dubCount', value: gem ? 'not reported by Gemini Live' : auto && d.dubSpeakers != null ? String(d.dubSpeakers) : '–' },
     { id: 'dconf', label: 'dg_dubConf', value: gem ? 'not reported by Gemini Live' : auto ? (d.dubConfidence == null || d.dubConfidence < 0 ? `none${d.dubReason ? ' — ' + (REASON[d.dubReason] || d.dubReason) : ''}` : `${d.dubConfidence} (0–1, from the pitch only; not a probability)`) : '–' },
     { id: 'dswitch', label: 'dg_dubSwitch', value: gem ? 'not reported by Gemini Live' : auto ? `${d.dubSwitches ?? 0}${d.dubEvents ? ' · ' + d.dubEvents : ''}` : '–' },
+    ...(d.dubTurnCuts === undefined ? [] : [{ id: 'dturn', label: 'dg_dubTurn' as const, value: gem ? 'not reported by Gemini Live' : auto ? `${d.dubTurnCuts} recordings cut at a speaker change; last sentence: ${EXPR[d.dubExpr ?? ''] ?? d.dubExpr}` : '–' }]),
     { id: 'dms', label: 'dg_dubMs', value: gem ? 'none in this app' : auto && d.dubAnalysisMs != null && d.dubAnalysisMs >= 0 ? `${d.dubAnalysisMs} ms per recording (median of ${d.dubSamples ?? 0}, measured on this phone; no request)` : '–' },
   ];
 }

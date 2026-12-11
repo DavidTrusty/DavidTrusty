@@ -66,7 +66,11 @@ class Overlay(private val service: Context, private val prefs: Prefs, keepScreen
         click(R.id.ovStop) { TranslateService.send(service, TranslateService.ACTION_STOP) }
         click(R.id.ovHide) { TranslateService.send(service, TranslateService.ACTION_HIDE_OVERLAY) } // translation continues
         click(R.id.ovMinimise) { setMini(true) }
-        click(R.id.ovSubToggle) { prefs.overlaySubtitle = !prefs.overlaySubtitle; render(AppState.snapshot) }
+        // 3.9: with the floating subtitle window on, this button shows / hides that window; otherwise the line in the pill
+        click(R.id.ovSubToggle) {
+            if (prefs.subWindow) prefs.subVisible = !prefs.subVisible else prefs.overlaySubtitle = !prefs.overlaySubtitle
+            render(AppState.snapshot)
+        }
         click(R.id.ovDotOnly) { setMini(false) }
         drag(v, v)
         drag(v.findViewById(R.id.ovDotOnly), v)
@@ -178,10 +182,12 @@ class Overlay(private val service: Context, private val prefs: Prefs, keepScreen
         }
         v.findViewById<View>(R.id.ovReplay).isEnabled = !paused && s.lastKhmer.isNotEmpty()
         v.findViewById<View>(R.id.ovSkip).isEnabled = !paused
-        v.findViewById<ImageView>(R.id.ovSubToggle).alpha = if (prefs.overlaySubtitle) 1f else 0.45f
+        val window = prefs.subWindow
+        v.findViewById<ImageView>(R.id.ovSubToggle).alpha = if (if (window) prefs.subVisible else prefs.overlaySubtitle) 1f else 0.45f
         val sub = v.findViewById<TextView>(R.id.ovSubtitle)
         val last = s.lastKhmer
-        sub.visibility = if (prefs.overlaySubtitle && last.isNotEmpty() && !mini) View.VISIBLE else View.GONE
+        // the line in the pill is not repeated while the floating subtitle window shows the same text
+        sub.visibility = if (!window && prefs.overlaySubtitle && last.isNotEmpty() && !mini) View.VISIBLE else View.GONE
         sub.text = last
     }
 

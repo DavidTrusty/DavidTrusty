@@ -16,6 +16,8 @@ class SpeechQueue(
     private val onNoVoice: (id: Int) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
     private val metrics: LatencyTracker? = null,
+    /** 3.9: the voice of sentence [id] starts now (floating subtitles appear with it) */
+    private val onStart: (id: Int) -> Unit = {},
 ) {
     private enum class St { NEW, PREPARING, READY, NO_VOICE }
     private class Item(val id: Int, val text: String, var estMs: Long, val style: VoiceStyle? = null) {
@@ -156,6 +158,7 @@ class SpeechQueue(
                 if (p != null) {
                     if (!speaking) { speaking = true; notifySpeaking(true) }
                     metrics?.voiceStart(item.id)
+                    try { onStart(item.id) } catch (_: Exception) { }
                     voice.play(p, cancel)
                 } else onNoVoice(item.id)
                 synchronized(lock) { current = null; currentCancel = null; lock.notifyAll() }

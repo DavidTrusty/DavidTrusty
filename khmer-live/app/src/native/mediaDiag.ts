@@ -33,6 +33,10 @@ export interface MediaDiagnostics {
   liveRecoveries?: number; liveOutages?: number; liveFreshSessions?: number; liveLog?: string;
   sessionSeconds?: number; interruptions?: number; recoveries?: number; longestInterruptionMs?: number; interruptedNow?: string;
   continuityLog?: string; endReason?: string; lastEnd?: string;
+  // 3.9 (bridge 8; absent with an older Android app): speaker-turn cuts, expression, output and floating subtitles. No text.
+  dubTurnCuts?: number; dubExpr?: string;
+  liveOutput?: string; subtitleWindowShown?: boolean; geminiVoiceMuted?: boolean;
+  subtitles?: Partial<import('./bridge').SubtitleOptions>;
 }
 
 export const ms = (v: number | null | undefined): string => (v == null ? '–' : `${Math.round(v)} ms`);

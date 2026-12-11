@@ -10,7 +10,7 @@
  */
 
 import type { VoiceMatch } from './speaker';
-export const PROTOCOL_VERSION = 7; // 7 (3.7): Register gains casual and literal
+export const PROTOCOL_VERSION = 8; // 8 (3.9): dub gains turns and expr; 7 (3.7): Register gains casual and literal
 export const MIC_SAMPLE_RATE = 16000;
 export const TTS_PCM_SAMPLE_RATE = 24000;
 
@@ -121,6 +121,8 @@ export type ServerMsg =
       /** 3.6: which Khmer voice sentence `id` gets and why. Numbers only; the temporary speaker number lives in this session only. */
       t: 'dub'; id: number; auto: boolean; gender: VoiceGender; pitchPct: number; speaker: number; matched: boolean; held: boolean;
       confidence: number | null; f0: number; reason: string; analysisMs: number; speakers: number; switches: number;
+      /** 3.9: recordings cut at a speaker change so far; expression of this sentence ('' | 'raised' | 'soft') */
+      turns?: number; expr?: string;
     }
   | { t: 'lag'; ms: number } // estimated delay of the Khmer voice behind the original speech (queued + not yet translated)
   | { t: 'usage'; sessionUsd: number; dayUsd: number; dayLimitUsd: number; sessionMinutes: number }

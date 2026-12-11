@@ -181,10 +181,13 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   // 3.5: Gemini Live may only be used from the Live media section on a public source (never the interpreter's microphone)
   const mediaLive = screen === 'media' && mediaVariant === 'media' && (PREVIEW || source !== 'mic');
   useEffect(() => { app.setMediaLive(mediaLive); }, [app, mediaLive]);
-  const miniState = (): MiniState => ({
-    text: [...app.client.snapshot.lines].reverse().find((l) => l.text)?.text ?? '', running: app.client.snapshot.phase !== 'off', paused: app.client.snapshot.phase === 'paused', dark: theme.dark,
-    state: app.client.snapshot.phase === 'paused' ? i18n.t.paused : i18n.t.translating, labels: { pause: i18n.t.pause, resume: i18n.t.resume, stop: i18n.t.stop },
-  });
+  const miniState = (): MiniState => {
+    const lastLine = [...app.client.snapshot.lines].reverse().find((l) => l.text);
+    return {
+    text: lastLine?.text ?? '', source: lastLine?.src ?? '', running: app.client.snapshot.phase !== 'off', paused: app.client.snapshot.phase === 'paused', dark: theme.dark,
+    state: app.client.snapshot.phase === 'paused' ? i18n.t.paused : i18n.t.translating, labels: { pause: i18n.t.pause, resume: i18n.t.resume, stop: i18n.t.stop, smaller: i18n.t.pip_smaller, larger: i18n.t.pip_larger, original: i18n.t.pip_original },
+    };
+  };
   const openMini = () => { void openMiniPlayer({ pause: () => app.client.pause(), resume: () => app.client.resume(), stop: () => { if (app.client.snapshot.phase !== 'off') app.toggle(); } }, miniState()); };
   useEffect(() => { if (Platform.OS === 'web') { if (app.snap.phase === 'off') closeMiniPlayer(); else updateMiniPlayer(miniState()); } });
   if (!fontsLoaded || !app.loaded) return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
@@ -347,7 +350,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {/* Android app: Live Media = the device's internal sound through the native capture; the web engine (microphone) is never used for it */}
       {screen === 'media' && mediaVariant === 'media' && native.available && (
-        <NativeMedia boost={st.voiceBoost} onBoost={(voiceBoost) => app.update({ voiceBoost })} match={st.voiceMatch} onMatch={(voiceMatch) => app.update({ voiceMatch })} options={{ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }} onBack={leave} stopWeb={() => { if (app.client.snapshot.phase !== 'off') app.toggle(); }} />
+        <NativeMedia boost={st.voiceBoost} onBoost={(voiceBoost) => app.update({ voiceBoost })} match={st.voiceMatch} onMatch={(voiceMatch) => app.update({ voiceMatch })} options={{ ...sessionSettings(st), uiLang: st.ui, pauseOnUnplug: st.pauseOnUnplug }} showSource={st.showSource} onSaveLines={saveMoments} onBack={leave} stopWeb={() => { if (app.client.snapshot.phase !== 'off') app.toggle(); }} />
       )}
       {screen === 'media' && !(mediaVariant === 'media' && native.available) && (
         <Home snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}

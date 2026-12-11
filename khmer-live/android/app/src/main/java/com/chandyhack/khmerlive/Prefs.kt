@@ -89,6 +89,21 @@ class Prefs(ctx: Context) {
     var overlayFy: Float get() = sp.getFloat("overlayFy", 0.18f); set(v) = sp.edit().putFloat("overlayFy", v).apply()
     var overlayMini: Boolean get() = sp.getBoolean("overlayMini", false); set(v) = sp.edit().putBoolean("overlayMini", v).apply()
 
+    // 3.9 floating subtitles (a separate window, needs "display over other apps"; off until the user turns it on)
+    /** Live media output: "both" (voice and subtitles, default = 3.8 behaviour) | "voice" | "subtitles" (no voice request) */
+    var liveOutput: String get() = str("liveOutput39", "both", com.chandyhack.khmerlive.core.Output.ALL); set(v) = put("liveOutput39", v)
+    var subWindow: Boolean get() = sp.getBoolean("subWindow39", false); set(v) = sp.edit().putBoolean("subWindow39", v).apply()
+    /** original words above the Khmer line */
+    var subDual: Boolean get() = sp.getBoolean("subDual39", false); set(v) = sp.edit().putBoolean("subDual39", v).apply()
+    var subSize: String get() = str("subSize39", "m", setOf("s", "m", "l", "xl")); set(v) = put("subSize39", v)
+    /** background opacity in percent, 0…100 */
+    var subOpacity: Int get() = sp.getInt("subOpacity39", 75).coerceIn(0, 100); set(v) = sp.edit().putInt("subOpacity39", v.coerceIn(0, 100)).apply()
+    var subBg: String get() = str("subBg39", "dark", setOf("dark", "light", "none")); set(v) = put("subBg39", v)
+    var subLayout: String get() = str("subLayout39", "compact", setOf("compact", "expanded")); set(v) = put("subLayout39", v)
+    /** hidden for now with the controller's subtitle button (the setting stays on) */
+    var subVisible: Boolean get() = sp.getBoolean("subVisible39", true); set(v) = sp.edit().putBoolean("subVisible39", v).apply()
+    var subFy: Float get() = sp.getFloat("subFy39", 0.62f); set(v) = sp.edit().putFloat("subFy39", v).apply()
+
     // updates
     /** 3.6.1: how the last Live Media session ended, "reason|endedAtMs|seconds" (Continuity.endLine). No text, no key. */
     var lastSessionEnd: String get() = sp.getString("lastSessionEnd", "") ?: ""; set(v) = sp.edit().putString("lastSessionEnd", v).apply()

@@ -91,7 +91,8 @@ class NativeBridge(private val host: Host) {
     /** Providers, timings, volume and route of the running or last live-media session. Never keys or text. */
     @JavascriptInterface fun mediaDiagnostics(): String = guarded("") {
         val p = host.prefs
-        BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace, p.voiceMatch, lastEnd = p.lastSessionEnd)
+        BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace, p.voiceMatch, lastEnd = p.lastSessionEnd,
+            subs = BridgeJson.SubtitleSettings(p.liveOutput, p.subWindow, p.subDual, p.subSize, p.subOpacity, p.subBg, p.subLayout, p.subVisible))
     }
 
     @JavascriptInterface fun stopMedia() = guarded(Unit) { host.send(TranslateService.ACTION_STOP) }
@@ -99,6 +100,17 @@ class NativeBridge(private val host: Host) {
     @JavascriptInterface fun resumeMedia() = guarded(Unit) { host.send(TranslateService.ACTION_RESUME) }
     @JavascriptInterface fun skipMedia() = guarded(Unit) { host.send(TranslateService.ACTION_SKIP) }
     @JavascriptInterface fun replayMedia() = guarded(Unit) { host.send(TranslateService.ACTION_REPLAY) }
+
+    // ---- bridge 8 (3.9): session transcript, memory only (AppState.history); text goes to the app's own page only
+    /** The original and Khmer lines of the current or last Live media session, oldest first (at most 300). */
+    @JavascriptInterface fun mediaTranscript(): String = guarded("[]") { BridgeJson.transcript(AppState.history.all()) }
+    /** Say one transcript line again (only while the session runs; one voice request asked for by the user). */
+    @JavascriptInterface fun replayMediaLine(id: Int) = guarded(Unit) {
+        if (AppState.history.find(id)?.khmer == null) return@guarded
+        TranslateService.replayLineId = id
+        host.send(TranslateService.ACTION_REPLAY_LINE)
+    }
+    @JavascriptInterface fun clearMediaTranscript() = guarded(Unit) { AppState.clearHistory() }
 
     @JavascriptInterface fun mediaStatus(): String = guarded("") { mediaJson() }
 
@@ -174,6 +186,14 @@ class NativeBridge(private val host: Host) {
         p.source = "media" // 3.3.3: the native service captures the device's internal sound only; whatever the page asks
         s.overlay?.let { p.overlay = it }
         s.overlaySubtitle?.let { p.overlaySubtitle = it }
+        s.liveOutput?.let { p.liveOutput = it } // 3.9
+        s.subWindow?.let { p.subWindow = it }
+        s.subDual?.let { p.subDual = it }
+        s.subSize?.let { p.subSize = it }
+        s.subOpacity?.let { p.subOpacity = it }
+        s.subBg?.let { p.subBg = it }
+        s.subLayout?.let { p.subLayout = it }
+        s.subVisible?.let { p.subVisible = it }
         s.detectTransitions?.let { p.detectTransitions = it }
         s.skipMusic?.let { p.skipMusic = it }
         s.pauseOnUnplug?.let { p.pauseOnUnplug = it }

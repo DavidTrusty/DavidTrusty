@@ -49,6 +49,11 @@ class Pipeline(
         val polish: Boolean = true,
         /** called with the server's name of the recogniser / translator that answered */
         val onProvider: (kind: String, name: String) -> Unit = { _, _ -> },
+        /**
+         * 3.9: false = subtitles only. Translated lines are shown but not sent to the voice, so no voice request is made
+         * (this is the listener's choice, not a dropped sentence: nothing is reported as skipped). Replay still speaks.
+         */
+        val speak: () -> Boolean = { true },
     )
 
     interface Events {
@@ -65,6 +70,8 @@ class Pipeline(
          */
         fun onAudioSkipped(id: Int, reason: String) {}
         fun onNoVoice(id: Int) {}
+        /** 3.9: the voice of [id] starts playing now */
+        fun onVoiceStart(id: Int) {}
         fun onOnline(online: Boolean) {}
         /** 3.6.1: a free service's per-minute limit or short cooldown: waiting until [untilMs], then it goes on by itself */
         fun onLimited(untilMs: Long) {}
@@ -116,7 +123,7 @@ class Pipeline(
 
     private val speech = SpeechQueue(voice, opts.policy, opts.userRate, opts.dropAllowed,
         onSkip = { id, why -> events.onAudioSkipped(id, why) }, onSpeaking = { events.onSpeaking(it) }, onNoVoice = { events.onNoVoice(it) },
-        clock = clock, metrics = opts.metrics)
+        clock = clock, metrics = opts.metrics, onStart = { events.onVoiceStart(it) })
 
     private val threads = listOf(
         Thread({ sttLoop() }, "kl-stt-1"), Thread({ sttLoop() }, "kl-stt-2"), Thread({ translateLoop() }, "kl-translate"),
@@ -224,6 +231,18 @@ class Pipeline(
         val style: VoiceStyle?
         val text = synchronized(lock) { if (closed || fatal || lastSpeakable.isEmpty()) return false; style = lastStyle; lastSpeakable }
         speech.enqueueNext(REPLAY_ID, text, style)
+        return true
+    }
+
+    /**
+     * 3.9: say one earlier Khmer line of this session again (the listener chose it in the transcript). Spoken next,
+     * with the session voice (no speaker style: the line's recording is not kept). One voice request, asked for by the user.
+     */
+    fun replayText(khmer: String): Boolean {
+        if (khmer.isBlank()) return false
+        synchronized(lock) { if (closed || fatal) return false }
+        val t = (if (opts.spellNumbers()) KhmerNumbers.speakable(khmer) else khmer).let { if (opts.polish) KhmerSpeech.polish(it).ifEmpty { it } else it }
+        speech.enqueueNext(REPLAY_ID, t, null)
         return true
     }
 
@@ -420,6 +439,7 @@ class Pipeline(
                     if (!current) return@synchronized // the clip changed (or skip) while this was being translated
                     if (km == null || speakable == null) { events.onTranslateFailed(h.id, h.text); return@synchronized }
                     events.onTranslated(h.id, km)
+                    if (!opts.speak()) return@synchronized // 3.9 subtitles only: no voice request
                     // a sentence the voice said moments ago (recogniser repeating itself): subtitle shown, audio not repeated
                     if (opts.dedupe && dedupe.isRepeat(h.text, km)) { events.onAudioSkipped(h.id, "duplicate"); return@synchronized }
                     speech.enqueue(h.id, speakable, h.style)

@@ -73,7 +73,7 @@ class NativeBridgeRobolectricTest {
 
     @Test fun answersTheAppOrigin() {
         val info = JSONObject(bridge.info())
-        assertEquals(7, info.getInt("bridge")); assertEquals("android", info.getString("platform"))
+        assertEquals(8, info.getInt("bridge")); assertEquals("android", info.getString("platform"))
         assertEquals("playback", JSONObject(bridge.mediaStatus()).getString("source"))
         assertEquals("saved", bridge.saveFile("a.docx", "application/octet-stream", "AA=="))
         bridge.keepScreenOn(true)
@@ -87,6 +87,22 @@ class NativeBridgeRobolectricTest {
         bridge.ocrImage("bad id!", "data:image/jpeg;base64,AA==", "latin")  // refused: id
         bridge.ocrImage(null, "x", "latin")
         assertEquals(listOf("ocr frame-1 chinese 27", "ocr frame-2 auto 27"), host.calls)
+    }
+
+    @Test fun transcriptIsMemoryOnlyAndOnlyForTheAppPage() {
+        AppState.clearHistory()
+        AppState.heard(5, "hello", "en"); AppState.translated(5, "សួស្តី")
+        val arr = org.json.JSONArray(bridge.mediaTranscript())
+        assertEquals(1, arr.length()); assertEquals("សួស្តី", arr.getJSONObject(0).getString("khmer")); assertEquals("hello", arr.getJSONObject(0).getString("source"))
+        bridge.replayMediaLine(99) // unknown line: nothing is sent
+        org.junit.Assert.assertFalse(host.sent.any { it.contains("REPLAY_LINE") })
+        host.page = "https://evil.example/"
+        assertEquals("[]", bridge.mediaTranscript())
+        host.page = null
+        assertEquals("[]", bridge.mediaTranscript())
+        bridge.clearMediaTranscript() // refused for another page: still there
+        assertEquals(1, AppState.history.all().size)
+        AppState.clearHistory()
     }
 
     @Test fun refusesEveryOtherPage() {

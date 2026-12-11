@@ -365,6 +365,9 @@ export class Session {
    * 3.6: listen to how the speaker of the recording sounds and choose the Khmer voice for the sentences from it.
    * Local arithmetic on audio that is already here: no request, nothing kept after the session.
    */
+  /** 3.9: recordings that were cut at a speaker change (Diagnostics; a count only) */
+  private turnCuts = 0;
+
   private matchVoice(pcm?: Uint8Array, turn = false): void {
     if (!this.matching()) { this.dubVoice = fixedVoice(this.fixedGender()); this.dubMs = 0; return; }
     const audio = pcm ?? (this.dubBuf.length === 1 ? this.dubBuf[0]! : concat(this.dubBuf));
@@ -372,6 +375,7 @@ export class Session {
     if (!pcm && audio.length < 32000 * 0.5) return; // too little new sound since the last decision: keep it
     const clock = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
     const t0 = clock();
+    if (turn) this.turnCuts++;
     this.dubVoice = this.tracker.observe(analyzeVoice(audio.byteOffset % 2 ? audio.slice() : audio), this.now(), turn);
     this.dubMs = Math.round((clock() - t0) * 10) / 10;
   }
@@ -499,7 +503,8 @@ export class Session {
     if (this.settings.mode === 'tv' && this.settings.speak) {
       const st = this.tracker.stats, v = p.voice;
       this.tx.sendJson({ t: 'dub', id, auto: this.matching(), gender: v.gender, pitchPct: v.pitchPct, speaker: v.speaker, matched: v.matched, held: v.held,
-        confidence: v.confidence, f0: this.matching() ? st.lastF0 : 0, reason: v.reason, analysisMs: p.analysisMs, speakers: st.speakers, switches: st.switches });
+        confidence: v.confidence, f0: this.matching() ? st.lastF0 : 0, reason: v.reason, analysisMs: p.analysisMs, speakers: st.speakers, switches: st.switches,
+        turns: this.turnCuts, expr: this.matching() ? v.expr : '' });
     }
     this.setState('translating');
     const lat: Latency = { sttMs: this.lastSpeechAt ? Math.max(0, p.cutAt - this.lastSpeechAt) : undefined };

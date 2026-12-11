@@ -11,6 +11,16 @@
 import type { NativePermissions } from './permissions';
 import type { MediaDiagnostics } from './mediaDiag';
 
+/** 3.9: one line of the Android Live media transcript (memory only on the phone). khmer null = not translated (yet) or failed. */
+export interface NativeLine { id: number; source: string; khmer: string | null; lang: string; at: number; failed: boolean }
+/** 3.9: Live media output and floating-subtitle settings (stored by the Android app) */
+export type LiveOutput = 'both' | 'voice' | 'subtitles';
+export interface SubtitleOptions {
+  output: LiveOutput; window: boolean; dual: boolean; size: 's' | 'm' | 'l' | 'xl';
+  opacity: number; bg: 'dark' | 'light' | 'none'; layout: 'compact' | 'expanded'; visible: boolean;
+}
+export const DEFAULT_SUBTITLES: SubtitleOptions = { output: 'both', window: false, dual: false, size: 'm', opacity: 75, bg: 'dark', layout: 'compact', visible: true };
+
 export interface NativeInfo { platform: 'android' | 'ios'; versionName: string; versionCode: number; sdk: number; bridge: number }
 export interface MediaStatus {
   running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number;
@@ -88,6 +98,10 @@ interface RawBridge {
   mediaDiagnostics(): string; // MediaDiagnostics JSON: providers, timings, voice, volume — never keys or text
   setMediaOptions(optionsJson: string): void; // e.g. {"voiceBoost":"strong"}; 3.7 also {register, glossary}; applies at once, starts nothing
   openMediaSettings(): void; // the native voice settings and previews
+  /** bridge 8 (3.9): the Live media session transcript, memory only on the phone */
+  mediaTranscript?(): string; // NativeLine[] JSON
+  replayMediaLine?(id: number): void; // only while the session runs
+  clearMediaTranscript?(): void;
   /** bridge 5 (3.5.2) */
   deviceStatus(): string; // DeviceStatus JSON: phone, Android version, capture support, consent, service, battery — never keys
 }
@@ -185,6 +199,19 @@ export const native = {
       raw()?.ocrImage?.(id, dataUrl, script);
     });
   },
+  /** 3.9: this Android app has output modes, floating subtitles and the session transcript (bridge 8) */
+  canSubtitles: (): boolean => { try { return (JSON.parse(raw()?.info?.() ?? '{}') as { bridge?: number }).bridge! >= 8; } catch { return false; } },
+  subtitleOptions: (): SubtitleOptions => ({ ...DEFAULT_SUBTITLES, ...(native.mediaDiagnostics()?.subtitles ?? {}) }),
+  /** sends only the changed keys, under the names the Android bridge reads */
+  setSubtitleOptions: (o: Partial<SubtitleOptions>) => {
+    const map: Record<keyof SubtitleOptions, string> = { output: 'liveOutput', window: 'subWindow', dual: 'subDual', size: 'subSize', opacity: 'subOpacity', bg: 'subBg', layout: 'subLayout', visible: 'subVisible' };
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(o)) out[map[k as keyof SubtitleOptions]] = v;
+    raw()?.setMediaOptions?.(JSON.stringify(out));
+  },
+  mediaTranscript: (): NativeLine[] => parse<NativeLine[]>(raw()?.mediaTranscript?.()) ?? [],
+  replayMediaLine: (id: number) => raw()?.replayMediaLine?.(id),
+  clearMediaTranscript: () => raw()?.clearMediaTranscript?.(),
   canPrint: (): boolean => !!raw()?.printHtml,
   printHtml: (html: string, jobName: string) => raw()?.printHtml?.(html, jobName),
 };

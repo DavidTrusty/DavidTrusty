@@ -97,8 +97,11 @@ class GeminiRunner(api: ApiClient, private val player: PcmPlayer, private val cb
         session.sendAudio(frame.copyOf())
     }
 
+    /** 3.9 subtitles only: the voice Google sends is not played (the text still arrives; no allowance is saved by this) */
+    @Volatile var muted: () -> Boolean = { false }
+
     private fun audio(pcm: ByteArray, now: Long) {
-        if (paused || closed) return
+        if (paused || closed || muted()) return
         LiveMetrics.liveDelay.audio(now)
         synchronized(lock) {
             var c = current

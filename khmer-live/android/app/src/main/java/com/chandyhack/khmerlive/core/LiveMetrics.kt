@@ -68,6 +68,8 @@ object LiveMetrics {
     @Volatile var dubTurnCuts = 0
     /** 3.9: delivery of the last matched line: "" | raised | soft */
     @Volatile var dubExpr = ""
+    /** 3.9: the floating subtitle window is on the screen */
+    @Volatile var subtitleWindow = false
     @Volatile var dubF0 = 0
     @Volatile var dubConfidence: Double? = null
     @Volatile var dubReason = ""
