@@ -235,4 +235,9 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="m_waiting_limit">The free service asked to wait a moment (per-minute limit). Translation continues by itself.</string>
     <string name="m_projection_locked">Android stopped the screen sharing when the screen locked (Android 15 and later do this). Translation has stopped. Tap «Continue» and allow sharing again to go on.</string>
     <string name="n_continue">Continue</string>
+    <!-- 3.8 Translate Anywhere -->
+    <string name="process_text_label">Translate with Khmer Live</string>
+    <string name="shortcut_clipboard_short">Translate copied</string>
+    <string name="shortcut_clipboard_long">Translate copied text</string>
+    <string name="clipboard_empty">The clipboard is empty or has no text.</string>
 </resources>

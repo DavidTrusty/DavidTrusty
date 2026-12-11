@@ -97,6 +97,10 @@ class WebActivity : Activity(), NativeBridge.Host {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var fileParams: WebChromeClient.FileChooserParams? = null
     private var cameraFile: File? = null
+    /** 3.8: on-device text recognition for camera translation (created on first use) */
+    private val ocrEngine by lazy { com.chandyhack.khmerlive.OcrEngine() }
+    /** 3.8: the user tapped "Translate copied text"; the clipboard is read once the window has the focus */
+    private var clipboardPending = false
 
     private val mediaObserver: (AppState.Snapshot) -> Unit = { emitMedia() }
     private val meetingListener: (Boolean) -> Unit = { running -> main.post { onMeetingChanged(running) } }
@@ -189,6 +193,7 @@ class WebActivity : Activity(), NativeBridge.Host {
     }.let { }
 
     override fun openSettings(page: String) = main.post { PermissionStatus.openSettings(this, page) }.let { }
+    override fun ocr(id: String, dataUrl: String, script: String) { ocrEngine.read(id, dataUrl, script) { json -> main.post { emit("ocr", json) } } }
 
     /** Shows Android's dialog (queued), records the outcome, tells the page, then calls [then] with the permissions only Settings can still allow. */
     private fun askAndroid(permissions: List<String>, then: (blocked: List<String>) -> Unit) {
@@ -313,6 +318,29 @@ class WebActivity : Activity(), NativeBridge.Host {
                 MeetingService.stop(this)
             }
             i.action == ACTION_SHOW_UPDATE -> { updater.webHasUi = false; renderCard() }
+            // 3.8 Translate Anywhere: "Translate with Khmer Live" in another app's text-selection menu
+            i.action == Intent.ACTION_PROCESS_TEXT -> receiveText(TextIntake.clean(i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)))
+            // 3.8: the app shortcut "Translate copied text" (an explicit tap): read the clipboard once, with the focus
+            i.action == TextIntake.ACTION_TRANSLATE_CLIPBOARD -> { clipboardPending = true; if (hasWindowFocus()) readClipboardOnce() }
+        }
+    }
+
+    /** One clipboard read, only after the user's tap on the shortcut (Android allows it to the focused app only). */
+    private fun readClipboardOnce() {
+        if (!clipboardPending) return
+        clipboardPending = false
+        val cm = getSystemService(android.content.ClipboardManager::class.java)
+        val text = try { cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this) } catch (_: Exception) { null }
+        val clean = TextIntake.clean(text)
+        if (clean == null) Toast.makeText(this, R.string.clipboard_empty, Toast.LENGTH_LONG).show() else receiveText(clean)
+    }
+
+    /** Text from a selection or the clipboard goes the same way as shared text: the Text translation screen. */
+    private fun receiveText(text: String?) {
+        if (text == null) { Toast.makeText(this, R.string.share_unsupported, Toast.LENGTH_LONG).show(); return }
+        io.execute {
+            val item = try { shares.add("text", "", "text/plain", text.toByteArray(Charsets.UTF_8).inputStream()) } catch (_: Exception) { null }
+            main.post { if (item != null) emit("shared", item.toJson().toString()) }
         }
     }
 
@@ -356,7 +384,7 @@ class WebActivity : Activity(), NativeBridge.Host {
         super.onWindowFocusChanged(hasFocus)
         // Foldables and split screen: Settings can sit NEXT to the app, so onResume never runs when a
         // permission is changed there. Getting the focus back is the signal that still arrives.
-        if (hasFocus) emitPermissions()
+        if (hasFocus) { emitPermissions(); readClipboardOnce() }
     }
 
     override fun onStop() {
@@ -380,6 +408,7 @@ class WebActivity : Activity(), NativeBridge.Host {
         web = null
         printView?.destroy(); printView = null
         io.shutdownNow()
+        runCatching { ocrEngine.close() }
         super.onDestroy()
     }
 

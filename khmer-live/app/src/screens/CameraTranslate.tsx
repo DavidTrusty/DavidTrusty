@@ -1,24 +1,39 @@
 import { native } from '../native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import { newDoc } from '../docs/library';
 import { langLabel, useT } from '../i18n';
 import { RADIUS, useTheme } from '../theme';
 import { Button, Glass, IconButton, ScreenHeader, ToggleRow, Txt } from '../ui/kit';
 import { pickFile } from '../web';
 import { STOP_CODES } from '../tools/audio';
-import { scopedApi, visionTranslate, type VisionResult } from '../tools/client';
+import { scopedApi, visionTranslate, type VisionBlock, type VisionResult } from '../tools/client';
+import { OCR_SCRIPTS, onDeviceEngine, readOnDevice, translateBlocks, type OcrEngine, type OcrScript, type SegmentStats } from '../tools/ocr';
+import { containRect, LiveOcrPlan, overlayFont, SegmentCache, validBox, worthTranslating, type Box, type OcrBlock } from '../tools/overlay';
 import { cropToPixels, fingerprint, LiveGate, zoomRect, type Rect } from '../tools/frame';
 import { drawRegion, loadImage, sampleRgba, sizeOf, toJpeg, type Drawable } from '../tools/media';
 import { useToolsT } from '../tools/strings';
 import { DomHost, ErrorNote, ResultActions, uncertainPieces, type ToolProps } from '../tools/ui';
 
 type Phase = 'intro' | 'live' | 'frozen' | 'empty';
+/** What the result card shows: the answer plus where the text was read (3.8). */
+type Shown = VisionResult & { image: string; engine: OcrEngine; ms: number; fallback?: boolean; fromLive?: boolean };
 type Pt = { x: number; y: number };
 interface TrackCaps { zoom?: { min: number; max: number; step?: number }; torch?: boolean }
 
 const isWeb = Platform.OS === 'web' && typeof document !== 'undefined';
 const MAX_DIGITAL_ZOOM = 4;
+const SCRIPT_KEY = 'kl.ocrScript';
+// script names are shown in their own writing, like a language picker
+const SCRIPT_NATIVE: Partial<Record<OcrScript, string>> = { chinese: '中文', japanese: '日本語', korean: '한국어', devanagari: 'हिन्दी' };
+const loadScript = (): OcrScript => {
+  try { const v = globalThis.localStorage?.getItem(SCRIPT_KEY) as OcrScript | null; return v && OCR_SCRIPTS.includes(v) ? v : 'auto'; } catch { return 'auto'; }
+};
+const hasText = (blocks: OcrBlock[]) => blocks.some((b) => worthTranslating(b.text));
+/** A box read on a cropped part, moved to the coordinates of the whole picture. */
+const uncrop = (b: Box, r: Rect, W: number, H: number): Box =>
+  [(r.x + b[0] * r.w) / W, (r.y + b[1] * r.h) / H, (r.x + b[2] * r.w) / W, (r.y + b[3] * r.h) / H].map((v) => Math.min(1, Math.max(0, v))) as Box;
+const joinTr = (blocks: OcrBlock[]) => blocks.map((b) => b.tr ?? '').filter(Boolean).join('\n\n');
 
 /**
  * Camera translation (mode "camera") and image / screenshot translation (mode "image").
@@ -47,7 +62,21 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
   const [crop, setCrop] = useState<{ a: Pt; b: Pt } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [result, setResult] = useState<(VisionResult & { image: string }) | null>(null);
+  const [result, setResult] = useState<Shown | null>(null);
+  // 3.8: on-device reading, overlays, request accounting
+  const device = useMemo(() => onDeviceEngine(), []);
+  const [script, setScriptState] = useState<OcrScript>(loadScript);
+  const setScript = (v: OcrScript) => { setScriptState(v); try { globalThis.localStorage?.setItem(SCRIPT_KEY, v); } catch { /* private mode */ } };
+  const useDevice = !!device && script !== 'ai';
+  const [liveBlocks, setLiveBlocks] = useState<OcrBlock[]>([]);
+  const [liveSrc, setLiveSrc] = useState<{ w: number; h: number } | null>(null);
+  const [previewSize, setPreviewSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [, setStatsTick] = useState(0);
+  const cache = useRef(new SegmentCache());
+  const plan = useRef(new LiveOcrPlan());
+  const stats = useRef<SegmentStats>({ requests: 0, sentTexts: 0 });
   const [keepPhoto, setKeepPhoto] = useState(false);
   const [confidential, setConfidential] = useState(!!props.confidential);
   const [live, setLive] = useState(false);
@@ -139,14 +168,27 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
   const capture = () => {
     const r = visibleRect();
     if (!video || !r) return;
-    setFrozen(drawRegion(video, r, 4096));
-    setCrop(null); setResult(null); setError(null); setLive(false);
+    const still = drawRegion(video, r, 4096);
+    setFrozen(still);
+    setCrop(null); setError(null); setNote(null);
+    // freeze-frame: what live mode already translated stays on the picture, with no new request
+    // (the overlays were measured on exactly this visible rectangle)
+    const kept = live ? liveBlocks.filter((b) => b.tr && b.box) : [];
+    if (kept.length) {
+      cache.current.fill('km', register, kept, true);
+      setResult({ blocks: kept as VisionBlock[], translation: joinTr(kept), srcLang: kept.find((b) => b.lang !== 'und')?.lang ?? 'und',
+        uncertain: /\[\?\]/.test(joinTr(kept)), provider: '', image: toJpeg(drawRegion(still, { x: 0, y: 0, w: still.width, h: still.height }, 1600), 0.85),
+        engine: useDevice ? device! : 'vision', ms: 0, fromLive: true });
+      setNote(s.frozenNote);
+      setStatsTick((n) => n + 1);
+    } else setResult(null);
+    setLive(false); setLiveBlocks([]);
     stopCamera();
     setPhase('frozen');
   };
 
   const importBlob = async (blob: Blob) => {
-    setError(null); setResult(null); setCrop(null); setLive(false);
+    setError(null); setResult(null); setCrop(null); setLive(false); setNote(null); setLiveBlocks([]);
     try {
       const img = await loadImage(blob);
       const { w, h } = sizeOf(img);
@@ -161,7 +203,10 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
   };
   useEffect(() => { if (initialFile) void importBlob(initialFile); }, [initialFile]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const runVision = async (src: Drawable, rect: Rect): Promise<boolean> => {
+  const isStop = (e: unknown) => STOP_CODES.concat('no_vision_provider', 'not_approved').includes((e as { code?: string }).code ?? '');
+
+  /** The server's AI reads and translates the picture (any language incl. Khmer); boxes are approximate. */
+  const runVision = async (src: Drawable, rect: Rect, extra: Partial<Shown> = {}): Promise<{ goOn: boolean; result?: Shown }> => {
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
@@ -169,24 +214,99 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
     try {
       const image = toJpeg(drawRegion(src, rect, 1600), 0.85);
       const r = await visionTranslate(tapi, { image, register, glossary, spend, confidential }, ac.signal);
-      if (!ac.signal.aborted) setResult({ ...r, image });
-      return true;
+      const { w: W, h: H } = sizeOf(src);
+      const blocks = r.blocks.map((b) => (b.box ? { ...b, box: uncrop(b.box, rect, W || rect.w, H || rect.h) } : b));
+      const shown: Shown = { ...r, blocks, image, engine: 'vision', ms: 0, ...extra };
+      if (!ac.signal.aborted) setResult(shown);
+      return { goOn: true, result: shown };
     } catch (e) {
       if (!ac.signal.aborted) setError(e);
-      return !STOP_CODES.concat('no_vision_provider', 'not_approved').includes((e as { code?: string }).code ?? '');
+      return { goOn: !isStop(e) };
     } finally { if (!ac.signal.aborted) setBusy(false); }
+  };
+
+  /** 3.8: read on the device (free, nothing sent), then translate only the texts the cache does not know. */
+  const runDevice = async (src: HTMLCanvasElement, rect: Rect) => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setBusy(true); setError(null); setNote(null);
+    let fallback = false;
+    try {
+      const part = drawRegion(src, rect, 1600);
+      const image = toJpeg(part, 0.85);
+      const read = await readOnDevice(part, script, () => image);
+      if (ac.signal.aborted) return;
+      if (read.error === 'model_unavailable') { setNote(s.modelDownloading); return; }
+      if (read.ok && hasText(read.blocks)) {
+        cache.current.fill('km', register, read.blocks, true);
+        const out = await translateBlocks(tapi, cache.current, read.blocks, { tgtLang: 'km', register, glossary, spend, confidential }, stats.current, ac.signal);
+        if (ac.signal.aborted) return;
+        const blocks = out.blocks.map((b) => ({ ...b, box: b.box ? uncrop(b.box, rect, src.width, src.height) : undefined }));
+        const translation = joinTr(blocks);
+        setResult({ blocks: blocks as VisionBlock[], translation, srcLang: out.srcLang, uncertain: /\[\?\]/.test(translation), provider: '', image, engine: read.engine, ms: read.ms });
+        setStatsTick((n) => n + 1);
+        return;
+      }
+      fallback = true;
+    } catch (e) {
+      if (!ac.signal.aborted) setError(e);
+      return;
+    } finally { if (!ac.signal.aborted && !fallback) setBusy(false); }
+    // the phone saw no text (or could not read): the server's AI tries, and the user is told
+    setNote(s.ocrFallback);
+    await runVision(src, rect, { fallback: true });
   };
 
   const translateFrozen = () => {
     if (!frozen) return;
     const rect = crop ? cropToPixels(crop.a, crop.b, frozen.width, frozen.height) : { x: 0, y: 0, w: frozen.width, h: frozen.height };
-    setCropping(false);
-    void runVision(frozen, rect);
+    setCropping(false); setNote(null);
+    if (useDevice) void runDevice(frozen, rect);
+    else void runVision(frozen, rect);
   };
 
   // ---- live mode: off by default; samples locally, sends only stable and new frames, capped per minute
+  // ---- live mode with an on-device reader (3.8): read every ~0.9 s on the phone for free; ask the server only
+  // for NEW text, once the reading is stable, one request at a time, at most 8 a minute (LiveOcrPlan)
   useEffect(() => {
-    if (!live || phase !== 'live' || !video) return;
+    if (!live || phase !== 'live' || !video || !useDevice) return;
+    plan.current.reset();
+    let stopped = false, reading = false;
+    const ac = new AbortController();
+    const tick = async () => {
+      if (reading || stopped) return;
+      const r = visibleRect();
+      if (!r) return;
+      reading = true;
+      try {
+        const read = await readOnDevice(drawRegion(video, r, 1280), script, (c) => toJpeg(c, 0.7));
+        if (stopped) return;
+        if (!read.ok) {
+          if (read.error === 'model_unavailable') { setNote(s.modelDownloading); setLive(false); }
+          return; // 'busy' / a failed frame: simply the next one
+        }
+        const now = Date.now();
+        setLiveSrc({ w: r.w, h: r.h });
+        setLiveBlocks(cache.current.fill('km', register, read.blocks));
+        const missing = cache.current.missing('km', register, read.blocks);
+        const step = plan.current.step(read.blocks, missing, now);
+        setLiveState({ count: plan.current.sentInLastMinute(now), status: step });
+        if (step !== 'translate') return;
+        plan.current.inFlight = true;
+        translateBlocks(tapi, cache.current, read.blocks, { tgtLang: 'km', register, glossary, spend, confidential }, stats.current, ac.signal)
+          .then(() => { if (!stopped) { setLiveBlocks((cur) => cache.current.fill('km', register, cur)); setStatsTick((n) => n + 1); } })
+          .catch((e) => { if (!stopped) { setError(e); if (isStop(e)) setLive(false); } })
+          .finally(() => { plan.current.inFlight = false; });
+      } finally { reading = false; }
+    };
+    const i = setInterval(() => void tick(), plan.current.opts.readEveryMs);
+    return () => { stopped = true; clearInterval(i); ac.abort(); };
+  }, [live, phase, video, useDevice, script, register, glossary, spend, confidential, tapi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- live mode without an on-device reader: the 3.x picture gate (whole picture to the server's AI)
+  useEffect(() => {
+    if (!live || phase !== 'live' || !video || useDevice) return;
     gate.current.reset();
     const i = setInterval(() => {
       const now = Date.now();
@@ -198,10 +318,15 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
       const r = visibleRect();
       if (!r) return;
       inFlight.current = true;
-      void runVision(video, r).then((goOn) => { inFlight.current = false; if (!goOn) setLive(false); });
+      void runVision(video, r).then(({ goOn, result: res }) => {
+        inFlight.current = false;
+        if (!goOn) setLive(false);
+        if (res) { setLiveSrc({ w: r.w, h: r.h }); setLiveBlocks(res.blocks.filter((b) => b.box && b.tr)); }
+      });
     }, 400);
     return () => clearInterval(i);
-  }, [live, phase, video]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, phase, video, useDevice]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!live) { setLiveBlocks([]); setLiveState({ count: 0, status: '' }); } }, [live]);
 
   // ---- gestures: pinch to zoom on the live picture, drag a rectangle on the frozen one
   const touchesOf = (e: GestureResponderEvent) => (e.nativeEvent.touches ?? []) as unknown as { pageX: number; pageY: number }[];
@@ -256,6 +381,48 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
     width: `${Math.abs(crop.b.x - crop.a.x) * 100}%`, height: `${Math.abs(crop.b.y - crop.a.y) * 100}%`,
   } as const : null;
   const original = result ? result.blocks.map((b) => b.text).join('\n\n') : '';
+  const resultBoxes = result ? result.blocks.filter((b) => validBox(b.box) && (b.tr || showOriginal)) : [];
+  const imgH = imgW ? imgW / aspect : 0;
+  const liveRect = liveSrc ? containRect(previewSize.w, previewSize.h, liveSrc.w, liveSrc.h) : null;
+  const liveShown = liveBlocks.filter((b) => validBox(b.box) && (b.tr || showOriginal));
+  const speakBlock = (b: OcrBlock, srcLang: string) => {
+    const lang = b.lang && b.lang !== 'und' ? b.lang : srcLang;
+    if (showOriginal || !b.tr) void speak(b.text, lang === 'und' ? 'en' : lang);
+    else void speak(b.tr, 'km');
+  };
+  /** Translations drawn over the text they replace (white glass, black text: readable on any photo). */
+  const overlays = (blocks: OcrBlock[], heightPx: number, prefix: string, srcLang: string) => blocks.map((b, i) => {
+    const [x0, y0, x1, y1] = b.box!;
+    const label = showOriginal || !b.tr ? b.text : b.tr;
+    const f = overlayFont((y1 - y0) * (heightPx || 300), b.lines ?? 1);
+    return (
+      <Pressable key={i} testID={`${prefix}-${i}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => speakBlock(b, srcLang)}
+        style={{ position: 'absolute', left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, minHeight: `${(y1 - y0) * 100}%`,
+          backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 4, paddingHorizontal: 3, justifyContent: 'center' }}>
+        <Txt size={f} color="#111111" style={{ lineHeight: Math.round(f * 1.35) }}>{label}</Txt>
+      </Pressable>
+    );
+  });
+  const scriptPicker = device ? (
+    <Glass style={{ padding: 14, gap: 10 }} testID="ocr-script">
+      <Txt size={14} weight="semibold" color={th.textDim}>{s.scriptLabel}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {(device === 'mlkit' ? OCR_SCRIPTS : (['auto', 'ai'] as OcrScript[])).map((v) => {
+          const on = v === script;
+          const label = v === 'auto' ? s.scriptAuto : v === 'latin' ? s.scriptLatin : v === 'ai' ? s.scriptAi : SCRIPT_NATIVE[v]!;
+          return (
+            <Pressable key={v} testID={`ocr-script-${v}`} accessibilityRole="button" {...({ 'aria-pressed': on } as object)} onPress={() => setScript(v)}
+              style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: RADIUS.pill, borderWidth: 1,
+                borderColor: on ? th.text : th.border, backgroundColor: on ? th.text : 'transparent' }}>
+              <Txt size={14} weight={on ? 'semibold' : 'medium'} color={on ? th.bg : th.text}>{label}</Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+      {script === 'ai' && <Txt size={13} color={th.textFaint}>{s.scriptAiHint}</Txt>}
+    </Glass>
+  ) : null;
+  const statusLine = result ? (result.engine === 'mlkit' ? s.readOnPhone(result.ms) : result.engine === 'textdetector' ? s.readInBrowser : s.readByServer) : '';
   const shareBody = result ? [result.translation, original].filter(Boolean).join('\n\n———\n\n') : '';
 
   return (
@@ -284,12 +451,21 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
 
         {phase === 'live' && (
           <View style={{ gap: 12 }}>
-            <View {...livePinch} testID="cam-preview" style={{ width: '100%', aspectRatio: 3 / 4, maxHeight: 560, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: th.hero.bg }}>
+            <View {...livePinch} testID="cam-preview" onLayout={(e) => setPreviewSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ width: '100%', aspectRatio: 3 / 4, maxHeight: 560, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: th.hero.bg }}>
               <DomHost element={video} style={{ flex: 1 }} />
+              {live && liveRect && liveShown.length > 0 && (
+                <View testID="ov-live" style={{ position: 'absolute', left: liveRect.x, top: liveRect.y, width: liveRect.w, height: liveRect.h }}>
+                  {overlays(liveShown, liveRect.h, 'ov-live', 'und')}
+                </View>
+              )}
               {live && (
                 <View style={{ position: 'absolute', left: 10, right: 10, bottom: 10, backgroundColor: th.hero.glass, borderRadius: RADIUS.sm, padding: 8 }}>
                   <Txt testID="live-count" size={13} color={th.hero.text}>
-                    {liveState.status === 'capped' ? s.liveCapped : liveState.status === 'moving' ? s.liveWaiting : s.liveCount(liveState.count, gate.current.opts.maxPerMinute)}
+                    {liveState.status === 'capped' ? s.liveCapped
+                      : liveState.status === 'moving' || liveState.status === 'unstable' ? s.liveWaiting
+                      : liveState.status === 'nothing' ? s.liveNothing
+                      : useDevice && !liveState.status ? s.liveReading
+                      : s.liveCount(liveState.count, useDevice ? plan.current.opts.maxPerMinute : gate.current.opts.maxPerMinute)}
                   </Txt>
                 </View>
               )}
@@ -303,8 +479,10 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
             </View>
             <Txt size={13} color={th.textFaint} center>{`${zoom.toFixed(1)}×`}</Txt>
             <Glass style={{ padding: 14, gap: 6 }}>
-              <ToggleRow testID="cam-live" label={s.liveMode} hint={s.liveHint} value={live} onChange={setLive} />
+              <ToggleRow testID="cam-live" label={s.liveMode} hint={useDevice ? s.liveHintDevice : s.liveHint} value={live} onChange={setLive} />
+              {live && <ToggleRow testID="ov-original-live" label={s.showOriginal} value={showOriginal} onChange={setShowOriginal} />}
             </Glass>
+            {scriptPicker}
           </View>
         )}
 
@@ -313,6 +491,11 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
             <View ref={imgHost} {...cropDrag} testID="frozen-image"
               style={{ width: imgW || '100%', aspectRatio: aspect, alignSelf: 'center', borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: th.hero.bg }}>
               <DomHost element={frozen} style={{ flex: 1 }} />
+              {!cropping && resultBoxes.length > 0 && (
+                <View testID="ov-frozen" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+                  {overlays(resultBoxes, imgH, 'ov-frozen', result!.srcLang)}
+                </View>
+              )}
               {cropStyle && (
                 <View pointerEvents="none" testID="crop-rect" style={{ position: 'absolute', ...cropStyle, borderWidth: 3, borderColor: th.accent, backgroundColor: th.accentSoft, opacity: 0.55 }} />
               )}
@@ -328,6 +511,12 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
                 ? <Button testID="cam-retake" kind="ghost" icon="refresh" label={s.retake} onPress={() => { setFrozen(null); setResult(null); setCrop(null); void startCamera(); }} />
                 : <Button testID="img-import-again" kind="ghost" icon="image-outline" label={s.importPhoto} onPress={() => void importPhoto()} />}
             </View>
+            {result && result.blocks.some((b) => validBox(b.box)) && (
+              <Glass style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
+                <ToggleRow testID="ov-original" label={s.showOriginal} value={showOriginal} onChange={setShowOriginal} />
+              </Glass>
+            )}
+            {scriptPicker}
             <Txt size={13} color={th.textFaint} center>{s.imagePrivacy}</Txt>
           </View>
         )}
@@ -337,6 +526,7 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
         </View>
 
         <ErrorNote s={s} error={error} testID="tool-error" />
+        {note && <Txt testID="ocr-note" size={14} color={th.textDim}>{note}</Txt>}
         {busy && !result && <ActivityIndicator color={th.accentStrong} />}
 
         {result && (
@@ -363,10 +553,20 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
                   ))}
                 </View>
                 {result.uncertain && <Txt testID="vision-uncertain" size={14} color={th.warn}>{s.uncertainNote}</Txt>}
-                <Txt size={12} color={th.hero.textDim}>{s.noOverlay}</Txt>
+                <Txt testID="ocr-overlay-note" size={12} color={th.hero.textDim}>
+                  {!result.blocks.some((b) => validBox(b.box)) ? s.noOverlay : result.engine === 'vision' ? `${s.overlayHint} ${s.approxOverlay}` : s.overlayHint}
+                </Txt>
               </>
             )}
             <ResultActions s={s} testID="vision" text={shareBody} speakText={result.translation} speakLang="km" speak={speak} stopSpeaking={stopSpeaking} onSave={library ? save : undefined} />
+            {result.blocks.length > 0 && (
+              <Button tone="hero" kind="ghost" testID="vision-speak-original" icon="volume-medium-outline" label={s.speakOriginal}
+                onPress={() => void speak(original, result.srcLang === 'und' ? 'en' : result.srcLang)} />
+            )}
+            <Txt testID="ocr-status" size={12} color={th.hero.textDim}>{statusLine}</Txt>
+            {stats.current.requests + cache.current.hits > 0 && (
+              <Txt testID="ocr-requests" size={12} color={th.hero.textDim}>{s.requestsUsed(stats.current.requests, cache.current.hits)}</Txt>
+            )}
             {!library && <Txt size={13} color={th.hero.textDim}>{s.noLibrary}</Txt>}
             <Txt size={12} color={th.hero.textDim}>{s.machineNote}</Txt>
           </Glass>

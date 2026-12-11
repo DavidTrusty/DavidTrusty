@@ -53,6 +53,10 @@
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="36">
 
+        <!-- 3.8: ask Google Play services to fetch the free Latin text-recognition model (ML Kit, on-device) when it can;
+             other scripts are fetched only when first chosen. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
+
         <!-- Main screen: the web app. singleTask so a share from Telegram brings THIS screen forward instead of a second copy. -->
         <activity
             android:name=".web.WebActivity"
@@ -65,6 +69,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- shared INTO the app: screenshots, voice messages (Telegram: audio/ogg, opus, m4a, mpeg, aac, wav), text -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -73,6 +78,17 @@
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="application/ogg" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- 3.8 Translate Anywhere: "Translate with Khmer Live" in other apps' text-selection menu -->
+            <intent-filter android:label="@string/process_text_label">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- 3.8: the app shortcut "Translate copied text" (long-press the app icon) -->
+            <intent-filter>
+                <action android:name="com.chandyhack.khmerlive.TRANSLATE_CLIPBOARD" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

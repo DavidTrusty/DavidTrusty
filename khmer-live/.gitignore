@@ -12,3 +12,5 @@ release/preview/
 # the repository root ignores android/ and *.apk for the other project; Khmer Live ships both
 !/android/
 !/release/khmer-live-android-debug.apk
+# the Kotlin test package "…/khmerlive/android/" also matches the root's android/ rule (found in 3.8: these tests were never committed)
+!/android/app/src/test/java/com/chandyhack/khmerlive/android/

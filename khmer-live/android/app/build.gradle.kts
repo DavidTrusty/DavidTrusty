@@ -26,8 +26,8 @@ val haveReleaseKey = releaseStoreFile != null && signingValue("storePassword", "
 // Version: raised for every published update (the updater only installs a HIGHER versionCode).
 // Scheme: major*10000 + minor*100 + patch (3.0.0 → 30000, 3.0.1 → 30001), as in server-php/updates/android.json.sample.
 // CI may override with -PklVersionCode=… -PklVersionName=…
-val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 30700
-val klVersionName = (findProperty("klVersionName") as String?) ?: "3.7.0"
+val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 30800
+val klVersionName = (findProperty("klVersionName") as String?) ?: "3.8.0"
 
 android {
     namespace = "com.chandyhack.khmerlive"
@@ -88,6 +88,9 @@ android {
         abortOnError = true // 0 errors is required; warnings are listed in the report
         checkReleaseBuilds = false
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+        // 3.8: ML Kit brings androidx.appcompat in transitively, which adds its UseAppTint check. The app uses plain
+        // platform Activities and views (no AppCompat), where android:tint is the correct attribute.
+        disable += "UseAppTint"
     }
     packaging {
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1")
@@ -110,6 +113,16 @@ dependencies {
     implementation("com.microsoft.cognitiveservices.speech:client-sdk:1.53.1")
     // FileProvider only (sharing exported documents with Telegram / e-mail / Files)
     implementation("androidx.core:core:1.18.0")
+    // 3.8 camera translation: Google ML Kit text recognition, ON THE DEVICE and free (no key, no request, no charge).
+    // All five scripts (Latin, Chinese, Japanese, Korean, Devanagari) are the unbundled models that Google Play
+    // services downloads once (the bundled Latin model added ~18 MB of native code to every update; measured 58.8 MB
+    // vs 34.6 MB). Until a model is there the app says so (`model_unavailable`) and sends nothing. Khmer, Thai,
+    // Cyrillic and Arabic are not supported by ML Kit: those go to the server's vision path on Translate.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

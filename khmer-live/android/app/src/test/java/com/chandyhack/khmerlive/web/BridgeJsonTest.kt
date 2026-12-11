@@ -9,7 +9,7 @@ import org.junit.Test
 class BridgeJsonTest {
     @Test fun infoHasTheBridgeVersion() {
         val j = JSONObject(BridgeJson.info("3.0.0", 300, 35))
-        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(6, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
+        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(7, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
     }
 
     @Test fun mediaStatusUsesTheBridgeNames() {
@@ -66,7 +66,7 @@ class BridgeJsonTest {
             "denied", false, false, exempt, restricted, true, false, true)))
         val x = dev("Xiaomi", "Redmi")
         assertEquals("xiaomi", x.getString("family")); assertEquals(true, x.getBoolean("captureSupported")); assertEquals("denied", x.getString("consent"))
-        assertEquals("battery_optimised", x.getJSONArray("risks").getString(0)); assertEquals(30502, x.getInt("versionCode")); assertEquals(6, x.getInt("bridge"))
+        assertEquals("battery_optimised", x.getJSONArray("risks").getString(0)); assertEquals(30502, x.getInt("versionCode")); assertEquals(7, x.getInt("bridge"))
         assertEquals(0, dev("Xiaomi", "POCO", exempt = true).getJSONArray("risks").length())
         // capture support is the same for every maker: only the Android version decides
         for ((m, b) in listOf("samsung" to "samsung", "Xiaomi" to "POCO", "OPPO" to "OPPO", "vivo" to "vivo", "Google" to "google", "HMD" to "Nokia"))
@@ -93,7 +93,7 @@ class BridgeJsonTest {
         m.latency.cut(1, 3000); m.latency.stt(1, 400, 250); m.latency.translateStart(1); m.latency.translated(1, 600, 350, 500); m.latency.voiceReady(1, 200); m.latency.voiceStart(1)
         val raw = BridgeJson.diagnostics(true, 120, "strong", "media", "balanced")
         val j = JSONObject(raw)
-        assertEquals(6, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
+        assertEquals(7, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
         assertEquals(400, j.getInt("sttMs")); assertEquals(250, j.getInt("sttProviderMs")); assertEquals(600, j.getInt("translateMs")); assertEquals(200, j.getInt("voiceFirstAudioMs"))
         assertEquals(120, j.getInt("volumePercent")); assertEquals("strong", j.getString("boost")); assertEquals(6.0, j.getDouble("boostDb"), 0.01)
         assertEquals("bluetooth", j.getString("route")); assertEquals("media", j.getString("channel")); assertEquals(1, j.getInt("samples"))

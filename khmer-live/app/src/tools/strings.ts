@@ -127,6 +127,26 @@ const km = {
   alternatives: 'ការបកប្រែផ្សេងទៀត និងន័យផ្សេង',
   romanization: 'ការអានជាអក្សរឡាតាំង (ស្វ័យប្រវត្តិ)',
   useAlt: 'ប្រើការបកប្រែនេះ',
+  // 3.8 camera overlays
+  scriptLabel: 'ប្រភេទអក្សរ',
+  scriptAuto: 'ស្វ័យប្រវត្តិ',
+  scriptLatin: 'ABC (ឡាតាំង)',
+  scriptAi: 'ភាសាផ្សេងទៀត (AI)',
+  scriptAiHint: 'ខ្មែរ ថៃ រុស្ស៊ី អារ៉ាប់ និងភាសាផ្សេងទៀត៖ រូបត្រូវផ្ញើទៅម៉ាស៊ីនមេ ពេលចុច «បកប្រែ»។',
+  readOnPhone: (ms: number) => `អក្សរត្រូវបានអាននៅលើទូរស័ព្ទនេះ (ML Kit, ${ms} ms) — មិនបានផ្ញើរូបទេ`,
+  readInBrowser: 'អក្សរត្រូវបានអាននៅក្នុងកម្មវិធីរុករកនេះ — មិនបានផ្ញើរូបទេ',
+  readByServer: 'រូបត្រូវបានអាន និងបកប្រែដោយ AI លើម៉ាស៊ីនមេ — ទីតាំងលើរូបជាការប៉ាន់ស្មាន',
+  requestsUsed: (n: number, hits: number) => `សំណើបកប្រែ ${n} ក្នុងវគ្គនេះ · ចម្លើយពីអង្គចងចាំ ${hits}`,
+  ocrFallback: 'ទូរស័ព្ទអានអក្សរមិនបានទេ ដូច្នេះរូបត្រូវបានផ្ញើទៅ AI លើម៉ាស៊ីនមេ។',
+  modelDownloading: 'ម៉ូដែលអានអក្សរនេះកំពុងទាញយកដោយ Google Play — សូមសាកម្តងទៀតបន្តិចទៀត ឬជ្រើស «ភាសាផ្សេងទៀត (AI)»។',
+  showOriginal: 'បង្ហាញអត្ថបទដើមលើរូប',
+  overlayHint: 'ចុចលើការបកប្រែលើរូប ដើម្បីស្តាប់។',
+  approxOverlay: 'ទីតាំងលើរូបជាការប៉ាន់ស្មានរបស់ AI។',
+  speakOriginal: 'អានអត្ថបទដើម',
+  liveReading: 'កំពុងអានអក្សរនៅលើទូរស័ព្ទ…',
+  liveNothing: 'មិនទាន់ឃើញអក្សរ — តម្រង់កាមេរ៉ាទៅអក្សរ',
+  liveHintDevice: 'អក្សរត្រូវបានអាននៅលើទូរស័ព្ទ (ឥតគិតថ្លៃ) ហើយមានតែអក្សរថ្មីប៉ុណ្ណោះដែលត្រូវផ្ញើទៅបកប្រែ — គ្មានរូបត្រូវបានផ្ញើទេ។',
+  frozenNote: 'រូបបានបង្កក៖ ការបកប្រែលើរូបត្រូវបានរក្សាទុក ដោយមិនផ្ញើសំណើថ្មី។',
 };
 
 export type ToolStrings = typeof km;
@@ -247,6 +267,26 @@ const en: ToolStrings = {
   alternatives: 'Other translations and meanings',
   romanization: 'Romanisation (automatic)',
   useAlt: 'Use this translation',
+  // 3.8 camera overlays
+  scriptLabel: 'Text type',
+  scriptAuto: 'Automatic',
+  scriptLatin: 'ABC (Latin)',
+  scriptAi: 'Other languages (AI)',
+  scriptAiHint: 'Khmer, Thai, Russian, Arabic and other languages: the picture is sent to the server when you press "Translate".',
+  readOnPhone: (ms: number) => `Text read on this phone (ML Kit, ${ms} ms) — no picture was sent`,
+  readInBrowser: 'Text read in this browser — no picture was sent',
+  readByServer: 'Picture read and translated by the server\'s AI — positions on the picture are approximate',
+  requestsUsed: (n: number, hits: number) => `${n} translation request(s) this session · ${hits} answer(s) from memory`,
+  ocrFallback: 'The phone could not read any text, so the picture was sent to the server\'s AI.',
+  modelDownloading: 'Google Play is still downloading this text model — try again shortly or choose "Other languages (AI)".',
+  showOriginal: 'Show the original on the picture',
+  overlayHint: 'Tap a translation on the picture to hear it.',
+  approxOverlay: 'Positions on the picture are the AI\'s estimate.',
+  speakOriginal: 'Read the original',
+  liveReading: 'Reading text on the phone…',
+  liveNothing: 'No text yet — point the camera at some text',
+  liveHintDevice: 'Text is read on the phone (free) and only new text is sent for translation — no picture is sent.',
+  frozenNote: 'Frozen: the translations on the picture are kept without a new request.',
 };
 
 export const TOOL_STRINGS: { km: ToolStrings; en: ToolStrings } = { km, en };

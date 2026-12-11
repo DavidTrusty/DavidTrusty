@@ -1,4 +1,14 @@
-# Regression and test report — Khmer Live 3.7.0 (11 December 2026)
+# Regression and test report — Khmer Live 3.8.0 (11 December 2026)
+
+## 3.8.0 — camera translation, image translation, Translate Anywhere (11 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated | app 341 (7 new), Android 253 (7 new; incl. six Robolectric files now committed), lint 0 errors, debug APK 3.8.0 / 30800 (same certificate, same 14 permissions) |
+| Automated, real `php` with fake providers | server/PHP 149 (3 new) |
+| Automated browser, FAKE camera + SIMULATED bridge 7 + FAKE `text.php`/`vision.php` | `e2e-38.mjs` 36 (new), `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 24 — all against the final build |
+| Real services | **none** — no real vision or translation call; ML Kit never ran (Android code is covered by JVM tests of the pure parts only) |
+| Physical devices | **none** — live overlays, ML Kit, the selection menu and the shortcut are unproven on a phone; checklist in `docs/RELEASE_3.8.md` §6 |
 
 ## 3.7.0 — translation styles, text translation, personal dictionary (11 Dec 2026)
 

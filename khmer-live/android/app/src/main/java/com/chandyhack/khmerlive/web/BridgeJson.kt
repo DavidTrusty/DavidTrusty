@@ -12,7 +12,8 @@ object BridgeJson {
     // 3 (3.4): mediaDiagnostics(), setMediaOptions(), openMediaSettings()
     // 5 (3.5.2): deviceStatus() (device, Android, capture support, consent, service, battery), openAppSettings("battery")
     // 4 (3.5): setMediaOptions({engine}), engine and Gemini Live facts in mediaDiagnostics()
-    const val BRIDGE_VERSION = 6
+    // 7 (3.8): ocrImage(id, dataUrl, script) → event "ocr" (on-device ML Kit text recognition)
+    const val BRIDGE_VERSION = 7
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)

@@ -236,4 +236,9 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="m_waiting_limit">សេវាឥតគិតថ្លៃសុំឲ្យរង់ចាំបន្តិច (ដែនកំណត់ក្នុងមួយនាទី)។ ការបកប្រែនឹងបន្តដោយខ្លួនឯង។</string>
     <string name="m_projection_locked">Android បានបញ្ឈប់ការចែករំលែកអេក្រង់ ពេលអេក្រង់ចាក់សោ (Android 15 ឡើងទៅធ្វើបែបនេះ)។ ការបកប្រែបានឈប់ហើយ។ ចុច «បន្ត» ហើយយល់ព្រមម្តងទៀត ដើម្បីបន្ត។</string>
     <string name="n_continue">បន្ត</string>
+    <!-- 3.8 Translate Anywhere -->
+    <string name="process_text_label">បកប្រែដោយ Khmer Live</string>
+    <string name="shortcut_clipboard_short">បកប្រែអត្ថបទចម្លង</string>
+    <string name="shortcut_clipboard_long">បកប្រែអត្ថបទដែលបានចម្លង</string>
+    <string name="clipboard_empty">ក្តារតម្បៀតខ្ទាស់ទទេ ឬមិនមានអក្សរ។</string>
 </resources>

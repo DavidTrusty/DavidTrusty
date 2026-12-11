@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.8: app shortcut "Translate copied text" (monochrome: a clipboard with a line of text) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#F6F7F9" android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <path android:fillColor="#111111" android:pathData="M19,11h10a2,2 0,0 1,2 2v1h3a2,2 0,0 1,2 2v19a2,2 0,0 1,-2 2H14a2,2 0,0 1,-2 -2V16a2,2 0,0 1,2 -2h3v-1a2,2 0,0 1,2 -2zM19,13v3h10v-3zM15,17v17h18V17h-2v1H17v-1zM18,22h12v2H18zM18,27h9v2h-9z" />
+</vector>

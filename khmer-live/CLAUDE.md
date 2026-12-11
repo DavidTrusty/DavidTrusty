@@ -57,6 +57,8 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 25. **Natural is the default style and nothing becomes formal by itself (3.7).** Styles are `everyday` (shown as Natural; keep the wire value), `formal`, `casual`, `literal` (`isRegister`, `kl_register`); only the user or Meeting mode makes Khmer formal. The personal dictionary is sent only per request and only the terms that occur in the text or its context (`core/glossary.ts` = Android `core/Glossary.kt`, ≤ 2 000 chars); it is never uploaded anywhere else. Text translation never sends a request per keystroke (debounce + in-memory cache), asks for alternatives only for a short one-line phrase and a romanisation only for targets in `KL_TOOLS_ROMAN` (never Khmer), both inside the same `text.php` request; `TEXT_LANGS` (`tools/langPrefs.ts`) equals `KL_TOOLS_LANGS` (tested). The plan for 3.8–4.0 is `docs/ROADMAP_3.8-4.0.md`: one version at a time, each with its own rollback checkpoint. See `docs/RELEASE_3.7.md`.
 
+26. **Camera translation reads on the device first and never floods the server (3.8).** In the Android app the text of a camera frame or picture is read by Google ML Kit on the phone (`OcrEngine.kt`, bridge 7 `ocrImage` → `ocr` event; app page only, id and script validated); the picture is not sent for that. Only text goes out, through `text.php` `segments`, and only for texts the session's `SegmentCache` does not know; live mode follows `LiveOcrPlan` (read ≈ 0.9 s, the same reading twice, one request in flight, ≤ 8 per minute). Freeze keeps what was translated without a request. The server's vision path (whole picture) is used only when the user presses Translate with *Other languages (AI)*, on the website, or after the phone read nothing, and that fallback is announced; its `box` positions are labelled approximate. A model Google Play has not downloaded yet is reported (`model_unavailable`), never silently replaced by a server request. ML Kit has no Khmer: never claim Khmer OCR, real-time overlays or overlay accuracy until measured on a phone (`docs/RELEASE_3.8.md`). Translate Anywhere = Share, `ACTION_PROCESS_TEXT` (selected text, user-initiated) and the "Translate copied text" shortcut (clipboard read once on that tap); no accessibility service, no floating button without the owner's approval, no background clipboard reading.
+
 21. **One voice loudness stage, one boost setting (3.5.1).** Every voice the web engine plays itself goes through `audio/loudness.ts` (`levelVoice`): normalisation, volume, boost (`voiceBoost`: normal / +3 / +6 / +9 dB), look-ahead limiter; +9 dB is held at +6 dB on headphones. Never play translated voice around it, never raise a `GainNode` above 1 instead. The Android service keeps the same choice (`setMediaOptions({voiceBoost})`, `VoiceLeveler`). A voice the device speaks by itself cannot be amplified: never report a boost for it (`noteUnboosted`, `voiceRows`, `LiveMetrics.boostDb = 0` on the direct path).
 
 ## Conventions
@@ -86,7 +88,7 @@ The layout is fixed by the owner (3.0 structure, 3.1 sections, 3.2 Monochrome Gl
 
 ```bash
 npm run setup       # install app/ and server-node/
-npm test            # app (334) + engine, relay and PHP backend (146; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
+npm test            # app (341) + engine, relay and PHP backend (149; the eSpeak speaker test is skipped without espeak-ng and ffmpeg; PHP tests need php on PATH, sync tests need MariaDB)
 npm run typecheck
 npm run build:preview  # → release/preview (simulated engines, no server) — build it BEFORE `npm run build`, both use app/dist
 npm run build       # → release/khmer-live-cpanel.zip
@@ -94,8 +96,9 @@ npm run e2e         # 114 browser checks of the built package and the preview (P
 node tools/e2e-lang.mjs  # 20 targeted interface-language and layout checks (needs `npm run build` first)
 node tools/e2e-33.mjs    # 79 targeted 3.3.x/3.4 checks: setup, unified home + migration, live controls, layout, permission chain, Live media internal capture, voice boost and live-media diagnostics with a simulated Android bridge (needs `npm run build`)
 node tools/e2e-37.mjs    # 24 targeted 3.7 checks: styles, text translation (picker, typing debounce, cache, alternatives, romanisation) and dictionary edit/search, with a FAKE text.php answered in the script (needs `npm run build`)
+node tools/e2e-38.mjs    # 36 targeted 3.8 checks: camera overlays from on-device reading, segment cache, freeze without a request, vision fallback, script picker, playback, crop, shared text — FAKE camera (Chromium fake capture device), SIMULATED bridge 7, FAKE text.php/vision.php (needs `npm run build` and ffmpeg)
 node tools/e2e-35.mjs    # 47 targeted 3.5/3.6 checks (incl. 3.5.2 website-vs-app notices and 3.6 voice matching): desktop computer-sound capture with a FAKE sharing dialog, engine choice, fallback, engine diagnostics (needs `npm run build`)
-cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (246) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
+cd android && ./gradlew test assembleDebug   # Android: JVM/Robolectric tests (253) + debug APK; Robolectric needs ROBOLECTRIC_REPO_URL pointing at a Maven mirror when offline
 npm run preview     # http://127.0.0.1:8080, simulated, access code 000000
 # iOS: never built locally; run .github/workflows/khmer-live-ios.yml (workflow_dispatch), see docs/IOS_BUILD_WINDOWS.md
 ```

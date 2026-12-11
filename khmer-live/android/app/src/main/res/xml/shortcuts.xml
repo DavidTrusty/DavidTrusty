@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.8 Translate Anywhere: long-press the app icon → "Translate copied text". The clipboard is read once, after
+     this tap, by the focused app (Android allows nothing else); never in the background. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="translate_clipboard"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_copy"
+        android:shortcutShortLabel="@string/shortcut_clipboard_short"
+        android:shortcutLongLabel="@string/shortcut_clipboard_long">
+        <intent
+            android:action="com.chandyhack.khmerlive.TRANSLATE_CLIPBOARD"
+            android:targetPackage="com.chandyhack.khmerlive"
+            android:targetClass="com.chandyhack.khmerlive.web.WebActivity" />
+    </shortcut>
+</shortcuts>

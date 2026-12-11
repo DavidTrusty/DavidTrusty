@@ -278,6 +278,76 @@ describe.skipIf(!hasPhp)('translation tools on the PHP backend (real PHP, fake u
     expect(roman).not.toContain('km');
   });
 
+  it('3.8 vision.php: each block may carry an approximate box (fractions) and its own translation; implausible boxes are dropped', async () => {
+    const s = await server(P.visionFree());
+    seen.length = 0;
+    visionAnswer = JSON.stringify({
+      blocks: [
+        { text: 'EXIT', lang: 'en', box: { x0: 100, y0: 200, x1: 400, y1: 300 }, tr: 'ច្រកចេញ' },
+        { text: 'Push', lang: 'en', box: [500, 500, 1500, 520], tr: 'រុញ' }, // x1 beyond the picture → clamped
+        { text: 'tiny', lang: 'en', box: { x0: 10, y0: 10, x1: 11, y1: 11 } }, // too small → no box
+        { text: 'nobox', lang: 'en', box: 'top left' },
+      ], translation: 'ច្រកចេញ\n\nរុញ', srcLang: 'en', uncertain: false,
+    });
+    const r = (await (await s.call('vision.php', { image: pngUrl }, s.token)).json()) as any;
+    expect(r.blocks).toEqual([
+      { text: 'EXIT', lang: 'en', box: [0.1, 0.2, 0.4, 0.3], tr: 'ច្រកចេញ' },
+      { text: 'Push', lang: 'en', box: [0.5, 0.5, 1, 0.52], tr: 'រុញ' },
+      { text: 'tiny', lang: 'en' },
+      { text: 'nobox', lang: 'en' },
+    ]);
+    const sys = JSON.parse(seen[0]!.body).messages[0].content as string;
+    expect(sys).toContain('"box"');
+    expect(sys).toContain('"tr"');
+    // read-only: positions asked, never a per-block translation
+    seen.length = 0;
+    const read = (await (await s.call('vision.php', { image: pngUrl, task: 'read' }, s.token)).json()) as any;
+    expect(read.blocks.every((b: any) => b.tr === undefined)).toBe(true);
+    expect(JSON.parse(seen[0]!.body).messages[0].content).not.toContain('"tr"');
+    visionAnswer = null;
+  });
+
+  it('3.8 text.php segments: texts read by the phone are translated in ONE request, same count and order, or refused', async () => {
+    const s = await server(`${P.visionFree()}, ${P.textOnly()}`);
+    seen.length = 0;
+    textAnswer = JSON.stringify({ segments: ['ច្រកចេញ', 'រុញ'], srcLang: 'en' });
+    const r = (await (await s.call('text.php', { segments: ['EXIT', 'Push'], tgtLang: 'km', glossary: 'EXIT = ច្រកចេញ' }, s.token)).json()) as any;
+    expect(r).toEqual({ segments: ['ច្រកចេញ', 'រុញ'], srcLang: 'en', provider: 'vision-free' });
+    expect(seen).toHaveLength(1);
+    const sent = JSON.parse(seen[0]!.body);
+    expect(sent.messages[0].content).toContain('Translate EACH string on its own');
+    expect(sent.messages[0].content).toContain('EXIT = ច្រកចេញ');
+    expect(sent.messages[1].content).toBe('<segments>\n["EXIT","Push"]\n</segments>');
+    // a model that merges items is not accepted: the next provider is asked, then the request fails (nothing invented)
+    seen.length = 0;
+    textAnswer = JSON.stringify({ segments: ['ច្រកចេញ រុញ'], srcLang: 'en' });
+    const bad = await s.call('text.php', { segments: ['EXIT', 'Push'] }, s.token);
+    expect(bad.status).toBe(502);
+    expect(seen.length).toBe(2);
+    textAnswer = null;
+    // validation: no provider call at all
+    seen.length = 0;
+    for (const segs of [[], ['ok', 42], ['  '], Array.from({ length: 61 }, () => 'a'), ['x'.repeat(1001)], Array.from({ length: 6 }, () => 'x'.repeat(900)), 'EXIT']) {
+      expect((await s.call('text.php', { segments: segs }, s.token)).status).toBe(400);
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it('3.8 text.php segments: FREE never calls a paid provider; confidential only approved ones', async () => {
+    const s = await server(`${P.tinyFree()}, ${P.paidText()}`);
+    textAnswer = JSON.stringify({ segments: ['ក'], srcLang: 'en' });
+    seen.length = 0;
+    expect((await s.call('text.php', { segments: ['a'] }, s.token)).status).toBe(200);
+    const r = await s.call('text.php', { segments: ['b'], spend: 'automatic' }, s.token);
+    expect(r.status).toBe(402);
+    expect(seen.some((x) => x.path.startsWith('/paid'))).toBe(false);
+    const none = await server(P.textOnly());
+    seen.length = 0;
+    expect((await none.call('text.php', { segments: ['secret'], confidential: true }, none.token)).status).toBe(403);
+    expect(seen).toHaveLength(0);
+    textAnswer = null;
+  });
+
   it('text.php validates input', async () => {
     const s = await server(P.visionFree());
     seen.length = 0;

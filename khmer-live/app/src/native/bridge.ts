@@ -32,7 +32,15 @@ export type NativeEvent =
   | { event: 'resume'; data: Record<string, never> }
   /** bridge 2 (3.3.2): the real Android permission state, after every dialog and on every return to the app */
   | { event: 'permissions'; data: NativePermissions }
-  | { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } };
+  | { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } }
+  /** bridge 7 (3.8): the answer of ocrImage (on-device text recognition) */
+  | { event: 'ocr'; data: NativeOcr };
+
+/** bridge 7 (3.8): what Google ML Kit read on the phone. Boxes are [x0, y0, x1, y1] fractions 0…1 of the picture. */
+export interface NativeOcr {
+  id: string; ok: boolean; engine: 'mlkit'; script: string; ms: number; w: number; h: number; error: string;
+  blocks: { text: string; lang: string; lines: number; box: [number, number, number, number] }[];
+}
 
 /** What `window.KhmerLiveNative` offers (bridge version 1). All arguments and results are strings. */
 import type { DeviceStatus } from './runtime';
@@ -58,6 +66,8 @@ interface RawBridge {
   /** biometric / device credential prompt; the result arrives as event 'auth' with this id */
   authenticate(id: string, titleKm: string): void;
   canAuthenticate(): string; // 'yes' | 'no_hardware' | 'none_enrolled' | 'unavailable'
+  /** bridge 7 (3.8): read the text in a JPEG/PNG data URL on the phone; the answer arrives as event 'ocr' with this id */
+  ocrImage?(id: string, dataUrl: string, script: string): void;
   /** updates */
   checkUpdate(): void;
   startUpdate(): void;
@@ -164,6 +174,17 @@ export const native = {
   canEngine: (): boolean => { try { return (JSON.parse(raw()?.info?.() ?? '{}') as { bridge?: number }).bridge! >= 4; } catch { return false; } },
   setMediaOptions: (o: object) => raw()?.setMediaOptions?.(JSON.stringify(o)),
   openMediaSettings: () => raw()?.openMediaSettings?.(),
+  /** 3.8: this Android app reads text on the phone (bridge 7, Google ML Kit) */
+  canOcr: (): boolean => !!raw()?.ocrImage,
+  /** On-device text recognition of one picture; null on timeout (12 s). Nothing leaves the phone. */
+  ocr(dataUrl: string, script: string): Promise<NativeOcr | null> {
+    const id = 'o' + Math.random().toString(36).slice(2, 12);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { off(); resolve(null); }, 12000);
+      const off = native.on((e) => { if (e.event === 'ocr' && e.data.id === id) { clearTimeout(timer); off(); resolve(e.data); } });
+      raw()?.ocrImage?.(id, dataUrl, script);
+    });
+  },
   canPrint: (): boolean => !!raw()?.printHtml,
   printHtml: (html: string, jobName: string) => raw()?.printHtml?.(html, jobName),
 };

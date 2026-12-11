@@ -56,6 +56,7 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 - Reconnects by itself after a network interruption; keeps the screen awake; clear internet and headphone indicators.
 - Monochrome Glass design (3.2; Hybrid Glass kept as a legacy appearance), solid-surface fallback, reduced motion, large text; Khmer (default) and English interface; phone and tablet layouts.
 - **3.1:** streamlined to translation only: calendar, tasks, reminders, briefings, meeting Q&A and the general assistant archived (code kept, off); AI language assistant; Send to PDF Meeting Assistant (manual share); which keys a real voice pipeline needs (`docs/VOICE_PIPELINE_KEYS.md`). Deployment prep: Profile → Diagnostics, `/download/` APK page, `docs/GO_LIVE.md`.
+- **3.8.0:** Camera translation with Khmer drawn over the text (read on the phone by ML Kit in the Android app, only new text sent, freeze keeps translations, tap to hear, read the original), photo/screenshot overlays, "Translate with Khmer Live" in the text-selection menu and a "Translate copied text" shortcut. Simulated tests only. See `docs/RELEASE_3.8.md`.
 - **3.7.0:** Translation styles Natural (default) / Formal / Casual / Literal; smarter handling of idioms, slang, numbers; personal dictionary with edit and search, sent only when a term appears and now used by Android Live Media; text translation with searchable and recent languages, translate while typing, alternatives and romanisation. Simulated tests only. See `docs/RELEASE_3.7.md`; next steps in `docs/ROADMAP_3.8-4.0.md`.
 - **3.6.1:** Continuous Live Media: per-minute limits of the free services and short network drops no longer stop translation (it waits and resumes by itself); Gemini Live reconnects by itself; clear message + Continue when Android ends screen sharing on screen lock; interruption diagnostics. Simulated tests only. See `docs/LIVE_MEDIA_CONTINUITY_3.6.1.md`.
 - **3.6.0:** Voice Matching for Live media: Automatic — Smart Dubbing (the Khmer voice follows the pitch of the speaker: low → male voice, high → female voice), Original Voice Style (Gemini Live), Male Voice, Female Voice. Not the default until verified on real media; simulated tests only. See `docs/SMART_DUBBING.md`.
@@ -87,10 +88,10 @@ Every server call is a short PHP request (a recording of a few seconds, one tran
 | `android/` | Native Kotlin app: hosts the web app, system-wide media dubbing, floating controller, share intake, biometrics, verified updates. |
 | `ios/` | Native iOS project (XcodeGen; WKWebView shell, share extension, ScreenCaptureKit for iOS 27.2+). Never compiled by Xcode. Built by `.github/workflows/khmer-live-ios.yml` (manual). |
 | `server-node/` | Optional WebSocket relay running the same engine on a server (for a future native app or non-PHP hosting). Also holds the test suites for the engine and for the PHP backend. |
-| `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `e2e-lang.mjs` (interface-language and layout checks), `e2e-33.mjs` (3.3 checks), `e2e-35.mjs` (3.5/3.6), `e2e-37.mjs` (3.7 text translation and dictionary, fake text service), `make-icons.mjs`. |
+| `tools/` | `build-pwa.mjs` (builds the zip), `e2e.mjs` (browser tests), `e2e-lang.mjs` (interface-language and layout checks), `e2e-33.mjs` (3.3 checks), `e2e-35.mjs` (3.5/3.6), `e2e-37.mjs` (3.7 text translation and dictionary, fake text service), `e2e-38.mjs` (3.8 camera overlays, on-device reading, cache, shared text; fake camera, simulated bridge, fake services), `make-icons.mjs`. |
 | `release/khmer-live-cpanel.zip` | The package to upload. |
-| `release/khmer-live-android-debug.apk` | The Android app 3.7.0, versionCode 30700 (debug-signed, for testing on your own phone only, not for your father's phone; release signing in `docs/ANDROID_RELEASE.md`). |
-| `release/rollback-3.6.1/` | The previous version (cPanel ZIP, update manifest; APK local and in commit `e1c98af`) for going back: `docs/RELEASE_3.7.md` section 6. Older checkpoints: `rollback-3.6.0/`, `rollback-3.5.2/`, `rollback-3.4.0/`. |
+| `release/khmer-live-android-debug.apk` | The Android app 3.8.0, versionCode 30800 (debug-signed, for testing on your own phone only, not for your father's phone; release signing in `docs/ANDROID_RELEASE.md`). |
+| `release/rollback-3.7.0/` | The previous version (cPanel ZIP, update manifest; APK local and in commit `7457278`) for going back: `docs/RELEASE_3.8.md` section 7. Older checkpoints: `rollback-3.6.1/`, `rollback-3.6.0/`, `rollback-3.5.2/`, `rollback-3.4.0/`. |
 | `release/preview/` | (not committed) the interface preview built by `npm run build:preview`: simulated engines, no server. |
 | `docs/` | Installation, API setup, browser limits, research, testing report, native-app notes. |
 
@@ -115,6 +116,7 @@ For interface work, edit files under `app/src`, then `npm run build && npm run p
 
 ## Documents
 
+- [`docs/RELEASE_3.8.md`](docs/RELEASE_3.8.md) — **3.8: camera overlays, on-device reading, Translate Anywhere; Khmer OCR feasibility, results, checklist, rollback**
 - [`docs/RELEASE_3.7.md`](docs/RELEASE_3.7.md) — **3.7: styles, text translation, dictionary; results, checklist, rollback** · [`docs/ROADMAP_3.8-4.0.md`](docs/ROADMAP_3.8-4.0.md) — **the plan for 3.8, 3.9 and 4.0**
 - [`docs/RELEASE_3.5.md`](docs/RELEASE_3.5.md) — **3.5: what is new, comparison procedure, device checklist, privacy audit, rollback** · [`docs/GEMINI_LIVE_SETUP.md`](docs/GEMINI_LIVE_SETUP.md) — **Gemini Live key without billing, free-tier verification**
 - [`docs/FEATURES.md`](docs/FEATURES.md) — **what works, what is limited, what needs a real device**

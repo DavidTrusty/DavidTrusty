@@ -1,6 +1,7 @@
 import { Api, ApiError } from '../engine/phpProviders';
 import type { Register, SpendMode } from '../core/protocol';
 import { relevantGlossary } from '../core/glossary';
+import { validBox } from './overlay';
 
 /**
  * Calls from the translation tools to the PHP backend. Every request carries the spending mode and
@@ -23,7 +24,8 @@ export function scopedApi(api: Api, ctx: ToolCtx): Api {
   } as unknown as Api;
 }
 
-export interface VisionBlock { text: string; lang: string }
+/** 3.8: `box` = where the AI says the block is ([x0,y0,x1,y1] fractions, approximate); `tr` = its own translation. */
+export interface VisionBlock { text: string; lang: string; box?: [number, number, number, number]; tr?: string }
 export interface VisionResult { blocks: VisionBlock[]; translation: string; srcLang: string; uncertain: boolean; provider: string }
 
 export async function visionTranslate(api: Api, req: { image: string; task?: 'read' | 'translate'; tgtLang?: string; register: Register; glossary: string } & ToolCtx, signal?: AbortSignal): Promise<VisionResult> {
@@ -33,7 +35,10 @@ export async function visionTranslate(api: Api, req: { image: string; task?: 're
   }, signal);
   // defensive: keep only the fixed shape even if a future server sends more
   return {
-    blocks: Array.isArray(r.blocks) ? r.blocks.filter((b) => b && typeof b.text === 'string').map((b) => ({ text: b.text, lang: String(b.lang ?? 'und') })) : [],
+    blocks: Array.isArray(r.blocks) ? r.blocks.filter((b) => b && typeof b.text === 'string').map((b) => ({
+      text: b.text, lang: String(b.lang ?? 'und'),
+      ...(validBox(b.box) ? { box: b.box } : {}), ...(typeof b.tr === 'string' && b.tr.trim() ? { tr: b.tr } : {}),
+    })) : [],
     translation: typeof r.translation === 'string' ? r.translation : '',
     srcLang: typeof r.srcLang === 'string' ? r.srcLang : 'und',
     uncertain: !!r.uncertain,

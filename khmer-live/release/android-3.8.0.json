@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30800,
+  "versionName": "3.8.0",
+  "apkUrl": "khmer-live-3.8.0.apk",
+  "sha256": "03f61294dda7b4708b0160fad25c98760753e33514adcd3a0dff2daa1bec127f",
+  "size": 38957018,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "បកប្រែតាមកាមេរ៉ា៖ អក្សរត្រូវបានអាននៅលើទូរស័ព្ទ ហើយការបកប្រែជាភាសាខ្មែរបង្ហាញលើអក្សរដើម។ ថតរូបបង្កកដោយរក្សាការបកប្រែ ចុចលើការបកប្រែដើម្បីស្តាប់ និងអានអត្ថបទដើម។ «បកប្រែជាមួយ Khmer Live» ពេលជ្រើសអក្សរ និងផ្លូវកាត់ «បកប្រែអក្សរដែលបានចម្លង»។",
+  "notesEn": "Camera translation: text is read on the phone and Khmer translations appear over the original text. Freeze keeps the translations, tap one to hear it, read the original aloud. \"Translate with Khmer Live\" when you select text, and a \"Translate copied text\" shortcut.",
+  "published": "2026-12-11"
+}

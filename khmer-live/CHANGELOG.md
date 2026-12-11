@@ -1,5 +1,18 @@
 # Changelog — Khmer Live
 
+## 3.8.0 — 2026-12-11 (camera translation, image translation, Translate Anywhere; automated tests with a fake camera, a simulated Android bridge and fake services only — NOT tested with a real provider, real ML Kit or on any device)
+
+**New APK 3.8.0 / 30800 (same application ID and signature, updates 3.7.0 in place) and new website ZIP; install both.** Audit, Khmer OCR feasibility, free-tier and privacy check, results, device checklist, rollback and limitations: `docs/RELEASE_3.8.md`.
+
+- **Camera (Android app):** text is read **on the phone** with Google ML Kit (free, no picture sent; Latin, Chinese, Japanese, Korean, Devanagari; models from Google Play services). Live mode reads about every 0.9 s and sends only **new, stable** text as plain text (one `text.php` `segments` request, max 8/min, one at a time); **Khmer translations are drawn over the text** on the live preview and on photos; tap one to hear it; *Show the original on the picture*; **Read the original**.
+- **Freeze-frame** keeps the overlays already translated, with no new request. Segment cache: the same text is never translated twice in a session; request counter shown.
+- **Photos and screenshots:** the same on-device path; when the phone reads nothing → the server's AI with a notice; *Other languages (AI)* for Khmer, Thai, Cyrillic, Arabic … (positions approximate). Crop keeps overlays aligned. Website: unchanged picture path, now with approximate overlays.
+- **Translate Anywhere:** "Translate with Khmer Live" in Android's text-selection menu (`ACTION_PROCESS_TEXT`); app shortcut "Translate copied text" (clipboard read once, on that tap only). Share → Khmer Live unchanged.
+- **Khmer OCR:** investigated, not built (ML Kit has no Khmer; Tesseract `khm` is a candidate whose quality is unmeasured) — see the release doc §2.
+- Server: `vision.php` blocks gain `box` and `tr`; `text.php` `segments` mode (FREE/paid/confidential rules as everywhere). Bridge 7 (`ocrImage` → `ocr` event); protocol unchanged (7). No new permission, nothing paid.
+- Repository: six Robolectric test files under `…/khmerlive/android/` had been hidden by the root `.gitignore`; re-included and committed.
+- Tests: app 341 (7 new), server/PHP 149 (3 new), Android 253 (7 new), new `tools/e2e-38.mjs` 36; regression `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 24. **All automated/simulated.**
+
 ## 3.7.0 — 2026-12-11 (translation intelligence, text translation, personal dictionary; automated tests with simulated/fake services only — NOT tested with a real provider or on any device)
 
 **New APK 3.7.0 / 30700 (same application ID and signature, updates 3.6.1 in place) and new website ZIP; install both.** Audit, details, free-tier and privacy check, results, device checklist, rollback and limitations: `docs/RELEASE_3.7.md`. The 3.8–4.0 roadmap: `docs/ROADMAP_3.8-4.0.md`.

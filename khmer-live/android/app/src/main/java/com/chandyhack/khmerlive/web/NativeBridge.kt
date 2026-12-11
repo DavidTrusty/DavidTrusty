@@ -53,6 +53,8 @@ class NativeBridge(private val host: Host) {
         fun requestPermission(name: String)
         /** open Android's settings page: "app" (this app's permissions) | "overlay" | "notifications" */
         fun openSettings(page: String)
+        /** 3.8: read the text in a picture on the phone (ML Kit); the answer arrives as event "ocr" */
+        fun ocr(id: String, dataUrl: String, script: String)
     }
 
     /** True only for a page of the configured origin. */
@@ -152,6 +154,12 @@ class NativeBridge(private val host: Host) {
         if (allowed()) host.deviceJson(true) else "{\"bridge\":${BridgeJson.BRIDGE_VERSION},\"originOk\":false}"
     } catch (_: Exception) { "" }
 
+    /** 3.8 camera translation: on-device text recognition of one JPEG/PNG data URL. Nothing leaves the phone. */
+    @JavascriptInterface fun ocrImage(id: String?, dataUrl: String?, script: String?) = guarded(Unit) {
+        val i = id.orEmpty()
+        if (Regex("^[A-Za-z0-9_-]{1,40}$").matches(i)) host.ocr(i, dataUrl.orEmpty(), if (script in OCR_SCRIPTS) script!! else "auto")
+    }
+
     @JavascriptInterface fun openAppSettings(page: String?) = guarded(Unit) { host.openSettings(if (page in SETTINGS_PAGES) page!! else "app") }
 
     private fun apply(s: BridgeJson.Settings) {
@@ -181,6 +189,7 @@ class NativeBridge(private val host: Host) {
         const val NAME = "KhmerLiveNative"
         val PERMISSION_NAMES = setOf("microphone", "camera", "notifications")
         val SETTINGS_PAGES = setOf("app", "overlay", "notifications", "battery")
+        val OCR_SCRIPTS = setOf("auto", "latin", "chinese", "japanese", "korean", "devanagari")
         private val EVENT = Regex("^[a-z]{1,20}$")
 
         /** A JavaScript string literal for [s] (safe inside a script: quotes, backslashes, control characters, U+2028/9 and '<' escaped). */
