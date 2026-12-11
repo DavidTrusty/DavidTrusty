@@ -1,4 +1,5 @@
 import { isTemporary } from '../core/session';
+import { analyzeVoice, TURN_GAP_MS, TURN_MIN_AFTER_S, TURN_MIN_BEFORE_S, TurnBudget, turnChange } from '../core/speaker';
 import { normLang } from '../core/languages';
 import type { SpendMode } from '../core/protocol';
 import type { Counters, Meter } from '../core/session';
@@ -214,7 +215,10 @@ interface TranscribeReply { text: string; language: string; provider: string; re
  */
 export class WhisperHttpStt implements SttProvider {
   readonly name = 'whisper-http';
-  constructor(private api: Api, private pace: () => Pace = () => 'balanced') {}
+  /** `turns` (3.9 Smart Dubbing 2.0): also cut where the speaker changes (Live media with automatic voice matching only). */
+  constructor(private api: Api, private pace: () => Pace = () => 'balanced', private turns: () => boolean = () => false, private clock: () => number = Date.now) {}
+  /** 3.9: recordings cut at a change of speaker (for diagnostics and tests) */
+  turnCuts = 0;
 
   open(languages: string[], cb: SttCallbacks): SttStream {
     // exactly one possible language (the user fixed who is speaking): tell the recogniser, always
@@ -222,7 +226,9 @@ export class WhisperHttpStt implements SttProvider {
     let chunks: Uint8Array[] = [];
     let bytes = 0, quietMs = 0, voicedMs = 0, closed = false, failures = 0;
     let seq = 0, nextDeliver = 0, inFlight = 0;
-    const done = new Map<number, { text: string; lang: string; pcm?: Uint8Array } | null>();
+    const done = new Map<number, { text: string; lang: string; pcm?: Uint8Array; turn?: boolean } | null>();
+    let gapAt = 0, nextTurn = false;
+    const budget = new TurnBudget();
     const waiting: (() => void)[] = [];
     let tail = '';              // last recognised words, as context for the next recording
     let lang = '', langRuns = 0, sinceCheck = 0;
@@ -237,11 +243,11 @@ export class WhisperHttpStt implements SttProvider {
       while (done.has(nextDeliver)) {
         const r = done.get(nextDeliver)!;
         done.delete(nextDeliver++);
-        if (r && r.text && !closed) cb.onFinal(r.text, r.lang, r.pcm);
+        if (r && r.text && !closed) cb.onFinal(r.text, r.lang, r.pcm, r.turn);
       }
     };
 
-    const send = async (id: number, body: Uint8Array, pcm: Uint8Array) => {
+    const send = async (id: number, body: Uint8Array, pcm: Uint8Array, turn = false) => {
       if (inFlight >= 2) await new Promise<void>((r) => waiting.push(r));
       inFlight++;
       try {
@@ -265,7 +271,7 @@ export class WhisperHttpStt implements SttProvider {
           tail = (tail + ' ' + j.text).slice(-200);
         }
         if (typeof j.remainingRequests === 'number') stretch = j.remainingRequests > 900 ? 1 : j.remainingRequests > 400 ? 1.4 : j.remainingRequests > 150 ? 2 : 3;
-        done.set(id, j.text ? { text: j.text, lang: l || 'und', pcm } : null);
+        done.set(id, j.text ? { text: j.text, lang: l || 'und', pcm, turn } : null);
       } catch (e) {
         done.set(id, null);
         failures++;
@@ -281,7 +287,7 @@ export class WhisperHttpStt implements SttProvider {
       }
     };
 
-    const flush = (upTo?: number) => {
+    const flush = (upTo?: number, turnCut = false) => {
       const all = new Uint8Array(bytes);
       let off = 0;
       for (const c of chunks) { all.set(c, off); off += c.length; }
@@ -290,17 +296,36 @@ export class WhisperHttpStt implements SttProvider {
       const rest = all.slice(cut);
       chunks = rest.length ? [rest] : []; bytes = rest.length;
       const hadVoice = voicedMs >= 300;
-      voicedMs = 0; quietMs = 0;
+      voicedMs = 0; quietMs = 0; gapAt = 0;
+      const turn = nextTurn; nextTurn = turnCut;
+      if (turnCut) for (let o = 0; o + WINDOW <= rest.length; o += WINDOW) { if (energy(rest, o, o + WINDOW) > 0.008) { voicedMs += 100; quietMs = 0; } else quietMs += 100; }
       if (!hadVoice || part.length < BYTES_PER_SEC * 0.4) return; // silence or noise: nothing to transcribe
-      void send(seq++, wav(part), part);
+      void send(seq++, wav(part), part, turn);
     };
 
     return {
       write: (pcm) => {
         if (closed) return;
+        const startAt = bytes;
         chunks.push(pcm.slice()); bytes += pcm.length;
         for (let o = 0; o < pcm.length; o += WINDOW) {
-          if (energy(pcm, o, Math.min(pcm.length, o + WINDOW)) > 0.008) { voicedMs += 100; quietMs = 0; } else quietMs += 100;
+          if (energy(pcm, o, Math.min(pcm.length, o + WINDOW)) > 0.008) {
+            // 3.9: voice resumes after a short gap → a possible change of speaker, judged once enough of the new voice is heard
+            if (quietMs >= TURN_GAP_MS && startAt + o >= TURN_MIN_BEFORE_S * BYTES_PER_SEC) gapAt = (startAt + o) & ~1;
+            voicedMs += 100; quietMs = 0;
+          } else quietMs += 100;
+        }
+        if (gapAt && bytes - gapAt >= TURN_MIN_AFTER_S * BYTES_PER_SEC) {
+          const at = gapAt; gapAt = 0;
+          if (this.turns()) {
+            const all = new Uint8Array(bytes);
+            let off = 0;
+            for (const c of chunks) { all.set(c, off); off += c.length; }
+            chunks = [all];
+            const before = analyzeVoice(all.slice(Math.max(0, at - 2.5 * BYTES_PER_SEC) & ~1, at));
+            const after = analyzeVoice(all.slice(at, Math.min(bytes, at + 2.5 * BYTES_PER_SEC) & ~1));
+            if (turnChange(before, after) && budget.take(this.clock())) { this.turnCuts++; flush(at, true); return; }
+          }
         }
         const L = limits();
         const seconds = bytes / BYTES_PER_SEC;

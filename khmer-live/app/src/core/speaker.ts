@@ -32,7 +32,12 @@ export interface SpeakerObs {
   /** 0–1, from the pitch only: distance from the low/high boundary × amount of voiced sound. Not a probability. */
   confidence: number;
   reason: ObsReason;
+  /** 3.9: loudness of the louder parts (90th percentile of 40 ms steps) in dBFS; -120 = silence. Used only relative to the same scene. */
+  levelDb: number;
 }
+
+/** 3.9: how a line is delivered compared with the scene's usual level (from loudness only; never an emotion read from a face or words). */
+export type Expr = '' | 'raised' | 'soft';
 
 const RATE = 8000;            // analysis rate after halving 16 kHz
 const WIN = 320, HOP = 160;   // 40 ms window, 20 ms step
@@ -58,6 +63,7 @@ export function analyzeVoice(input: Uint8Array | Int16Array, rate = 16000): Spea
   const sorted = Array.from(rms).sort((a, b) => a - b);
   const loud = sorted.length ? sorted[Math.floor(sorted.length * 0.9)]! : 0;
   const gate = Math.max(0.004, loud * 0.12);
+  const levelDb = loud > 0 ? Math.round(20 * Math.log10(loud) * 10) / 10 : -120;
 
   const f0s: number[] = [];
   let frames = 0;
@@ -89,7 +95,7 @@ export function analyzeVoice(input: Uint8Array | Int16Array, rate = 16000): Spea
     f0s.push(RATE / fine);
   }
 
-  const none = (reason: ObsReason, f0 = 0, spreadSt = 0): SpeakerObs => ({ frames, voicedFrames: f0s.length, f0, spreadSt, reliable: false, cls: null, confidence: 0, reason });
+  const none = (reason: ObsReason, f0 = 0, spreadSt = 0): SpeakerObs => ({ frames, voicedFrames: f0s.length, f0, spreadSt, reliable: false, cls: null, confidence: 0, reason, levelDb });
   if (f0s.length < 12) return none(frames < 12 ? 'too_short' : 'unvoiced');
   f0s.sort((a, b) => a - b);
   const q = (p: number) => f0s[Math.min(f0s.length - 1, Math.floor(f0s.length * p))]!;
@@ -99,8 +105,41 @@ export function analyzeVoice(input: Uint8Array | Int16Array, rate = 16000): Spea
   if (spreadSt > 9) return none('scattered', f0, spreadSt);                         // two voices at once, music, effects
   const cls: VoiceClass | null = f0 < LOW_MAX_HZ ? 'low' : f0 > HIGH_MIN_HZ ? 'high' : null;
   const confidence = Math.min(1, Math.abs(st(f0, BOUNDARY_HZ)) / 5) * Math.min(1, f0s.length / 30) * Math.min(1, f0s.length / frames / 0.4);
-  return { frames, voicedFrames: f0s.length, f0, spreadSt, reliable: true, cls, confidence: Math.round(confidence * 100) / 100, reason: cls ? '' : 'between' };
+  return { frames, voicedFrames: f0s.length, f0, spreadSt, reliable: true, cls, confidence: Math.round(confidence * 100) / 100, reason: cls ? '' : 'between', levelDb };
 }
+
+// ---- 3.9 speaker turns inside a recording ------------------------------------------------------------------
+
+export const TURN_GAP_MS = 200;        // a gap at least this long may separate two speakers
+export const TURN_MIN_BEFORE_S = 1.2;  // the part before the gap must be this long (the minimum recording rule stays for everything else)
+export const TURN_MIN_AFTER_S = 0.8;   // and the voice after it must have been heard this long before deciding
+export const TURN_MAX_PER_MIN = 6;     // extra cuts per minute at most (free recognisers' requests per minute)
+const TURN_CONFIDENCE = 0.4;
+
+/**
+ * 3.9: did the speaker change at a gap? Compares the voice before and after it: a clearly low voice next to a
+ * clearly high one, or two reliable voices at least CONTRAST_ST semitones apart. Anything uncertain → no
+ * (a wrong cut costs a request and splits a sentence; a missed one only keeps 3.6 behaviour).
+ */
+export function turnChange(before: SpeakerObs, after: SpeakerObs): boolean {
+  if (!before.reliable || !after.reliable) return false;
+  if (Math.min(before.confidence, after.confidence) < TURN_CONFIDENCE && !(before.cls && after.cls && before.cls !== after.cls)) return false;
+  if (before.cls && after.cls && before.cls !== after.cls) return Math.min(before.confidence, after.confidence) >= 0.25;
+  return Math.abs(st(before.f0, after.f0)) >= CONTRAST_ST;
+}
+
+/** Sliding one-minute budget for turn cuts. */
+export class TurnBudget {
+  private at: number[] = [];
+  constructor(private max = TURN_MAX_PER_MIN) {}
+  take(now: number): boolean { this.at = this.at.filter((t) => now - t < 60_000); if (this.at.length >= this.max) return false; this.at.push(now); return true; }
+}
+
+/** 3.9: small, documented SSML prosody changes for a raised or soft line (same two voices; loudness stays levelled). */
+export function exprProsody(expr: Expr): { pitchPct: number; rateMul: number } {
+  return expr === 'raised' ? { pitchPct: 4, rateMul: 1.06 } : expr === 'soft' ? { pitchPct: -3, rateMul: 0.94 } : { pitchPct: 0, rateMul: 1 };
+}
+export const EXPR_RAISED_DB = 6, EXPR_SOFT_DB = -8;
 
 // ------------------------------------------------------------------------------------------------
 
@@ -116,6 +155,8 @@ export interface DubVoice {
   held: boolean;
   confidence: number | null;
   reason: ObsReason | 'fixed';
+  /** 3.9: raised / soft delivery compared with this scene (loudness only) */
+  expr: Expr;
 }
 
 interface Cluster { id: number; logF0: number; cls: VoiceClass; count: number; lastAt: number; pitchPct: number }
@@ -139,6 +180,7 @@ export class SpeakerTracker {
   private current: Cluster | null = null;
   private pending = 0;
   private lastReliableAt = 0;
+  private levelRef: number | null = null;
   private s: DubStats = { speakers: 0, switches: 0, observations: 0, uncertain: 0, lastF0: 0, lastConfidence: null, lastReason: '', current: 0 };
 
   constructor(private fallback: DubGender, private variants = true) {}
@@ -147,19 +189,32 @@ export class SpeakerTracker {
   get stats(): DubStats { return { ...this.s, speakers: this.clusters.length, current: this.current?.id ?? 0 }; }
 
   /** A new video or a long break: forget the temporary speakers. */
-  reset(): void { this.clusters = []; this.current = null; this.pending = 0; this.lastReliableAt = 0; }
+  reset(): void { this.clusters = []; this.current = null; this.pending = 0; this.lastReliableAt = 0; this.levelRef = null; }
 
+  /** 3.9: raised / soft against the scene's running level; whispers (no pitch) count too. */
+  private expr(o: SpeakerObs): Expr {
+    if (o.frames < 12 || o.levelDb <= -100) return '';
+    const ref = this.levelRef;
+    this.levelRef = ref === null ? o.levelDb : ref + (o.levelDb - ref) * 0.15;
+    if (ref === null) return '';
+    const d = o.levelDb - ref;
+    return d >= EXPR_RAISED_DB && o.reliable ? 'raised' : d <= EXPR_SOFT_DB ? 'soft' : '';
+  }
+
+  private curExpr: Expr = '';
   private voiceOf(c: Cluster, o: SpeakerObs, held: boolean): DubVoice {
-    return { gender: c.cls === 'low' ? 'male' : 'female', pitchPct: c.pitchPct, speaker: c.id, matched: true, held, confidence: o.reliable ? o.confidence : null, reason: o.reason };
+    return { gender: c.cls === 'low' ? 'male' : 'female', pitchPct: c.pitchPct, speaker: c.id, matched: true, held, confidence: o.reliable ? o.confidence : null, reason: o.reason, expr: this.curExpr };
   }
   private keep(o: SpeakerObs, now: number): DubVoice {
     this.pending = 0;
     if (this.current && now - this.lastReliableAt <= HOLD_MS) return this.voiceOf(this.current, o, true);
     this.current = null;
-    return { gender: this.fallback, pitchPct: 0, speaker: 0, matched: false, held: false, confidence: o.reliable ? o.confidence : null, reason: o.reason };
+    return { gender: this.fallback, pitchPct: 0, speaker: 0, matched: false, held: false, confidence: o.reliable ? o.confidence : null, reason: o.reason, expr: '' };
   }
 
-  observe(o: SpeakerObs, now: number): DubVoice {
+  /** `turn` (3.9): the recording starts right after a detected change of speaker, so a change of voice needs no second recording. */
+  observe(o: SpeakerObs, now: number, turn = false): DubVoice {
+    this.curExpr = this.expr(o);
     this.s.observations++; this.s.lastF0 = Math.round(o.f0); this.s.lastConfidence = o.reliable ? o.confidence : null; this.s.lastReason = o.reason;
     this.clusters = this.clusters.filter((c) => c === this.current || now - c.lastAt < FORGET_MS);
     if (!o.reliable) { this.s.uncertain++; return this.keep(o, now); }
@@ -191,7 +246,7 @@ export class SpeakerTracker {
     this.lastReliableAt = now;
     if (target !== this.current && this.current) {
       // a change of voice: at once when the sound is clear, otherwise only when the next recording agrees
-      const sure = o.confidence >= SWITCH_CONFIDENCE || this.pending === target.id || (created && this.pending === -1);
+      const sure = turn || o.confidence >= SWITCH_CONFIDENCE || this.pending === target.id || (created && this.pending === -1);
       if (!sure) { this.pending = created ? -1 : target.id; if (created) this.nextId--; return this.voiceOf(this.current, o, true); }
     }
     this.pending = 0;
@@ -212,4 +267,4 @@ export const VOICE_MATCHES: VoiceMatch[] = ['auto', 'original', 'male', 'female'
 export const isVoiceMatch = (v: unknown): v is VoiceMatch => typeof v === 'string' && (VOICE_MATCHES as string[]).includes(v);
 
 /** The fixed voice of a session without matching (or when matching cannot work). */
-export const fixedVoice = (gender: DubGender): DubVoice => ({ gender, pitchPct: 0, speaker: 0, matched: false, held: false, confidence: null, reason: 'fixed' });
+export const fixedVoice = (gender: DubGender): DubVoice => ({ gender, pitchPct: 0, speaker: 0, matched: false, held: false, confidence: null, reason: 'fixed', expr: '' });

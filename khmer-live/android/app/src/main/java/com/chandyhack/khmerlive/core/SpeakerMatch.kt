@@ -24,6 +24,8 @@ class SpeakerObs(
     val confidence: Double,
     /** "" | too_short | unvoiced | steady_tone | scattered | between */
     val reason: String,
+    /** 3.9: loudness of the louder parts (90th percentile of 40 ms steps) in dBFS; -120 = silence. Only compared within a scene. */
+    val levelDb: Double = -120.0,
 )
 
 /** The Khmer voice of one sentence. */
@@ -31,8 +33,43 @@ class VoiceStyle(
     val gender: String, val pitchPct: Int, val speaker: Int,
     /** true = chosen from the sound; false = the fixed (or fallback) voice */
     val matched: Boolean, val held: Boolean, val confidence: Double?, val reason: String,
+    /** 3.9: "" | raised | soft — delivery compared with this scene, from loudness only */
+    val expr: String = "",
 ) {
     companion object { fun fixed(gender: String) = VoiceStyle(if (gender == "male") "male" else "female", 0, 0, false, false, null, "fixed") }
+}
+
+/** 3.9 Smart Dubbing 2.0: speaker turns inside a recording and raised/soft delivery. Same numbers as app/src/core/speaker.ts. */
+object Turns {
+    const val GAP_MS = 200
+    const val MIN_BEFORE_S = 1.2
+    const val MIN_AFTER_S = 0.8
+    const val MAX_PER_MIN = 6
+    private const val CONFIDENCE = 0.4
+    const val EXPR_RAISED_DB = 6.0
+    const val EXPR_SOFT_DB = -8.0
+
+    /** Did the speaker change at a gap? Anything uncertain → no (a wrong cut costs a request; a missed one keeps 3.6 behaviour). */
+    fun changed(before: SpeakerObs, after: SpeakerObs): Boolean {
+        if (!before.reliable || !after.reliable) return false
+        val kinds = before.cls != null && after.cls != null && before.cls != after.cls
+        if (min(before.confidence, after.confidence) < CONFIDENCE && !kinds) return false
+        if (kinds) return min(before.confidence, after.confidence) >= 0.25
+        return abs(SpeakerAnalysis.st(before.f0, after.f0)) >= SpeakerTracker.CONTRAST_ST
+    }
+
+    /** Small, documented SSML prosody changes (pitch %, rate factor); the two voices stay the same voices. */
+    fun prosody(expr: String): Pair<Int, Double> = when (expr) { "raised" -> 4 to 1.06; "soft" -> -3 to 0.94; else -> 0 to 1.0 }
+}
+
+/** Sliding one-minute budget for turn cuts (free recognisers' requests per minute). */
+class TurnBudget(private val max: Int = Turns.MAX_PER_MIN) {
+    private val at = ArrayDeque<Long>()
+    @Synchronized fun take(now: Long): Boolean {
+        while (at.isNotEmpty() && now - at.first() >= 60_000) at.removeFirst()
+        if (at.size >= max) return false
+        at.addLast(now); return true
+    }
 }
 
 object SpeakerAnalysis {
@@ -67,6 +104,7 @@ object SpeakerAnalysis {
         val sorted = rms.sortedArray()
         val loud = if (sorted.isNotEmpty()) sorted[(sorted.size * 0.9).toInt().coerceAtMost(sorted.size - 1)] else 0f
         val gate = max(0.004f, loud * 0.12f)
+        val levelDb = if (loud > 0) (20 * kotlin.math.log10(loud.toDouble()) * 10).roundToInt() / 10.0 else -120.0
 
         val f0s = ArrayList<Double>()
         var frames = 0
@@ -94,7 +132,7 @@ object SpeakerAnalysis {
             val fine = lag + if (d < 0) 0.5 * (a - c) / d else 0.0
             f0s.add(RATE / fine)
         }
-        fun none(reason: String, f0: Double = 0.0, spread: Double = 0.0) = SpeakerObs(frames, f0s.size, f0, spread, false, null, 0.0, reason)
+        fun none(reason: String, f0: Double = 0.0, spread: Double = 0.0) = SpeakerObs(frames, f0s.size, f0, spread, false, null, 0.0, reason, levelDb)
         if (f0s.size < 12) return none(if (frames < 12) "too_short" else "unvoiced")
         f0s.sort()
         fun q(p: Double) = f0s[min(f0s.size - 1, (f0s.size * p).toInt())]
@@ -104,7 +142,7 @@ object SpeakerAnalysis {
         if (spread > 9) return none("scattered", f0, spread)
         val cls = if (f0 < LOW_MAX_HZ) "low" else if (f0 > HIGH_MIN_HZ) "high" else null
         val conf = min(1.0, abs(st(f0, BOUNDARY_HZ)) / 5) * min(1.0, f0s.size / 30.0) * min(1.0, f0s.size.toDouble() / frames / 0.4)
-        return SpeakerObs(frames, f0s.size, f0, spread, true, cls, (conf * 100).roundToInt() / 100.0, if (cls != null) "" else "between")
+        return SpeakerObs(frames, f0s.size, f0, spread, true, cls, (conf * 100).roundToInt() / 100.0, if (cls != null) "" else "between", levelDb)
     }
 }
 
@@ -123,10 +161,22 @@ class SpeakerTracker(private var fallback: String, private val variants: Boolean
 
     fun setFallback(g: String) { fallback = if (g == "male") "male" else "female" }
     fun stats() = Stats(clusters.size, switches, observations, uncertain, lastF0, lastConfidence, lastReason, current?.id ?: 0)
-    fun reset() { clusters.clear(); current = null; pending = 0; lastReliableAt = 0 }
+    fun reset() { clusters.clear(); current = null; pending = 0; lastReliableAt = 0; levelRef = null }
+
+    private var levelRef: Double? = null
+    private var curExpr = ""
+    /** 3.9: raised / soft against the scene's running level; whispers (no pitch) count too. */
+    private fun expr(o: SpeakerObs): String {
+        if (o.frames < 12 || o.levelDb <= -100) return ""
+        val ref = levelRef
+        levelRef = if (ref == null) o.levelDb else ref + (o.levelDb - ref) * 0.15
+        if (ref == null) return ""
+        val d = o.levelDb - ref
+        return if (d >= Turns.EXPR_RAISED_DB && o.reliable) "raised" else if (d <= Turns.EXPR_SOFT_DB) "soft" else ""
+    }
 
     private fun voiceOf(c: Cluster, o: SpeakerObs, held: Boolean) =
-        VoiceStyle(if (c.cls == "low") "male" else "female", c.pitchPct, c.id, true, held, if (o.reliable) o.confidence else null, o.reason)
+        VoiceStyle(if (c.cls == "low") "male" else "female", c.pitchPct, c.id, true, held, if (o.reliable) o.confidence else null, o.reason, curExpr)
 
     private fun keep(o: SpeakerObs, now: Long): VoiceStyle {
         pending = 0
@@ -135,7 +185,9 @@ class SpeakerTracker(private var fallback: String, private val variants: Boolean
         return VoiceStyle(fallback, 0, 0, false, false, if (o.reliable) o.confidence else null, o.reason)
     }
 
-    fun observe(obs: SpeakerObs, now: Long): VoiceStyle {
+    /** [turn] (3.9): the recording starts right after a detected change of speaker, so a change of voice needs no second recording. */
+    fun observe(obs: SpeakerObs, now: Long, turn: Boolean = false): VoiceStyle {
+        curExpr = expr(obs)
         var o = obs
         observations++; lastF0 = o.f0.roundToInt(); lastConfidence = if (o.reliable) o.confidence else null; lastReason = o.reason
         clusters.removeAll { it !== current && now - it.lastAt >= FORGET_MS }
@@ -146,8 +198,8 @@ class SpeakerTracker(private var fallback: String, private val variants: Boolean
             fun far(c: Cluster) = (logF0 - c.logF0) * 12
             val aboveLow = clusters.any { it.cls == "low" && far(it) >= CONTRAST_ST }
             val belowHigh = clusters.any { it.cls == "high" && far(it) <= -CONTRAST_ST }
-            if (aboveLow && !belowHigh) o = SpeakerObs(o.frames, o.voicedFrames, o.f0, o.spreadSt, true, "high", max(o.confidence, CONTRAST_CONFIDENCE), "")
-            else if (belowHigh && !aboveLow) o = SpeakerObs(o.frames, o.voicedFrames, o.f0, o.spreadSt, true, "low", max(o.confidence, CONTRAST_CONFIDENCE), "")
+            if (aboveLow && !belowHigh) o = SpeakerObs(o.frames, o.voicedFrames, o.f0, o.spreadSt, true, "high", max(o.confidence, CONTRAST_CONFIDENCE), "", o.levelDb)
+            else if (belowHigh && !aboveLow) o = SpeakerObs(o.frames, o.voicedFrames, o.f0, o.spreadSt, true, "low", max(o.confidence, CONTRAST_CONFIDENCE), "", o.levelDb)
         }
         var near: Cluster? = null; var dist = Double.MAX_VALUE
         for (c in clusters) { val d = abs(logF0 - c.logF0) * 12; if (d < dist) { dist = d; near = c } }
@@ -169,7 +221,7 @@ class SpeakerTracker(private var fallback: String, private val variants: Boolean
         lastReliableAt = now
         val cur = current
         if (target !== cur && cur != null) {
-            val sure = o.confidence >= SWITCH_CONFIDENCE || pending == target.id || (created && pending == -1)
+            val sure = turn || o.confidence >= SWITCH_CONFIDENCE || pending == target.id || (created && pending == -1)
             if (!sure) { pending = if (created) -1 else target.id; if (created) nextId--; return voiceOf(cur, o, true) }
         }
         pending = 0
@@ -203,25 +255,25 @@ class SmartDubbing(
     private val clock: () -> Long = System::currentTimeMillis,
     private val onDecision: (style: VoiceStyle, stats: SpeakerTracker.Stats, analysisMs: Double, auto: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
-    class Analysis(val obs: SpeakerObs, val ms: Double)
+    class Analysis(val obs: SpeakerObs, val ms: Double, val turn: Boolean = false)
     private val tracker = SpeakerTracker(fixedGender())
 
     fun auto(): Boolean = mode().let { it == "auto" || it == "original" }
     fun gender(): String = mode().let { if (it == "male" || it == "female") it else fixedGender() }
 
     /** Pure arithmetic; may run on any thread, in parallel with recognition. null = matching is off. */
-    fun analyze(pcm: ByteArray): Analysis? {
+    fun analyze(pcm: ByteArray, turn: Boolean = false): Analysis? {
         if (!auto()) return null
         val t0 = System.nanoTime()
         val obs = SpeakerAnalysis.analyze(pcm)
-        return Analysis(obs, ((System.nanoTime() - t0) / 100_000) / 10.0)
+        return Analysis(obs, ((System.nanoTime() - t0) / 100_000) / 10.0, turn)
     }
 
     /** Must be called in the order the recordings were made. */
     @Synchronized fun decide(a: Analysis?): VoiceStyle {
         val on = auto() && a != null
         tracker.setFallback(gender())
-        val style = if (on) tracker.observe(a!!.obs, clock()) else VoiceStyle.fixed(gender())
+        val style = if (on) tracker.observe(a!!.obs, clock(), a.turn) else VoiceStyle.fixed(gender())
         onDecision(style, tracker.stats(), a?.ms ?: 0.0, on)
         return style
     }

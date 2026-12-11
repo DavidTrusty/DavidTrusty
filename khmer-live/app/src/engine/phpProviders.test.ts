@@ -3,6 +3,7 @@ import { Api, ApiError, PhpMeter, PhpTranslator, WhisperHttpStt, tokenSource } f
 import { FallbackTts, voicesFor } from './deviceVoice';
 import { AutoGain, rms } from '../audio/pcm';
 import type { TtsProvider } from '../core/providers/types';
+import { voice } from '../core/testSignals';
 
 const api = new Api(() => 'https://example.com/khmerlive/', async () => 'tok');
 afterEach(() => vi.unstubAllGlobals());
@@ -267,5 +268,33 @@ describe('voices', () => {
     expect(Math.max(...o2)).toBeLessThanOrEqual(32767);
     expect(Math.max(...o2)).toBeLessThanOrEqual(30100);
     expect(g.apply(new Int16Array(1600))).toEqual(new Int16Array(1600));
+  });
+});
+
+describe('WhisperHttpStt speaker turns (3.9, SYNTHETIC voices)', () => {
+  const silence = (s: number) => new Int16Array(Math.round(s * 16000));
+  const feed = (st: ReturnType<WhisperHttpStt['open']>, parts: Int16Array[]) => {
+    const all = new Int16Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0;
+    for (const p of parts) { all.set(p, o); o += p.length; }
+    const b = new Uint8Array(all.buffer);
+    for (let i = 0; i < b.length; i += 3200) st.write(b.slice(i, Math.min(b.length, i + 3200)));
+  };
+  const run = async (turns: boolean, second: number) => {
+    const calls = stubFetch(() => new Response('{"text":"x","language":"chinese"}'));
+    const turnsSeen: (boolean | undefined)[] = [];
+    const stt = new WhisperHttpStt(api, () => 'balanced', () => turns);
+    const s = stt.open(['zh'], { onPartial: () => {}, onFinal: (_t, _l, _p, turn) => turnsSeen.push(turn), onError: () => {} });
+    feed(s, [voice(110, 2), silence(0.3), voice(second, 2), silence(0.7)]);
+    await new Promise((r) => setTimeout(r, 30));
+    return { calls: calls.length, turnsSeen, cuts: stt.turnCuts };
+  };
+  it('a low voice answered quickly by a high voice is cut into two recordings, the second marked as a new turn', async () => {
+    expect(await run(true, 230)).toEqual({ calls: 2, turnsSeen: [false, true], cuts: 1 });
+  });
+  it('without automatic voice matching nothing changes (one recording, as in 3.8)', async () => {
+    expect(await run(false, 230)).toMatchObject({ calls: 1, cuts: 0 });
+  });
+  it('the same voice after a short gap is not cut', async () => {
+    expect(await run(true, 115)).toMatchObject({ calls: 1, cuts: 0 });
   });
 });

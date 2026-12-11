@@ -49,6 +49,19 @@ class VoiceLeveler(
     private var sumSq = 0.0
     private var voiced = 0L
 
+    /**
+     * 3.9: the speech level is measured separately for each synthetic voice (the male- and female-sounding Khmer
+     * voices are not equally loud), so a change of voice in a dialogue does not change the perceived loudness.
+     */
+    private val perVoice = HashMap<String, Pair<Double, Long>>()
+    private var voiceKey = ""
+    fun useVoice(key: String) {
+        if (key == voiceKey) return
+        perVoice[voiceKey] = sumSq to voiced
+        val (s, v) = perVoice[key] ?: (0.0 to 0L)
+        sumSq = s; voiced = v; voiceKey = key; smoothNorm = -1.0
+    }
+
     /** limiter reduction of the last output block in dB (0 = not limiting), for diagnostics */
     @Volatile var reductionDb: Double = 0.0
         private set

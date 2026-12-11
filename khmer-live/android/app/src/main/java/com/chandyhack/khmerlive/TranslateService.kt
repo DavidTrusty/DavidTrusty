@@ -28,6 +28,9 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import com.chandyhack.khmerlive.core.SmartDubbing
+import com.chandyhack.khmerlive.core.SpeakerAnalysis
+import com.chandyhack.khmerlive.core.TurnBudget
+import com.chandyhack.khmerlive.core.Turns
 import com.chandyhack.khmerlive.core.ApiClient
 import com.chandyhack.khmerlive.core.ApiException
 import com.chandyhack.khmerlive.core.AzureTokenCache
@@ -305,16 +308,25 @@ class TranslateService : Service() {
         pipeline = pipe
         // playback capture is digital and may be ducked while the Khmer voice speaks: a lower "sound" threshold than for a microphone
         val gate = MusicGate()
-        val ch = RecordingChunker({ Pace.of(prefs.pace) }, if (source == "media") 0.002 else 0.008) { rec ->
+        // 3.9 Smart Dubbing 2.0: with automatic voice matching, a recording is also cut where the speaker changes (capped per minute)
+        val turnBudget = TurnBudget()
+        val turnCheck: (ByteArray, ByteArray) -> Boolean = { before, after ->
+            dubbing.auto() && source == "media" && Turns.changed(SpeakerAnalysis.analyze(before), SpeakerAnalysis.analyze(after)) && turnBudget.take(System.currentTimeMillis())
+        }
+        var chRef: RecordingChunker? = null
+        val ch = RecordingChunker({ Pace.of(prefs.pace) }, if (source == "media") 0.002 else 0.008, turnCheck) { rec ->
+            val turn = chRef?.startsNewTurn == true
+            LiveMetrics.dubTurnCuts = chRef?.turnCuts ?: 0
             // plainly music or silence is not sent (saves free requests, avoids Whisper inventing words); when unsure it is sent
-            if (!prefs.skipMusic || source != "media") pipe.submit(rec)
+            if (!prefs.skipMusic || source != "media") pipe.submit(rec, turn)
             else when (gate.classify(rec).verdict) {
-                MusicGate.Verdict.SEND -> pipe.submit(rec)
+                MusicGate.Verdict.SEND -> pipe.submit(rec, turn)
                 MusicGate.Verdict.MUSIC -> flashNotice(getString(R.string.music_skipped))
                 MusicGate.Verdict.SILENCE -> Unit
             }
         }
         chunker = ch
+        chRef = ch
         // 3b. Gemini Live, when chosen: it takes the sound instead of the chunker; the Standard pipeline above stays ready as the fallback
         val runner = if (useGemini) GeminiRunner(api, p, geminiEvents, online = { networkUp() }) { prefs.voiceMatch } else null
         LiveMetrics.engineActive = if (runner != null) "gemini" else "standard"

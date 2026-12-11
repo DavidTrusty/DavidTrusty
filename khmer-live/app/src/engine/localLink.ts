@@ -93,7 +93,7 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
         else if (!info.tts.includes('azure') && voices[0] instanceof DeviceTts) voiceNote = null; // device voice is simply the voice here
         providers = {
           stt: info.stt === 'azure' ? new AzureStt(sdk!, { region: info.azure.region, token: sttToken })
-            : info.stt === 'whisper' ? new WhisperHttpStt(api, opts.pace)
+            : info.stt === 'whisper' ? new WhisperHttpStt(api, opts.pace, () => msg.mode === 'tv' && (msg.voiceMatch === 'auto' || msg.voiceMatch === 'original'))
             : new MockStt(),
           translate: info.translate === 'server' ? new PhpTranslator(api) : new MockTranslator(),
           tts,

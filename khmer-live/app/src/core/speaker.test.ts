@@ -1,28 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeVoice, SpeakerTracker, type SpeakerObs } from './speaker';
+import { analyzeVoice, exprProsody, SpeakerTracker, TurnBudget, turnChange, type SpeakerObs } from './speaker';
 
 /**
  * SYNTHETIC signals only (pulse trains with moving pitch, tones, noise). They prove the arithmetic and the
  * stability rules; they are not recordings of people and say nothing about accuracy on real films.
  */
-let seed = 7;
-const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-
-/** A voice-like sound: harmonics of a pitch that wanders like speech melody, in syllables with short gaps. */
-export function voice(hz: number, seconds: number, o: { rate?: number; level?: number; wander?: number; noise?: number } = {}): Int16Array {
-  const rate = o.rate ?? 16000, n = Math.floor(seconds * rate), out = new Int16Array(n);
-  let phase = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / rate;
-    const f = hz * Math.pow(2, ((o.wander ?? 2) * Math.sin(2 * Math.PI * 0.9 * t) + 0.6 * Math.sin(2 * Math.PI * 3.1 * t)) / 12);
-    phase += (2 * Math.PI * f) / rate;
-    let v = 0;
-    for (let k = 1; k <= 12 && k * f < rate / 2 - 500; k++) v += Math.sin(k * phase) / k * (1 + 0.6 * Math.cos(k * f / 700)); // rough formant ripple
-    const syll = Math.sin(2 * Math.PI * 2.2 * t) > -0.55 ? 1 : 0; // ~75 % speech, short gaps
-    out[i] = Math.max(-32767, Math.min(32767, ((v * 0.3 * syll) + (rnd() - 0.5) * (o.noise ?? 0.01)) * (o.level ?? 0.5) * 32767));
-  }
-  return out;
-}
+import { rnd, voice } from './testSignals';
 const tone = (hz: number, seconds: number): Int16Array => Int16Array.from({ length: seconds * 16000 }, (_, i) => Math.round(9000 * Math.sin((2 * Math.PI * hz * i) / 16000)));
 const noise = (seconds: number): Int16Array => Int16Array.from({ length: seconds * 16000 }, () => Math.round((rnd() - 0.5) * 12000));
 const mix = (a: Int16Array, b: Int16Array, gain = 1): Int16Array => a.map((v, i) => Math.max(-32767, Math.min(32767, v + (b[i] ?? 0) * gain)));
@@ -65,8 +48,8 @@ describe('speaker analysis (3.6, synthetic signals)', () => {
   });
 });
 
-const obs = (f0: number, confidence = 0.8, o: Partial<SpeakerObs> = {}): SpeakerObs => ({ frames: 100, voicedFrames: 60, f0, spreadSt: 2, reliable: true, cls: f0 < 150 ? 'low' : f0 > 180 ? 'high' : null, confidence, reason: f0 < 150 || f0 > 180 ? '' : 'between', ...o });
-const unsure = (reason: SpeakerObs['reason'] = 'unvoiced'): SpeakerObs => ({ frames: 50, voicedFrames: 3, f0: 0, spreadSt: 0, reliable: false, cls: null, confidence: 0, reason });
+const obs = (f0: number, confidence = 0.8, o: Partial<SpeakerObs> = {}): SpeakerObs => ({ frames: 100, voicedFrames: 60, f0, spreadSt: 2, reliable: true, cls: f0 < 150 ? 'low' : f0 > 180 ? 'high' : null, confidence, reason: f0 < 150 || f0 > 180 ? '' : 'between', levelDb: -20, ...o });
+const unsure = (reason: SpeakerObs['reason'] = 'unvoiced'): SpeakerObs => ({ frames: 50, voicedFrames: 3, f0: 0, spreadSt: 0, reliable: false, cls: null, confidence: 0, reason, levelDb: -20 });
 
 describe('speaker tracker (3.6)', () => {
   it('male-sounding → male voice, female-sounding → female voice, and each speaker keeps their voice', () => {
@@ -130,5 +113,45 @@ describe('speaker tracker (3.6)', () => {
     const many = new SpeakerTracker('female');
     for (let i = 0; i < 12; i++) many.observe(obs(80 + i * 16), i * 1000);
     expect(many.stats.speakers).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('Smart Dubbing 2.0 (3.9)', () => {
+  it('a low voice followed by a high voice is a change of speaker; the same voice is not', () => {
+    expect(turnChange(analyzeVoice(voice(110, 1.5)), analyzeVoice(voice(230, 1)))).toBe(true);
+    expect(turnChange(analyzeVoice(voice(220, 1.5)), analyzeVoice(voice(120, 1)))).toBe(true);
+    expect(turnChange(analyzeVoice(voice(120, 1.5)), analyzeVoice(voice(126, 1)))).toBe(false);
+  });
+  it('anything uncertain is never a change (music, silence)', () => {
+    expect(turnChange(obs(110), unsure())).toBe(false);
+    expect(turnChange(unsure('steady_tone'), obs(230))).toBe(false);
+  });
+  it('two voices of the same kind far apart are a change; close ones are not', () => {
+    expect(turnChange(obs(200), obs(270))).toBe(true);
+    expect(turnChange(obs(200), obs(215))).toBe(false);
+  });
+  it('after a detected turn the voice switches at once, even when the new recording is not very clear', () => {
+    const a = new SpeakerTracker('female'); a.observe(obs(110, 0.9), 0);
+    expect(a.observe(obs(230, 0.38), 1000).gender).toBe('male'); // 3.6 rule: an unclear change waits for a second recording
+    const b = new SpeakerTracker('female'); b.observe(obs(110, 0.9), 0);
+    expect(b.observe(obs(230, 0.38), 1000, true)).toMatchObject({ gender: 'female', held: false });
+  });
+  it('turn cuts are capped per minute', () => {
+    const t = new TurnBudget(2);
+    expect([t.take(0), t.take(1000), t.take(2000), t.take(61_000)]).toEqual([true, true, false, true]);
+  });
+  it('raised and soft lines are judged against the scene, not absolutely', () => {
+    const t = new SpeakerTracker('female');
+    expect(t.observe(obs(120, 0.9, { levelDb: -30 }), 0).expr).toBe('');
+    expect(t.observe(obs(120, 0.9, { levelDb: -29 }), 1).expr).toBe('');
+    expect(t.observe(obs(120, 0.9, { levelDb: -21 }), 2).expr).toBe('raised');
+    expect(t.observe(unsure(), 3).expr).toBe(''); // level -20 but… unvoiced and louder: not "soft", not "raised"
+    const w = new SpeakerTracker('female'); w.observe(obs(120, 0.9, { levelDb: -20 }), 0);
+    expect(w.observe({ ...unsure(), levelDb: -32 }, 1).expr).toBe('soft'); // a whisper has no pitch but is soft
+  });
+  it('prosody changes stay small and documented', () => {
+    expect(exprProsody('')).toEqual({ pitchPct: 0, rateMul: 1 });
+    expect(exprProsody('raised')).toEqual({ pitchPct: 4, rateMul: 1.06 });
+    expect(exprProsody('soft')).toEqual({ pitchPct: -3, rateMul: 0.94 });
   });
 });

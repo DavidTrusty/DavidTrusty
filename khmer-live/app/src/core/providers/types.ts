@@ -9,7 +9,8 @@ export interface SttCallbacks {
   onPartial(text: string, lang: string, stableText?: string): void;
   /** The phrase is finished (a pause followed). */
   /** `pcm` (3.6, optional): the recording this text came from (PCM16LE mono 16 kHz), for the local speaker analysis. */
-  onFinal(text: string, lang: string, pcm?: Uint8Array): void;
+  /** `turn` (3.9): this recording starts right after a detected change of speaker */
+  onFinal(text: string, lang: string, pcm?: Uint8Array, turn?: boolean): void;
   /** The stream died. The session reopens a new one (with back-off) unless `fatal`. */
   onError(err: Error & { code?: string; resetAt?: number }, fatal: boolean): void;
 }

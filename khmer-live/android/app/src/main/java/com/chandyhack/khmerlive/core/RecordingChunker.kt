@@ -27,9 +27,22 @@ class RecordingChunker(
     private val pace: () -> Pace,
     /** RMS above which a 100 ms window counts as sound */
     private val voicedThreshold: Double = 0.008,
+    /**
+     * 3.9 Smart Dubbing 2.0 (automatic voice matching only): given the voice before and after a short gap, true when
+     * the speaker changed there — the recording is then cut at the gap so each line gets its own voice. null = off.
+     */
+    private val turnCheck: ((before: ByteArray, after: ByteArray) -> Boolean)? = null,
     private val onRecording: (ByteArray) -> Unit,
 ) {
     @Volatile var stretch: Double = 1.0
+    /** true while [onRecording] runs for a recording that starts right after a detected change of speaker */
+    var startsNewTurn = false
+        private set
+    /** recordings cut at a change of speaker (diagnostics) */
+    var turnCuts = 0
+        private set
+    private var gapAt = 0
+    private var nextTurn = false
 
     private var buf = ByteArray(Pcm.BYTES_PER_SEC * 12)
     private var bytes = 0
@@ -44,11 +57,26 @@ class RecordingChunker(
     fun write(pcm: ByteArray, len: Int = pcm.size) {
         if (bytes + len > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, bytes + len))
         System.arraycopy(pcm, 0, buf, bytes, len)
+        val startAt = bytes
         bytes += len
         var o = 0
         while (o < len) {
-            if (Pcm.rms(pcm, o, minOf(len, o + Pcm.WINDOW)) > voicedThreshold) { voicedMs += 100; quietMs = 0 } else quietMs += 100
+            if (Pcm.rms(pcm, o, minOf(len, o + Pcm.WINDOW)) > voicedThreshold) {
+                // 3.9: voice resumes after a short gap → maybe another speaker; judged once enough of the new voice is heard
+                if (quietMs >= Turns.GAP_MS && startAt + o >= Turns.MIN_BEFORE_S * Pcm.BYTES_PER_SEC) gapAt = (startAt + o) and 1.inv()
+                voicedMs += 100; quietMs = 0
+            } else quietMs += 100
             o += Pcm.WINDOW
+        }
+        val check = turnCheck
+        if (gapAt > 0 && bytes - gapAt >= Turns.MIN_AFTER_S * Pcm.BYTES_PER_SEC) {
+            val at = gapAt; gapAt = 0
+            if (check != null) {
+                val win = (2.5 * Pcm.BYTES_PER_SEC).toInt() and 1.inv()
+                val before = buf.copyOfRange(maxOf(0, at - win) and 1.inv(), at)
+                val after = buf.copyOfRange(at, minOf(bytes, at + win) and 1.inv())
+                if (check(before, after)) { turnCuts++; flush(at, turn = true); return }
+            }
         }
         val seconds = bytes.toDouble() / Pcm.BYTES_PER_SEC
         if ((quietMs >= pace().pauseMs && seconds >= minSeconds()) || quietMs >= 1500) flush(bytes)
@@ -68,29 +96,37 @@ class RecordingChunker(
         }
     }
 
-    private fun flush(cut: Int) {
+    private fun flush(cut: Int, turn: Boolean = false) {
         val part = buf.copyOfRange(0, cut)
         System.arraycopy(buf, cut, buf, 0, bytes - cut)
         bytes -= cut
         val hadVoice = voicedMs >= 300
-        voicedMs = 0; quietMs = 0
+        voicedMs = 0; quietMs = 0; gapAt = 0
+        val starts = nextTurn; nextTurn = turn
+        if (turn) recount()
         if (!hadVoice || part.size < Pcm.BYTES_PER_SEC * 0.4) return // silence or noise: nothing to transcribe
-        onRecording(part)
+        startsNewTurn = starts
+        try { onRecording(part) } finally { startsNewTurn = false }
     }
 
-    /** Throws away everything buffered (pause, stop). */
-    fun reset() { bytes = 0; quietMs = 0; voicedMs = 0 }
-
-    /** A new clip started [tailBytes] ago: forget the audio before it, keep the start of the new clip. */
-    fun keepTail(tailBytes: Int) {
-        val keep = minOf(bytes, maxOf(0, tailBytes) and 1.inv())
-        System.arraycopy(buf, bytes - keep, buf, 0, keep)
-        bytes = keep
+    private fun recount() {
         voicedMs = 0; quietMs = 0
         var o = 0
         while (o < bytes) {
             if (Pcm.rms(buf, o, minOf(bytes, o + Pcm.WINDOW)) > voicedThreshold) { voicedMs += 100; quietMs = 0 } else quietMs += 100
             o += Pcm.WINDOW
         }
+    }
+
+    /** Throws away everything buffered (pause, stop). */
+    fun reset() { bytes = 0; quietMs = 0; voicedMs = 0; gapAt = 0; nextTurn = false }
+
+    /** A new clip started [tailBytes] ago: forget the audio before it, keep the start of the new clip. */
+    fun keepTail(tailBytes: Int) {
+        val keep = minOf(bytes, maxOf(0, tailBytes) and 1.inv())
+        System.arraycopy(buf, bytes - keep, buf, 0, keep)
+        bytes = keep
+        gapAt = 0; nextTurn = false
+        recount()
     }
 }

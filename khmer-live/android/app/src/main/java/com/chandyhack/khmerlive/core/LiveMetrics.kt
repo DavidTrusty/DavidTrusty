@@ -64,6 +64,10 @@ object LiveMetrics {
     @Volatile var dubSpeaker = 0
     @Volatile var dubSpeakers = 0
     @Volatile var dubSwitches = 0
+    /** 3.9: recordings cut at a detected change of speaker in this session */
+    @Volatile var dubTurnCuts = 0
+    /** 3.9: delivery of the last matched line: "" | raised | soft */
+    @Volatile var dubExpr = ""
     @Volatile var dubF0 = 0
     @Volatile var dubConfidence: Double? = null
     @Volatile var dubReason = ""
@@ -77,13 +81,13 @@ object LiveMetrics {
         }
         if (auto) { dubMs.add(analysisMs); while (dubMs.size > 50) dubMs.removeAt(0) }
         dubDecisions++; dubAuto = auto; dubMatched = style.matched; dubHeld = style.held; dubGender = style.gender; dubPitchPct = style.pitchPct
-        dubSpeaker = style.speaker; dubSpeakers = stats.speakers; dubSwitches = stats.switches; dubF0 = if (auto) stats.lastF0 else 0
+        dubSpeaker = style.speaker; dubSpeakers = stats.speakers; dubSwitches = stats.switches; dubExpr = style.expr; dubF0 = if (auto) stats.lastF0 else 0
         dubConfidence = style.confidence; dubReason = style.reason
     }
     @Synchronized fun dubEvents(): String = dubLog.joinToString(" | ")
     @Synchronized fun dubAnalysisMedian(): Double? = if (dubMs.isEmpty()) null else dubMs.sorted()[dubMs.size / 2]
     @Synchronized fun dubAnalysisSamples(): Int = dubMs.size
-    @Synchronized private fun dubReset() { dubMs.clear(); dubLog.clear(); dubDecisions = 0; dubAuto = false; dubMatched = false; dubHeld = false; dubGender = ""; dubPitchPct = 0; dubSpeaker = 0; dubSpeakers = 0; dubSwitches = 0; dubF0 = 0; dubConfidence = null; dubReason = "" }
+    @Synchronized private fun dubReset() { dubMs.clear(); dubLog.clear(); dubDecisions = 0; dubAuto = false; dubMatched = false; dubHeld = false; dubGender = ""; dubPitchPct = 0; dubSpeaker = 0; dubSpeakers = 0; dubSwitches = 0; dubTurnCuts = 0; dubExpr = ""; dubF0 = 0; dubConfidence = null; dubReason = "" }
 
     fun newSession(now: Long) {
         dubReset()

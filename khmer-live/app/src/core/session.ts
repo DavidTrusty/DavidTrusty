@@ -35,7 +35,7 @@ export interface SessionConfig {
 import { khmerSpeakable } from './khmerNumbers';
 import { boundedContext, cleanTranslation } from './prompt';
 import { Segmenter, tokenize, type Unit } from './segmenter';
-import { analyzeVoice, fixedVoice, isVoiceMatch, SpeakerTracker, type DubVoice } from './speaker';
+import { analyzeVoice, exprProsody, fixedVoice, isVoiceMatch, SpeakerTracker, type DubVoice } from './speaker';
 
 export interface Transport {
   sendJson(msg: ServerMsg): void;
@@ -274,7 +274,7 @@ export class Session {
       const live = () => !this.closed && this.stt === mine.s;
       mine.s = this.providers.stt.open(langs, {
         onPartial: (text, lang, stable) => { if (live()) { this.sttRetry = 0; this.onPartial(text, normLang(lang), stable); } },
-        onFinal: (text, lang, pcm) => { if (live()) { this.sttRetry = 0; this.onFinal(text, normLang(lang), pcm); } },
+        onFinal: (text, lang, pcm, turn) => { if (live()) { this.sttRetry = 0; this.onFinal(text, normLang(lang), pcm, turn); } },
         onError: (err, fatal) => { if (live()) this.onSttError(err, fatal); },
       });
       this.stt = mine.s;
@@ -365,21 +365,21 @@ export class Session {
    * 3.6: listen to how the speaker of the recording sounds and choose the Khmer voice for the sentences from it.
    * Local arithmetic on audio that is already here: no request, nothing kept after the session.
    */
-  private matchVoice(pcm?: Uint8Array): void {
+  private matchVoice(pcm?: Uint8Array, turn = false): void {
     if (!this.matching()) { this.dubVoice = fixedVoice(this.fixedGender()); this.dubMs = 0; return; }
     const audio = pcm ?? (this.dubBuf.length === 1 ? this.dubBuf[0]! : concat(this.dubBuf));
     this.dubBuf = []; this.dubBytes = 0;
     if (!pcm && audio.length < 32000 * 0.5) return; // too little new sound since the last decision: keep it
     const clock = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
     const t0 = clock();
-    this.dubVoice = this.tracker.observe(analyzeVoice(audio.byteOffset % 2 ? audio.slice() : audio), this.now());
+    this.dubVoice = this.tracker.observe(analyzeVoice(audio.byteOffset % 2 ? audio.slice() : audio), this.now(), turn);
     this.dubMs = Math.round((clock() - t0) * 10) / 10;
   }
 
-  private onFinal(text: string, lang: string, pcm?: Uint8Array): void {
+  private onFinal(text: string, lang: string, pcm?: Uint8Array, turn = false): void {
     if (this.paused || this.isEcho(lang)) { this.seg.reset(); return; }
     this.noteLang(lang);
-    this.matchVoice(pcm);
+    this.matchVoice(pcm, turn);
     this.lastSrc = '';
     if (this.cfg.wholeFinals) {
       this.seg.reset();
@@ -620,7 +620,7 @@ export class Session {
       this.mem.usage.ttsChars += spoken.length;
       this.ledger.add({ ttsChars: spoken.length });
       this.providers.tts
-        .synthesize({ text: spoken, lang: job.lang, gender: job.voice.gender, pitchPct: job.voice.pitchPct, rate: this.settings.rate * job.boost, format: this.settings.audioOut }, (audio) => {
+        .synthesize({ text: spoken, lang: job.lang, gender: job.voice.gender, pitchPct: job.voice.pitchPct + exprProsody(job.voice.expr).pitchPct, rate: this.settings.rate * job.boost * exprProsody(job.voice.expr).rateMul, format: this.settings.audioOut }, (audio) => {
           if (job.lat.ttsFirstMs === undefined) { job.lat.ttsFirstMs = this.now() - job.translatedAt; job.lat.totalMs = this.now() - job.cutAt; }
           job.chunks.push(audio);
           this.drain();

@@ -64,6 +64,8 @@ fun directDeviceAttributes(): AudioAttributes = AudioAttributes.Builder()
 
 /** Audio that is still arriving (Azure streams it): the player starts with the first part instead of waiting for all of it. */
 class StreamedAudio {
+    /** 3.9: which synthetic voice made this audio (its loudness is measured separately); "" = unknown */
+    @Volatile var voiceKey: String = ""
     private var buf = ByteArray(96_000)
     private var size = 0
     private var done = false
@@ -126,6 +128,7 @@ class PcmPlayer(
         if (track.state != AudioTrack.STATE_INITIALIZED) throw IOException("audio output is not available")
         track.play()
         leveler.reset()
+        leveler.useVoice(audio.voiceKey)
         // measure what has arrived before its first sample is played, so the sentence starts at the right level
         val first = audio.snapshot()
         leveler.prime(first)
@@ -209,7 +212,7 @@ class AzureVoiceEngine(
         val tok = tokens.get() // ApiException(402 free_exhausted) ends this engine for the session
         val voice = style?.let { s -> voiceFor?.invoke(s.gender) } ?: voiceName()
         val pitch = if (voiceFor != null) style?.pitchPct ?: 0 else 0
-        val result = try { synthesizer(tok).StartSpeakingSsml(Ssml.khmer(text, voice, rate, pitch)) } catch (e: Throwable) {
+        val result = try { synthesizer(tok).StartSpeakingSsml(Ssml.khmer(text, voice, rate, pitch, if (voiceFor != null) style?.expr ?: "" else "")) } catch (e: Throwable) {
             // includes a native library that could not be loaded on this device
             reset(); LiveMetrics.lastVoiceError = "azure: ${e.javaClass.simpleName}"; throw IOException("Azure voice: ${e.javaClass.simpleName} ${e.message}")
         }
@@ -226,6 +229,7 @@ class AzureVoiceEngine(
             }
             val audio = StreamedAudio()
             audio.append(chunk, n)
+            audio.voiceKey = voice
             meter.addAzureChars(text.length)
             LiveMetrics.voiceName = voice + if (pitch != 0) " (same voice, pitch ${if (pitch > 0) "+" else ""}$pitch %)" else ""
             previous = audio

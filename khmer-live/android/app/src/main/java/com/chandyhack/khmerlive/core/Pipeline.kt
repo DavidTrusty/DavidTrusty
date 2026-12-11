@@ -127,7 +127,7 @@ class Pipeline(
     fun speechLagMs(): Long = speech.lagMs()
 
     /** A finished recording (raw 16 kHz PCM16) from the chunker. */
-    fun submit(pcm: ByteArray) {
+    fun submit(pcm: ByteArray, turn: Boolean = false) {
         val dropped = ArrayList<Int>()
         synchronized(lock) {
             if (closed || fatal) return
@@ -137,7 +137,7 @@ class Pipeline(
                 probing = true; probeSeq = seq
             }
             opts.metrics?.cut(seq, pcm.size * 1000L / Pcm.BYTES_PER_SEC)
-            val analysis = opts.dubbing?.takeIf { it.auto() }?.let { d -> try { analysisPool.submit<SmartDubbing.Analysis?> { d.analyze(pcm) } } catch (_: Exception) { null } }
+            val analysis = opts.dubbing?.takeIf { it.auto() }?.let { d -> try { analysisPool.submit<SmartDubbing.Analysis?> { d.analyze(pcm, turn) } } catch (_: Exception) { null } }
             waiting.addLast(Job(seq++, epoch, Pcm.wav(pcm), analysis))
             // a slow connection must not build a queue of old audio: the stalest waiting recording goes
             while (waiting.size > opts.maxWaitingRecordings) { val old = waiting.removeFirst(); done[old.seq] = null; dropped.add(old.seq) }

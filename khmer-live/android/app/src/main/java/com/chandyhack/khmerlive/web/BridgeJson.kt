@@ -195,6 +195,7 @@ object BridgeJson {
             .put("dubSpeakers", if (m.dubDecisions > 0) m.dubSpeakers else JSONObject.NULL)
             .put("dubConfidence", m.dubConfidence ?: JSONObject.NULL).put("dubReason", m.dubReason).put("dubSwitches", m.dubSwitches).put("dubEvents", m.dubEvents())
             .put("dubAnalysisMs", m.dubAnalysisMedian() ?: JSONObject.NULL).put("dubSamples", m.dubAnalysisSamples())
+            .put("dubTurnCuts", m.dubTurnCuts).put("dubExpr", m.dubExpr)
             .put("capture", "internal audio (MediaProjection)").put("feedback", "own playback excluded from the capture (uid)")
             .toString()
     }
