@@ -27,6 +27,8 @@ type Props = {
   openUsage: () => void;
   openDeviceTest: () => void;
   openDiagnostics?: () => void;
+  /** 4.0 Offline languages */
+  openOffline?: () => void;
   /** account & devices (sync) screen, when the sync module is present */
   openSync?: () => void;
 };
@@ -53,7 +55,7 @@ function Page({ title, onBack, children, testID }: { title: string; onBack: () =
   );
 }
 
-function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiagnostics, openSync, settings, update }: Props) {
+function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiagnostics, openOffline, openSync, settings, update }: Props) {
   const th = useTheme();
   const { t } = useT();
   const inset = useNavInset();
@@ -79,6 +81,7 @@ function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiag
         <Row testID="profile-appearance" icon="color-palette-outline" title={t.p_appearance} subtitle={apName[settings.appearance]} onPress={() => setPage('appearance')} />
         <Row testID="profile-general" icon="options-outline" title={t.settings} onPress={openGeneral} />
         <Row testID="profile-dictionary" icon="book-outline" title={t.p_dictionary} subtitle={settings.terms.length ? String(settings.terms.length) : undefined} onPress={() => setPage('dictionary')} />
+        {openOffline && <Row testID="profile-offline" icon="cloud-offline-outline" title={t.ol_title} onPress={openOffline} />}
       </Section>
       <Section title={t.p_security}>
         <Row testID="profile-security" icon="lock-closed-outline" title={t.p_security} subtitle={settings.appLock ? '🔒' : undefined} onPress={() => setPage('security')} />

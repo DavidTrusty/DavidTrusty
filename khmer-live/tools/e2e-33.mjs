@@ -294,9 +294,9 @@ try {
       navigator.mediaDevices.getUserMedia = (c) => { st.gum++; return real(c); };
       const push = () => window.__klNative.emit('media', JSON.stringify(st.media));
       window.KhmerLiveNative = {
-        info: () => JSON.stringify({ platform: 'android', versionName: '3.9.0', versionCode: 30900, sdk: 34, bridge: 8 }),
+        info: () => JSON.stringify({ platform: 'android', versionName: '4.0.0', versionCode: 40000, sdk: 34, bridge: 8 }),
         // bridge 5 (3.5.2): a SIMULATED Xiaomi with battery optimisation on and a refused consent dialog
-        deviceStatus: () => JSON.stringify({ bridge: 8, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '3.9.0', versionCode: 30900,
+        deviceStatus: () => JSON.stringify({ bridge: 8, originOk: true, manufacturer: 'Xiaomi', brand: 'Redmi', model: '23073RPBFG', family: 'xiaomi', release: '14', sdk: 34, versionName: '4.0.0', versionCode: 40000,
           webView: 'com.google.android.webview 131.0', captureSupported: true, consent: st.consent ?? 'denied', captureActive: false, serviceRunning: st.media.running, batteryExempt: false, backgroundRestricted: false,
           notificationsOn: true, overlay: false, risks: ['battery_optimised'] }),
         permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
@@ -418,7 +418,7 @@ try {
     // 3.5.2 Diagnostics: the device, the app and why native Live media is or is not available (SIMULATED Xiaomi)
     const d = async (k) => (await page.textContent(id(`dg-device-${k}`)).catch(() => '')) ?? '';
     check('3.5.2 Diagnostics: running as the Android app, maker and model, Android version, APK and website version, bridge',
-      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '3.9.0 (30900)' && (await d('web')) === '3.9.0' && (await d('bridge')) === 'available, version 8');
+      (await d('run')) === 'Android app (APK)' && (await d('device')) === 'Xiaomi 23073RPBFG (Redmi)' && (await d('android')) === 'Android 14 (API 34)' && (await d('apk')) === '4.0.0 (40000)' && (await d('web')) === '4.0.0' && (await d('bridge')) === 'available, version 8');
     check('3.5.2 Diagnostics: capture supported on a Xiaomi, consent refused, service, battery risk with the Xiaomi instructions',
       /supported \(Android 14, any maker\)/.test(await d('capture')) && /NOT allowed/.test(await d('consent')) && /not running|running/.test(await d('service')) && /battery optimisation ON/.test(await d('battery')) && (await d('reason')) === 'available'
       && /Autostart|Xiaomi/.test((await page.textContent(id('dg-device-advice'))) ?? ''));

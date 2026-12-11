@@ -71,8 +71,8 @@ function fakeAndroid(bridge) {
   ];
   const keys = { liveOutput: 'output', subWindow: 'window', subDual: 'dual', subSize: 'size', subOpacity: 'opacity', subBg: 'bg', subLayout: 'layout', subVisible: 'visible' };
   window.KhmerLiveNative = {
-    info: () => JSON.stringify({ platform: 'android', versionName: bridge >= 8 ? '3.9.0' : '3.8.0', versionCode: bridge >= 8 ? 30900 : 30800, sdk: 34, bridge }),
-    deviceStatus: () => JSON.stringify({ bridge, originOk: true, manufacturer: 'FAKE', brand: 'FAKE', model: 'FAKE', family: 'other', release: '14', sdk: 34, versionName: '3.9.0', versionCode: 30900,
+    info: () => JSON.stringify({ platform: 'android', versionName: bridge >= 8 ? '4.0.0' : '3.8.0', versionCode: bridge >= 8 ? 40000 : 30800, sdk: 34, bridge }),
+    deviceStatus: () => JSON.stringify({ bridge, originOk: true, manufacturer: 'FAKE', brand: 'FAKE', model: 'FAKE', family: 'other', release: '14', sdk: 34, versionName: '4.0.0', versionCode: 40000,
       webView: 'test', captureSupported: true, consent: 'granted', captureActive: st.media.running, serviceRunning: st.media.running, batteryExempt: true, backgroundRestricted: false, notificationsOn: true, overlay: st.overlay, risks: [] }),
     permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'not_asked', notifications: 'granted', overlay: st.overlay, micSwitchExists: true, micMuted: false,
       captureActive: false, mediaService: st.media.running, meetingService: false, webView: 'test-webview 1', device: 'FAKE', sdk: 34, multiWindow: false, lastWebRequest: '' }),

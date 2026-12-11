@@ -9,8 +9,14 @@ Options -Indexes
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType font/ttf .ttf
+  AddType application/wasm .wasm
   # Android app updates (updates/*.apk; updates/.htaccess allows only .apk and .json there)
   AddType application/vnd.android.package-archive .apk
+</IfModule>
+
+# 4.0: compress text files on the way out (app.js ≈ 2 MB → about a quarter); ignored where the host has no mod_deflate.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml font/ttf
 </IfModule>
 
 <IfModule mod_headers.c>

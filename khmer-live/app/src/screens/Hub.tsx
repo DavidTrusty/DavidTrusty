@@ -31,17 +31,8 @@ export function orbState(snap: Snapshot, voice: 'speaking' | 'generating' | 'idl
   }
 }
 
-/** Online/offline from the browser (the WebView in the native apps). */
-export function useOnline(): boolean {
-  const [on, setOn] = useState(() => (Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const up = () => setOn(true), down = () => setOn(false);
-    window.addEventListener('online', up); window.addEventListener('offline', down);
-    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
-  }, []);
-  return on;
-}
+export { useOnline } from '../offline/online';
+import { useOnline } from '../offline/online';
 
 type Feature = { id: Section; icon: IconName; label: string; sub?: string };
 

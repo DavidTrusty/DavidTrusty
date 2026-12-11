@@ -1,4 +1,16 @@
-# Regression and test report — Khmer Live 3.9.0 (11 December 2026)
+# Regression and test report — Khmer Live 4.0.0 (11 December 2026)
+
+## 4.0.0 — offline layer, Offline languages, usability, final optimisation (11 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated | app 364 (9 new), typecheck clean, Android 273, lint 0 errors, debug APK 4.0.0 / 40000 (same certificate, same 14 permissions, 4.6 MB smaller) |
+| Automated, real `php` with fake providers | server/PHP 149 (TS ≡ PHP prompt incl. the two 4.0 rules) |
+| Automated browser, FAKE text service + Chromium offline emulation / simulated bridges / fake devices | `e2e-40.mjs` 32 (new), `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 25 (1 new: folded options), `e2e-38.mjs` 36, `e2e-39.mjs` 41 — all against the final build, no failure |
+| Measurement, Chromium with 4× CPU slow-down on the build machine | `perf-40.mjs`: startup, navigation, heap, 5-minute simulated live session (`docs/PERFORMANCE_4.0.md`) |
+| Research | offline MT harness written, **not run** (model download refused); OCR_RESEARCH_LINE |
+| Real services | **none** |
+| Physical devices | **none** — the whole-app checklist is `docs/ACCEPTANCE_CHECKLIST_4.0.md` |
 
 ## 3.9.0 — floating subtitles, output modes, transcript, Smart Dubbing 2.0 (11 Dec 2026)
 

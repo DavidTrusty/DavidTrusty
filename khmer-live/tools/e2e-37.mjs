@@ -87,6 +87,9 @@ try {
   // ---- text translation ---------------------------------------------------------------------------------------
   await page.click(id('hub-text'));
   await page.waitForSelector(id('text-input'));
+  // 4.0: style and switches sit under "Options" (collapsed) below the result
+  check('text (4.0): options are collapsed and summarised (Natural · translate while typing)', /Natural|ធម្មជាតិ/.test(await page.textContent(id('text-options-summary')).catch(() => '')));
+  await page.click(id('text-options'));
   check('text: Natural is the default style, with Formal, Casual and Literal', (await page.getAttribute(id('text-register-everyday'), 'aria-pressed')) === 'true');
   check('text: four styles offered', !!(await page.$(id('text-register-formal'))) && !!(await page.$(id('text-register-casual'))) && !!(await page.$(id('text-register-literal'))));
   check('text: translate-while-typing is on by default', (await page.getAttribute(`${id('text-auto')} input`, 'aria-checked').catch(() => null)) !== 'false' && (await page.isChecked(`${id('text-auto')} input`)));
@@ -139,6 +142,7 @@ try {
   await page.waitForSelector(id('hub-text'));
   await page.click(id('hub-text'));
   await page.waitForSelector(id('text-input'));
+  await page.click(id('text-options'));
   check('text: recent language and the typing switch are remembered after reload',
     !!(await page.$(id('text-tgt-zh'))) && !(await page.isChecked(`${id('text-auto')} input`)));
   const stored = await page.evaluate(() => localStorage.getItem('kl.textPrefs.v1') || '');

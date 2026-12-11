@@ -39,6 +39,7 @@ import { AudioTranslate } from './src/screens/AudioTranslate';
 import { CameraTranslate } from './src/screens/CameraTranslate';
 import { ImageTranslate } from './src/screens/ImageTranslate';
 import { TextTranslate } from './src/screens/TextTranslate';
+import { OfflineLanguages } from './src/screens/OfflineLanguages';
 import { Travel } from './src/screens/Travel';
 import { createSpeaker } from './src/voice/speaker';
 import { ErrorBoundary, LockScreen, Onboarding } from './src/screens/Gate';
@@ -61,7 +62,7 @@ import { FloatingNav, type Tab } from './src/ui/Nav';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
-type Screen = 'tabs' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest' | 'diagnostics';
+type Screen = 'tabs' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest' | 'diagnostics' | 'offline';
 
 export default function App() {
   const [ui, setUi] = useState<'km' | 'en'>('km');
@@ -311,7 +312,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       <LibraryScreen library={app.library} version={app.libVersion} onBack={() => setTab("home")} onOpen={openDoc} onChanged={app.bumpLibrary} />
     ) : (
       <Profile settings={st} update={app.update} library={app.library} onLibraryChanged={app.bumpLibrary} page={profilePage} setPage={setProfilePage}
-        openGeneral={() => go('settings')} openSync={app.library && !PREVIEW ? () => go('sync') : undefined} openUsage={() => go('usage')} openDeviceTest={() => go('devicetest')} openDiagnostics={() => go('diagnostics')} />
+        openGeneral={() => go('settings')} openSync={app.library && !PREVIEW ? () => go('sync') : undefined} openUsage={() => go('usage')} openDeviceTest={() => go('devicetest')} openDiagnostics={() => go('diagnostics')} openOffline={() => go('offline')} />
     );
   } else body = (
     <>
@@ -322,7 +323,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
         </View>
       )}
       {(screen === 'camera' || screen === 'screenshot' || screen === 'audio' || screen === 'text') && (() => {
-        const tp = { api: app.api, spend: st.spend, glossary: st.glossary, library: app.library, speak: (x: string, l: string) => speaker.speak(x, l, { rate: st.rate }), stopSpeaking: () => speaker.stop(), onBack: () => { speaker.stop(); home(); }, register: st.register, initialFile: shared?.file, initialText: shared?.text };
+        const tp = { api: app.api, spend: st.spend, glossary: st.glossary, library: app.library, speak: (x: string, l: string) => speaker.speak(x, l, { rate: st.rate }), stopSpeaking: () => speaker.stop(), onBack: () => { speaker.stop(); home(); }, register: st.register, initialFile: shared?.file, initialText: shared?.text, historyEnabled: st.historyEnabled, simulated: PREVIEW, onOffline: () => go('offline') };
         return screen === 'camera' ? <CameraTranslate {...tp} /> : screen === 'screenshot' ? <ImageTranslate {...tp} /> : screen === 'audio' ? <AudioTranslate {...tp} /> : <TextTranslate {...tp} />;
       })()}
       {screen === 'sync' && app.library && <SyncSettings api={app.api} library={app.library} client={sync ?? undefined} saveToken={(tk) => setToken(tk)} onBack={() => setScreen('tabs')} />}
@@ -372,6 +373,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
       {screen === 'devicetest' && <DeviceTest onClose={home} />}
+      {screen === 'offline' && <OfflineLanguages library={app.library} historyEnabled={st.historyEnabled} onBack={() => setScreen(back === 'text' ? 'text' : 'tabs')} />}
       {screen === 'diagnostics' && (
         <Diagnostics api={app.api} spend={st.spend} glossary={st.glossary} speaker={speaker} simulated={PREVIEW} problem={app.snap.problem} lastMicFailure={app.client.lastMicFailure} volume={st.volume}
           route={app.snap.route ? `${app.snap.route.output}${app.snap.route.outputName ? ` (${app.snap.route.outputName})` : ''}` : ''} onBack={home}

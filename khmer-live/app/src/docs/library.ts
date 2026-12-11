@@ -210,7 +210,7 @@ export class Library {
     await this.load();
     await this.vault.del('rec:' + key);
     this.records!.delete(key);
-    await this.tomb('rec:' + key);
+    if (!isDeviceOnly(key)) await this.tomb('rec:' + key);
   }
 
   /** Records whose key starts with `prefix`, e.g. "cal:" for calendar items. */
@@ -224,7 +224,7 @@ export class Library {
   /** Everything changed after `since` (unix ms): documents, records and deletions. */
   async changedSince(since: number): Promise<{ docs: SavedDoc[]; records: StoredRecord[]; tombs: Tombstone[] }> {
     const docs = [...(await this.load()).values()].filter((d) => d.updatedAt > since);
-    return { docs, records: [...this.records!.values()].filter((r) => r.updatedAt > since), tombs: [...this.tombs!.values()].filter((t) => t.deletedAt > since) };
+    return { docs, records: [...this.records!.values()].filter((r) => r.updatedAt > since && !isDeviceOnly(r.key)), tombs: [...this.tombs!.values()].filter((t) => t.deletedAt > since) };
   }
 
   /** Store a document received from another device exactly as it is (rev and updatedAt kept). */
@@ -235,6 +235,7 @@ export class Library {
   }
 
   async applyRemoteRecord(rec: StoredRecord): Promise<void> {
+    if (isDeviceOnly(rec.key)) return; // never accepted from another device
     await this.load();
     await this.vault.put('rec:' + rec.key, await this.sealAny('rec:' + rec.key, rec));
     this.records!.set(rec.key, rec);
@@ -300,6 +301,13 @@ async function backupKey(passphrase: string, salt: Uint8Array, iterations = BACK
   const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt as BufferSource, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
+
+/**
+ * 4.0: records that stay on this device and are never synchronised (the offline translation memory:
+ * a cache, not a document). They are encrypted like everything else.
+ */
+export const DEVICE_ONLY_PREFIXES = ['tm:'];
+export const isDeviceOnly = (key: string) => DEVICE_ONLY_PREFIXES.some((p) => key.startsWith(p));
 
 export interface StoredRecord { key: string; value: unknown; rev: number; updatedAt: number }
 export interface Tombstone { id: string; deletedAt: number }

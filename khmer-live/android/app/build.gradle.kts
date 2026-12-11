@@ -26,8 +26,8 @@ val haveReleaseKey = releaseStoreFile != null && signingValue("storePassword", "
 // Version: raised for every published update (the updater only installs a HIGHER versionCode).
 // Scheme: major*10000 + minor*100 + patch (3.0.0 → 30000, 3.0.1 → 30001), as in server-php/updates/android.json.sample.
 // CI may override with -PklVersionCode=… -PklVersionName=…
-val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 30900
-val klVersionName = (findProperty("klVersionName") as String?) ?: "3.9.0"
+val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 40000
+val klVersionName = (findProperty("klVersionName") as String?) ?: "4.0.0"
 
 android {
     namespace = "com.chandyhack.khmerlive"
@@ -94,6 +94,9 @@ android {
     }
     packaging {
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1")
+        // 4.0: the Speech SDK's keyword-spotting extension ("Hey …" wake words) is never used (no
+        // KeywordRecognizer anywhere; the microphone is on only after a tap) — about 4.5 MB less.
+        jniLibs.excludes += setOf("**/libMicrosoft.CognitiveServices.Speech.extension.kws.so", "**/libMicrosoft.CognitiveServices.Speech.extension.kws.ort.so")
     }
 }
 

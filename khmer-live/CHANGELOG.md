@@ -1,5 +1,20 @@
 # Changelog — Khmer Live
 
+## 4.0.0 — 2026-12-11 (complete translation experience, offline feasibility, final optimisation; automated tests with simulated engines, fake services and Chromium offline emulation only — NOT tested with a real provider or on any device)
+
+**New APK 4.0.0 / 40000 (same application ID and signature, updates 3.9.0 in place; 4.6 MB smaller) and new website ZIP; install both** (bridge 8 and protocol 8 unchanged, so a 3.9.0 APK also works with the 4.0 website). Release report, rollback and limitations: `docs/RELEASE_4.0.md`; offline feasibility, performance, privacy/security, free tier, feature coverage and the whole-app device checklist: the other `docs/*_4.0.md` files.
+
+- **Text translation without internet:** answers from what is already on the device — a translation you saved or a travel phrase (**Saved phrase**), or an earlier online answer for exactly the same text (**Cached translation**, kept only when translation history is on, never for confidential texts, encrypted, never synchronised). Every result is labelled (**Online AI** / Cached translation / Saved phrase). A new text is never invented offline: it waits and is translated once, by itself, when the internet returns.
+- **Offline languages** (Profile, and from Text translation): online/offline status, saved phrases, cached translations with size and Delete, camera reading on the phone, device voice, optional downloads (size, progress, installed, storage, delete), the seven priority languages with their real offline status, and why there is no offline Khmer translation.
+- **Offline Khmer translation models:** NLLB-200, M2M-100, OPUS-MT, MADLAD-400 and community models investigated — **not included** (630–900 MB or more, non-commercial or weak for Khmer by their authors' figures; our own quality measurement could not run because the model download was refused in this session — the harness is in `tools/offline-mt/`). Online translation retained.
+- OCR_CHANGELOG_LINE
+- **Text translation is quicker to use:** the result sits right under the text; style, translate-while-typing, explanation and confidential are folded into one "Options" row with a summary.
+- **Accuracy:** a name already translated in the session keeps the same Khmer spelling; film dialogue uses natural Khmer forms of address (TS and PHP prompts identical). No extra request.
+- **Performance:** website compression (app code ≈ 2.0 MB → ≈ 0.58 MB on the wire where the host supports it); APK without the unused wake-word libraries (−4.6 MB); startup, navigation and a 5-minute live session measured — no regression, no memory growth.
+- **Live Media:** every capability of 3.4–3.9 kept; remaining delay audited (`docs/PERFORMANCE_4.0.md` §4); no change to the live path without real-provider measurement.
+- Home "type to translate" bar **proposed only** (`docs/proposals/home-quick-text-4.0.png`); the approved home is unchanged.
+- Tests: app 364 (9 new), server/PHP 149, Android 273, new `tools/e2e-40.mjs` 32; regression `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 25, `e2e-38.mjs` 36, `e2e-39.mjs` 41. **All automated/simulated.**
+
 ## 3.9.0 — 2026-12-11 (advanced Live Media and Smart Dubbing 2.0; automated tests with a simulated Android bridge, a fake sharing dialog, a fake PiP window and fake services only — NOT tested with a real provider or on any device)
 
 **New APK 3.9.0 / 30900 (same application ID and signature, updates 3.8.0 in place) and new website ZIP; install both** (bridge 8 and protocol 8; an older APK keeps working, the 3.9 options are hidden). Audit, results, device checklist, rollback and limitations: `docs/RELEASE_3.9.md`; separation and speed measurements: `docs/PERFORMANCE_FEASIBILITY_3.9.md`.

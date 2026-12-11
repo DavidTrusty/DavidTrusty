@@ -63,10 +63,10 @@ function fakeBridge() {
   Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
   const emit = (e, d) => window.__klNative.emit(e, JSON.stringify(d));
   window.KhmerLiveNative = {
-    info: () => JSON.stringify({ platform: 'android', versionName: '3.9.0', versionCode: 30900, sdk: 34, bridge: 8 }),
+    info: () => JSON.stringify({ platform: 'android', versionName: '4.0.0', versionCode: 40000, sdk: 34, bridge: 8 }),
     permissions: () => JSON.stringify({ bridge: 2, microphone: 'granted', camera: 'granted', notifications: 'granted', overlay: false, micSwitchExists: true, micMuted: false,
       captureActive: false, mediaService: false, meetingService: false, webView: 'test-webview 1', device: 'FAKE', sdk: 34, multiWindow: false, lastWebRequest: '' }),
-    deviceStatus: () => JSON.stringify({ bridge: 8, originOk: true, manufacturer: 'FAKE', brand: 'FAKE', model: 'FAKE', family: 'other', release: '14', sdk: 34, versionName: '3.9.0', versionCode: 30900,
+    deviceStatus: () => JSON.stringify({ bridge: 8, originOk: true, manufacturer: 'FAKE', brand: 'FAKE', model: 'FAKE', family: 'other', release: '14', sdk: 34, versionName: '4.0.0', versionCode: 40000,
       webView: 'test', captureSupported: true, consent: 'none', captureActive: false, serviceRunning: false, batteryExempt: true, backgroundRestricted: false, notificationsOn: true, overlay: false, risks: [] }),
     ocrImage: (rid, dataUrl, script) => {
       st.ocr.push({ script, jpeg: dataUrl.startsWith('data:image/jpeg'), len: dataUrl.length });

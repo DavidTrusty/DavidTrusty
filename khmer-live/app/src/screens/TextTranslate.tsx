@@ -11,8 +11,10 @@ import { scopedApi, TEXT_MAX, textTranslate, type TextResult } from '../tools/cl
 import { useToolsT } from '../tools/strings';
 import { AnswerCache, DEFAULT_PREFS, loadTextPrefs, noteLang, quickLangs, ROMAN_LANGS, saveTextPrefs, searchLangs, wantsAlternatives, type TextPrefs } from '../tools/langPrefs';
 import { ErrorNote, ResultActions, type ToolProps } from '../tools/ui';
+import { isNetworkFailure, offlineLookup, TranslationMemory, type Via } from '../offline/memory';
+import { isOnlineNow, useOnline } from '../offline/online';
 
-interface Recent extends TextResult { at: number; src: string; tgtLang: string }
+interface Recent extends TextResult { at: number; src: string; tgtLang: string; via: Via }
 
 /** 3.7: pause after typing before translating by itself (protects the free allowance). */
 export const TYPING_DEBOUNCE_MS = 1200;
@@ -79,7 +81,8 @@ function LangRow({ value, onChange, withAuto, autoLabel, testID, prefs }: { valu
  * "Paste". Recent translations live in memory only; "Save" writes one to the encrypted library.
  */
 export function TextTranslate(props: ToolProps) {
-  const { api, spend, glossary, library, speak, stopSpeaking, onBack, initialText } = props;
+  const { api, spend, glossary, library, speak, stopSpeaking, onBack, initialText, onOffline } = props;
+  const online = useOnline();
   const s = useToolsT();
   const { ui } = useT();
   const th = useTheme();
@@ -95,6 +98,10 @@ export function TextTranslate(props: ToolProps) {
   const [result, setResult] = useState<Recent | null>(null);
   const [recent, setRecent] = useState<Recent[]>([]);
   const [prefs, setPrefs] = useState<TextPrefs>(DEFAULT_PREFS);
+  const [showOpts, setShowOpts] = useState(false);
+  const [offlineNote, setOfflineNote] = useState<'' | 'answer' | 'none' | 'back'>('');
+  /** 4.0: a text that could not be translated (offline) and is to be translated when the internet is back */
+  const waitingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const cacheRef = useRef(new AnswerCache<TextResult>());
   const lastKeyRef = useRef('');
@@ -130,28 +137,52 @@ export function TextTranslate(props: ToolProps) {
     const key = AnswerCache.key([body, src, tgt, register, explain, confidential, alternatives, romanize]);
     if (auto && key === lastKeyRef.current) return; // nothing changed since the last answer
     abortRef.current?.abort();
-    const show = (r: TextResult) => {
+    const show = (r: TextResult, via: Via) => {
       lastKeyRef.current = key;
-      const item: Recent = { ...r, at: Date.now(), src: body, tgtLang: tgt };
+      const item: Recent = { ...r, at: Date.now(), src: body, tgtLang: tgt, via };
       setResult(item);
       setRecent((list) => [item, ...list.filter((x) => x.src !== body || x.tgtLang !== tgt)].slice(0, 20));
     };
     const hit = cacheRef.current.get(key);
-    if (hit) { setError(null); setBusy(false); show(hit); return; }
+    if (hit) { setError(null); setBusy(false); setOfflineNote(''); show(hit, 'online'); return; }
+    // 4.0: no internet → only what is already on this device, always labelled; nothing is invented
+    const answerOffline = async (): Promise<void> => {
+      const found = library ? await offlineLookup(library, body, src, tgt, register).catch(() => null) : null;
+      waitingRef.current = true;
+      if (found) { lastKeyRef.current = ''; show({ translation: found.translation, srcLang: found.srcLang, provider: '' }, found.via); setOfflineNote('answer'); }
+      else { setResult(null); setOfflineNote('none'); }
+    };
+    if (!isOnlineNow()) { abortRef.current?.abort(); setBusy(false); setError(null); await answerOffline(); return; }
     const ac = new AbortController();
     abortRef.current = ac;
     setBusy(true); setError(null); setNote('');
+    const wasWaiting = waitingRef.current;
     try {
       const r = await textTranslate(tapi, { text: body, srcLang: src, tgtLang: tgt, register, explain, glossary, spend, confidential, alternatives, romanize }, ac.signal);
       if (ac.signal.aborted) return;
       cacheRef.current.set(key, r);
-      show(r);
+      waitingRef.current = false;
+      setOfflineNote(wasWaiting ? 'back' : '');
+      show(r, 'online');
+      if (library) void new TranslationMemory(library).remember(
+        { src: body, srcLang: r.srcLang, tgtLang: tgt, register, translation: r.translation, at: Date.now() },
+        { historyEnabled: !!props.historyEnabled, confidential, simulated: !!props.simulated },
+      ).catch(() => undefined);
     } catch (e) {
-      if (!ac.signal.aborted) setError(e);
+      if (ac.signal.aborted) return;
+      if (isNetworkFailure(e)) await answerOffline();
+      else setError(e);
     } finally { if (!ac.signal.aborted) setBusy(false); }
   };
   const translateRef = useRef(translate);
   translateRef.current = translate;
+
+  // 4.0: back online → the text that was answered from the device (or not at all) goes to the online AI once
+  useEffect(() => {
+    if (!online || !waitingRef.current || !text.trim()) return;
+    lastKeyRef.current = '';
+    void translateRef.current(true);
+  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 3.7: translate by itself after a pause in typing (or when a language/style changes), never on every key
   useEffect(() => {
@@ -200,22 +231,28 @@ export function TextTranslate(props: ToolProps) {
           {note ? <Txt testID="text-note" size={14} color={th.warn}>{note}</Txt> : null}
         </View>
 
-        <Glass style={{ padding: 16, gap: 10 }}>
-          <Segmented testID="text-register" value={register} onChange={setRegister} options={[{ value: 'everyday', label: s.everyday }, { value: 'formal', label: s.formal }, { value: 'casual', label: s.casual }, { value: 'literal', label: s.literal }]} />
-          <ToggleRow testID="text-auto" label={s.autoTyping} hint={s.autoTypingHint} value={prefs.autoTranslate} onChange={(v) => updatePrefs((p) => ({ ...p, autoTranslate: v }))} />
-          <ToggleRow testID="text-explain" label={s.explain} value={explain} onChange={setExplain} />
-          <ToggleRow testID="tool-confidential" label={s.confidential} hint={s.confidentialHint} value={confidential} onChange={setConfidential} />
-        </Glass>
-
+        {!online && (
+          <Pressable testID="text-offline" accessibilityRole="button" onPress={onOffline} disabled={!onOffline}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.raised }}>
+            <Txt size={15} color={th.text} style={{ flex: 1 }}>{s.offlineNow}</Txt>
+            {onOffline ? <Txt size={14} weight="semibold" color={th.accentStrong}>{s.offlineManage} ›</Txt> : null}
+          </Pressable>
+        )}
         <Button testID="tool-translate" icon="language" label={busy ? s.translating : s.translate} disabled={!text.trim() || busy} onPress={() => { lastKeyRef.current = ''; void translate(); }} />
         <ErrorNote s={s} error={error} testID="tool-error" />
+        {offlineNote ? <Txt testID={`text-offline-${offlineNote}`} size={14} color={offlineNote === 'back' ? th.textDim : th.warn}>{offlineNote === 'answer' ? s.offlineAnswer : offlineNote === 'none' ? s.offlineNone : s.backOnline}</Txt> : null}
         {busy && <ActivityIndicator color={th.accentStrong} />}
 
         {result && (
           <Glass tone="hero" style={{ padding: 18, gap: 12 }} testID="text-result">
-            <Txt size={13} weight="semibold" color={th.hero.textDim}>
-              {(result.tgtLang === 'km' ? s.translation : s.translationTo(langLabel(result.tgtLang, ui))) + (result.srcLang && result.srcLang !== 'und' ? ` · ${s.detected(langLabel(result.srcLang, ui))}` : '')}
-            </Txt>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Txt size={13} weight="semibold" color={th.hero.textDim} style={{ flexShrink: 1 }}>
+                {(result.tgtLang === 'km' ? s.translation : s.translationTo(langLabel(result.tgtLang, ui))) + (result.srcLang && result.srcLang !== 'und' ? ` · ${s.detected(langLabel(result.srcLang, ui))}` : '')}
+              </Txt>
+              <View testID={`text-via-${result.via}`} style={{ borderRadius: RADIUS.pill, borderWidth: 1, borderColor: th.hero.border, paddingHorizontal: 10, paddingVertical: 2 }}>
+                <Txt size={12} weight="semibold" color={th.hero.text}>{{ online: s.viaOnline, saved: s.viaSaved, cache: s.viaCache, model: s.viaModel }[result.via]}</Txt>
+              </View>
+            </View>
             <Txt testID="text-translation" size={20} color={th.hero.text} selectable>{result.translation}</Txt>
             {result.romanization ? (
               <View style={{ gap: 2 }}>
@@ -246,6 +283,24 @@ export function TextTranslate(props: ToolProps) {
             <Txt size={12} color={th.hero.textDim}>{s.machineNote}</Txt>
           </Glass>
         )}
+
+        <Glass style={{ padding: 16, gap: 10 }}>
+          <Pressable testID="text-options" accessibilityRole="button" accessibilityState={{ expanded: showOpts }} onPress={() => { tap(); setShowOpts((v) => !v); }}
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Txt size={16} weight="semibold" style={{ flex: 1 }}>{showOpts ? s.optionsHide : s.options}</Txt>
+            {!showOpts && <Txt testID="text-options-summary" size={14} color={th.textDim} numberOfLines={1} style={{ flexShrink: 1 }}>{[{ everyday: s.everyday, formal: s.formal, casual: s.casual, literal: s.literal }[register], prefs.autoTranslate ? s.autoTyping : '', explain ? s.explain : '', confidential ? s.confidential : ''].filter(Boolean).join(' · ')}</Txt>}
+            <Txt size={16} color={th.textDim}>{showOpts ? '▴' : '▾'}</Txt>
+          </Pressable>
+          {showOpts && (
+            <>
+              <Segmented testID="text-register" value={register} onChange={setRegister} options={[{ value: 'everyday', label: s.everyday }, { value: 'formal', label: s.formal }, { value: 'casual', label: s.casual }, { value: 'literal', label: s.literal }]} />
+              <ToggleRow testID="text-auto" label={s.autoTyping} hint={s.autoTypingHint} value={prefs.autoTranslate} onChange={(v) => updatePrefs((p) => ({ ...p, autoTranslate: v }))} />
+              <ToggleRow testID="text-explain" label={s.explain} value={explain} onChange={setExplain} />
+              <ToggleRow testID="tool-confidential" label={s.confidential} hint={s.confidentialHint} value={confidential} onChange={setConfidential} />
+              {onOffline ? <Button testID="text-offline-manage" kind="ghost" icon="cloud-download-outline" label={s.offlineManage} onPress={onOffline} /> : null}
+            </>
+          )}
+        </Glass>
 
         {recent.length > 1 && (
           <View style={{ gap: 8 }} testID="text-recent">

@@ -25,6 +25,12 @@ export interface ToolProps {
   confidential?: boolean;
   /** optional: the translation style from the settings (default everyday = Natural) */
   register?: Register;
+  /** 4.0: the user's history switch; the offline translation memory is written only when it is on */
+  historyEnabled?: boolean;
+  /** 4.0: preview build (simulated): nothing is remembered */
+  simulated?: boolean;
+  /** 4.0: opens Offline languages */
+  onOffline?: () => void;
 }
 
 function when(resetAt?: number): string {

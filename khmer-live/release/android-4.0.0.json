@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 40000,
+  "versionName": "4.0.0",
+  "apkUrl": "khmer-live-4.0.0.apk",
+  "sha256": "1f5fd59dcd1261baf47be188a1770e20bee8cf8708ac174612e0a4ca776c3f1a",
+  "size": 34418182,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "ការបកប្រែពេលគ្មានអ៊ីនធឺណិត ពីឃ្លា និងការបកប្រែដែលបានរក្សាទុក (បង្ហាញប្រភពជានិច្ច), ទំព័រភាសាក្រៅបណ្តាញ, ទំព័របកប្រែអត្ថបទងាយស្រួលជាងមុន, កម្មវិធីតូចជាងមុន។",
+  "notesEn": "Offline answers from saved phrases and cached translations (source always shown), Offline languages page, simpler text translation, smaller app.",
+  "published": "2026-12-11"
+}

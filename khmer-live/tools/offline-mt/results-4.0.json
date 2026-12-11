@@ -1,0 +1,28 @@
+{
+ "status": "INCOMPLETE: no model was downloaded, converted or run. Weight downloads were refused (see README.md). All numbers below come from the Hugging Face API (metadata only); there are no quality or speed measurements.",
+ "date": "2026-12-11",
+ "measured": {},
+ "candidates_metadata": {
+  "facebook/nllb-200-distilled-600M": {"license": "cc-by-nc-4.0", "fp32_file": "pytorch_model.bin 2460.5 MB", "khmer": "khm_Khmr", "run": false},
+  "facebook/nllb-200-distilled-1.3B": {"license": "cc-by-nc-4.0", "fp32_file": "pytorch_model.bin 5482.9 MB", "khmer": "khm_Khmr", "run": false},
+  "facebook/m2m100_418M": {"license": "mit", "fp32_file": "pytorch_model.bin 1935.8 MB", "khmer": "km", "run": false},
+  "Helsinki-NLP/opus-mt-en-mul": {"license": "apache-2.0", "fp32_file": "pytorch_model.bin 310.3 MB", "khmer": "target token >>khm<< (en->km only)", "model_card_tatoeba_eng-khm": "BLEU 0.4, chrF 0.243", "run": false},
+  "Helsinki-NLP/opus-mt-mul-en": {"license": "apache-2.0", "fp32_file": "pytorch_model.bin 310.4 MB", "khmer": "source khm (km->en only)", "model_card_tatoeba_khm-eng": "BLEU 12.2, chrF 0.290", "run": false},
+  "google/madlad400-3b-mt": {"license": "apache-2.0", "parameters": 2940374016, "files": {"model.safetensors": "11761.6 MB", "model-q4k.gguf": "1654.6 MB", "model-q3k.gguf": "1264.1 MB", "model-q2k.gguf": "965.5 MB"}, "run": false, "note": "not downloaded by instruction"}
+ },
+ "recorded_not_run": {
+  "CLAck/en-km": {"license": "none stated on the model card", "size": "pytorch_model.bin 318.5 MB", "note": "Marian en-zh fine-tuned for en->km; no licence -> not usable"},
+  "lyfeyvutha/nllb_350M_en_km_v10": {"license": "cc-by-nc-4.0", "size": "model.safetensors 1402.2 MB", "params": 350537728, "note": "NLLB derivative, en->km"},
+  "lyfeyvutha/nllb-200-distilled-350M_en-km_v2": {"license": "none stated", "size": "1402.2 MB"},
+  "yonyou-sg/nllb-zh-khmer-100k": {"license": "none stated", "size": "5482.7 MB (2 shards)", "params": 1370638336},
+  "cheahour/khmer-translation-v2.3": {"license": "none stated", "size": "model.safetensors 3009.8 MB", "params": 887917080},
+  "muyleanging/Akkhara-ByT5-Small-Khmer": {"license": "apache-2.0", "size": "1198.6 MB", "note": "romanised Khmer -> Khmer script transliteration (IME), NOT translation"},
+  "muyleanging/Akkhara-Mini-Khmer-ONNX": {"license": "apache-2.0", "size": "onnx int8 enc 11.0 MB + dec 7.5 MB", "note": "transliteration, NOT translation"}
+ },
+ "browser_onnx_conversions": {
+  "Xenova/nllb-200-distilled-600M": {"license": "cc-by-nc-4.0", "encoder_model_quantized.onnx": "419.1 MB", "decoder_model_merged_quantized.onnx": "475.5 MB", "encoder_model_q4f16.onnx": "612.3 MB", "decoder_model_q4f16.onnx": "641.1 MB"},
+  "Xenova/m2m100_418M": {"license": "none in card metadata (base model MIT)", "encoder_model_quantized.onnx": "287.9 MB", "decoder_model_merged_quantized.onnx": "344.1 MB"},
+  "Xenova/opus-mt-en-mul": {"license": "none in card metadata (base model apache-2.0)", "encoder_model_quantized.onnx": "52.4 MB", "decoder_model_merged_quantized.onnx": "59.8 MB"},
+  "Xenova/opus-mt-mul-en": {"license": "none in card metadata (base model apache-2.0)", "encoder_model_quantized.onnx": "52.5 MB", "decoder_model_merged_quantized.onnx": "59.8 MB"}
+ }
+}
