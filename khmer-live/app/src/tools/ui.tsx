@@ -21,6 +21,9 @@ export interface ToolProps {
   initialFile?: Blob & { name?: string };
   /** TextTranslate: text shared into the app */
   initialText?: string;
+  /** 4.1 TextTranslate: languages chosen in the home screen's quick text box */
+  initialSrc?: string;
+  initialTgt?: string;
   /** optional: start with the confidential switch on (default off) */
   confidential?: boolean;
   /** optional: the translation style from the settings (default everyday = Natural) */

@@ -1,20 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MONOCHROME GLASS — dark (system dark mode) -->
+<!-- PRISM LIQUID GLASS — dark (system dark mode): Midnight pages, #172036 glass at ≈85 %, aqua text accent,
+     lighter blue→violet gradient with Midnight text. -->
 <resources>
-    <color name="bg">#0F1113</color>
-    <color name="bg2">#16191C</color>
-    <color name="surface">#1A1D21</color>
-    <color name="glass">#0FFFFFFF</color>
-    <color name="glass_border">#1AFFFFFF</color>
-    <color name="text">#F5F5F5</color>
-    <color name="text2">#A1A7B0</color>
-    <color name="steel_strong">#F5F5F5</color>
+    <color name="bg">#0B1222</color>
+    <color name="bg2">#101827</color>
+    <color name="surface">#172036</color>
+    <color name="page_top">#0B1222</color>
+    <color name="page_bottom">#101827</color>
+    <color name="glass">#D9172036</color>
+    <color name="glass_border">#1FFFFFFF</color>
+    <color name="glass_shadow">#40000000</color>
+    <color name="text">#F0F5FF</color>
+    <color name="text2">#A9B4CC</color>
+    <color name="faint">#5C6884</color>
+    <color name="accent">#6FE7DF</color>
+    <color name="grad_start">#5A8BFF</color>
+    <color name="grad_end">#A58BFF</color>
+    <color name="steel">#5A8BFF</color>
+    <color name="steel_strong">#6FE7DF</color>
     <color name="ice">#14FFFFFF</color>
-    <color name="raised">#12FFFFFF</color>
+    <color name="on_steel">#101827</color>
+    <color name="raised">#14FFFFFF</color>
+    <color name="reconnect_text">#F5B547</color>
+    <color name="hero_text">#F0F5FF</color>
+    <color name="hero_dim">#A9B4CC</color>
+    <color name="hero_raised">#14FFFFFF</color>
+    <color name="platinum">#2A3450</color>
     <color name="danger">#FF7A7F</color>
     <color name="danger_soft">#24FF7A7F</color>
     <color name="warn">#F2C46B</color>
     <color name="warn_soft">#24F2C46B</color>
     <color name="success">#6CD3A0</color>
     <color name="recording">#FF5A5F</color>
+    <color name="on_recording">#101827</color>
 </resources>

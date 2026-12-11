@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.Langs
+import com.chandyhack.khmerlive.core.LiveLook
 import com.chandyhack.khmerlive.core.OverlayGeometry
 import kotlin.math.abs
 
@@ -57,6 +58,7 @@ class Overlay(private val service: Context, private val prefs: Prefs, keepScreen
     fun show() {
         if (view != null) return
         val v = LayoutInflater.from(service).inflate(R.layout.overlay, null)
+        v.findViewById<WaveformView>(R.id.ovWave).onDark = true
         fun click(id: Int, f: () -> Unit) = v.findViewById<View>(id).setOnClickListener { f() }
         click(R.id.ovPause) { TranslateService.send(service, if (AppState.snapshot.status == Status.PAUSED) TranslateService.ACTION_RESUME else TranslateService.ACTION_PAUSE) }
         click(R.id.ovReplay) { TranslateService.send(service, TranslateService.ACTION_REPLAY) }
@@ -134,7 +136,7 @@ class Overlay(private val service: Context, private val prefs: Prefs, keepScreen
         else OverlayGeometry.snap(params.x, params.y, w, h, s.w, s.h, s.insets, margin)
         val (fx, fy) = OverlayGeometry.toFraction(target, s.w, s.h)
         prefs.overlayFx = fx; prefs.overlayFy = fy
-        if (fromSaved || !ValueAnimator.areAnimatorsEnabled()) { params.x = target.x; params.y = target.y; update(v); return }
+        if (fromSaved || !Prism.animations(service)) { params.x = target.x; params.y = target.y; update(v); return }
         val sx = params.x; val sy = params.y
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 180
@@ -147,18 +149,21 @@ class Overlay(private val service: Context, private val prefs: Prefs, keepScreen
 
     fun refresh() = render(AppState.snapshot)
 
-    private fun render(s: AppState.Snapshot) {
-        val v = view ?: return
+    private fun render(s: AppState.Snapshot) { bind(view ?: return, s) }
+
+    /** Fill the controller [v] for [s] (also used by the JVM preview renderer, PreviewRenderTest). */
+    internal fun bind(v: View, s: AppState.Snapshot) {
         val mini = prefs.overlayMini
         v.findViewById<View>(R.id.ovPill).visibility = if (mini) View.GONE else View.VISIBLE
         v.findViewById<View>(R.id.ovDotOnly).visibility = if (mini) View.VISIBLE else View.GONE
-        val color = service.getColor(when (s.status) {
-            Status.LISTENING, Status.TRANSLATING -> R.color.overlay_live
-            Status.PAUSED, Status.CALL -> R.color.overlay_text_dim
-            else -> R.color.overlay_wait
-        })
-        v.findViewById<ImageView>(R.id.ovDot).imageTintList = ColorStateList.valueOf(color)
-        v.findViewById<ImageView>(R.id.ovDotState).imageTintList = ColorStateList.valueOf(color)
+        // 4.1: the state dot in the real state's colour (listening blue→aqua, translating blue→violet, reconnecting amber,
+        // waiting violet); paused / call / stopped a plain dim dot, readable on the Midnight glass
+        val look = LiveLook.of(s.status.name, speaking = false)
+        for (id in intArrayOf(R.id.ovDot, R.id.ovDotState)) v.findViewById<ImageView>(id).apply {
+            if (look == LiveLook.Look.PAUSED || look == LiveLook.Look.CALL || look == LiveLook.Look.STOPPED) {
+                setImageResource(R.drawable.dot); imageTintList = ColorStateList.valueOf(service.getColor(R.color.overlay_text_dim))
+            } else { imageTintList = null; setImageDrawable(Prism.dot(service, look)) }
+        }
         val active = s.status == Status.LISTENING || s.status == Status.TRANSLATING
         v.findViewById<TextView>(R.id.ovLang).text = when {
             s.notice.isNotEmpty() -> s.notice
@@ -180,8 +185,8 @@ class Overlay(private val service: Context, private val prefs: Prefs, keepScreen
             setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
             contentDescription = service.getString(if (paused) R.string.resume else R.string.pause)
         }
-        v.findViewById<View>(R.id.ovReplay).isEnabled = !paused && s.lastKhmer.isNotEmpty()
-        v.findViewById<View>(R.id.ovSkip).isEnabled = !paused
+        v.findViewById<View>(R.id.ovReplay).apply { isEnabled = !paused && s.lastKhmer.isNotEmpty(); alpha = if (isEnabled) 1f else 0.4f }
+        v.findViewById<View>(R.id.ovSkip).apply { isEnabled = !paused; alpha = if (isEnabled) 1f else 0.4f }
         val window = prefs.subWindow
         v.findViewById<ImageView>(R.id.ovSubToggle).alpha = if (if (window) prefs.subVisible else prefs.overlaySubtitle) 1f else 0.45f
         val sub = v.findViewById<TextView>(R.id.ovSubtitle)

@@ -69,7 +69,7 @@ export function LanguageAssistant({ api, spend, glossary, speak, stopSpeaking, o
         right={<IconButton compact icon="trash-outline" label={t.la_clear} testID="la-clear" disabled={!turns.length} onPress={() => { stopSpeaking(); setTurns([]); }} />} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 18, paddingBottom: 6 }}>
         {LANGUAGE_TASKS.map((k) => (
-          <Pressable key={k} testID={`la-task-${k}`} accessibilityRole="button" accessibilityState={{ selected: task === k }} onPress={() => { tap(); setTask(k); }}
+          <Pressable key={k} testID={`la-task-${k}`} accessibilityRole="button" accessibilityState={{ selected: task === k }} {...({ 'aria-pressed': task === k } as object)} onPress={() => { tap(); setTask(k); }}
             style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1,
               backgroundColor: task === k ? th.accent : th.raised, borderColor: task === k ? th.accent : th.border, opacity: pressed ? 0.75 : 1 })}>
             <Txt size={14} weight={task === k ? 'semibold' : 'medium'} color={task === k ? th.accentText : th.text}>{label(k)}</Txt>

@@ -1,4 +1,18 @@
-# Regression and test report — Khmer Live 4.0.0 (11 December 2026)
+# Regression and test report — Khmer Live 4.1.0 (11 December 2026)
+
+## 4.1.0 — Prism Liquid Glass and motion overhaul (11 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated | app 373 (9 new), typecheck clean, Android 304 (31 new), lint 0 errors, debug APK 4.1.0 / 41000 (same certificate, same 14 permissions as 4.0.0) |
+| Automated, real `php` with fake providers | server/PHP 149 |
+| Automated browser, SIMULATED engines + fake microphone/camera + FAKE PiP / bridges / text service | `e2e-41.mjs` 66 (new), `e2e.mjs` 115, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 25, `e2e-38.mjs` 36, `e2e-39.mjs` 41, `e2e-40.mjs` 32 — all against the final build, no failure |
+| Rendering, JVM (Robolectric) | 17 Android preview images — not phone screenshots |
+| Measurement, Chromium with 4× CPU slow-down on the build machine | `perf-41.mjs` on 4.0.0 and 4.1.0 in the same session (`docs/PERFORMANCE_4.1.md`) |
+| Real services | **none** |
+| Physical devices | **none** — `docs/ACCEPTANCE_CHECKLIST_4.1.md` |
+
+Real failures found and fixed (tests not weakened): a 2–3× slower screen opening and ≈ 50 % more live main-thread time in the first 4.1 build (measured, fixed, re-measured); aqua icon contrast 4.45 : 1; header name clipped at 360/390 px; 10 px page spill during transitions; missing ARIA state on tabs/switches/expanders. One expectation changed by the owner's decision: the default appearance is Prism Light (was Monochrome Light).
 
 ## 4.0.0 — offline layer, Offline languages, usability, final optimisation (11 Dec 2026)
 

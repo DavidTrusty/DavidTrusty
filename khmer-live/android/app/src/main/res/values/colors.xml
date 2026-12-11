@@ -1,28 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MONOCHROME GLASS (Khmer Live 3.2) — light. Pearl/grey pages, black canopy, pearl fill with black text on
-     black panels, black floating controller. Semantic colours only for recording / error / warning / success. -->
+<!-- PRISM LIQUID GLASS (Khmer Live 4.1, owner-approved) — light. The same tokens as the web app:
+     Frost White #F0F5FF, Midnight #101827, Electric Blue #427BFF, Aqua #20D9CE, Violet #9370FF.
+     Frosted white glass cards with a hairline blue border, blue→violet gradient pill for the main action,
+     state colours only for real states; amber/red stay for SIMULATED, warnings, errors, stop and recording.
+     Every text/background pair is checked for WCAG AA by PrismTokensTest. Old resource names are kept so
+     nothing else has to change (steel = primary fill, steel_strong = text/icon accent). -->
 <resources>
-    <color name="bg">#F6F7F9</color>
-    <color name="bg2">#EEF1F4</color>
+    <color name="bg">#F0F5FF</color>
+    <color name="bg2">#E6EEFF</color>
     <color name="surface">#FFFFFF</color>
-    <color name="glass">#B3FFFFFF</color>
-    <color name="glass_border">#14000000</color>
-    <color name="text">#111111</color>
-    <color name="text2">#636A76</color>
-    <color name="steel">#F5F5F5</color>
-    <color name="steel_strong">#111111</color>
-    <color name="ice">#EEF1F4</color>
-    <color name="on_steel">#111111</color>
-    <color name="raised">#0B000000</color>
-    <!-- titanium interpreter panel: dark in both variants -->
-    <color name="titanium">#111111</color>
-    <color name="titanium_nav">#111111</color>
-    <color name="hero_text">#F5F5F5</color>
-    <color name="hero_dim">#A1A7B0</color>
-    <color name="hero_raised">#17FFFFFF</color>
-    <color name="charcoal">#111111</color>
-    <color name="dark_surface">#22262B</color>
-    <color name="platinum">#DDE3EB</color>
+    <!-- page: Frost White with a light blue tint at the top -->
+    <color name="page_top">#E6EEFF</color>
+    <color name="page_bottom">#F0F5FF</color>
+    <!-- glass card: white at ≈80 %, 1 dp blue border at ≈14 % -->
+    <color name="glass">#CCFFFFFF</color>
+    <color name="glass_border">#24427BFF</color>
+    <color name="glass_shadow">#14101827</color>
+    <color name="text">#101827</color>
+    <color name="text2">#4A5670</color>
+    <!-- faint: decorative only (idle bars, hairlines); never used for text (3.0:1) -->
+    <color name="faint">#8A94AB</color>
+    <color name="accent">#2F5BDB</color>
+    <!-- primary action: linear gradient 135° with white text -->
+    <color name="grad_start">#3563E9</color>
+    <color name="grad_end">#7552E8</color>
+    <color name="steel">#3563E9</color>
+    <color name="steel_strong">#2F5BDB</color>
+    <color name="ice">#E6EEFF</color>
+    <color name="on_steel">#FFFFFF</color>
+    <color name="raised">#14427BFF</color>
+    <!-- state colours (dots, chips, waveform) -->
+    <color name="st_blue">#427BFF</color>
+    <color name="st_aqua">#20D9CE</color>
+    <color name="st_violet">#9370FF</color>
+    <color name="st_cyan">#5EE7F2</color>
+    <color name="st_amber">#F5B547</color>
+    <!-- reconnecting label text on light glass: the brief's #9A6400 measures only 4.30:1 on the #E6EEFF page top, so the
+         slightly darker existing warning amber #8A5B00 is used (≥ 4.8:1 everywhere it appears; PrismTokensTest) -->
+    <color name="reconnect_text">#8A5B00</color>
+    <!-- interpreter panel: frosted glass card in 4.1 (was the black canopy) -->
+    <color name="titanium">#101827</color>
+    <color name="titanium_nav">#101827</color>
+    <color name="hero_text">#101827</color>
+    <color name="hero_dim">#4A5670</color>
+    <color name="hero_raised">#14427BFF</color>
+    <color name="charcoal">#101827</color>
+    <color name="dark_surface">#172036</color>
+    <color name="platinum">#DCE5F7</color>
     <!-- semantic -->
     <color name="danger">#C4333B</color>
     <color name="danger_soft">#1AC4333B</color>
@@ -30,12 +54,14 @@
     <color name="warn_soft">#24D69600</color>
     <color name="success">#1F7A4D</color>
     <color name="recording">#D63A3A</color>
-    <!-- floating controller (Monochrome Glass): black glass over videos, pearl text; white dot = live, amber = waiting -->
-    <color name="overlay_bg">#E6111111</color>
-    <color name="overlay_border">#40FFFFFF</color>
-    <color name="overlay_text">#F5F5F5</color>
-    <color name="overlay_text_dim">#A1A7B0</color>
-    <color name="overlay_live">#F5F5F5</color>
-    <color name="overlay_wait">#F2C46B</color>
+    <color name="on_recording">#FFFFFF</color>
+    <!-- floating controller: Midnight glass over any video in both appearances, Frost White text -->
+    <color name="overlay_bg">#E0101827</color>
+    <color name="overlay_border">#33FFFFFF</color>
+    <color name="overlay_text">#F0F5FF</color>
+    <color name="overlay_text_dim">#A9B4CC</color>
+    <color name="overlay_live">#20D9CE</color>
+    <color name="overlay_wait">#F5B547</color>
+    <color name="overlay_btn">#14FFFFFF</color>
     <color name="danger_on_dark">#FF7A7F</color>
 </resources>

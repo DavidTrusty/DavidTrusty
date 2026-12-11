@@ -6,10 +6,10 @@ import { useT } from '../i18n';
 import { native, type UpdateInfo } from '../native/bridge';
 import { enrolLock, lockSupport, type LockSupport } from '../security/lock';
 import { termsToGlossary, type AppSettings, type Term } from '../store';
-import { RADIUS, TOUCH, monoDarkTheme, monoTheme, font, glacierTheme, hybridTheme, titaniumTheme, useTheme, type Appearance, type Theme } from '../theme';
+import { RADIUS, TOUCH, monoDarkTheme, monoTheme, prismDarkTheme, prismTheme, font, glacierTheme, hybridTheme, titaniumTheme, useTheme, type Appearance, type Theme } from '../theme';
 import { tap } from '../ui/haptics';
 import { Banner, Button, Glass, Label, Row, ScreenHeader, Section, Segmented, ToggleRow, Txt, LangSwitch, pageBackground, glassStyle } from '../ui/kit';
-import { BrandMark, orbFill } from '../ui/Orb';
+import { BrandMark, OrbTour, orbFill } from '../ui/Orb';
 import { useNavInset } from '../ui/Nav';
 import { APP_VERSION } from '../version';
 import { pickFile, readText, saveOrShare } from '../web';
@@ -59,7 +59,7 @@ function ProfileRoot({ setPage, openGeneral, openUsage, openDeviceTest, openDiag
   const th = useTheme();
   const { t } = useT();
   const inset = useNavInset();
-  const apName: Record<Appearance, string> = { mono: t.ap_mono, monoDark: t.ap_monoDark, hybrid: t.ap_hybrid, glacier: t.ap_glacier, titanium: t.ap_titanium, system: t.ap_system };
+  const apName: Record<Appearance, string> = { prism: t.ap_prism, prismDark: t.ap_prismDark, mono: t.ap_mono, monoDark: t.ap_monoDark, hybrid: t.ap_hybrid, glacier: t.ap_glacier, titanium: t.ap_titanium, system: t.ap_system };
   return (
     <ScrollView testID="profile" contentContainerStyle={{ padding: 18, paddingBottom: inset + 10, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
       <Txt size={26} weight="bold">{t.p_title}</Txt>
@@ -104,11 +104,13 @@ function AppearancePage({ settings, update }: Props) {
   const { t } = useT();
   type Opt = { id: Appearance; name: string; hint: string; preview: Theme; split?: Theme };
   const primary: Opt[] = [
-    { id: 'mono', name: t.ap_mono, hint: t.ap_monoHint, preview: monoTheme },
-    { id: 'monoDark', name: t.ap_monoDark, hint: t.ap_monoDarkHint, preview: monoDarkTheme },
-    { id: 'system', name: t.ap_system, hint: t.ap_systemHint, preview: monoTheme, split: monoDarkTheme },
+    { id: 'prism', name: t.ap_prism, hint: t.ap_prismHint, preview: prismTheme },
+    { id: 'prismDark', name: t.ap_prismDark, hint: t.ap_prismDarkHint, preview: prismDarkTheme },
+    { id: 'system', name: t.ap_system, hint: t.ap_systemHint, preview: prismTheme, split: prismDarkTheme },
   ];
   const legacy: Opt[] = [
+    { id: 'mono', name: t.ap_mono, hint: t.ap_monoHint, preview: monoTheme },
+    { id: 'monoDark', name: t.ap_monoDark, hint: t.ap_monoDarkHint, preview: monoDarkTheme },
     { id: 'hybrid', name: t.ap_hybrid, hint: t.ap_hybridHint, preview: hybridTheme },
     { id: 'glacier', name: t.ap_glacier, hint: t.ap_glacierHint, preview: glacierTheme },
     { id: 'titanium', name: t.ap_titanium, hint: t.ap_titaniumHint, preview: titaniumTheme },
@@ -140,13 +142,17 @@ function AppearancePage({ settings, update }: Props) {
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{primary.map((o) => card(o, true))}</View>
-      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.6, paddingHorizontal: 6, marginTop: 4, textTransform: 'uppercase' }}>{t.ap_legacy}</Txt>
+      <Txt size={13} weight="semibold" color={th.textDim} style={{ letterSpacing: 0.6, paddingHorizontal: 6, marginTop: 4, textTransform: 'uppercase' }}>{t.ap_more}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{legacy.map((o) => card(o, false))}</View>
       <Section title={t.p_general}>
+ <ToggleRow testID="ap-effects" label={t.ap_effects} hint={t.ap_effectsHint} value={settings.effects === 'lite'} onChange={(v) => update({ effects: v ? 'lite' : 'auto' })} />
         <ToggleRow testID="ap-solid" label={t.ap_solid} hint={t.ap_solidHint} value={settings.solidSurfaces} onChange={(solidSurfaces) => update({ solidSurfaces })} />
         <ToggleRow testID="ap-motion" label={t.ap_motion} value={settings.reduceMotion} onChange={(reduceMotion) => update({ reduceMotion })} />
         <ToggleRow testID="ap-large" label={t.ap_largeText} value={settings.largeText} onChange={(largeText) => update({ largeText })} />
         <ToggleRow testID="ap-haptics" label={t.ap_haptics} value={settings.haptics} onChange={(haptics) => update({ haptics })} />
+      </Section>
+      <Section title={t.ap_orbTour}>
+        <OrbTour />
       </Section>
     </>
   );

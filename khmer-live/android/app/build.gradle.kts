@@ -26,8 +26,8 @@ val haveReleaseKey = releaseStoreFile != null && signingValue("storePassword", "
 // Version: raised for every published update (the updater only installs a HIGHER versionCode).
 // Scheme: major*10000 + minor*100 + patch (3.0.0 → 30000, 3.0.1 → 30001), as in server-php/updates/android.json.sample.
 // CI may override with -PklVersionCode=… -PklVersionName=…
-val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 40000
-val klVersionName = (findProperty("klVersionName") as String?) ?: "4.0.0"
+val klVersionCode = (findProperty("klVersionCode") as String?)?.toIntOrNull() ?: 41000
+val klVersionName = (findProperty("klVersionName") as String?) ?: "4.1.0"
 
 android {
     namespace = "com.chandyhack.khmerlive"
@@ -82,6 +82,11 @@ android {
             // Robolectric downloads its Android jars from Maven Central at test time; behind a rate-limited
             // egress (HTTP 429) point it at a mirror: ROBOLECTRIC_REPO_URL=https://maven-central.storage-download.googleapis.com/maven2
             System.getenv("ROBOLECTRIC_REPO_URL")?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
+            // 4.1: PreviewRenderTest writes PNG previews of the native screens into docs/screenshots/4.1 ONLY with
+            // KL_RENDER_PREVIEWS=1 or -PrenderPreviews; a normal test run skips it and writes nothing.
+            val renderPreviews = System.getenv("KL_RENDER_PREVIEWS") == "1" || project.hasProperty("renderPreviews")
+            it.systemProperty("kl.renderPreviews", if (renderPreviews) "1" else "0")
+            it.systemProperty("kl.previewDir", rootProject.projectDir.resolve("../docs/screenshots/4.1").canonicalPath)
         }
     }
     lint {

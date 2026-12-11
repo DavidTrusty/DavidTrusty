@@ -113,3 +113,28 @@ object SubtitleText {
     /** text size in sp */
     fun sizeSp(size: String): Float = when (size) { "s" -> 15f; "l" -> 24f; "xl" -> 30f; else -> 19f }
 }
+
+/**
+ * 4.1 Prism look of the floating subtitle window, from the existing settings (subBg dark / light / none, subOpacity
+ * 0–100, subLayout compact / expanded). Colours are ARGB ints. Android-free (JVM tests).
+ */
+object SubtitleLook {
+    data class Look(val background: Int, val border: Int, val text: Int, val original: Int,
+                    val radiusDp: Float, val padHDp: Int, val padTopDp: Int, val padBottomDp: Int)
+
+    /** opacity percent → alpha 0…255, clamped */
+    fun alpha(opacity: Int): Int = (opacity.coerceIn(0, 100) * 255 + 50) / 100
+
+    fun of(bg: String, opacity: Int, expanded: Boolean): Look {
+        val a = alpha(opacity)
+        val (back, border, text, original) = when (bg) {
+            "light" -> listOf(argb(a, 0xF0, 0xF5, 0xFF), argb(0x24, 0x42, 0x7B, 0xFF), argb(255, 0x10, 0x18, 0x27), argb(255, 0x2B, 0x35, 0x50))
+            "none" -> listOf(0, 0, argb(255, 0xFF, 0xFF, 0xFF), argb(255, 0xE6, 0xEE, 0xFF))
+            else -> listOf(argb(a, 0x10, 0x18, 0x27), argb(0x1F, 0xFF, 0xFF, 0xFF), argb(255, 0xF0, 0xF5, 0xFF), argb(255, 0xD5, 0xDC, 0xEA))
+        }
+        return if (expanded) Look(back, border, text, original, 26f, 20, 12, 14)
+        else Look(back, border, text, original, 26f, 16, 6, 8)
+    }
+
+    private fun argb(a: Int, r: Int, g: Int, b: Int): Int = (a shl 24) or (r shl 16) or (g shl 8) or b
+}

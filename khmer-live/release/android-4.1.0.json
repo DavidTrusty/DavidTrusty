@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 41000,
+  "versionName": "4.1.0",
+  "apkUrl": "khmer-live-4.1.0.apk",
+  "sha256": "3984f75dfc90c2bb561e06dd17c2e2404d56e0afb319d3d671c59c6766443cf5",
+  "size": 34458580,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "រចនាថ្មី Prism Liquid Glass (ភ្លឺ និងងងឹត), គ្រាប់ពន្លឺដែលបង្ហាញស្ថានភាពពិត, ទំព័រដើមថ្មីមានប្រអប់បកប្រែអត្ថបទរហ័ស, អក្សររត់អណ្តែត និងផ្ទាំងបញ្ជាថ្មី, ជម្រើសបន្ថយបែបផែនរូបភាព។",
+  "notesEn": "New Prism Liquid Glass design (light and dark), an orb that shows the real state, a new home with quick text translation, restyled floating subtitles and controller, a Reduced effects option.",
+  "published": "2026-12-11"
+}

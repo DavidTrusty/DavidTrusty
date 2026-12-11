@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "catch up" chip on the floating controller: amber hairline pill (a warning: the voice is far behind) -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#3DF5B547">
+    <item android:top="4dp" android:bottom="4dp"><shape android:shape="rectangle"><solid android:color="#1FF5B547" /><corners android:radius="200dp" /><stroke android:width="1dp" android:color="#66F5B547" /></shape></item>
+</ripple>

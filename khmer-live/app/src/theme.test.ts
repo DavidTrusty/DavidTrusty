@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APPEARANCE, MONO, migrateAppearance, monoDarkTheme, monoTheme, themeFor, titaniumTheme } from './theme';
+import { DEFAULT_APPEARANCE, MONO, PRISM, migrateAppearance, monoDarkTheme, monoTheme, prismDarkTheme, prismTheme, themeFor, titaniumTheme, weakDevice } from './theme';
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -11,23 +11,71 @@ const rgbas = (o: object) => JSON.stringify(o).match(/rgba\(\d+,\d+,\d+/g) ?? []
 /** a colour is grey when its R, G and B differ by little (cool greys allowed) */
 const grey = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b) <= 24;
 
-describe('Monochrome Glass appearances (3.2)', () => {
-  it('Glass Light is the default appearance and the default theme', () => {
-    expect(DEFAULT_APPEARANCE).toBe('mono');
-    expect(themeFor('mono', false).name).toBe('mono');
+describe('Prism Liquid Glass appearances (4.1)', () => {
+  it('Prism Light is the default appearance and the default theme', () => {
+    expect(DEFAULT_APPEARANCE).toBe('prism');
+    expect(themeFor('prism', false).name).toBe('prism');
+    expect(themeFor('prismDark', false).name).toBe('prismDark');
   });
-  it('moves the old Hybrid default to Glass once, but keeps later deliberate choices', () => {
-    expect(migrateAppearance({})).toEqual({ appearance: 'mono', monoSeen: true });
-    expect(migrateAppearance({ appearance: 'hybrid' }).appearance).toBe('mono');
-    expect(migrateAppearance({ appearance: 'titanium' }).appearance).toBe('titanium');
+  it('moves Monochrome Glass to Prism once, keeps legacy and later deliberate choices', () => {
+    expect(migrateAppearance({})).toEqual({ appearance: 'prism', monoSeen: true, prismSeen: true });
+    expect(migrateAppearance({ appearance: 'mono', monoSeen: true }).appearance).toBe('prism');
+    expect(migrateAppearance({ appearance: 'monoDark', monoSeen: true }).appearance).toBe('prismDark');
+    expect(migrateAppearance({ appearance: 'system', monoSeen: true }).appearance).toBe('system');
+    expect(migrateAppearance({ appearance: 'titanium', monoSeen: true }).appearance).toBe('titanium');
+    // after the move, choosing Monochrome again is respected
+    expect(migrateAppearance({ appearance: 'mono', monoSeen: true, prismSeen: true }).appearance).toBe('mono');
+    expect(migrateAppearance({ appearance: 'nonsense', monoSeen: true, prismSeen: true }).appearance).toBe('prism');
+  });
+  it('3.2 history still holds: old Hybrid default → Monochrome → (4.1) Prism; deliberate Hybrid kept', () => {
+    expect(migrateAppearance({ appearance: 'hybrid' }).appearance).toBe('prism');
     expect(migrateAppearance({ appearance: 'hybrid', monoSeen: true }).appearance).toBe('hybrid');
-    expect(migrateAppearance({ appearance: 'auroraDark', monoSeen: true }).appearance).toBe('monoDark');
-    expect(migrateAppearance({ appearance: 'nonsense', monoSeen: true }).appearance).toBe('mono');
+    expect(migrateAppearance({ appearance: 'auroraDark', monoSeen: true }).appearance).toBe('prismDark');
   });
-  it('System follows the device with Glass Light by day and Glass Dark by night', () => {
-    expect(themeFor('system', false).name).toBe('mono');
-    expect(themeFor('system', true).name).toBe('monoDark');
+  it('System follows the device with Prism Light by day and Prism Dark by night', () => {
+    expect(themeFor('system', false).name).toBe('prism');
+    expect(themeFor('system', true).name).toBe('prismDark');
   });
+  it('uses the owner palette (Frost White, Midnight, Electric Blue, Aqua, Violet)', () => {
+    expect(PRISM).toMatchObject({ frost: '#F0F5FF', midnight: '#101827', blue: '#427BFF', aqua: '#20D9CE', violet: '#9370FF' });
+    expect(prismTheme).toMatchObject({ bg: '#F0F5FF', text: '#101827' });
+    expect(prismDarkTheme).toMatchObject({ bgTop: '#101827', text: '#F0F5FF' });
+    expect(prismTheme.prism!.listen).toEqual([PRISM.blue, PRISM.aqua]);
+    expect(prismTheme.prism!.think).toEqual([PRISM.blue, PRISM.violet]);
+  });
+  it('Prism text, icons and both ends of every button gradient meet WCAG AA', () => {
+    for (const th of [prismTheme, prismDarkTheme]) {
+      for (const bg of [th.bg, th.bgTop]) {
+        expect(contrast(th.text, bg), `${th.name} text`).toBeGreaterThan(7);
+        expect(contrast(th.textDim, bg), `${th.name} textDim`).toBeGreaterThan(4.5);
+        expect(contrast(th.accentStrong, bg), `${th.name} accentStrong`).toBeGreaterThan(4.5);
+        for (const k of ['iconBlue', 'iconViolet'] as const) expect(contrast(th.prism![k], bg), `${th.name} ${k}`).toBeGreaterThan(4.5);
+        expect(contrast(th.prism!.iconAqua, bg), `${th.name} iconAqua`).toBeGreaterThan(4.5);
+      }
+      for (const stop of th.prism!.primary) expect(contrast(th.accentText, stop), `${th.name} button ${stop}`).toBeGreaterThan(4.5);
+      expect(contrast(th.accentText, th.accent)).toBeGreaterThan(4.5);
+      expect(contrast(th.nav.activeText, th.nav.active)).toBeGreaterThan(4.5);
+    }
+  });
+  it('avoids pink: no Prism colour is a pink or magenta hue', () => {
+    const hue = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return -1; const d = mx - mn; const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };
+    for (const th of [prismTheme, prismDarkTheme]) {
+      const { danger, dangerSoft, warn, warnSoft, success, successSoft, recording, ...rest } = th;
+      void danger; void dangerSoft; void warn; void warnSoft; void success; void successSoft; void recording;
+      for (const h of hexes(rest)) { const x = hue(h); expect(x < 290 || x > 345 || x === -1, `${th.name} ${h} hue ${x}`).toBe(true); }
+    }
+  });
+  it('reduced effects turn off frosted blur; weak devices are detected only on both counts', () => {
+    expect(themeFor('prism', false, { effects: 'lite' })).toMatchObject({ effects: 'lite', blur: false });
+    expect(themeFor('prism', false).effects).toBe('full');
+    expect(weakDevice({ hardwareConcurrency: 4, deviceMemory: 2 })).toBe(true);
+    expect(weakDevice({ hardwareConcurrency: 8, deviceMemory: 2 })).toBe(false);
+    expect(weakDevice({ hardwareConcurrency: 2 })).toBe(false);
+    expect(weakDevice(undefined)).toBe(false);
+  });
+});
+
+describe('Monochrome Glass appearances (3.2, optional since 4.1)', () => {
   it('keeps the 3.0 designs as optional legacy appearances', () => {
     expect(themeFor('titanium', false)).toMatchObject({ name: 'titanium', sheen: null, bg: titaniumTheme.bg });
     expect(themeFor('hybrid', false).sheen).toBeNull();
@@ -54,6 +102,7 @@ describe('Monochrome Glass appearances (3.2)', () => {
     expect(contrast(monoDarkTheme.accentText, monoDarkTheme.accent)).toBeGreaterThan(7);
   });
   it('solid surfaces, reduced motion and large text pass through', () => {
-    expect(themeFor('mono', false, { blur: false, reduceMotion: true, textScale: 1.2 })).toMatchObject({ blur: false, reduceMotion: true, textScale: 1.2 });
+    expect(themeFor('mono', false, { blur: false, reduceMotion: true, textScale: 1.2 })).toMatchObject({ name: 'mono', blur: false, reduceMotion: true, textScale: 1.2 });
+    expect(themeFor('monoDark', false).name).toBe('monoDark');
   });
 });

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- glass card: translucent surface, thin glass border -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/glass" /><corners android:radius="22dp" /><stroke android:width="1dp" android:color="@color/glass_border" />
-</shape>
+<!-- 4.1 Prism glass card: frosted surface (≈80 % light / ≈85 % dark), 1 dp hairline border, soft shadow below, 26 dp corners -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp"><shape android:shape="rectangle"><solid android:color="@color/glass_shadow" /><corners android:radius="26dp" /></shape></item>
+    <item android:bottom="2dp"><shape android:shape="rectangle"><solid android:color="@color/glass" /><corners android:radius="26dp" /><stroke android:width="1dp" android:color="@color/glass_border" /></shape></item>
+</layer-list>

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { SpendMode } from '../core/protocol';
 import { GLOSSARY_KEEP_CHARS } from '../core/glossary';
 import type { Snapshot } from '../engine/TranslatorClient';
@@ -10,6 +10,7 @@ import { TOUCH, font, useTheme } from '../theme';
 import { VoiceBoostPicker } from './VoiceBoostPicker';
 import { VoiceMatchPicker } from './VoiceMatchPicker';
 import { Button, Label, Section, Segmented, Stepper, ToggleRow, Txt } from '../ui/kit';
+import { useShake } from '../ui/motion';
 
 export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling, onPreviewVoice }: { onPreviewVoice?: () => void; settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
   const th = useTheme();
@@ -17,17 +18,20 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
   const [url, setUrl] = useState(settings.serverUrl);
   const [code, setCode] = useState('');
   const [conn, setConn] = useState<'unknown' | 'ok' | 'none' | 'failed' | 'busy'>('unknown');
+  const [shakeX, shake] = useShake();
 
   useEffect(() => { void getToken().then((tok) => setConn(tok ? 'ok' : 'none')); }, []);
 
   const connect = async () => {
     setConn('busy');
     if (!FIXED_SERVER) update({ serverUrl: url.trim() });
-    setConn((await login(url, code)) ? 'ok' : 'failed');
+    const ok = await login(url, code);
+    setConn(ok ? 'ok' : 'failed');
+    if (!ok) shake();
     setCode('');
   };
 
-  const input = { minHeight: TOUCH, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.bg, color: th.text, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 17 } as const;
+  const input = { minHeight: TOUCH, borderRadius: 16, borderWidth: 1, borderColor: th.border, backgroundColor: th.prism ? (th.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.82)') : th.bg, color: th.text, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 17 } as const;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const inputs = snap.route?.inputs ?? [];
   const rank = { free: 0, automatic: 1, premium: 2 } as const;
@@ -143,7 +147,9 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
           {!FIXED_SERVER && <Label>{t.s_serverUrl}</Label>}
           {!FIXED_SERVER && <TextInput testID="server-url" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://…" placeholderTextColor={th.textFaint} style={input} />}
           <Label>{t.s_code}</Label>
-          <TextInput testID="access-code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} secureTextEntry placeholder="••••••" placeholderTextColor={th.textFaint} style={input} />
+          <Animated.View style={{ transform: [{ translateX: shakeX }] }}>
+            <TextInput testID="access-code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} secureTextEntry placeholder="••••••" placeholderTextColor={th.textFaint} style={[input, conn === 'failed' ? { borderColor: th.danger } : null]} />
+          </Animated.View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Button testID="connect" icon="link" label={t.s_connect} onPress={() => void connect()} disabled={!url.trim() || code.trim().length < 6 || conn === 'busy'} /></View>
             {conn === 'ok' && <Button testID="disconnect" kind="ghost" label={t.s_disconnect} onPress={() => { void clearToken(); setConn('none'); }} />}

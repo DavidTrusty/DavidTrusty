@@ -18,6 +18,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.chandyhack.khmerlive.core.SubtitleLook
 import com.chandyhack.khmerlive.core.SubtitleText
 import com.chandyhack.khmerlive.core.SubtitleTimeline
 import java.util.Locale
@@ -63,32 +64,48 @@ class SubtitleOverlay(private val ctx: Context, private val prefs: Prefs, privat
     @SuppressLint("ClickableViewAccessibility")
     fun show() {
         if (root != null) return
-        fun text(): TextView = TextView(ctx).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            textLocale = Locale.forLanguageTag("km-KH")
-            if (Build.VERSION.SDK_INT >= 29) breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
-            setLineSpacing(0f, 1.25f) // Khmer stacked consonants and vowels need room above and below
-            includeFontPadding = true
-            setShadowLayer(4f, 0f, 1f, Color.argb(160, 0, 0, 0))
-        }
-        src = text().apply { alpha = 0.8f; visibility = View.GONE; textLocale = Locale.getDefault() }
-        km = text()
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            val pad = (12 * density).toInt()
-            setPadding(pad, (6 * density).toInt(), pad, (8 * density).toInt())
-            addView(src); addView(km)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            visibility = View.GONE
-        }
+        val box = createBox()
         drag(box)
         try {
             wm.addView(box, params); root = box
             ctx.registerComponentCallbacks(configCallbacks)
             style(); place(); main.post(tick)
         } catch (_: Exception) { root = null }
+    }
+
+    /**
+     * The JVM preview renderer (PreviewRenderTest) only: the subtitle box filled with the timeline's current cue, never
+     * added to the window manager.
+     */
+    internal fun previewView(widthPx: Int): View {
+        val box = createBox(); root = box
+        km.maxWidth = widthPx; src.maxWidth = widthPx
+        style(); render()
+        return box
+    }
+
+    private var shownId = Int.MIN_VALUE
+    private var styledExpanded = false
+
+    private fun createBox(): LinearLayout {
+        fun text(): TextView = TextView(ctx).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            textLocale = Locale.forLanguageTag("km-KH")
+            if (Build.VERSION.SDK_INT >= 29) breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
+            setLineSpacing(0f, 1.3f) // Khmer stacked consonants and vowels need room above and below (never clip a vowel sign)
+            includeFontPadding = true
+            setShadowLayer(4f, 0f, 1f, Color.argb(160, 0, 0, 0))
+        }
+        src = text().apply { visibility = View.GONE; textLocale = Locale.getDefault() }
+        km = text()
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(src); addView(km)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
     }
 
     /** Vertical drag moves the subtitle; a double tap switches compact / expanded. Taps elsewhere reach the app below. */
@@ -138,16 +155,21 @@ class SubtitleOverlay(private val ctx: Context, private val prefs: Prefs, privat
 
     private fun style() {
         val box = root ?: return
-        val alpha = (prefs.subOpacity * 255 / 100).coerceIn(0, 255)
-        val (bg, fg) = when (prefs.subBg) {
-            "light" -> Color.argb(alpha, 246, 247, 249) to Color.rgb(17, 17, 17)
-            "none" -> Color.TRANSPARENT to Color.WHITE
-            else -> Color.argb(alpha, 15, 17, 19) to Color.rgb(245, 245, 245)
+        // 4.1 Prism glass: Midnight #101827 (dark) or Frost White #F0F5FF (light) at the chosen opacity (subOpacity,
+        // 0–100, default 75), a hairline edge, fully rounded when compact, a 26 dp card when expanded
+        styledExpanded = prefs.subLayout == "expanded"
+        val look = SubtitleLook.of(prefs.subBg, prefs.subOpacity, styledExpanded)
+        box.background = if (look.background == Color.TRANSPARENT) null else GradientDrawable().apply {
+            setColor(look.background); cornerRadius = look.radiusDp * density
+            setStroke(density.toInt().coerceAtLeast(1), look.border)
         }
-        box.background = GradientDrawable().apply { setColor(bg); cornerRadius = 14 * density }
+        val padH = (look.padHDp * density).toInt()
+        box.setPadding(padH, (look.padTopDp * density).toInt(), padH, (look.padBottomDp * density).toInt())
         val sp = SubtitleText.sizeSp(prefs.subSize)
-        km.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); km.setTextColor(fg)
-        src.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.72f); src.setTextColor(fg)
+        km.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); km.setTextColor(look.text)
+        // the original words: smaller and a little quieter, still readable (AA on the solid backgrounds)
+        src.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * 0.72f); src.setTextColor(look.original)
+        src.setPadding(0, 0, 0, (2 * density).toInt())
         // the text outline helps only on a transparent background; on a solid one it blurs the Khmer signs
         val shadow = if (prefs.subBg == "none") Color.argb(200, 0, 0, 0) else Color.TRANSPARENT
         km.setShadowLayer(4f, 0f, 1f, shadow); src.setShadowLayer(4f, 0f, 1f, shadow)
@@ -160,6 +182,7 @@ class SubtitleOverlay(private val ctx: Context, private val prefs: Prefs, privat
         val expanded = prefs.subLayout == "expanded"
         val key = "${cue.id}|${cue.khmer.length}|$expanded|${prefs.subDual}"
         if (key == lastKey && box.visibility == View.VISIBLE) return
+        if (expanded != styledExpanded) style() // compact ↔ expanded changes the shape
         lastKey = key
         val max = SubtitleText.maxChars(prefs.subSize, expanded)
         km.maxLines = if (expanded) 4 else 2
@@ -169,6 +192,8 @@ class SubtitleOverlay(private val ctx: Context, private val prefs: Prefs, privat
         if (dual) { src.maxLines = if (expanded) 3 else 1; src.text = SubtitleText.tail(cue.source, max) }
         box.contentDescription = cue.khmer
         box.visibility = View.VISIBLE
+        // a new line: the text is already set and visible; only a short alpha fade (≤ 150 ms) follows, never a delay
+        if (cue.id != shownId) { shownId = cue.id; Prism.fadeIn(box) }
     }
 
     fun remove() {

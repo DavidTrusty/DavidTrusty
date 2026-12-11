@@ -1,5 +1,41 @@
 # Changelog — Khmer Live
 
+## 4.1.0 — 2026-12-11 (Prism Liquid Glass and motion overhaul; automated tests with simulated engines, fake microphone/camera and fake PiP only — NOT tested on any device or with a real provider; NOT deployed, waiting for the owner's visual review)
+
+**New APK 4.1.0 / 41000 (same application ID and signature, same 14 permissions, updates 4.0.0 in place) and new website ZIP** (bridge 8 and protocol 8 unchanged; a 4.0.0 APK also works with the 4.1 website). Release report and rollback: `docs/RELEASE_4.1.md`; design: `docs/DESIGN_SYSTEM_4.1.md`; measurements: `docs/PERFORMANCE_4.1.md`; device checklist: `docs/ACCEPTANCE_CHECKLIST_4.1.md`.
+
+- **Prism Liquid Glass** replaces Monochrome Glass:
+  - Frost White / Midnight with Electric Blue, Aqua and Violet; light and dark designed separately; frosted glass, soft light, blue → violet actions.
+  - AA contrast and "no pink" are enforced by tests.
+  - Monochrome users move to Prism once; Monochrome and the 3.0 designs stay under *Other designs*.
+- **Liquid-glass orb** showing only real states and levels:
+  - listening follows the microphone;
+  - speaking follows the translated voice (passive meter);
+  - also translating, reconnecting (amber), waiting, paused and error.
+  - Android native capture shows the state only, with no fake level.
+  - Profile → Appearance shows every state as a labelled demonstration.
+- **Waveforms** use real levels only, are calm in silence, and show a distinct processing sign.
+- **New home:**
+  - interpreter stage with ONE Start button;
+  - **quick text box** (type or paste → opens the text translator with that text and pair; sends nothing itself);
+  - Live media first and largest; bento of the six sections; six secondary tiles; wide layout on tablets and desktop.
+- **Floating glass navigation** with a gliding indicator; side rail on landscape screens ≥ 900 px.
+- **Every screen restyled:** text (animated swap, source badges), conversation (orb dock), Live media (session time), camera (viewfinder and scan line as page layers, rimmed overlays), library, offline, profile, sign-in/onboarding (animated background, shake on a wrong code).
+- **Android:** Live media, capture guidance, floating controller, floating subtitles (opacity, compact/expanded, fade), voice settings and update screen restyled natively; capture untouched.
+- **Desktop mini window** in Prism style; timing unchanged.
+- **Motion system:**
+  - transform/opacity only; CSS loops; nothing loops when idle (except the orb's slow breathing) or hidden;
+  - reduced motion respected;
+  - new **Reduced effects** setting, automatic on weak devices.
+- **Accessibility:** tabs, switches and expanders now announce their state on the website (found by the new tests); "Khmer Live" no longer clipped at 360/390 px; no page spill during page transitions.
+- **Measured against 4.0.0 in Chromium (not a phone):**
+  - opening screens is as fast as 4.0 (a 2–3× slowdown in the first build was found and fixed);
+  - the idle home costs the same;
+  - a live session uses ≈ 20 % more main-thread time for the real-level orb (≈ 8 % with Reduced effects; JavaScript equal to 4.0);
+  - +42 KB code. Battery not measured.
+- Nothing removed, nothing paid, no new permission, no server change.
+- **Tests:** app 373 (9 new), server/PHP 149, Android 304 (31 new), new `tools/e2e-41.mjs` 66; regression `e2e.mjs` 115, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 25, `e2e-38.mjs` 36, `e2e-39.mjs` 41, `e2e-40.mjs` 32. **All automated/simulated.**
+
 ## 4.0.0 — 2026-12-11 (complete translation experience, offline feasibility, final optimisation; automated tests with simulated engines, fake services and Chromium offline emulation only — NOT tested with a real provider or on any device)
 
 **New APK 4.0.0 / 40000 (same application ID and signature, updates 3.9.0 in place; 4.6 MB smaller) and new website ZIP; install both** (bridge 8 and protocol 8 unchanged, so a 3.9.0 APK also works with the 4.0 website). Release report, rollback and limitations: `docs/RELEASE_4.0.md`; offline feasibility, performance, privacy/security, free tier, feature coverage and the whole-app device checklist: the other `docs/*_4.0.md` files.

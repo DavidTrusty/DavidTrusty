@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Glacier (light). Edge-to-edge: bars are transparent, screens pad themselves with the insets. -->
+    <!-- Prism Liquid Glass (4.1), light. Edge-to-edge: bars are transparent, screens pad themselves with the insets. -->
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorBackground">@color/bg</item>
@@ -18,9 +18,13 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:alertDialogTheme">@style/Dialog</item>
     </style>
+    <!-- dialogs (capture explanation, permission guidance, access code): Prism glass surface, accent buttons -->
     <style name="Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">@color/steel_strong</item>
         <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text2</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
     </style>
 
     <style name="Label">
@@ -49,7 +53,7 @@
     </style>
     <style name="BtnSoft">
         <item name="android:background">@drawable/btn_soft</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">@color/btn_soft_text</item>
         <item name="android:textSize">18sp</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:minHeight">56dp</item>
@@ -64,11 +68,18 @@
     </style>
     <style name="BtnText">
         <item name="android:background">?android:attr/selectableItemBackground</item>
-        <item name="android:textColor">@color/text2</item>
+        <item name="android:textColor">@color/steel_strong</item>
         <item name="android:textSize">16sp</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:stateListAnimator">@null</item>
+    </style>
+    <!-- 4.1 card heading -->
+    <style name="CardTitle">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingMultiplier">1.3</item>
     </style>
     <style name="OvButton">
         <item name="android:layout_width">48dp</item>

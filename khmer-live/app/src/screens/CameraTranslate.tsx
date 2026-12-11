@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View, type GestureR
 import { newDoc } from '../docs/library';
 import { langLabel, useT } from '../i18n';
 import { RADIUS, useTheme } from '../theme';
-import { Button, Glass, IconButton, ScreenHeader, ToggleRow, Txt } from '../ui/kit';
+import { Button, Glass, IconButton, ScreenHeader, ToggleRow, Txt, primaryFill } from '../ui/kit';
 import { pickFile } from '../web';
 import { STOP_CODES } from '../tools/audio';
 import { scopedApi, visionTranslate, type VisionBlock, type VisionResult } from '../tools/client';
@@ -397,9 +397,11 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
     const f = overlayFont((y1 - y0) * (heightPx || 300), b.lines ?? 1);
     return (
       <Pressable key={i} testID={`${prefix}-${i}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => speakBlock(b, srcLang)}
-        style={{ position: 'absolute', left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, minHeight: `${(y1 - y0) * 100}%`,
-          backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 4, paddingHorizontal: 3, justifyContent: 'center' }}>
-        <Txt size={f} color="#111111" style={{ lineHeight: Math.round(f * 1.35) }}>{label}</Txt>
+        style={[{ position: 'absolute', left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, minHeight: `${(y1 - y0) * 100}%`,
+          backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 5, paddingHorizontal: 3, justifyContent: 'center' },
+          th.prism ? { borderWidth: 1, borderColor: 'rgba(66,123,255,0.55)' } : null,
+          th.prism && Platform.OS === 'web' ? ({ boxShadow: '0 2px 10px rgba(38,62,140,0.28)', animationKeyframes: [{ '0%': { opacity: 0 }, '100%': { opacity: 1 } }], animationDuration: th.reduceMotion ? '0ms' : '180ms', animationTimingFunction: 'ease-out' } as object) : null]}>
+        <Txt size={f} color="#101827" style={{ lineHeight: Math.round(f * 1.35) }}>{label}</Txt>
       </Pressable>
     );
   });
@@ -412,9 +414,9 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
           const label = v === 'auto' ? s.scriptAuto : v === 'latin' ? s.scriptLatin : v === 'ai' ? s.scriptAi : SCRIPT_NATIVE[v]!;
           return (
             <Pressable key={v} testID={`ocr-script-${v}`} accessibilityRole="button" {...({ 'aria-pressed': on } as object)} onPress={() => setScript(v)}
-              style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: RADIUS.pill, borderWidth: 1,
-                borderColor: on ? th.text : th.border, backgroundColor: on ? th.text : 'transparent' }}>
-              <Txt size={14} weight={on ? 'semibold' : 'medium'} color={on ? th.bg : th.text}>{label}</Txt>
+              style={[{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: RADIUS.pill, borderWidth: 1,
+                borderColor: on ? (th.prism ? 'transparent' : th.text) : th.border, backgroundColor: on ? (th.prism ? th.accent : th.text) : 'transparent' }, on ? primaryFill(th) : null]}>
+              <Txt size={14} weight={on ? 'semibold' : 'medium'} color={on ? (th.prism ? th.accentText : th.bg) : th.text}>{label}</Txt>
             </Pressable>
           );
         })}
@@ -453,6 +455,9 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
           <View style={{ gap: 12 }}>
             <View {...livePinch} testID="cam-preview" onLayout={(e) => setPreviewSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ width: '100%', aspectRatio: 3 / 4, maxHeight: 560, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: th.hero.bg }}>
               <DomHost element={video} style={{ flex: 1 }} />
+              {/* 4.1: viewfinder corners and, while nothing is translated yet, a soft scanning line. Page
+                  overlays only: the picture that is read comes from the video itself, so these never reach the reading. */}
+              <Viewfinder scanning={live && liveShown.length === 0 && liveState.status !== 'capped' && liveState.status !== 'nothing'} />
               {live && liveRect && liveShown.length > 0 && (
                 <View testID="ov-live" style={{ position: 'absolute', left: liveRect.x, top: liveRect.y, width: liveRect.w, height: liveRect.h }}>
                   {overlays(liveShown, liveRect.h, 'ov-live', 'und')}
@@ -577,6 +582,28 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
           </Glass>
         )}
       </ScrollView>
+    </View>
+  );
+}
+
+/** Camera viewfinder: four corner brackets and an optional scanning line (CSS transform; still with reduced motion). */
+function Viewfinder({ scanning }: { scanning: boolean }) {
+  const th = useTheme();
+  if (!th.prism) return null;
+  const c = 'rgba(255,255,255,0.9)';
+  const corner = (pos: object, key: string) => <View key={key} pointerEvents="none" style={[{ position: 'absolute', width: 34, height: 34, borderColor: c }, pos]} />;
+  const move = scanning && Platform.OS === 'web' && !th.reduceMotion;
+  return (
+    <View pointerEvents="none" testID="cam-viewfinder" style={{ position: 'absolute', left: 14, right: 14, top: 14, bottom: 60 }}>
+      {corner({ left: 0, top: 0, borderLeftWidth: 3, borderTopWidth: 3, borderTopLeftRadius: 14 }, 'tl')}
+      {corner({ right: 0, top: 0, borderRightWidth: 3, borderTopWidth: 3, borderTopRightRadius: 14 }, 'tr')}
+      {corner({ left: 0, bottom: 0, borderLeftWidth: 3, borderBottomWidth: 3, borderBottomLeftRadius: 14 }, 'bl')}
+      {corner({ right: 0, bottom: 0, borderRightWidth: 3, borderBottomWidth: 3, borderBottomRightRadius: 14 }, 'br')}
+      {scanning && (
+        <View testID="cam-scan" style={[{ position: 'absolute', left: 8, right: 8, top: 0, height: 3, borderRadius: 2, backgroundColor: 'rgba(32,217,206,0.85)' },
+          Platform.OS === 'web' ? ({ backgroundImage: 'linear-gradient(90deg, rgba(32,217,206,0) 0%, #20D9CE 30%, #427BFF 70%, rgba(66,123,255,0) 100%)', boxShadow: '0 0 14px rgba(32,217,206,0.8)' } as object) : null,
+          move ? ({ animationKeyframes: [{ '0%': { transform: [{ translateY: 0 }], opacity: 0 }, '10%': { opacity: 1 }, '90%': { opacity: 1 }, '100%': { transform: [{ translateY: 380 }], opacity: 0 } }], animationDuration: '2400ms', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' } as object) : { top: '45%' }]} />
+      )}
     </View>
   );
 }

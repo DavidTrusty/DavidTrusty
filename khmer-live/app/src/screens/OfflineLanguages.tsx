@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import type { Library } from '../docs/library';
@@ -80,8 +81,10 @@ export function OfflineLanguages({ library, historyEnabled, onBack }: { library:
       <ScreenHeader title={t.ol_title} onBack={onBack} testID="ol-back" />
       <ScrollView contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 48 }} testID="offline-languages">
         <Glass style={{ padding: 16, gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: online ? th.text : th.warn }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={[{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: online ? (th.prism ? th.prism.tintAqua : th.raised) : th.warnSoft }]}>
+              <Ionicons name={online ? 'cloud-done' : 'cloud-offline'} size={22} color={online ? (th.prism ? th.prism.iconAqua : th.text) : th.warn} />
+            </View>
             <Txt testID={online ? 'ol-online' : 'ol-offline'} size={16} weight="semibold" style={{ flex: 1 }}>{online ? t.ol_online : t.ol_offline}</Txt>
           </View>
           <Txt size={14} color={th.textDim}>{t.ol_intro}</Txt>

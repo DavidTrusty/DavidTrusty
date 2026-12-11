@@ -1,13 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import type { Direction } from '../core/protocol';
-import type { Snapshot } from '../engine/TranslatorClient';
+import type { Snapshot, TranslatorClient } from '../engine/TranslatorClient';
+import { Orb } from '../ui/Orb';
+import { Reveal } from '../ui/motion';
+import { orbState, useVoiceState } from './Hub';
 import { PARTNER_LANGS, langLabel, useT } from '../i18n';
 import type { AppSettings } from '../store';
 import { RADIUS, TOUCH, useTheme } from '../theme';
 import { tap } from '../ui/haptics';
-import { IconButton, ScreenHeader, Segmented, Txt, glassStyle } from '../ui/kit';
+import { IconButton, ScreenHeader, Segmented, Txt, glassStyle, pressTransition, primaryFill } from '../ui/kit';
 import { Waveform } from '../ui/Waveform';
 import { when } from './Usage';
 
@@ -17,7 +20,9 @@ import { when } from './Usage';
  * The other person's words are on the left, the user's own on the right; each bubble shows what
  * was said (small) and its translation (large).
  */
-export function Conversation({ snap, settings, update, onToggle, onPause, onResume, onLevel, onBack, dismissProblem, openUsage, replayLine, canReplayLine }: {
+export function Conversation({ snap, settings, update, onToggle, onPause, onResume, onLevel, onBack, dismissProblem, openUsage, replayLine, canReplayLine, client }: {
+  /** 4.1: the engine, for the orb's real voice state and level */
+  client?: TranslatorClient;
   /** play one translated sentence again (kept in memory only) */
   replayLine?: (id: number) => void; canReplayLine?: (id: number) => boolean;
   snap: Snapshot; settings: AppSettings; update: (p: Partial<AppSettings>) => void; onToggle: () => void; onPause: () => void; onResume: () => void;
@@ -28,6 +33,8 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const [picking, setPicking] = useState(false);
   const on = snap.phase !== 'off';
+  const voice = useVoiceState(client ?? ({ voiceState: () => 'idle' } as unknown as TranslatorClient), on && !!client);
+  const output = useMemo(() => (client ? () => client.outputLevel() : undefined), [client]);
   const narrow = useWindowDimensions().width < 400;
   useEffect(() => { ref.current?.scrollToEnd({ animated: true }); }, [snap.lines]);
 
@@ -56,13 +63,13 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
         </Pressable>
       } />
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingBottom: 8 }}>
-        <Pressable testID="ff-toggle" accessibilityRole="switch" accessibilityState={{ checked: settings.faceToFace }} onPress={() => update({ faceToFace: !settings.faceToFace })}
-          style={[settings.faceToFace ? { backgroundColor: th.accent, borderColor: th.accent, borderWidth: 1 } : glassStyle(th), { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, paddingHorizontal: 14, borderRadius: RADIUS.pill }]}>
+        <Pressable testID="ff-toggle" accessibilityRole="switch" accessibilityState={{ checked: settings.faceToFace }} {...({ 'aria-checked': settings.faceToFace } as object)} onPress={() => update({ faceToFace: !settings.faceToFace })}
+          style={[settings.faceToFace ? { backgroundColor: th.accent, borderColor: th.accent, borderWidth: 1 } : glassStyle(th), settings.faceToFace ? primaryFill(th) : null, { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, paddingHorizontal: 14, borderRadius: RADIUS.pill }]}>
           <Ionicons name="swap-vertical" size={18} color={settings.faceToFace ? th.accentText : th.text} />
           <Txt size={14} weight="semibold" color={settings.faceToFace ? th.accentText : th.text}>{t.ff_toggle}</Txt>
         </Pressable>
-        <Pressable testID="ptt-toggle" accessibilityRole="switch" accessibilityState={{ checked: ptt }} onPress={() => { const v = !ptt; update({ pushToTalk: v }); if (!v && snap.phase === 'paused') onResume(); }}
-          style={[ptt ? { backgroundColor: th.accent, borderColor: th.accent, borderWidth: 1 } : glassStyle(th), { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, paddingHorizontal: 14, borderRadius: RADIUS.pill }]}>
+        <Pressable testID="ptt-toggle" accessibilityRole="switch" accessibilityState={{ checked: ptt }} {...({ 'aria-checked': ptt } as object)} onPress={() => { const v = !ptt; update({ pushToTalk: v }); if (!v && snap.phase === 'paused') onResume(); }}
+          style={[ptt ? { backgroundColor: th.accent, borderColor: th.accent, borderWidth: 1 } : glassStyle(th), ptt ? primaryFill(th) : null, { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, paddingHorizontal: 14, borderRadius: RADIUS.pill }]}>
           <Ionicons name="hand-left-outline" size={18} color={ptt ? th.accentText : th.text} />
           <Txt size={14} weight="semibold" color={ptt ? th.accentText : th.text}>{t.ptt_toggle}</Txt>
         </Pressable>
@@ -104,13 +111,13 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
         {snap.lines.map((l) => {
           const mine = l.srcLang === 'km'; // the Khmer speaker
           return (
-            <View key={l.id} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
+            <Reveal key={l.id} k={l.id} distance={10} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
               {!mine && (
-                <View style={[glassStyle(th), { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }]}>
-                  <Txt size={11} weight="bold" style={{ lineHeight: 16 }}>{l.srcLang.slice(0, 2).toUpperCase()}</Txt>
+                <View style={[glassStyle(th), { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }, th.prism ? { backgroundColor: th.prism.tintAqua, borderColor: th.prism.iconAqua } : null]}>
+                  <Txt size={11} weight="bold" color={th.prism ? th.prism.iconAqua : undefined} style={{ lineHeight: 16 }}>{l.srcLang.slice(0, 2).toUpperCase()}</Txt>
                 </View>
               )}
-              <View testID={mine ? 'bubble-me' : 'bubble-them'} style={[mine ? { backgroundColor: th.accent } : glassStyle(th), { flexShrink: 1, borderRadius: 24, borderBottomRightRadius: mine ? 8 : 24, borderBottomLeftRadius: mine ? 24 : 8, paddingHorizontal: 16, paddingVertical: 10, gap: 2 }]}>
+              <View testID={mine ? 'bubble-me' : 'bubble-them'} style={[mine ? { backgroundColor: th.accent } : glassStyle(th), mine ? primaryFill(th) : th.prism ? { borderLeftWidth: 3, borderLeftColor: th.prism.iconAqua } : null, { flexShrink: 1, borderRadius: 24, borderBottomRightRadius: mine ? 8 : 24, borderBottomLeftRadius: mine ? 24 : 8, paddingHorizontal: 16, paddingVertical: 10, gap: 2 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Txt size={12} weight="semibold" color={mine ? th.accentText : th.textDim} style={{ flex: 1, opacity: mine ? 0.75 : 1 }}>{mine ? t.c_you : langLabel(l.srcLang, ui)}</Txt>
                   {l.done && !l.failed && replayLine && canReplayLine?.(l.id) ? (
@@ -127,7 +134,7 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
                 <Txt size={14 * settings.textSize} color={mine ? th.accentText : th.textDim} style={{ opacity: mine ? 0.72 : 1 }} selectable>{l.src}</Txt>
                 {l.failed ? <Txt size={15} color={mine ? th.accentText : th.warn}>{t.failedLine}</Txt> : <Txt size={21 * settings.textSize} weight="semibold" color={mine ? th.accentText : th.text} selectable>{l.text}{!l.done ? ' …' : ''}</Txt>}
               </View>
-            </View>
+            </Reveal>
           );
         })}
       </ScrollView>
@@ -153,14 +160,17 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
           </Pressable>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Txt testID="state-label" size={15} weight="semibold" color={on ? th.text : th.textDim} numberOfLines={1} style={{ flexShrink: 1 }}>{state}</Txt>
-          <View style={{ flex: 1 }}><Waveform testID="waveform" subscribe={onLevel} active={on && snap.phase !== 'paused'} height={30} /></View>
+          <Orb state={orbState(snap, voice)} subscribe={onLevel} output={output} size={narrow ? 60 : 72} testID="conv-orb" label={state} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt testID="state-label" size={15} weight="semibold" color={on ? th.text : th.textDim} numberOfLines={1} style={{ flexShrink: 1 }}>{state}</Txt>
+            <Waveform testID="waveform" subscribe={onLevel} output={output} mode={voice === 'speaking' ? 'speak' : 'listen'} active={on && snap.phase !== 'paused'} height={30} />
+          </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12 }}>
           {on && !ptt && (snap.phase === 'paused'
             ? <IconButton testID="resume" icon="play" label={t.resume} onPress={onResume} active compact />
             : <IconButton testID="pause" icon="pause" label={t.pause} onPress={onPause} compact />)}
-          <Pressable testID="main-button" accessibilityRole="button" accessibilityLabel={on ? t.stop : t.start} onPress={onToggle} style={({ pressed }) => ({ flex: 1, minHeight: 64, paddingHorizontal: narrow ? 16 : 24, borderRadius: 32, backgroundColor: on ? th.recording : th.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: pressed ? 0.85 : 1 })}>
+          <Pressable testID="main-button" accessibilityRole="button" accessibilityLabel={on ? t.stop : t.start} onPress={onToggle} style={({ pressed }) => ({ flex: 1, minHeight: 64, paddingHorizontal: narrow ? 16 : 24, borderRadius: 32, backgroundColor: on ? th.recording : th.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.975 : 1 }], ...(on ? {} : primaryFill(th, true)), ...pressTransition })}>
             <Ionicons name={on ? 'stop' : 'mic'} size={30} color={on ? '#FFFFFF' : th.accentText} />
             <Txt testID="main-button-label" size={18} weight="bold" color={on ? '#FFFFFF' : th.accentText}>{on ? t.stop : t.start}</Txt>
           </Pressable>

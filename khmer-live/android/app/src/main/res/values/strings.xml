@@ -241,4 +241,12 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="shortcut_clipboard_short">បកប្រែអត្ថបទចម្លង</string>
     <string name="shortcut_clipboard_long">បកប្រែអត្ថបទដែលបានចម្លង</string>
     <string name="clipboard_empty">ក្តារតម្បៀតខ្ទាស់ទទេ ឬមិនមានអក្សរ។</string>
+    <!-- 4.1 Prism: state chip, connection line, session time -->
+    <string name="st_speaking">កំពុងនិយាយខ្មែរ</string>
+    <string name="conn_connecting">កំពុងភ្ជាប់…</string>
+    <string name="conn_online">អនឡាញ</string>
+    <string name="conn_reconnecting">កំពុងភ្ជាប់ឡើងវិញ…</string>
+    <string name="conn_offline">គ្មានអ៊ីនធឺណិត</string>
+    <string name="conn_waiting">កំពុងរង់ចាំសេវាឥតគិតថ្លៃ</string>
+    <string name="duration_description">រយៈពេលបកប្រែ %1$s</string>
 </resources>

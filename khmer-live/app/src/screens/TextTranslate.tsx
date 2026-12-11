@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import type { Register } from '../core/protocol';
 import { newDoc } from '../docs/library';
 import { langLabel, useT } from '../i18n';
 import { RADIUS, TOUCH, font, useTheme } from '../theme';
 import { tap } from '../ui/haptics';
+import { Reveal, SPRING } from '../ui/motion';
+import { ViaBadge } from '../ui/ViaBadge';
 import { Button, Glass, IconButton, Label, ScreenHeader, Segmented, ToggleRow, Txt } from '../ui/kit';
 import { pasteFromClipboard } from '../tools/clipboard';
 import { scopedApi, TEXT_MAX, textTranslate, type TextResult } from '../tools/client';
@@ -87,8 +90,8 @@ export function TextTranslate(props: ToolProps) {
   const { ui } = useT();
   const th = useTheme();
   const [text, setText] = useState(initialText ?? '');
-  const [src, setSrc] = useState('auto');
-  const [tgt, setTgt] = useState('km');
+  const [src, setSrc] = useState(props.initialSrc ?? 'auto');
+  const [tgt, setTgt] = useState(props.initialTgt ?? 'km');
   const [register, setRegister] = useState<Register>(props.register ?? 'everyday');
   const [explain, setExplain] = useState(false);
   const [confidential, setConfidential] = useState(!!props.confidential);
@@ -102,6 +105,7 @@ export function TextTranslate(props: ToolProps) {
   const [offlineNote, setOfflineNote] = useState<'' | 'answer' | 'none' | 'back'>('');
   /** 4.0: a text that could not be translated (offline) and is to be translated when the internet is back */
   const waitingRef = useRef(false);
+  const turn = useRef(new Animated.Value(0)).current;
   const abortRef = useRef<AbortController | null>(null);
   const cacheRef = useRef(new AnswerCache<TextResult>());
   const lastKeyRef = useRef('');
@@ -201,7 +205,7 @@ export function TextTranslate(props: ToolProps) {
     await library.put(doc);
   };
 
-  const input = { minHeight: 160, borderRadius: 16, borderWidth: 1, borderColor: th.border, backgroundColor: th.surface, color: th.text, padding: 14, fontFamily: font.regular, fontSize: 18, lineHeight: 30, textAlignVertical: 'top' } as const;
+  const input = { minHeight: 160, borderRadius: RADIUS.md + 2, borderWidth: 1, borderColor: th.border, backgroundColor: th.prism ? (th.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.82)') : th.surface, color: th.text, padding: 14, fontFamily: font.regular, fontSize: 18, lineHeight: 30, textAlignVertical: 'top' } as const;
 
   return (
     <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
@@ -212,7 +216,9 @@ export function TextTranslate(props: ToolProps) {
           <LangRow testID="text-src" value={src} onChange={pickSrc} withAuto autoLabel={s.autoDetect} prefs={prefs} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}><Label>{s.to}</Label></View>
-            <IconButton testID="text-swap" compact icon="swap-vertical" label={s.swap} onPress={swap} />
+            <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
+              <IconButton testID="text-swap" compact active={!!th.prism} icon="swap-vertical" label={s.swap} onPress={() => { swap(); if (!th.reduceMotion) { turn.setValue(0); Animated.spring(turn, { toValue: 1, ...SPRING.snappy, useNativeDriver: Platform.OS !== 'web' }).start(); } }} />
+            </Animated.View>
           </View>
           <LangRow testID="text-tgt" value={tgt} onChange={pickTgt} autoLabel={s.autoDetect} prefs={prefs} />
         </Glass>
@@ -233,7 +239,8 @@ export function TextTranslate(props: ToolProps) {
 
         {!online && (
           <Pressable testID="text-offline" accessibilityRole="button" onPress={onOffline} disabled={!onOffline}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.raised }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: RADIUS.md, borderWidth: 1, borderColor: th.border, backgroundColor: th.warnSoft }}>
+            <Ionicons name="cloud-offline-outline" size={20} color={th.warn} />
             <Txt size={15} color={th.text} style={{ flex: 1 }}>{s.offlineNow}</Txt>
             {onOffline ? <Txt size={14} weight="semibold" color={th.accentStrong}>{s.offlineManage} ›</Txt> : null}
           </Pressable>
@@ -244,14 +251,13 @@ export function TextTranslate(props: ToolProps) {
         {busy && <ActivityIndicator color={th.accentStrong} />}
 
         {result && (
+          <Reveal k={`${result.at}:${result.translation}`}>
           <Glass tone="hero" style={{ padding: 18, gap: 12 }} testID="text-result">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Txt size={13} weight="semibold" color={th.hero.textDim} style={{ flexShrink: 1 }}>
                 {(result.tgtLang === 'km' ? s.translation : s.translationTo(langLabel(result.tgtLang, ui))) + (result.srcLang && result.srcLang !== 'und' ? ` · ${s.detected(langLabel(result.srcLang, ui))}` : '')}
               </Txt>
-              <View testID={`text-via-${result.via}`} style={{ borderRadius: RADIUS.pill, borderWidth: 1, borderColor: th.hero.border, paddingHorizontal: 10, paddingVertical: 2 }}>
-                <Txt size={12} weight="semibold" color={th.hero.text}>{{ online: s.viaOnline, saved: s.viaSaved, cache: s.viaCache, model: s.viaModel }[result.via]}</Txt>
-              </View>
+              <ViaBadge via={result.via} label={{ online: s.viaOnline, saved: s.viaSaved, cache: s.viaCache, model: s.viaModel }[result.via]} />
             </View>
             <Txt testID="text-translation" size={20} color={th.hero.text} selectable>{result.translation}</Txt>
             {result.romanization ? (
@@ -282,23 +288,24 @@ export function TextTranslate(props: ToolProps) {
             {!library && <Txt size={13} color={th.hero.textDim}>{s.noLibrary}</Txt>}
             <Txt size={12} color={th.hero.textDim}>{s.machineNote}</Txt>
           </Glass>
+          </Reveal>
         )}
 
         <Glass style={{ padding: 16, gap: 10 }}>
-          <Pressable testID="text-options" accessibilityRole="button" accessibilityState={{ expanded: showOpts }} onPress={() => { tap(); setShowOpts((v) => !v); }}
+          <Pressable testID="text-options" accessibilityRole="button" accessibilityState={{ expanded: showOpts }} {...({ 'aria-expanded': showOpts } as object)} onPress={() => { tap(); setShowOpts((v) => !v); }}
             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Txt size={16} weight="semibold" style={{ flex: 1 }}>{showOpts ? s.optionsHide : s.options}</Txt>
             {!showOpts && <Txt testID="text-options-summary" size={14} color={th.textDim} numberOfLines={1} style={{ flexShrink: 1 }}>{[{ everyday: s.everyday, formal: s.formal, casual: s.casual, literal: s.literal }[register], prefs.autoTranslate ? s.autoTyping : '', explain ? s.explain : '', confidential ? s.confidential : ''].filter(Boolean).join(' · ')}</Txt>}
             <Txt size={16} color={th.textDim}>{showOpts ? '▴' : '▾'}</Txt>
           </Pressable>
           {showOpts && (
-            <>
+            <Reveal distance={-6} style={{ gap: 10 }}>
               <Segmented testID="text-register" value={register} onChange={setRegister} options={[{ value: 'everyday', label: s.everyday }, { value: 'formal', label: s.formal }, { value: 'casual', label: s.casual }, { value: 'literal', label: s.literal }]} />
               <ToggleRow testID="text-auto" label={s.autoTyping} hint={s.autoTypingHint} value={prefs.autoTranslate} onChange={(v) => updatePrefs((p) => ({ ...p, autoTranslate: v }))} />
               <ToggleRow testID="text-explain" label={s.explain} value={explain} onChange={setExplain} />
               <ToggleRow testID="tool-confidential" label={s.confidential} hint={s.confidentialHint} value={confidential} onChange={setConfidential} />
               {onOffline ? <Button testID="text-offline-manage" kind="ghost" icon="cloud-download-outline" label={s.offlineManage} onPress={onOffline} /> : null}
-            </>
+            </Reveal>
           )}
         </Glass>
 

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33111317">
-    <item><shape android:shape="rectangle"><solid android:color="@color/steel" /><corners android:radius="28dp" /></shape></item>
+<!-- 4.1 primary action: fully rounded pill, linear gradient 135° (blue → violet), text on_steel (white / Midnight in dark) -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
+    <item><shape android:shape="rectangle"><gradient android:angle="315" android:startColor="@color/grad_start" android:endColor="@color/grad_end" /><corners android:radius="200dp" /></shape></item>
 </ripple>

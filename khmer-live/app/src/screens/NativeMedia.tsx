@@ -9,6 +9,9 @@ import { VoiceBoostPicker } from './VoiceBoostPicker';
 import { VoiceMatchPicker } from './VoiceMatchPicker';
 import type { VoiceMatch } from '../core/speaker';
 import { RADIUS, useTheme } from '../theme';
+import { Orb, type OrbState } from '../ui/Orb';
+import { Reveal } from '../ui/motion';
+import { SessionTime } from './Home';
 import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
 import { EnginePicker, type LiveEngine } from './EnginePicker';
 import { SubtitleSettings } from './SubtitleSettings';
@@ -71,6 +74,9 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
   const state = !running ? t.nm_ready : paused ? t.paused : st?.state === 'offline' ? t.nm_lblOffline : st?.state === 'waiting' ? t.nm_lblWaiting
     : st?.state === 'reconnecting' ? t.reconnecting : t.nm_listening;
   const lang = st?.lang && st.lang !== 'km' ? langLabel(st.lang, ui) : t.auto;
+  // 4.1: the orb shows what the Android service reports (no level crosses the bridge, so no level is drawn)
+  const orb: OrbState = !running ? 'idle' : paused ? 'paused' : st?.state === 'offline' || st?.state === 'reconnecting' ? 'reconnecting'
+    : st?.state === 'waiting' ? 'waiting' : st?.state === 'translating' ? 'translating' : st?.state === 'starting' ? 'detecting' : st?.error ? 'error' : 'listening';
 
   // 3.9: the session transcript (memory only on the phone), read while the screen shows it
   const subs = native.canSubtitles();
@@ -102,17 +108,23 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
         {tooOld && <Banner testID="nm-too-old" tone="error" text={t.rt_tooOld} />}
         {!running && dev?.consent === 'denied' && <Banner testID="nm-consent-denied" tone="warn" text={t.rt_consentDenied} />}
         {!running && dev?.consent === 'ended' && <Banner testID="nm-consent-ended" tone="info" text={t.rt_consentEnded} />}
-        <Glass radius={RADIUS.xl} style={{ padding: 18, gap: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: running && !paused ? th.recording : th.textFaint }} />
-            <Txt testID="state-label" size={17} weight="semibold" style={{ flex: 1 }}>{state}</Txt>
-            <Txt testID="lang-detected" size={14} color={th.textDim}>{`${lang} → ${t.khmer}`}</Txt>
+        <Glass tone="hero" radius={RADIUS.xl} style={{ padding: 18, gap: 14, overflow: 'hidden' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Orb state={orb} size={running ? 96 : 116} testID="nm-orb" label={state} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: running && !paused ? th.recording : th.textFaint }} />
+                <Txt testID="state-label" size={17} weight="semibold" style={{ flex: 1 }}>{state}</Txt>
+                {running ? <SessionTime on={running} /> : null}
+              </View>
+              <Txt testID="lang-detected" size={14} color={th.textDim}>{`${lang} → ${t.khmer}`}</Txt>
+            </View>
           </View>
           <View testID="capture-source" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Ionicons name="phone-portrait-outline" size={18} color={th.textDim} />
             <Txt size={14} color={th.textDim} style={{ flex: 1 }}>{t.nm_source}</Txt>
           </View>
-          {running && !!st?.lastKhmer && <Txt testID="home-subtitle" size={24} weight="semibold" style={{ lineHeight: 38 }}>{st.lastKhmer}</Txt>}
+          {running && !!st?.lastKhmer && <Reveal k={st.lastKhmer}><Txt testID="home-subtitle" size={24} weight="semibold" style={{ lineHeight: 38 }}>{st.lastKhmer}</Txt></Reveal>}
           <Button testID="main-button" icon={running && !wrongSource ? 'stop' : 'play'} label={running && !wrongSource ? t.stop : t.start} onPress={toggle} />
           {running && !wrongSource && (
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>

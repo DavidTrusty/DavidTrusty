@@ -240,4 +240,12 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="shortcut_clipboard_short">Translate copied</string>
     <string name="shortcut_clipboard_long">Translate copied text</string>
     <string name="clipboard_empty">The clipboard is empty or has no text.</string>
+    <!-- 4.1 Prism: state chip, connection line, session time -->
+    <string name="st_speaking">Speaking Khmer</string>
+    <string name="conn_connecting">Connecting…</string>
+    <string name="conn_online">Online</string>
+    <string name="conn_reconnecting">Reconnecting…</string>
+    <string name="conn_offline">No internet</string>
+    <string name="conn_waiting">Waiting for the free service</string>
+    <string name="duration_description">Translation time %1$s</string>
 </resources>

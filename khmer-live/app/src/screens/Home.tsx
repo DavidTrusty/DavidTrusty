@@ -13,7 +13,10 @@ import { liveStats } from '../engine/liveStats';
 import { Platform } from 'react-native';
 import { RADIUS, TOUCH, useTheme } from '../theme';
 import { Orb } from '../ui/Orb';
-import { orbState } from './Hub';
+import { orbState, useVoiceState } from './Hub';
+import { useEffect, useMemo, useState } from 'react';
+import type { TranslatorClient } from '../engine/TranslatorClient';
+import { primaryFill, pressTransition } from '../ui/kit';
 import { glassStyle } from '../ui/kit';
 import { BigButton } from '../ui/BigButton';
 import { Banner, Button, Chip, IconButton, ScreenHeader, Segmented, Stepper, Txt, type IconName } from '../ui/kit';
@@ -58,6 +61,8 @@ export interface HomeProps {
   fileName?: string;
   /** 3.2: which home section opened this screen (the live interpreter, or live media translation) */
   variant?: 'interpreter' | 'media';
+  /** 4.1: the engine, for the real voice state and the real level of the translated voice */
+  client?: TranslatorClient;
 }
 
 export type MediaSource = 'mic' | 'file' | 'tab' | 'system';
@@ -72,6 +77,8 @@ export function Home(p: HomeProps) {
   const compact = height < 720 && !wide;
   const narrow = width < 380;
   const variant = p.variant ?? 'media';
+  const voice = useVoiceState(p.client ?? IDLE_CLIENT, on && !!p.client);
+  const output = useMemo(() => (p.client ? () => p.client!.outputLevel() : undefined), [p.client]);
 
   const stateLabel =
     snap.phase === 'listening' ? t.listening
@@ -243,8 +250,8 @@ export function Home(p: HomeProps) {
       accessibilityRole="button"
       accessibilityLabel={on ? t.stop : t.start}
       onPress={p.onToggle}
-      style={({ pressed }) => [{ alignSelf: 'stretch', minHeight: 64, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: on ? th.recording : th.accent, opacity: pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
-        Platform.OS === 'web' ? ({ boxShadow: on ? '0 10px 26px rgba(214,58,58,0.28)' : `0 12px 28px ${th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(17,19,21,0.22)'}` } as object) : null]}
+      style={({ pressed }) => [{ alignSelf: 'stretch', minHeight: 64, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: on ? th.recording : th.accent, opacity: pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.975 : 1 }] },
+        Platform.OS === 'web' ? ({ boxShadow: on ? '0 10px 26px rgba(214,58,58,0.28)' : `0 12px 28px ${th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(17,19,21,0.22)'}` } as object) : null, on ? null : primaryFill(th, true), pressTransition]}
     >
       <Ionicons name={on ? 'stop' : variant === 'media' ? 'play' : 'mic'} size={26} color={on ? '#FFFFFF' : th.accentText} />
       <Txt testID="main-button-label" size={19} weight="bold" color={on ? '#FFFFFF' : th.accentText}>{on ? t.stop : t.start}</Txt>
@@ -254,7 +261,7 @@ export function Home(p: HomeProps) {
   // LIVE INTERPRETER: the pearl orb follows the real microphone level and the real engine state
   const interpreterControls = (
     <View style={{ alignItems: 'center', gap: compact ? 2 : 6 }}>
-      <Orb state={orbState(snap, 'idle')} subscribe={p.onLevel} size={wide ? 230 : on ? (compact ? 120 : 150) : compact ? 150 : 190} onPress={p.onToggle} testID="orb" label={on ? t.stop : t.start} />
+       <Orb state={orbState(snap, voice)} subscribe={p.onLevel} output={output} size={wide ? 230 : on ? (compact ? 120 : 150) : compact ? 150 : 190} onPress={p.onToggle} testID="orb" label={on ? t.stop : t.start} />
       <Txt testID="state-label" size={18} weight="semibold" color={on ? th.text : th.textDim} style={{ marginTop: -6 }}>{stateLabel}</Txt>
       {notice ? <Txt testID="notice" size={13} color={th.warn} center>{notice}</Txt> : null}
       {delay}
@@ -271,9 +278,10 @@ export function Home(p: HomeProps) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on && snap.phase !== 'paused' ? th.recording : th.textFaint }} />
         <Txt testID="state-label" size={16} weight="semibold" color={on ? th.text : th.textDim} style={{ flex: 1 }} numberOfLines={1}>{stateLabel}</Txt>
+        {on ? <SessionTime on={on} /> : null}
         <Ionicons name={settings.speak ? 'volume-high-outline' : 'volume-mute-outline'} size={20} color={th.textDim} />
       </View>
-      <Waveform testID="waveform" subscribe={p.onLevel} active={on && snap.phase !== 'paused'} height={compact ? 40 : 56} />
+      <Waveform testID="waveform" subscribe={p.onLevel} output={output} mode={voice === 'speaking' ? 'speak' : 'listen'} active={on && snap.phase !== 'paused'} height={compact ? 40 : 56} />
       {notice ? <Txt testID="notice" size={13} color={th.warn} center>{notice}</Txt> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
         <BigButton phase={snap.phase} onPress={p.onToggle} size={wide ? 132 : compact ? 84 : on ? 92 : 108} icon={variant === 'media' ? 'play' : 'mic'} />
@@ -359,3 +367,30 @@ export function Home(p: HomeProps) {
     </ScrollView>
   );
 }
+
+/** A stand-in used only when no engine is passed (older callers): never speaking. */
+const IDLE_CLIENT = { voiceState: () => 'idle' as const } as unknown as TranslatorClient;
+
+/** Elapsed time of the running session (mm:ss or h:mm:ss), ticking once a second only while it runs. */
+/** The running session time as its own small component: its once-a-second update re-renders only this text. */
+export function SessionTime({ on }: { on: boolean }) {
+  const th = useTheme();
+  const { t } = useT();
+  const elapsed = useSessionTime(on);
+  return <Txt testID="session-time" size={14} weight="medium" color={th.textDim} accessibilityLabel={`${t.sessionTime} ${elapsed}`} style={{ fontVariant: ['tabular-nums'] }}>{elapsed}</Txt>;
+}
+
+export function useSessionTime(on: boolean): string {
+  const [start, setStart] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!on) { setStart(null); return; }
+    setStart(Date.now()); setNow(Date.now());
+    const i = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(i);
+  }, [on]);
+  return formatElapsed(start === null ? 0 : now - start);
+}
+
+export { formatElapsed } from '../ui/liveState';
+import { formatElapsed } from '../ui/liveState';

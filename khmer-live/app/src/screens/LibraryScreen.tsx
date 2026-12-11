@@ -55,7 +55,7 @@ export function LibraryScreen({ library, onOpen, onBack: _onBack, version, onCha
   const kindLabel = (k: string) => (t as unknown as Record<string, string>)[`k_${k}`] ?? k;
   const input = { minHeight: TOUCH, borderRadius: 14, borderWidth: 1, borderColor: th.border, backgroundColor: th.surface, color: th.text, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 17 } as const;
   const chip = (id: string, label: string, on: boolean, press: () => void, icon?: IconName) => (
-    <Pressable key={id} testID={id} onPress={press} accessibilityRole="button" accessibilityState={{ selected: on }}
+    <Pressable key={id} testID={id} onPress={press} accessibilityRole="button" accessibilityState={{ selected: on }} {...({ 'aria-pressed': on } as object)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, minHeight: 40, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: on ? th.accentStrong : th.border, backgroundColor: on ? th.accentSoft : th.surface }}>
       {icon && <Ionicons name={icon} size={15} color={on ? th.accentStrong : th.textDim} />}
       <Txt size={13} weight={on ? 'semibold' : 'regular'}>{label}</Txt>

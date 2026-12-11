@@ -444,7 +444,10 @@ console.log('\n5. Interface preview build (no server, no microphone)');
     await page.click(id('nav-profile'));
     await page.click(id('profile-appearance'));
     const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="backdrop"]')).backgroundColor);
-    check('3.2 Monochrome Glass Light is the default appearance (pearl page, selected)', (await bg()) === 'rgb(246, 247, 249)' && (await page.getAttribute(id('ap-mono'), 'aria-checked')) === 'true');
+    // 4.1 (owner-approved): Prism Liquid Glass Light replaced Monochrome Glass Light as the default; Monochrome stays selectable below
+    check('4.1 Prism Light is the default appearance (Frost White page, selected)', (await bg()) === 'rgb(240, 245, 255)' && (await page.getAttribute(id('ap-prism'), 'aria-checked')) === 'true');
+    await page.click(id('ap-prismDark'));
+    check('4.1 Prism Dark switches to the Midnight page', (await bg()) === 'rgb(11, 18, 34)');
     await page.click(id('ap-monoDark'));
     check('3.2 Glass Dark switches to the charcoal page', (await bg()) === 'rgb(15, 17, 19)');
     for (const ap of ['monoDark', 'system', 'glacier', 'titanium', 'hybrid', 'mono']) { await page.click(id(`ap-${ap}`)); await page.screenshot({ path: join(shots, `31-appearance-${ap}.png`) }); }

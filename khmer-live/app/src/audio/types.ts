@@ -75,6 +75,8 @@ export interface AudioIO {
   /** Queue translated speech for gapless playback. */
   playPcm(pcm: Int16Array, sampleRate: number): void;
   playEncoded(bytes: ArrayBuffer): Promise<void>;
+  /** 4.1, web: level (0..1) of the translated voice playing now, from a passive meter; absent = not measurable. */
+  outputLevel?(): number;
   /** ms of queued speech not yet heard. */
   queuedMs(): number;
   /** Drop everything queued (stop, or replay). */

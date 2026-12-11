@@ -1,7 +1,13 @@
 import { createContext, useContext } from 'react';
 
 /**
- * MONOCHROME GLASS (3.2, permanent primary direction): pearl-white and soft-grey pages, frosted
+ * PRISM LIQUID GLASS (4.1, the owner's approved primary direction, replacing Monochrome Glass as the
+ * default): frosted translucent surfaces over a softly lit Frost White page (light) or a deep Midnight
+ * page (dark), with balanced Electric Blue, Aqua and Violet light. Colour comes from `PRISM`; text
+ * always meets WCAG AA (theme.test.ts). Semantic colours (recording, error, warning, success,
+ * SIMULATED) keep their meaning.
+ *
+ * MONOCHROME GLASS (3.2, now an optional appearance): pearl-white and soft-grey pages, frosted
  * white glass with thin dark hairlines in the light appearance, charcoal glass in the dark one,
  * black primary buttons with white text (pearl with black text at night), and only very subtle
  * silver / cool-grey light. No pastel or rainbow colour; colour is reserved for meaning
@@ -41,22 +47,62 @@ export const MONO = {
   darkText: '#F5F5F5',
 } as const;
 
-export type Appearance = 'mono' | 'monoDark' | 'system' | 'hybrid' | 'glacier' | 'titanium';
+/** The owner's Prism Liquid Glass palette (4.1). */
+export const PRISM = {
+  frost: '#F0F5FF',
+  midnight: '#101827',
+  blue: '#427BFF',
+  aqua: '#20D9CE',
+  violet: '#9370FF',
+  /** amber for reconnecting (calm, not alarming) */
+  amber: '#F5B547',
+} as const;
 
-/** The default appearance (3.2). */
-export const DEFAULT_APPEARANCE: Appearance = 'mono';
+export type Appearance = 'prism' | 'prismDark' | 'mono' | 'monoDark' | 'system' | 'hybrid' | 'glacier' | 'titanium';
+
+/** The default appearance (4.1: Prism Liquid Glass Light). */
+export const DEFAULT_APPEARANCE: Appearance = 'prism';
+
+const KNOWN: Appearance[] = ['prism', 'prismDark', 'mono', 'monoDark', 'system', 'hybrid', 'glacier', 'titanium'];
 
 /**
- * One-time move of stored settings to 3.2: the old default (Hybrid) becomes Monochrome Glass; a
- * later deliberate choice of Hybrid is kept. 'aurora'/'auroraDark' existed only in an unreleased 3.2
- * draft and are mapped in case a test phone kept them.
+ * One-time moves of stored settings.
+ *  - 3.2: the old default (Hybrid) became Monochrome Glass; a later deliberate choice of Hybrid is kept.
+ *  - 4.1: Monochrome Glass Light/Dark become Prism Liquid Glass Light/Dark once (the owner replaced the
+ *    design); System keeps following the device (now with the Prism pair); a deliberately chosen legacy
+ *    appearance (Hybrid, Glacier, Titanium) is kept, and choosing Monochrome again later is kept too.
+ * 'aurora'/'auroraDark' existed only in an unreleased 3.2 draft and are mapped in case a test phone kept them.
  */
-export function migrateAppearance(saved: { appearance?: string; monoSeen?: boolean }): { appearance: Appearance; monoSeen: true } {
+export function migrateAppearance(saved: { appearance?: string; monoSeen?: boolean; prismSeen?: boolean }): { appearance: Appearance; monoSeen: true; prismSeen: true } {
   let ap = saved.appearance;
   if (ap === 'aurora') ap = 'mono'; else if (ap === 'auroraDark') ap = 'monoDark';
-  if (!saved.monoSeen && (!ap || ap === 'hybrid')) ap = DEFAULT_APPEARANCE;
-  const known: Appearance[] = ['mono', 'monoDark', 'system', 'hybrid', 'glacier', 'titanium'];
-  return { appearance: known.includes(ap as Appearance) ? (ap as Appearance) : DEFAULT_APPEARANCE, monoSeen: true };
+  if (!saved.monoSeen && (!ap || ap === 'hybrid')) ap = 'mono';
+  if (!saved.prismSeen) { if (!ap || ap === 'mono') ap = 'prism'; else if (ap === 'monoDark') ap = 'prismDark'; }
+  return { appearance: KNOWN.includes(ap as Appearance) ? (ap as Appearance) : DEFAULT_APPEARANCE, monoSeen: true, prismSeen: true };
+}
+
+/** Prism colour light: the gradients every Prism surface, button, orb and waveform is drawn from. */
+export interface Prism {
+  /** primary fill gradient (buttons, active tab, selected segment), with `accentText` on it */
+  primary: [string, string];
+  /** listening (blue → aqua), translating (blue → violet), speaking (aqua → cyan) */
+  listen: [string, string];
+  think: [string, string];
+  speak: [string, string];
+  /** soft coloured light behind the page (CSS radial layers) */
+  aura: string;
+  /** the thin refraction rim on glass (CSS gradient used as a border image / overlay) */
+  rim: string;
+  /** focus and active glow */
+  glow: string;
+  /** soft tint behind icons (blue, aqua, violet) */
+  tintBlue: string;
+  tintAqua: string;
+  tintViolet: string;
+  /** icon colours on the page for the three hues (contrast-checked) */
+  iconBlue: string;
+  iconAqua: string;
+  iconViolet: string;
 }
 
 /** Silver light for the backdrop, glass reflections and the orb (null = legacy appearance). */
@@ -78,6 +124,10 @@ export interface Panel {
 
 export interface Theme {
   name: Exclude<Appearance, 'system'>;
+  /** Prism Liquid Glass colour light; null for the Monochrome and legacy appearances */
+  prism: Prism | null;
+  /** 'lite' = the reduced-effects setting or a weak device: no liquid layers, glows or moving light */
+  effects: 'full' | 'lite';
   /** monochrome silver light; null for the legacy Hybrid/Glacier/Titanium appearances */
   sheen: Sheen | null;
   /** selected segment / chip (a lifted white pill in Monochrome Glass, the accent fill in legacy) */
@@ -164,7 +214,7 @@ const semanticDark = {
   recording: '#FF5A5F',
 };
 
-const base = { blur: true, reduceMotion: false, textScale: 1 };
+const base = { blur: true, reduceMotion: false, textScale: 1, prism: null, effects: 'full' as const };
 
 /** Hybrid (default): Glacier page and cards, Titanium interpreter panel and navigation. */
 export const hybridTheme: Theme = {
@@ -238,23 +288,105 @@ export const monoDarkTheme: Theme = {
   shadow: 'rgba(0,0,0,0.45)',
 };
 
+const prismLight: Prism = {
+  primary: ['#3563E9', '#7552E8'],
+  listen: [PRISM.blue, PRISM.aqua],
+  think: [PRISM.blue, PRISM.violet],
+  speak: [PRISM.aqua, '#5EE7F2'],
+  aura: [
+    'radial-gradient(60% 42% at 8% 0%, rgba(66,123,255,0.20) 0%, rgba(66,123,255,0) 70%)',
+    'radial-gradient(55% 40% at 100% 12%, rgba(147,112,255,0.18) 0%, rgba(147,112,255,0) 70%)',
+    'radial-gradient(60% 40% at 70% 100%, rgba(32,217,206,0.14) 0%, rgba(32,217,206,0) 70%)',
+  ].join(', '),
+  rim: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(66,123,255,0.28) 40%, rgba(147,112,255,0.26) 70%, rgba(255,255,255,0.7) 100%)',
+  glow: 'rgba(66,123,255,0.30)',
+  tintBlue: 'rgba(66,123,255,0.12)', tintAqua: 'rgba(32,217,206,0.14)', tintViolet: 'rgba(147,112,255,0.13)',
+  iconBlue: '#2F5BDB', iconAqua: '#08756F', iconViolet: '#6B3FD8',
+};
+
+const prismDarkLight: Prism = {
+  primary: ['#5A8BFF', '#A58BFF'],
+  listen: [PRISM.blue, PRISM.aqua],
+  think: [PRISM.blue, PRISM.violet],
+  speak: [PRISM.aqua, '#5EE7F2'],
+  aura: [
+    'radial-gradient(60% 42% at 10% 0%, rgba(66,123,255,0.26) 0%, rgba(66,123,255,0) 70%)',
+    'radial-gradient(55% 45% at 100% 20%, rgba(147,112,255,0.22) 0%, rgba(147,112,255,0) 70%)',
+    'radial-gradient(60% 40% at 40% 100%, rgba(32,217,206,0.14) 0%, rgba(32,217,206,0) 70%)',
+  ].join(', '),
+  rim: 'linear-gradient(135deg, rgba(255,255,255,0.28) 0%, rgba(32,217,206,0.22) 40%, rgba(147,112,255,0.30) 70%, rgba(255,255,255,0.10) 100%)',
+  glow: 'rgba(32,217,206,0.30)',
+  tintBlue: 'rgba(66,123,255,0.20)', tintAqua: 'rgba(32,217,206,0.18)', tintViolet: 'rgba(147,112,255,0.22)',
+  iconBlue: '#8FB0FF', iconAqua: '#6FE7DF', iconViolet: '#B9A6FF',
+};
+
+/** Prism Liquid Glass Light (default since 4.1): frosted white glass over Frost White with blue/violet light. */
+export const prismTheme: Theme = {
+  ...base, ...semanticLight,
+  name: 'prism', dark: false, sheen: { strength: 1 }, prism: prismLight,
+  bg: PRISM.frost, bgTop: '#E6EEFF', surface: '#FFFFFF', glass: 'rgba(255,255,255,0.62)',
+  border: 'rgba(66,123,255,0.14)', solidBorder: 'rgba(16,24,39,0.10)', raised: 'rgba(66,123,255,0.07)',
+  text: PRISM.midnight, textDim: '#4A5670', textFaint: '#8A94AB',
+  accent: '#3563E9', accentText: '#FFFFFF',
+  accentStrong: '#2F5BDB', accentSoft: 'rgba(66,123,255,0.12)', turquoise: '#2F5BDB',
+  segOn: '#FFFFFF', segOnText: PRISM.midnight,
+  hero: {
+    bg: '#FFFFFF', glass: 'rgba(255,255,255,0.55)', border: 'rgba(66,123,255,0.16)',
+    text: PRISM.midnight, textDim: '#4A5670', accent: '#3563E9', accentText: '#FFFFFF', raised: 'rgba(66,123,255,0.08)',
+  },
+  nav: { bg: 'rgba(255,255,255,0.72)', border: 'rgba(66,123,255,0.16)', text: '#4A5670', active: '#3563E9', activeText: '#FFFFFF' },
+  shadow: 'rgba(38,62,140,0.12)',
+};
+
+/** Prism Liquid Glass Dark: luminous glass over deep Midnight with soft cyan and violet light. */
+export const prismDarkTheme: Theme = {
+  ...base, ...semanticDark,
+  name: 'prismDark', dark: true, sheen: { strength: 1 }, prism: prismDarkLight,
+  bg: '#0B1222', bgTop: PRISM.midnight, surface: '#172036', glass: 'rgba(30,42,70,0.55)',
+  border: 'rgba(255,255,255,0.11)', solidBorder: 'rgba(255,255,255,0.12)', raised: 'rgba(255,255,255,0.07)',
+  text: PRISM.frost, textDim: '#A9B4CC', textFaint: '#6E7A94',
+  accent: '#5A8BFF', accentText: PRISM.midnight,
+  accentStrong: '#6FE7DF', accentSoft: 'rgba(32,217,206,0.14)', turquoise: '#6FE7DF',
+  segOn: 'rgba(255,255,255,0.16)', segOnText: '#FFFFFF',
+  hero: {
+    bg: '#172036', glass: 'rgba(30,42,70,0.50)', border: 'rgba(255,255,255,0.12)',
+    text: PRISM.frost, textDim: '#A9B4CC', accent: '#5A8BFF', accentText: PRISM.midnight, raised: 'rgba(255,255,255,0.08)',
+  },
+  nav: { bg: 'rgba(20,29,50,0.74)', border: 'rgba(255,255,255,0.12)', text: '#A9B4CC', active: '#5A8BFF', activeText: PRISM.midnight },
+  shadow: 'rgba(0,0,0,0.50)',
+};
+
 /**
- * Pick the theme for an appearance. `system` follows the device: Glass Light by day, Glass Dark by
- * night. Hybrid, Glacier and Titanium are the optional 3.0 legacy appearances.
+ * Pick the theme for an appearance. `system` follows the device: Prism Light by day, Prism Dark by
+ * night. Monochrome Glass and the 3.0 Hybrid, Glacier and Titanium designs are optional appearances.
+ * `effects: 'lite'` (the reduced-effects setting or a weak device) also implies solid surfaces.
  */
-export function themeFor(appearance: Appearance, systemDark: boolean, opts: { blur?: boolean; reduceMotion?: boolean; textScale?: number } = {}): Theme {
-  const t = appearance === 'monoDark' ? monoDarkTheme
-    : appearance === 'system' ? (systemDark ? monoDarkTheme : monoTheme)
+export function themeFor(appearance: Appearance, systemDark: boolean, opts: { blur?: boolean; reduceMotion?: boolean; textScale?: number; effects?: 'full' | 'lite' } = {}): Theme {
+  const t = appearance === 'prismDark' ? prismDarkTheme
+    : appearance === 'system' ? (systemDark ? prismDarkTheme : prismTheme)
+    : appearance === 'mono' ? monoTheme : appearance === 'monoDark' ? monoDarkTheme
     : appearance === 'hybrid' ? hybridTheme : appearance === 'glacier' ? glacierTheme : appearance === 'titanium' ? titaniumTheme
-    : monoTheme;
-  return { ...t, blur: opts.blur ?? true, reduceMotion: opts.reduceMotion ?? false, textScale: opts.textScale ?? 1 };
+    : prismTheme;
+  const effects = opts.effects ?? 'full';
+  return { ...t, blur: (opts.blur ?? true) && effects === 'full', reduceMotion: opts.reduceMotion ?? false, textScale: opts.textScale ?? 1, effects };
+}
+
+/**
+ * A weak device gets lighter effects automatically (few CPU cores AND little memory, as the browser
+ * reports them). Only a default: the user's own setting always wins.
+ */
+export function weakDevice(nav: { hardwareConcurrency?: number; deviceMemory?: number } | undefined): boolean {
+  if (!nav) return false;
+  const cores = nav.hardwareConcurrency ?? 8;
+  const mem = nav.deviceMemory ?? 8;
+  return cores <= 4 && mem <= 2;
 }
 
 /** 2.x names, so older imports keep working. */
 export const lightTheme = hybridTheme;
 export const darkTheme = titaniumTheme;
 
-export const ThemeContext = createContext<Theme>(monoTheme);
+export const ThemeContext = createContext<Theme>(prismTheme);
 export const useTheme = () => useContext(ThemeContext);
 
 /** Kantumruy Pro (SIL Open Font License): a modern Khmer typeface with matching Latin letters. */

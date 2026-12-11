@@ -269,6 +269,15 @@ export class TranslatorClient {
     return 'idle';
   }
 
+  /**
+   * 4.1: the real level of the translated voice playing now (0..1), or null when the platform cannot
+   * measure it (then the orb shows a plain "speaking" rhythm, never an invented waveform).
+   */
+  outputLevel(): number | null {
+    const f = this.deps.audio.outputLevel;
+    return f ? f.call(this.deps.audio) : null;
+  }
+
   /** Recent translated sentences that can be replayed (newest last). */
   recentAudio(): { id: number }[] { return this.audioRing.map((a) => ({ id: a.id })); }
 

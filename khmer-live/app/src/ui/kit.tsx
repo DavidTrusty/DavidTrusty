@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { RADIUS, TOUCH, font, lh, useTheme, type Theme } from '../theme';
 import { tap } from './haptics';
 
 /**
- * MONOCHROME GLASS component kit (3.2; the legacy Hybrid/Glacier/Titanium appearances use the same
+ * PRISM LIQUID GLASS component kit (4.1; Monochrome Glass (3.2) and the legacy Hybrid/Glacier/Titanium appearances use the same
  * components with their own tokens). Every screen is built from these, so the look stays consistent and
  * the design tokens in theme.ts are the only place colours live.
  */
@@ -38,6 +38,9 @@ type WebStyle = ViewStyle & { backdropFilter?: string; WebkitBackdropFilter?: st
  * at night). Static on purpose: a moving background costs battery and adds nothing to reading.
  */
 export function pageBackground(th: Theme): string {
+  if (th.prism) return th.effects === 'lite'
+    ? `linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 70%)`
+    : `${th.prism.aura}, linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 70%)`;
   if (!th.sheen) return th.dark
     ? `radial-gradient(120% 70% at 15% 0%, rgba(142,170,211,0.10) 0%, rgba(17,19,23,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 70%)`
     : `radial-gradient(110% 60% at 10% 0%, #FFFFFF 0%, rgba(255,255,255,0) 55%), radial-gradient(90% 60% at 100% 10%, rgba(224,234,249,0.9) 0%, rgba(224,234,249,0) 60%), linear-gradient(180deg, ${th.bgTop} 0%, ${th.bg} 80%)`;
@@ -66,6 +69,17 @@ export function glassStyle(th: Theme, tone: 'page' | 'hero' = 'page', strength =
   const bg = panel ? (th.blur ? panel.glass : panel.bg) : th.blur ? th.glass : th.surface;
   const border = th.blur ? (panel ? panel.border : th.border) : th.solidBorder;
   const s: WebStyle = { backgroundColor: bg, borderColor: border, borderWidth: StyleSheet.hairlineWidth * 2 };
+  if (Platform.OS === 'web' && th.prism) {
+    // Prism: frosted glass, a crisp top highlight, a soft coloured shadow and a faint diagonal reflection
+    if (th.blur) { s.backdropFilter = `blur(${strength + 8}px) saturate(165%)`; s.WebkitBackdropFilter = s.backdropFilter; }
+    s.boxShadow = th.dark
+      ? `0 14px 36px ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.02)`
+      : `0 10px 30px ${th.shadow}, 0 1px 2px rgba(16,24,39,0.04), inset 0 1px 0 rgba(255,255,255,0.95)`;
+    if (th.effects === 'full') s.backgroundImage = th.dark
+      ? 'linear-gradient(150deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 42%), radial-gradient(120% 80% at 100% 100%, rgba(147,112,255,0.07) 0%, rgba(147,112,255,0) 60%)'
+      : 'linear-gradient(150deg, rgba(255,255,255,0.80) 0%, rgba(255,255,255,0.20) 42%, rgba(255,255,255,0) 100%), radial-gradient(120% 80% at 100% 100%, rgba(147,112,255,0.06) 0%, rgba(147,112,255,0) 60%)';
+    return s;
+  }
   if (Platform.OS === 'web') {
     if (th.blur) { s.backdropFilter = `blur(${th.sheen ? strength + 6 : strength}px) saturate(${th.sheen ? 140 : 160}%)`; s.WebkitBackdropFilter = s.backdropFilter; }
     if (th.sheen) {
@@ -100,7 +114,12 @@ export function Backdrop({ children }: { children: ReactNode }) {
   // native fallback: the plain page colour with one soft highlight at the top
   return (
     <View testID="backdrop" style={{ flex: 1, backgroundColor: th.bg, overflow: 'hidden' }}>
-      {th.sheen && <View pointerEvents="none" style={{ position: 'absolute', top: -160, left: -120, width: 420, height: 420, borderRadius: 210, backgroundColor: th.dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.8)' }} />}
+      {th.prism ? (
+        <>
+          <View pointerEvents="none" style={{ position: 'absolute', top: -180, left: -140, width: 440, height: 440, borderRadius: 220, backgroundColor: th.prism.tintBlue }} />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 40, right: -180, width: 380, height: 380, borderRadius: 190, backgroundColor: th.prism.tintViolet }} />
+        </>
+      ) : th.sheen && <View pointerEvents="none" style={{ position: 'absolute', top: -160, left: -120, width: 420, height: 420, borderRadius: 210, backgroundColor: th.dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.8)' }} />}
       {children}
     </View>
   );
@@ -109,7 +128,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
 export function Chip({ icon, label, tone = 'neutral', testID, onPress }: { icon: IconName; label: string; tone?: 'neutral' | 'good' | 'warn' | 'bad'; testID?: string; onPress?: () => void }) {
   const th = useTheme();
   // Monochrome Glass: calm states (good network, headphones on) stay grey; only warnings and errors get colour
-  const t2 = th.sheen && tone === 'good' ? 'neutral' : tone;
+  const t2 = th.sheen && !th.prism && tone === 'good' ? 'neutral' : tone;
   const fg = t2 === 'good' ? th.success : t2 === 'warn' ? th.warn : t2 === 'bad' ? th.danger : th.text;
   const bg = t2 === 'good' ? th.successSoft : t2 === 'warn' ? th.warnSoft : t2 === 'bad' ? th.dangerSoft : th.raised;
   return (
@@ -134,7 +153,7 @@ export function IconButton({ icon, label, onPress, testID, active, disabled, com
       onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [styles.iconBtn, { opacity: disabled ? 0.35 : pressed ? 0.7 : 1, minWidth: compact ? TOUCH : 76 }]}
     >
-      <View style={[styles.iconCircle, active ? { backgroundColor: th.accent, borderColor: th.accent } : p ? { backgroundColor: p.raised, borderColor: p.border } : glassStyle(th)]}>
+      <View style={[styles.iconCircle, active ? { backgroundColor: th.accent, borderColor: th.accent } : p ? { backgroundColor: p.raised, borderColor: p.border } : glassStyle(th), active ? primaryFill(th) : null]}>
         <Ionicons name={icon} size={23} color={fg} />
       </View>
       {!compact && <Txt size={13} weight="medium" color={p ? p.textDim : th.textDim} center numberOfLines={1}>{label}</Txt>}
@@ -145,8 +164,27 @@ export function IconButton({ icon, label, onPress, testID, active, disabled, com
 export function Segmented<T extends string>({ options, value, onChange, testID, tone = 'page' }: { options: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (v: T) => void; testID?: string; tone?: 'page' | 'hero' }) {
   const th = useTheme();
   const p = tone === 'hero' ? th.hero : null;
+  const idx = Math.max(0, options.findIndex((o) => o.value === value));
+  // Prism: one selected pill that glides to the chosen segment (a spring on translateX; no layout per frame)
+  const [w, setW] = useState(0);
+  const x = useRef(new Animated.Value(idx)).current;
+  useEffect(() => {
+    if (th.reduceMotion) { x.setValue(idx); return; }
+    const a = Animated.spring(x, { toValue: idx, damping: 20, stiffness: 260, mass: 0.9, useNativeDriver: Platform.OS !== 'web' });
+    a.start();
+    return () => a.stop();
+  }, [idx, th.reduceMotion, x]);
+  const glide = !!th.prism && w > 0;
+  const segW = (w - 8 - 4 * (options.length - 1)) / options.length;
   return (
-    <View style={[styles.segmented, { backgroundColor: p ? p.raised : th.raised, borderColor: th.sheen ? 'transparent' : p ? p.border : th.border }]}>
+    <View onLayout={th.prism ? (e) => setW(e.nativeEvent.layout.width) : undefined}
+      style={[styles.segmented, { backgroundColor: p ? p.raised : th.raised, borderColor: th.sheen ? 'transparent' : p ? p.border : th.border }]}>
+      {glide && (
+        <Animated.View pointerEvents="none" testID={testID ? `${testID}-indicator` : undefined}
+          style={[{ position: 'absolute', top: 4, bottom: 4, left: 4, width: segW, borderRadius: 999, backgroundColor: th.segOn },
+            Platform.OS === 'web' ? ({ boxShadow: th.dark ? 'inset 0 1px 0 rgba(255,255,255,0.14), 0 4px 14px rgba(0,0,0,0.35)' : `0 4px 14px ${th.shadow}, 0 1px 2px rgba(16,24,39,0.08)` } as WebStyle) : null,
+            { transform: [{ translateX: x.interpolate({ inputRange: [0, Math.max(1, options.length - 1)], outputRange: [0, (segW + 4) * Math.max(1, options.length - 1)] }) }] }]} />
+      )}
       {options.map((o) => {
         const on = o.value === value;
         const fg = on ? th.segOnText : p ? p.textDim : th.textDim;
@@ -158,9 +196,9 @@ export function Segmented<T extends string>({ options, value, onChange, testID, 
             accessibilityState={{ selected: on }}
             {...({ 'aria-pressed': on } as object)}
             onPress={() => { tap(); onChange(o.value); }}
-            style={[styles.segment, on && { backgroundColor: th.segOn }, on && th.sheen && !th.dark && Platform.OS === 'web' ? ({ boxShadow: `0 3px 10px ${th.shadow}, 0 1px 2px rgba(17,17,17,0.08)` } as WebStyle) : null]}
+            style={[styles.segment, on && !glide && { backgroundColor: th.segOn }, on && !glide && th.sheen && !th.dark && Platform.OS === 'web' ? ({ boxShadow: `0 3px 10px ${th.shadow}, 0 1px 2px rgba(17,17,17,0.08)` } as WebStyle) : null]}
           >
-            {o.icon && <Ionicons name={o.icon} size={19} color={fg} />}
+            {o.icon && <Ionicons name={o.icon} size={19} color={on && th.prism ? th.prism.iconBlue : fg} />}
             <Txt size={15} weight={on ? 'semibold' : 'medium'} color={fg} numberOfLines={2} center style={{ flexShrink: 1, lineHeight: 22 }}>{o.label}</Txt>
           </Pressable>
         );
@@ -199,7 +237,7 @@ export function Stepper({ value, min, max, step, format, onChange, testID }: { v
 export function ToggleRow({ label, hint, value, onChange, testID }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
   const th = useTheme();
   return (
-    <Pressable onPress={() => { tap(); onChange(!value); }} style={styles.toggleRow} accessibilityRole="switch" accessibilityState={{ checked: value }} testID={testID}>
+    <Pressable onPress={() => { tap(); onChange(!value); }} style={styles.toggleRow} accessibilityRole="switch" accessibilityState={{ checked: value }} {...({ 'aria-checked': value } as object)} testID={testID}>
       <View style={{ flex: 1 }}>
         <Txt size={17} weight="medium">{label}</Txt>
         {hint ? <Txt size={13} color={th.textDim}>{hint}</Txt> : null}
@@ -249,7 +287,7 @@ export function Button({ label, icon, onPress, kind = 'primary', testID, disable
   const fg = kind === 'primary' ? th.accentText : kind === 'danger' ? th.danger : p ? p.text : th.text;
   return (
     <Pressable testID={testID} accessibilityRole="button" disabled={disabled} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [styles.button, kind === 'ghost' && th.sheen && !p ? glassStyle(th) : null, kind === 'ghost' && th.sheen && !p ? null : { backgroundColor: bg, borderColor: kind === 'ghost' ? (p ? p.border : th.border) : 'transparent' }, { opacity: disabled ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+      style={({ pressed }) => [styles.button, kind === 'ghost' && th.sheen && !p ? glassStyle(th) : null, kind === 'ghost' && th.sheen && !p ? null : { backgroundColor: bg, borderColor: kind === 'ghost' ? (p ? p.border : th.border) : 'transparent' }, kind === 'primary' ? primaryFill(th, true) : null, { opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, pressTransition]}>
       {icon && <Ionicons name={icon} size={20} color={fg} />}
       <Txt size={16} weight="semibold" color={fg} numberOfLines={2} center style={{ flexShrink: 1 }}>{label}</Txt>
     </Pressable>
@@ -310,7 +348,7 @@ export function Row({ icon, title, subtitle, onPress, right, testID }: { icon: I
     <Pressable testID={testID} disabled={!onPress} onPress={onPress && (() => { tap(); onPress(); })} accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH, opacity: pressed ? 0.7 : 1 }]}>
       <View style={[{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: th.accentSoft }, th.sheen && Platform.OS === 'web' ? ({ backgroundImage: bubbleFill(th) } as WebStyle) : null]}>
-        <Ionicons name={icon} size={21} color={th.accentStrong} />
+        <Ionicons name={icon} size={21} color={th.prism ? th.prism.iconBlue : th.accentStrong} />
       </View>
       <View style={{ flex: 1 }}>
         <Txt size={16} weight="semibold" numberOfLines={2}>{title}</Txt>
@@ -322,7 +360,13 @@ export function Row({ icon, title, subtitle, onPress, right, testID }: { icon: I
 }
 
 /** The icon bubble: a small brushed white (light) or smoked glass (dark) disc. Monochrome everywhere. */
-export function bubbleFill(th: Theme): string {
+export function bubbleFill(th: Theme, hue: 'blue' | 'aqua' | 'violet' = 'blue'): string {
+  if (th.prism) {
+    const a = th.dark ? 0.26 : 0.16;
+    const c = hue === 'aqua' ? `rgba(32,217,206,${a})` : hue === 'violet' ? `rgba(147,112,255,${a})` : `rgba(66,123,255,${a})`;
+    const d = hue === 'aqua' ? `rgba(66,123,255,${a * 0.6})` : hue === 'violet' ? `rgba(66,123,255,${a * 0.55})` : `rgba(147,112,255,${a * 0.7})`;
+    return `linear-gradient(145deg, ${c} 0%, ${d} 100%)`;
+  }
   if (!th.sheen) return 'none';
   return th.dark
     ? 'linear-gradient(150deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%)'
@@ -330,6 +374,19 @@ export function bubbleFill(th: Theme): string {
 }
 
 const DARK_THUMB = '#111111';
+
+/** Prism primary fill: the blue → violet gradient (with a soft glow when `glow`). Web only; native keeps the solid accent. */
+export function primaryFill(th: Theme, glow = false): WebStyle | null {
+  if (!th.prism || Platform.OS !== 'web') return null;
+  const [a, b] = th.prism.primary;
+  return {
+    backgroundImage: `linear-gradient(135deg, ${a} 0%, ${b} 100%)`,
+    ...(glow && th.effects === 'full' ? { boxShadow: `0 10px 24px ${th.prism.glow}, inset 0 1px 0 rgba(255,255,255,0.28)` } : {}),
+  };
+}
+
+/** Web: a short transform/opacity transition so presses feel springy without any JavaScript per frame. */
+export const pressTransition: WebStyle | null = Platform.OS === 'web' ? { transition: 'transform 140ms cubic-bezier(0.34, 1.36, 0.64, 1), opacity 140ms ease-out' } : null;
 
 const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth * 2, flexShrink: 1 },
@@ -364,7 +421,7 @@ export function LangSwitch({ value, onChange, label, testID = 'ui-switch' }: { v
               hitSlop={{ top: 4, bottom: 4 }}
               onPress={() => { if (!on) { tap(); onChange(o.v); } }}
               style={({ pressed }) => [{ minHeight: 38, minWidth: 52, paddingHorizontal: 12, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1 },
-                on && { backgroundColor: th.accent }]}>
+                on && { backgroundColor: th.accent }, on ? primaryFill(th) : null, pressTransition]}>
               <Txt size={14} weight={on ? 'semibold' : 'medium'} color={on ? th.accentText : th.textDim} numberOfLines={1} style={{ lineHeight: 20 }}>{o.text}</Txt>
             </Pressable>
         );

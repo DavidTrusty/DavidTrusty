@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, View, useColorScheme } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { canShareTab } from './src/audio/AudioIO';
 import { canMiniPlayer, closeMiniPlayer, openMiniPlayer, updateMiniPlayer, type MiniState } from './src/miniPlayer';
@@ -53,12 +53,13 @@ import { Usage } from './src/screens/Usage';
 import { PREVIEW, getToken, sessionSettings, setToken } from './src/store';
 import { native, type SharedItem } from './src/native/bridge';
 import { shouldLock } from './src/security/lock';
-import { ThemeContext, themeFor } from './src/theme';
+import { ThemeContext, themeFor, weakDevice } from './src/theme';
 import { setHaptics } from './src/ui/haptics';
 import type { Command } from './src/voice/commands';
 import { VoiceCommand } from './src/voice/VoiceCommand';
 import { Backdrop, EmptyState, ScreenHeader } from './src/ui/kit';
-import { FloatingNav, type Tab } from './src/ui/Nav';
+import { FloatingNav, useRailInset, type Tab } from './src/ui/Nav';
+import { PageTransition } from './src/ui/motion';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
@@ -80,8 +81,10 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const [locked, setLocked] = useState(true);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [shared, setShared] = useState<{ file?: Blob & { name?: string }; text?: string } | null>(null);
+  const [quickLangs, setQuickLangs] = useState<{ src: string; tgt: string } | null>(null);
   const hiddenAt = useRef<number | null>(null);
   const systemDark = useColorScheme() === 'dark';
+  const railInset = useRailInset();
   const [docId, setDocId] = useState<string | null>(null);
   const [autoMinutes, setAutoMinutes] = useState(false);
   const [unfinished, setUnfinished] = useState<{ id: string; title: string } | null>(null);
@@ -92,7 +95,15 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   const st = app.settings;
   const stRef = useRef(st); stRef.current = st;
   const speaker = useMemo(() => createSpeaker({ api: app.api, base: () => stRef.current.serverUrl, ctx: () => ({ spend: stRef.current.spend, confidential: false }), simulated: PREVIEW }), [app.api]);
-  const theme = useMemo(() => themeFor(st.appearance, systemDark, { blur: !st.solidSurfaces, reduceMotion: st.reduceMotion, textScale: st.largeText ? 1.2 : 1 }), [st.appearance, systemDark, st.solidSurfaces, st.reduceMotion, st.largeText]);
+  // the operating system's reduce-motion preference counts as much as the app's own setting
+  const [osReduceMotion, setOsReduceMotion] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setOsReduceMotion).catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOsReduceMotion);
+    return () => sub.remove();
+  }, []);
+  const effects = st.effects === 'lite' || (Platform.OS === 'web' && weakDevice(typeof navigator === 'undefined' ? undefined : navigator as { hardwareConcurrency?: number; deviceMemory?: number })) ? 'lite' : 'full';
+  const theme = useMemo(() => themeFor(st.appearance, systemDark, { blur: !st.solidSurfaces, reduceMotion: st.reduceMotion || osReduceMotion, textScale: st.largeText ? 1.2 : 1, effects }), [st.appearance, systemDark, st.solidSurfaces, st.reduceMotion, osReduceMotion, st.largeText, effects]);
   useEffect(() => { setHaptics(st.haptics); }, [st.haptics]);
   useEffect(() => { onUi(st.ui); }, [st.ui, onUi]);
   // app lock: lock again after the chosen time in the background
@@ -125,7 +136,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
     const take = async (item: SharedItem) => {
       try {
         const bytes = await native.readShare(item);
-        if (item.type === 'text') { setShared({ text: new TextDecoder().decode(bytes) }); setScreen('text'); }
+        if (item.type === 'text') { setShared({ text: new TextDecoder().decode(bytes) }); setQuickLangs(null); setScreen('text'); }
         else { const f = Object.assign(new Blob([bytes as BlobPart], { type: item.mime }), { name: item.name }); setShared({ file: f }); setScreen(item.type === 'image' ? 'screenshot' : 'audio'); }
       } finally { native.releaseShare(item.id); }
     };
@@ -210,13 +221,14 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       // 3.5, desktop Chrome / Edge: Live media starts on the whole computer's sound (the browser asks, every time)
       if (Platform.OS === 'web' && !PREVIEW && !native.available && canShareTab() && app.client.snapshot.phase === 'off' && source === 'mic') { setSource('system'); app.client.setSource({ kind: 'system' }); }
     }
+    else if (s === 'offline') go('offline');
     else if (s === 'library') { setTab('library'); setScreen('tabs'); }
     else if (s === 'history') { setTab('activity'); setScreen('tabs'); }
     else if (s === 'settings') { setProfilePage('root'); setTab('profile'); setScreen('tabs'); }
     else if (s === 'language' || (s === 'assistant' && !FEATURES.meetingAssistant)) { speaker.stop(); setScreen('language'); }
     else if ((s === 'assistant') || (s === 'briefing' && FEATURES.briefings) || (s === 'calendar' && FEATURES.calendar)) { speaker.stop(); setScreen(s); }
     else if (s === 'briefing' || s === 'calendar') home();
-    else if (s === 'camera' || s === 'screenshot' || s === 'audio' || s === 'text' || s === 'travel') { speaker.stop(); setShared(null); setScreen(s); }
+    else if (s === 'camera' || s === 'screenshot' || s === 'audio' || s === 'text' || s === 'travel') { speaker.stop(); setShared(null); setQuickLangs(null); setScreen(s); }
     else { setPending(s); setScreen('pending'); }
   };
 
@@ -305,7 +317,8 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
   else if (screen === 'tabs') {
     body = tab === 'home' ? (
       <Hub open={openSection} snap={app.snap} client={app.client} onToggle={quickStart} onLevel={app.onLevel} unfinished={unfinished?.title ?? null}
-        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })} />
+        onContinue={() => unfinished && startMeeting('', '', [], unfinished.id)} onFinish={finishUnfinished} onVoiceCommand={() => setVoiceOpen(true)} onUi={(ui) => app.update({ ui })}
+        onQuickText={(text, src, tgt) => { speaker.stop(); setShared({ text }); setQuickLangs({ src, tgt }); setScreen('text'); }} />
     ) : tab === 'activity' ? (
       <Activity library={app.library} version={app.libVersion} snap={app.snap} onOpen={openDoc} onOpenLive={() => setScreen(app.settings.mode === 'meeting' ? 'meeting' : app.settings.mode === 'conversation' ? 'conversation' : 'media')} onUsage={() => go('usage')} />
     ) : tab === 'library' ? (
@@ -323,7 +336,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
         </View>
       )}
       {(screen === 'camera' || screen === 'screenshot' || screen === 'audio' || screen === 'text') && (() => {
-        const tp = { api: app.api, spend: st.spend, glossary: st.glossary, library: app.library, speak: (x: string, l: string) => speaker.speak(x, l, { rate: st.rate }), stopSpeaking: () => speaker.stop(), onBack: () => { speaker.stop(); home(); }, register: st.register, initialFile: shared?.file, initialText: shared?.text, historyEnabled: st.historyEnabled, simulated: PREVIEW, onOffline: () => go('offline') };
+        const tp = { api: app.api, spend: st.spend, glossary: st.glossary, library: app.library, speak: (x: string, l: string) => speaker.speak(x, l, { rate: st.rate }), stopSpeaking: () => speaker.stop(), onBack: () => { speaker.stop(); home(); }, register: st.register, initialFile: shared?.file, initialText: shared?.text, initialSrc: quickLangs?.src, initialTgt: quickLangs?.tgt, historyEnabled: st.historyEnabled, simulated: PREVIEW, onOffline: () => go('offline') };
         return screen === 'camera' ? <CameraTranslate {...tp} /> : screen === 'screenshot' ? <ImageTranslate {...tp} /> : screen === 'audio' ? <AudioTranslate {...tp} /> : <TextTranslate {...tp} />;
       })()}
       {screen === 'sync' && app.library && <SyncSettings api={app.api} library={app.library} client={sync ?? undefined} saveToken={(tk) => setToken(tk)} onBack={() => setScreen('tabs')} />}
@@ -342,7 +355,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       {screen === 'conversation' && (
         <Conversation snap={app.snap} settings={app.settings} update={app.update} onToggle={app.toggle} onPause={() => app.client.pause()} onResume={() => app.client.resume()}
           onLevel={app.onLevel} onBack={leave} dismissProblem={() => app.client.clearProblem()} openUsage={() => go('usage')}
-          replayLine={(id) => { app.client.replayLine(id); }} canReplayLine={(id) => app.client.recentAudio().some((a) => a.id === id)} />
+          replayLine={(id) => { app.client.replayLine(id); }} canReplayLine={(id) => app.client.recentAudio().some((a) => a.id === id)} client={app.client} />
       )}
       {screen === 'meeting' && (
         <Meeting snap={app.snap} settings={app.settings} update={app.update} doc={app.recording?.kind === 'meeting' ? app.recording : null}
@@ -360,7 +373,7 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
           source={source} onSource={Platform.OS === 'web' && !PREVIEW ? chooseSource : undefined} canTab={canShareTab()} fileName={fileName}
           engine={st.liveEngine} onEngine={Platform.OS === 'web' ? (liveEngine) => app.update({ liveEngine }) : undefined}
           capture={app.client.captureInfo()} onMini={canMiniPlayer() && mediaVariant === 'media' ? openMini : undefined}
-          variant={mediaVariant}
+          variant={mediaVariant} client={app.client}
           />
       )}
       {screen === 'doc' && docId && app.library && (
@@ -392,7 +405,9 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
           <StatusBar style={theme.dark ? 'light' : 'dark'} />
           <Backdrop>
             <SafeAreaView style={{ flex: 1 }}>
-              {body}
+              <View style={{ flex: 1, overflow: 'hidden', paddingLeft: showNav ? railInset : 0 }}>
+                <PageTransition k={screen === 'tabs' ? `tab-${tab}` : screen}>{body}</PageTransition>
+              </View>
             </SafeAreaView>
             {showNav && <FloatingNav tab={tab} onTab={onTab} labels={navLabels} />}
             <VoiceCommand visible={voiceOpen} onClose={() => setVoiceOpen(false)} onCommand={runCommand} api={app.api} spend={st.spend} confidential={st.mode === 'meeting' && st.confidential} simulated={PREVIEW} />

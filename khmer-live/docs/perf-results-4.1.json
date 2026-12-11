@@ -1,0 +1,386 @@
+{
+ "tool": "tools/perf-41.mjs",
+ "machine": "cloud build VM, headless Chromium, Pixel 7 emulation, 4x CPU slow-down for start-up/navigation/idle (live session not slowed)",
+ "note": "NOT a phone measurement",
+ "runs": [
+  {
+   "label": "4.0.0",
+   "jsBytes": 2067215,
+   "jsGzipBytes": 583017,
+   "coldFirstScreenMs": 694,
+   "warmHomeMs": 436,
+   "heapAfterLoadMB": 6.7,
+   "idleHome10s": {
+    "taskMs": 16,
+    "scriptMs": 1,
+    "layouts": 0,
+    "styles": 0
+   },
+   "hiddenHome10s": {
+    "taskMs": 7,
+    "scriptMs": 1,
+    "layouts": 0,
+    "styles": 0
+   },
+   "navMs": {
+    "text": 176,
+    "camera": 125,
+    "media": 248,
+    "profile": 181
+   },
+   "domNodes": 1551,
+   "jsEventListeners": 1506,
+   "live30s": {
+    "taskMs": 1430,
+    "scriptMs": 834,
+    "layouts": 31
+   },
+   "live": {
+    "minutes": 5,
+    "samples": [
+     {
+      "heapMB": 8.5,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.1,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.2,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.7,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.1,
+      "nodes": 321,
+      "lines": 0
+     }
+    ],
+    "stillRunning": "បញ្ឈប់ការបកប្រែ"
+   },
+   "run": "4.0.0"
+  },
+  {
+   "label": "4.1.0",
+   "jsBytes": 2109198,
+   "jsGzipBytes": 594488,
+   "coldFirstScreenMs": 675,
+   "warmHomeMs": 440,
+   "heapAfterLoadMB": 6.9,
+   "idleHome10s": {
+    "taskMs": 18,
+    "scriptMs": 1,
+    "layouts": 0,
+    "styles": 0
+   },
+   "hiddenHome10s": {
+    "taskMs": 14,
+    "scriptMs": 9,
+    "layouts": 0,
+    "styles": 1
+   },
+   "navMs": {
+    "text": 184,
+    "camera": 371,
+    "media": 456,
+    "profile": 196
+   },
+   "domNodes": 1757,
+   "jsEventListeners": 1561,
+   "live30s": {
+    "taskMs": 2330,
+    "scriptMs": 1310,
+    "layouts": 31
+   },
+   "live": {
+    "minutes": 5,
+    "samples": [
+     {
+      "heapMB": 9.4,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.9,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 10,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 10.1,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.9,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.9,
+      "nodes": 383,
+      "lines": 0
+     }
+    ],
+    "stillRunning": "បញ្ឈប់ការបកប្រែ"
+   },
+   "run": "4.1.0-before-fix"
+  },
+  {
+   "label": "4.0.0",
+   "jsBytes": 2067215,
+   "jsGzipBytes": 583017,
+   "coldFirstScreenMs": 622,
+   "warmHomeMs": 398,
+   "heapAfterLoadMB": 6.6,
+   "idleHome10s": {
+    "taskMs": 13,
+    "scriptMs": 2,
+    "layouts": 0,
+    "styles": 0
+   },
+   "hiddenHome10s": {
+    "taskMs": 6,
+    "scriptMs": 0,
+    "layouts": 0,
+    "styles": 0
+   },
+   "navMs": {
+    "text": 190,
+    "camera": 127,
+    "media": 240,
+    "profile": 198
+   },
+   "domNodes": 1881,
+   "jsEventListeners": 1507,
+   "live30s": {
+    "taskMs": 1597,
+    "scriptMs": 933,
+    "layouts": 32
+   },
+   "live": {
+    "minutes": 5,
+    "samples": [
+     {
+      "heapMB": 8.5,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.1,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.1,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9,
+      "nodes": 321,
+      "lines": 0
+     },
+     {
+      "heapMB": 9,
+      "nodes": 321,
+      "lines": 0
+     }
+    ],
+    "stillRunning": "បញ្ឈប់ការបកប្រែ"
+   },
+   "run": "4.0.0"
+  },
+  {
+   "label": "4.1.0",
+   "jsBytes": 2109198,
+   "jsGzipBytes": 594488,
+   "coldFirstScreenMs": 662,
+   "warmHomeMs": 432,
+   "heapAfterLoadMB": 6.9,
+   "idleHome10s": {
+    "taskMs": 12,
+    "scriptMs": 0,
+    "layouts": 0,
+    "styles": 0
+   },
+   "hiddenHome10s": {
+    "taskMs": 15,
+    "scriptMs": 12,
+    "layouts": 0,
+    "styles": 1
+   },
+   "navMs": {
+    "text": 217,
+    "camera": 354,
+    "media": 402,
+    "profile": 192
+   },
+   "domNodes": 1758,
+   "jsEventListeners": 1561,
+   "live30s": {
+    "taskMs": 2298,
+    "scriptMs": 1289,
+    "layouts": 33
+   },
+   "live": {
+    "minutes": 5,
+    "samples": [
+     {
+      "heapMB": 10.1,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.8,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 10,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 11.1,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.9,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 10,
+      "nodes": 383,
+      "lines": 0
+     }
+    ],
+    "stillRunning": "បញ្ឈប់ការបកប្រែ"
+   },
+   "run": "4.1.0-before-fix"
+  },
+  {
+   "label": "4.1.0",
+   "jsBytes": 2109669,
+   "jsGzipBytes": 594619,
+   "coldFirstScreenMs": 643,
+   "warmHomeMs": 480,
+   "heapAfterLoadMB": 7,
+   "idleHome10s": {
+    "taskMs": 14,
+    "scriptMs": 2,
+    "layouts": 0,
+    "styles": 0
+   },
+   "hiddenHome10s": {
+    "taskMs": 24,
+    "scriptMs": 19,
+    "layouts": 0,
+    "styles": 1
+   },
+   "navMs": {
+    "text": 196,
+    "camera": 125,
+    "media": 201,
+    "profile": 171
+   },
+   "domNodes": 1787,
+   "jsEventListeners": 1571,
+   "live30s": {
+    "taskMs": 1901,
+    "scriptMs": 894,
+    "layouts": 31
+   },
+   "live": {
+    "minutes": 5,
+    "samples": [
+     {
+      "heapMB": 8.9,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.5,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.6,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.6,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.5,
+      "nodes": 383,
+      "lines": 0
+     },
+     {
+      "heapMB": 9.5,
+      "nodes": 383,
+      "lines": 0
+     }
+    ],
+    "stillRunning": "បញ្ឈប់ការបកប្រែ"
+   },
+   "run": "final"
+  },
+  {
+   "label": "4.1.0",
+   "jsBytes": 2109669,
+   "jsGzipBytes": 594619,
+   "coldFirstScreenMs": 678,
+   "warmHomeMs": 470,
+   "heapAfterLoadMB": 7,
+   "idleHome10s": {
+    "taskMs": 14,
+    "scriptMs": 1,
+    "layouts": 0,
+    "styles": 0
+   },
+   "hiddenHome10s": {
+    "taskMs": 18,
+    "scriptMs": 15,
+    "layouts": 0,
+    "styles": 1
+   },
+   "navMs": {
+    "text": 196,
+    "camera": 124,
+    "media": 209,
+    "profile": 165
+   },
+   "domNodes": 1763,
+   "jsEventListeners": 1571,
+   "run": "final"
+  }
+ ]
+}

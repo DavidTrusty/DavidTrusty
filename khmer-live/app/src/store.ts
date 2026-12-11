@@ -22,10 +22,14 @@ export interface AppSettings extends SessionSettings {
   volume: number; // 0.2 – 1.5
   textSize: number; // subtitle size multiplier 0.8 – 2.0
   showSource: boolean;
-  /** Appearance. 'mono' (Monochrome Glass Light) is the default since 3.2; Hybrid/Glacier/Titanium are legacy. */
+  /** Appearance. 'prism' (Prism Liquid Glass Light) is the default since 4.1; Monochrome Glass, Hybrid, Glacier and Titanium are optional. */
   appearance: Appearance;
   /** set once the 3.2 move from the old Hybrid default to Monochrome Glass has happened */
   monoSeen: boolean;
+  /** set once the 4.1 move from Monochrome Glass to Prism Liquid Glass has happened */
+  prismSeen: boolean;
+  /** visual effects: 'auto' = full, lighter on a weak device; 'lite' = the reduced-effects setting */
+  effects: 'auto' | 'lite';
   /** solid surfaces instead of frosted glass (saves battery; also used automatically on request) */
   solidSurfaces: boolean;
   reduceMotion: boolean;
@@ -101,6 +105,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showSource: false,
   appearance: DEFAULT_APPEARANCE,
   monoSeen: true,
+  prismSeen: true,
+  effects: 'auto',
   solidSurfaces: false,
   reduceMotion: false,
   largeText: false,
@@ -139,7 +145,8 @@ export async function loadSettings(): Promise<AppSettings> {
     const saved = raw ? (JSON.parse(raw) as Partial<AppSettings>) : {};
     // 2.x stored `theme: 'dark'|'light'`; 3.0 starts everyone on the approved Hybrid appearance
     delete (saved as { theme?: unknown }).theme;
-    Object.assign(saved, migrateAppearance(saved)); // 3.2: Monochrome Glass becomes the default once
+    Object.assign(saved, migrateAppearance(saved)); // 3.2 Monochrome Glass, then 4.1 Prism Liquid Glass, each once
+    if (saved.effects !== 'auto' && saved.effects !== 'lite') delete saved.effects;
     // 3.3.1: Simple/Full mode was removed (one unified home); drop the old choice, keep every other setting
     delete (saved as { uiMode?: unknown }).uiMode;
     if (!isRegister(saved.register)) delete saved.register; // 3.7: unknown style → Natural

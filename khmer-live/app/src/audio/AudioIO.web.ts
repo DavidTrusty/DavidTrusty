@@ -139,6 +139,10 @@ class WebAudioIO implements AudioIO {
     this.gain = ctx.createGain();
     this.gain.gain.value = 1; // 3.5.1: volume, boost, normalisation and the limiter are applied to the samples (audio/loudness.ts)
     this.gain.connect(ctx.destination);
+    // 4.1: a passive meter on the translated voice (a side branch: it changes nothing that is heard),
+    // read only while the orb shows "speaking"
+    this.meter = ctx.createAnalyser(); this.meter.fftSize = 512; this.meter.smoothingTimeConstant = 0.6;
+    this.gain.connect(this.meter);
     if (this.synthetic) this.startSynthetic();
     else if (this.src.kind === 'file') this.startFile(this.src.file);
     else if (this.src.kind === 'tab' || this.src.kind === 'system') {
@@ -292,6 +296,18 @@ class WebAudioIO implements AudioIO {
     src.onended = () => this.sources.delete(src);
   }
 
+  /** 4.1: the level (0..1, RMS) of the translated voice being played right now; 0 when nothing plays. */
+  outputLevel(): number {
+    if (!this.meter || this.queuedMs() <= 0) return 0;
+    const buf = this.meterBuf ?? (this.meterBuf = new Float32Array(this.meter.fftSize));
+    this.meter.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i]! * buf[i]!;
+    return Math.sqrt(sum / buf.length);
+  }
+  private meter: AnalyserNode | null = null;
+  private meterBuf: Float32Array<ArrayBuffer> | null = null;
+
   queuedMs(): number {
     const own = this.ctx ? Math.max(0, (this.nextTime - this.ctx.currentTime) * 1000) : 0;
     // the phone's own voice does not go through our player, but it is just as audible to the microphone
@@ -358,7 +374,7 @@ class WebAudioIO implements AudioIO {
     this.source?.disconnect(); this.source = null;
     this.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     this.stream = null; this.capture = null;
-    this.gain?.disconnect(); this.gain = null;
+    this.gain?.disconnect(); this.gain = null; this.meter = null;
     await this.ctx?.suspend().catch(() => undefined);
     try {
       // iOS keeps the quiet "phone call" sound mode after recording unless the session is reset

@@ -2,11 +2,12 @@ import { micTestResult, type MicTest } from '../native/permissions';
 import { native } from '../native/bridge';
 import { Ionicons } from '@expo/vector-icons';
 import { Component, useEffect, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useT, strings } from '../i18n';
 import { unlock } from '../security/lock';
-import { RADIUS, monoTheme, useTheme } from '../theme';
-import { Button, Glass, Txt, glassStyle, type IconName } from '../ui/kit';
+import { RADIUS, prismTheme, useTheme } from '../theme';
+import { Button, Glass, Txt, glassStyle, pressTransition, primaryFill, type IconName } from '../ui/kit';
+import { AuroraBackdrop, Reveal, useShake } from '../ui/motion';
 import type { AppSettings } from '../store';
 import type { Speaker } from '../voice/speaker';
 
@@ -16,19 +17,23 @@ export function LockScreen({ credential, onUnlocked }: { credential: string; onU
   const { t } = useT();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [shakeX, shake] = useShake();
   const go = async () => {
     setBusy(true); setFailed(false);
     const ok = await unlock(credential, t.sec_locked);
     setBusy(false);
-    if (ok) onUnlocked(); else setFailed(true);
+    if (ok) onUnlocked(); else { setFailed(true); shake(); }
   };
   return (
     <View testID="lock-screen" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 20 }}>
-      <View style={{ width: 96, height: 96, borderRadius: 32, backgroundColor: th.hero.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="lock-closed" size={44} color={th.hero.accent} />
-      </View>
-      <Txt size={22} weight="bold" center>{t.sec_locked}</Txt>
-      {failed && <Txt testID="unlock-failed" color={th.danger} center>{t.sec_unlockFailed}</Txt>}
+      <AuroraBackdrop />
+      <Reveal style={{ alignItems: 'center', gap: 20 }}>
+        <Animated.View style={[{ width: 96, height: 96, borderRadius: 32, backgroundColor: th.prism ? th.accent : th.hero.bg, alignItems: 'center', justifyContent: 'center' }, primaryFill(th, true), { transform: [{ translateX: shakeX }] }]}>
+          <Ionicons name="lock-closed" size={44} color={th.prism ? th.accentText : th.hero.accent} />
+        </Animated.View>
+        <Txt size={22} weight="bold" center>{t.sec_locked}</Txt>
+      </Reveal>
+      {failed && <Reveal k={Date.now()}><Txt testID="unlock-failed" color={th.danger} center>{t.sec_unlockFailed}</Txt></Reveal>}
       <Button testID="unlock" icon="finger-print" label={t.sec_unlock} onPress={() => void go()} disabled={busy} />
     </View>
   );
@@ -109,10 +114,12 @@ export function Onboarding({ settings, update, speaker, onDone }: {
   );
 
   return (
+    <View style={{ flex: 1 }}>
+    <AuroraBackdrop />
     <ScrollView testID="onboarding" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 22, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View testID="ob-dots" style={{ flexDirection: 'row', gap: 6 }}>
-          {steps.map((s2, i) => <View key={s2} style={{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i <= step ? th.accent : th.border }} />)}
+          {steps.map((s2, i) => <View key={s2} style={[{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i <= step ? th.accent : th.border }, i <= step ? primaryFill(th) : null, pressTransition, Platform.OS === 'web' ? ({ transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)' } as object) : null]} />)}
         </View>
         {!last && (
           <Pressable testID="onboarding-start" accessibilityRole="button" onPress={() => onDone(false)} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
@@ -121,13 +128,13 @@ export function Onboarding({ settings, update, speaker, onDone }: {
         )}
       </View>
 
-      <View style={{ alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Reveal k={step} style={{ alignItems: 'center', gap: 12 }}>
+        <View style={[{ width: 76, height: 76, borderRadius: 38, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center' }, primaryFill(th, true)]}>
           <Ionicons name={icon[id]} size={38} color={th.accentText} />
         </View>
         {step === 0 && <Txt size={15} color={th.textDim} center>{t.ob_title}</Txt>}
         <Txt testID="ob-title" size={26} weight="bold" center>{title[id]}</Txt>
-      </View>
+      </Reveal>
 
       {id === 'lang' && (
         <View style={{ gap: 10 }}>
@@ -180,6 +187,7 @@ export function Onboarding({ settings, update, speaker, onDone }: {
       </View>
       {last && <Button testID="ob-finish" kind="ghost" label={t.ob2_finish} onPress={() => onDone(false)} />}
     </ScrollView>
+    </View>
   );
 }
 
@@ -191,7 +199,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; ui: 'km' | '
   render() {
     if (!this.state.error) return this.props.children;
     const t = strings[this.props.ui];
-    const th = monoTheme;
+    const th = prismTheme;
     return (
       <View testID="error-screen" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, backgroundColor: th.bg }}>
         <Ionicons name="alert-circle-outline" size={56} color={th.accentStrong} />

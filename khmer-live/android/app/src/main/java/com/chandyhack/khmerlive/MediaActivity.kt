@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -37,6 +36,8 @@ import com.chandyhack.khmerlive.core.KhmerSpeech
 import com.chandyhack.khmerlive.core.LiveMetrics
 import com.chandyhack.khmerlive.core.VoiceBoost
 import com.chandyhack.khmerlive.core.VoicePreview
+import com.chandyhack.khmerlive.core.LiveLook
+import com.chandyhack.khmerlive.core.SessionClock
 
 /**
  * The native live-media screen ("បកប្រែវីដេអូផ្ទាល់" when started from the web app, or opened from
@@ -59,6 +60,20 @@ class MediaActivity : Activity() {
     private var askedPermissions: List<String> = emptyList()
     @Volatile private var previewing = false
     private val observer: (AppState.Snapshot) -> Unit = { render(it) }
+    // 4.1: state chip (speaking = the app's own voice is sounding) and session time, refreshed twice a second while a
+    // session runs and the screen is visible; nothing runs when the session has ended
+    private val speakingHold = LiveLook.SpeakingHold()
+    private var shownLook: LiveLook.Look? = null
+    private var shownSubtitle = ""
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private var visible = false
+    private val clockTick = object : Runnable {
+        override fun run() {
+            if (!visible || !AppState.snapshot.running) return
+            renderLive(AppState.snapshot)
+            ui.postDelayed(this, 500)
+        }
+    }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Prefs.localized(base))
 
@@ -97,8 +112,8 @@ class MediaActivity : Activity() {
         if (intent.getBooleanExtra(EXTRA_AUTOSTART, false) && !AppState.snapshot.running) startFlow()
     }
 
-    override fun onStart() { super.onStart(); AppState.observe(observer) }
-    override fun onStop() { AppState.unobserve(observer); super.onStop() }
+    override fun onStart() { super.onStart(); visible = true; AppState.observe(observer) }
+    override fun onStop() { visible = false; ui.removeCallbacks(clockTick); AppState.unobserve(observer); super.onStop() }
 
     override fun onResume() {
         super.onResume()
@@ -255,25 +270,24 @@ class MediaActivity : Activity() {
 
     private fun render(s: AppState.Snapshot) {
         val km = prefs.uiLang == "km"
-        findViewById<TextView>(R.id.statusText).text = TranslateService.statusText(this, s.status)
         val active = s.status == Status.LISTENING || s.status == Status.TRANSLATING
         val lagSec = if (active) LagStatus.badgeSeconds(s.lagMs) else 0
         findViewById<TextView>(R.id.lagText).apply {
             visibility = if (lagSec > 0) View.VISIBLE else View.GONE
             text = getString(R.string.lag_badge, lagSec)
             contentDescription = getString(R.string.lag_description, lagSec)
-            setTextColor(getColor(if (LagStatus.offerCatchUp(s.lagMs)) R.color.overlay_wait else R.color.hero_dim))
+            setTextColor(getColor(if (LagStatus.offerCatchUp(s.lagMs)) R.color.reconnect_text else R.color.text2)) // amber only as a warning
         }
-        findViewById<ImageView>(R.id.stateDot).imageTintList = ColorStateList.valueOf(getColor(when (s.status) {
-            Status.LISTENING, Status.TRANSLATING -> R.color.overlay_live
-            Status.IDLE, Status.PAUSED, Status.CALL -> R.color.hero_dim
-            else -> R.color.overlay_wait
-        }))
-        findViewById<TextView>(R.id.langText).text = when {
-            !s.running -> ""
-            s.notice.isNotEmpty() -> s.notice
-            s.lang.isEmpty() || s.lang == "und" -> getString(R.string.lang_unknown)
-            else -> getString(R.string.lang_detected, Langs.name(s.lang, km))
+        renderLive(s)
+        if (s.running) { ui.removeCallbacks(clockTick); if (visible) ui.postDelayed(clockTick, 500) } else ui.removeCallbacks(clockTick)
+        findViewById<TextView>(R.id.langText).apply {
+            text = when {
+                !s.running -> ""
+                s.notice.isNotEmpty() -> s.notice
+                s.lang.isEmpty() || s.lang == "und" -> getString(R.string.lang_unknown)
+                else -> getString(R.string.lang_detected, Langs.name(s.lang, km))
+            }
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
         val reason = if (s.status == Status.PAUSED) s.pauseReason else ""
         val msg = listOf(localMessage, reason, s.message, s.hint).filter { it.isNotEmpty() }.joinToString("\n\n")
@@ -282,7 +296,7 @@ class MediaActivity : Activity() {
         findViewById<Button>(R.id.startButton).apply {
             setText(if (s.running) R.string.stop else R.string.start)
             setBackgroundResource(if (s.running) R.drawable.btn_stop else R.drawable.btn_start)
-            setTextColor(getColor(if (s.running) R.color.hero_text else R.color.on_steel))
+            setTextColor(getColor(if (s.running) R.color.on_recording else R.color.on_steel))
         }
         val controls = s.running && s.status != Status.STARTING
         findViewById<View>(R.id.controls).visibility = if (controls) View.VISIBLE else View.GONE
@@ -293,8 +307,11 @@ class MediaActivity : Activity() {
         // subtitles keep digits; a sentence whose translation failed shows the original words and says so
         val lines = s.lines.map { l -> when { l.khmer != null -> l.khmer; l.failed -> l.source + " " + getString(R.string.failed_suffix); else -> "… " + l.source } }
         findViewById<TextView>(R.id.subtitleText).apply {
-            text = if (lines.isEmpty()) getString(R.string.subtitles_empty) else lines.joinToString("\n")
+            val next = if (lines.isEmpty()) getString(R.string.subtitles_empty) else lines.joinToString("\n")
+            val changed = next != shownSubtitle
+            text = next; shownSubtitle = next // the text is shown at once; the fade below only moves its alpha
             setTextColor(getColor(if (lines.isEmpty()) R.color.hero_dim else R.color.hero_text))
+            if (changed && lines.isNotEmpty()) Prism.fadeIn(this)
         }
         findViewById<TextView>(R.id.voiceText).apply {
             visibility = if (s.running && s.voiceKnown) View.VISIBLE else View.GONE
@@ -309,6 +326,50 @@ class MediaActivity : Activity() {
         for (id in intArrayOf(R.id.sourceMedia, R.id.sourceMic)) findViewById<View>(id).isEnabled = !s.running
         findViewById<View>(R.id.sourceLocked).visibility = if (s.running) View.VISIBLE else View.GONE
         for (id in intArrayOf(R.id.testFemale, R.id.testMale, R.id.testDevice)) findViewById<View>(id).isEnabled = !s.running && !previewing
+    }
+
+    /**
+     * 4.1: the state chip, the connection line and the session time. Only real states: the status the service
+     * publishes, "speaking" while the app's own voice player reports sound, the time since the session really started
+     * (LiveMetrics.startedAt), hidden as soon as the session has ended.
+     */
+    private fun renderLive(s: AppState.Snapshot) {
+        val speaking = s.running && speakingHold.update(AppState.voiceLevel, android.os.SystemClock.elapsedRealtime())
+        if (!s.running) speakingHold.reset()
+        val look = LiveLook.of(s.status.name, speaking)
+        val status = findViewById<TextView>(R.id.statusText)
+        status.text = if (look == LiveLook.Look.SPEAKING) getString(R.string.st_speaking) else TranslateService.statusText(this, s.status)
+        if (look != shownLook) {
+            val first = shownLook == null
+            shownLook = look
+            findViewById<View>(R.id.stateChip).background = Prism.chip(this, look)
+            findViewById<ImageView>(R.id.stateDot).setImageDrawable(Prism.dot(this, look))
+            status.setTextColor(Prism.chipText(this, look))
+            if (!first) Prism.fadeIn(findViewById(R.id.stateChip))
+        }
+        val conn = LiveLook.connection(s.status.name)
+        findViewById<View>(R.id.connRow).visibility = if (conn == LiveLook.Conn.NONE) View.GONE else View.VISIBLE
+        if (conn != LiveLook.Conn.NONE) {
+            findViewById<ImageView>(R.id.connDot).setImageDrawable(Prism.dot(this, Prism.connLook(conn)))
+            findViewById<TextView>(R.id.connText).apply {
+                setText(when (conn) {
+                    LiveLook.Conn.CONNECTING -> R.string.conn_connecting
+                    LiveLook.Conn.RECONNECTING -> R.string.conn_reconnecting
+                    LiveLook.Conn.OFFLINE -> R.string.conn_offline
+                    LiveLook.Conn.WAITING -> R.string.conn_waiting
+                    else -> R.string.conn_online
+                })
+                setTextColor(getColor(if (conn == LiveLook.Conn.RECONNECTING || conn == LiveLook.Conn.OFFLINE) R.color.reconnect_text else R.color.text2))
+            }
+        }
+        val elapsed = SessionClock.elapsed(s.running, LiveMetrics.startedAt, System.currentTimeMillis())
+        findViewById<TextView>(R.id.durationText).apply {
+            visibility = if (elapsed == null) View.GONE else View.VISIBLE
+            if (elapsed != null) {
+                val t = SessionClock.format(elapsed)
+                if (text.toString() != t) { text = t; contentDescription = getString(R.string.duration_description, t) }
+            }
+        }
     }
 
     private fun radio(groupId: Int, current: String, map: Map<Int, String>, onChange: (String) -> Unit) {

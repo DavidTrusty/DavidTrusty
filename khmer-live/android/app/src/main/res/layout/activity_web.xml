@@ -5,8 +5,8 @@
 
     <FrameLayout android:id="@+id/webHolder" android:layout_width="match_parent" android:layout_height="match_parent" />
 
-    <!-- offline / error page (Khmer, Hybrid Glass) -->
-    <ScrollView android:id="@+id/offline" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg" android:fillViewport="true" android:visibility="gone">
+    <!-- offline / error page (Khmer, 4.1 Prism glass) -->
+    <ScrollView android:id="@+id/offline" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/page" android:fillViewport="true" android:visibility="gone">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical"
             android:paddingStart="@dimen/side" android:paddingEnd="@dimen/side" android:paddingTop="24dp" android:paddingBottom="24dp">
             <ImageView android:id="@+id/offlineLogo" android:layout_width="88dp" android:layout_height="88dp" android:background="@drawable/logo_tile" android:contentDescription="@string/app_name" android:padding="6dp" android:src="@drawable/ic_launcher_fg" />
@@ -20,7 +20,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- update card / gentle notices (bottom, glass) -->
+    <!-- update card / gentle notices (bottom, opaque Prism glass card, gradient primary pill) -->
     <LinearLayout android:id="@+id/card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom"
         android:layout_marginStart="@dimen/side" android:layout_marginEnd="@dimen/side" android:layout_marginBottom="16dp"
         android:background="@drawable/card_solid" android:elevation="8dp" android:orientation="vertical" android:padding="18dp" android:visibility="gone">
@@ -33,11 +33,11 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- splash (Hybrid Glass) until the web app has drawn; long-press the logo for the advanced screen -->
-    <LinearLayout android:id="@+id/splash" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg" android:gravity="center" android:orientation="vertical" android:clickable="true" android:focusable="false">
+    <!-- splash (4.1 Prism) until the web app has drawn; long-press the logo for the advanced screen -->
+    <LinearLayout android:id="@+id/splash" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/page" android:gravity="center" android:orientation="vertical" android:clickable="true" android:focusable="false">
         <ImageView android:id="@+id/splashLogo" android:layout_width="112dp" android:layout_height="112dp" android:background="@drawable/logo_tile" android:contentDescription="@string/app_name" android:padding="8dp" android:src="@drawable/ic_launcher_fg" android:longClickable="true" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="@string/app_name" android:textColor="@color/text" android:textSize="28sp" android:textStyle="bold" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:lineSpacingMultiplier="1.3" android:text="@string/splash_tagline" android:textColor="@color/text2" android:textSize="17sp" />
-        <ProgressBar android:id="@+id/splashProgress" style="@android:style/Widget.Material.ProgressBar.Small" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginTop="28dp" android:indeterminateTint="@color/steel" />
+        <ProgressBar android:id="@+id/splashProgress" style="@android:style/Widget.Material.ProgressBar.Small" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginTop="28dp" android:indeterminateTint="@color/steel_strong" />
     </LinearLayout>
 </FrameLayout>
