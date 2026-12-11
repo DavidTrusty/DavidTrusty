@@ -1,6 +1,6 @@
 # Khmer Live roadmap 3.8 – 4.0 (owner's plan of 11 Dec 2026)
 
-3.7 is done (see `RELEASE_3.7.md`). **3.8 is done (see `RELEASE_3.8.md`; simulated tests only, owner review pending before 3.9).** Each next version is built, tested and given its own rollback checkpoint (`release/rollback-<previous>/`) before the following one starts. Experimental features are never all combined in one unstable build. Everything stays **strictly free** (no paid API, OCR, speaker identification, audio separation, voice generation, subscription or hosting), Gemini stays billing-disabled, permanent keys stay on the server, and no feature is called "tested on a device" until the owner has tested it.
+3.7 is done (see `RELEASE_3.7.md`). **3.8 is done (see `RELEASE_3.8.md`). 3.9 is done (see `RELEASE_3.9.md` and `PERFORMANCE_FEASIBILITY_3.9.md`; simulated tests only, owner review pending before 4.0).** Each next version is built, tested and given its own rollback checkpoint (`release/rollback-<previous>/`) before the following one starts. Experimental features are never all combined in one unstable build. Everything stays **strictly free** (no paid API, OCR, speaker identification, audio separation, voice generation, subscription or hosting), Gemini stays billing-disabled, permanent keys stay on the server, and no feature is called "tested on a device" until the owner has tested it.
 
 ## 3.8 — camera, images and Translate Anywhere (done in 3.8.0; what was built and what was not: `RELEASE_3.8.md` §1, §2, §8)
 
@@ -19,7 +19,7 @@
 - No intrusive accessibility service; no reading of notifications or other apps' screens.
 - iOS: only what iOS supports (share extension, action extension); nothing pretended.
 
-## 3.9 — floating subtitles, Smart Dubbing 2.0, history
+## 3.9 — floating subtitles, Smart Dubbing 2.0, history (done in 3.9.0; what was built and what was not: `RELEASE_3.9.md` §1, §3, §9)
 
 **Floating Khmer subtitles** (Android floating controller already shows one line)
 - Modes: audio only / subtitles only / both / original + translated.

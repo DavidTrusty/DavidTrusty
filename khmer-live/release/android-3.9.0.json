@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 30900,
+  "versionName": "3.9.0",
+  "apkUrl": "khmer-live-3.9.0.apk",
+  "sha256": "55e6884ccb1c0310cf92abe8f7575935770f28427629a727592edea99abcbdef",
+  "size": 39006170,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "អក្សររត់អណ្តែតលើកម្មវិធីផ្សេង (ជម្រើស), ជម្រើសសំឡេង/អក្សររត់, Smart Dubbing 2.0 (កាត់តាមការប្តូរអ្នកនិយាយ), អត្ថបទនៃវគ្គ ស្វែងរក និងចម្លង។",
+  "notesEn": "Optional floating subtitles over other apps, voice/subtitles output choice, Smart Dubbing 2.0 (cuts at speaker changes), session transcript with search and copy.",
+  "published": "2026-12-11"
+}

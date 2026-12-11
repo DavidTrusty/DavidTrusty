@@ -1,5 +1,17 @@
 # Changelog — Khmer Live
 
+## 3.9.0 — 2026-12-11 (advanced Live Media and Smart Dubbing 2.0; automated tests with a simulated Android bridge, a fake sharing dialog, a fake PiP window and fake services only — NOT tested with a real provider or on any device)
+
+**New APK 3.9.0 / 30900 (same application ID and signature, updates 3.8.0 in place) and new website ZIP; install both** (bridge 8 and protocol 8; an older APK keeps working, the 3.9 options are hidden). Audit, results, device checklist, rollback and limitations: `docs/RELEASE_3.9.md`; separation and speed measurements: `docs/PERFORMANCE_FEASIBILITY_3.9.md`.
+
+- **Output choice in Live media:** voice + subtitles (default), voice only, subtitles only. Subtitles only with Standard sends **no** voice request (saves the voice allowance); with Gemini Live the voice is muted and the app says nothing is saved.
+- **Floating Khmer subtitles over other apps (Android, optional, off by default):** uses the overlay permission the floating controller already had (asked only on Android's settings page); size S/M/L/XL, opacity, dark/light/no background, drag to move, double-tap compact/expanded, original + Khmer, hide/show from the controller; Khmer line breaking never splits a vowel sign; shown with the voice and held long enough to read. Desktop mini window (Chrome/Edge PiP): original line and A−/A+ text size.
+- **Session transcript:** original + Khmer, search, copy one line, replay one line's voice, mark and save selected lines to the encrypted library, export. Memory only, no audio, cleared at the next session.
+- **Smart Dubbing 2.0:** a recording is cut at a clear speaker change (max 6 per minute) so each speaker keeps their own voice; loud/quiet speech gets a slightly stronger/softer delivery; male and female Khmer voices levelled separately. Still exactly two Khmer voices; Gemini Automatic/Original unchanged; nothing paid, no voiceprints.
+- **Dialogue vs music:** free local separation measured (DTLN, HPSS, MDX models) — not enabled; Android cannot change another app's sound; ducking kept.
+- Speed/continuity: 3.6.1 behaviour unchanged; no new minimum-length shortening. No new permission, nothing paid.
+- Tests: app 355 (14 new), server/PHP 149, Android 273 (20 new), new `tools/e2e-39.mjs` 41; regression `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 24, `e2e-38.mjs` 36. **All automated/simulated.**
+
 ## 3.8.0 — 2026-12-11 (camera translation, image translation, Translate Anywhere; automated tests with a fake camera, a simulated Android bridge and fake services only — NOT tested with a real provider, real ML Kit or on any device)
 
 **New APK 3.8.0 / 30800 (same application ID and signature, updates 3.7.0 in place) and new website ZIP; install both.** Audit, Khmer OCR feasibility, free-tier and privacy check, results, device checklist, rollback and limitations: `docs/RELEASE_3.8.md`.

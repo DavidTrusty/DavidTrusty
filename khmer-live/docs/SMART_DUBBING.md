@@ -75,12 +75,25 @@ recognition, done on the phone or in the browser, in parallel with recognition.
 that belongs to its own recording even when recognition answers out of order. The 3.5.1 loudness stage (normalisation,
 boost, limiter) is unchanged and applies to both voices equally.
 
+**3.9 — Smart Dubbing 2.0 additions** (same files, web and Android identical; `docs/RELEASE_3.9.md` §2):
+
+- **Speaker-turn cuts.** While a recording is being collected, a pause of at least 0.2 s after at least 1.2 s of
+  speech is remembered. Once 0.8 s of voice has followed it, the 2.5 s before and after the pause are measured as above.
+  When both are reliable and differ (different class with confidence ≥ 0.25, or ≥ 0.4 and at least 5 semitones apart),
+  the recording is cut at the pause: each side is recognised and voiced on its own, and the second side starts a new
+  turn (the tracker accepts it without the two-in-a-row rule). At most **6 cuts per minute** (free per-minute limits);
+  only with Automatic / Original in Live media.
+- **Expression.** The recording's loudness (90th percentile, dBFS) is compared with the scene's running level: ≥ 6 dB
+  above → "raised" (rate +6 %, pitch +4 %); ≤ 8 dB below → "soft" (rate −6 %, pitch −3 %; whispers count). Only when the
+  recording is reliable or soft. Loudness itself is still normalised, so raised lines are not louder.
+- **Per-voice loudness (Android).** The leveler keeps a separate loudness measurement for each Khmer voice.
+
 **Known limits** (by design, not bugs):
 
-- One recording is one decision. When a man and a woman both speak inside the same recording (a few seconds), the
-  sentence gets one voice. Overlapping speech is not separated.
+- Before 3.9 one recording was one decision. 3.9 cuts at a clear speaker change with a pause; without a pause, with
+  overlapping speech or with two similar voices, a recording still gets one voice. Overlapping speech is not separated.
 - Pitch alone cannot separate every pair of people; children and some men and women fall in between.
-- Whispering has no pitch: the voice is held.
+- Whispering has no pitch: the voice is held (3.9: it is spoken a little softer and slower, same voice).
 - The original pauses and emotion are not copied by the Standard engine. Only Gemini Live's voice replication attempts that.
 
 ## 4. Gemini Live

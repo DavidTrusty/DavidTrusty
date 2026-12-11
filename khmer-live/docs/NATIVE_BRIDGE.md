@@ -139,3 +139,14 @@ bottom of the screen.
 - `setMediaOptions({ voiceMatch })`: `"auto" | "original" | "male" | "female"` (unknown values are ignored; `male` / `female` also set the saved voice).
 - `mediaDiagnostics()` adds `voiceMatch`, `dubActive` (a plain sentence: yes / no / fallback and why), `dubVoice`, `dubSpeaker` (temporary number, null before the first decision), `dubHeld`, `dubF0` (Hz), `dubSpeakers`, `dubConfidence` (pitch evidence 0–1 or null; never invented), `dubReason`, `dubSwitches`, `dubEvents`, `dubAnalysisMs`, `dubSamples`. Numbers and names only: no audio, no text.
 - The web app shows the picker on the native Live media screen only when `bridge >= 6`.
+
+## Bridge version 7 (3.8)
+
+- `ocrImage(id, dataUrl, script)` → event `ocr` (`{id, ok, engine, script, ms, w, h, blocks[{text, lang, lines, box}], error}`); app page only, id and script validated. See `docs/RELEASE_3.8.md`.
+
+## Bridge version 8 (3.9)
+
+- `setMediaOptions` / `startMedia` accept `liveOutput` (`"both" | "voice" | "subtitles"`), `subWindow`, `subDual`, `subVisible` (booleans), `subSize` (`s|m|l|xl`), `subOpacity` (0–100, clamped), `subBg` (`dark|light|none`), `subLayout` (`compact|expanded`). Invalid values are ignored.
+- `mediaDiagnostics()` adds `dubTurnCuts`, `dubExpr`, `liveOutput`, `subtitleWindowShown`, `geminiVoiceMuted` and `subtitles` (the stored settings above). Settings and counts only, never text.
+- `mediaTranscript(): string` — JSON `[{id, source, khmer|null, lang, at, failed}]`, the current or last Live media session (≤ 300 lines, memory only on the phone). `replayMediaLine(id)` speaks one line again (only while the session runs; ignored for an unknown line). `clearMediaTranscript()`. All three answer only the app's own page (`[]` / nothing for another origin; Robolectric test).
+- Web side: `native.canSubtitles()` (bridge ≥ 8), `native.subtitleOptions()`, `native.setSubtitleOptions()`, `native.mediaTranscript()`, `native.replayMediaLine()`; the 3.9 options are hidden for an older app.

@@ -1,4 +1,15 @@
-# Regression and test report — Khmer Live 3.8.0 (11 December 2026)
+# Regression and test report — Khmer Live 3.9.0 (11 December 2026)
+
+## 3.9.0 — floating subtitles, output modes, transcript, Smart Dubbing 2.0 (11 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated | app 355 (14 new), typecheck clean, Android 273 (20 new), lint 0 errors, debug APK 3.9.0 / 30900 (same certificate, same 14 permissions) |
+| Automated, real `php` with fake providers | server/PHP 149 |
+| Automated browser, SIMULATED bridge 8 / 7 + FAKE sharing dialog + FAKE PiP window | `e2e-39.mjs` 41 (new), `e2e.mjs` 114, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 24, `e2e-38.mjs` 36 — all against the final build |
+| Measurement on the build machine (x86 CPU, synthetic speech + music) | separation benchmark, 16 mixes × 5 methods (`tools/separation/results-3.9.json`) — not a phone measurement |
+| Real services | **none** |
+| Physical devices | **none** — the floating window, subtitles-only, turn cuts and loudness are unproven on a phone; checklist in `docs/RELEASE_3.9.md` §7 |
 
 ## 3.8.0 — camera translation, image translation, Translate Anywhere (11 Dec 2026)
 

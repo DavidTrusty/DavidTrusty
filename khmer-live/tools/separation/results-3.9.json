@@ -1,0 +1,644 @@
+{
+ "cpu": "\t: Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "cores": 4,
+ "runs": [
+  {
+   "speech": "en-male",
+   "snr_db": 0,
+   "melody_in_voice_band": false,
+   "seconds": 7.89,
+   "mix_si_sdr": -0.03,
+   "hpss": {
+    "si_sdr": -10.0,
+    "rtf_cpu": 0.0162
+   },
+   "voiceband": {
+    "si_sdr": 4.25,
+    "rtf_cpu": 0.0021
+   },
+   "dtln_1thread": {
+    "si_sdr": 9.0,
+    "rtf_cpu": 0.058,
+    "block_ms_median": 0.459,
+    "block_ms_p99": 0.754,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 14.84,
+    "mix_si_sdr_44k": -0.03,
+    "rtf_wall": 0.216,
+    "rtf_cpu": 0.819,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.801
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 19.11,
+    "mix_si_sdr_44k": -0.03,
+    "rtf_wall": 0.621,
+    "rtf_cpu": 2.301,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.374
+   }
+  },
+  {
+   "speech": "en-male",
+   "snr_db": 0,
+   "melody_in_voice_band": true,
+   "seconds": 7.89,
+   "mix_si_sdr": 0.04,
+   "hpss": {
+    "si_sdr": -9.72,
+    "rtf_cpu": 0.0156
+   },
+   "voiceband": {
+    "si_sdr": 3.73,
+    "rtf_cpu": 0.0017
+   },
+   "dtln_1thread": {
+    "si_sdr": 8.77,
+    "rtf_cpu": 0.065,
+    "block_ms_median": 0.507,
+    "block_ms_p99": 0.778,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 15.72,
+    "mix_si_sdr_44k": -0.01,
+    "rtf_wall": 0.19,
+    "rtf_cpu": 0.726,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.705
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 19.54,
+    "mix_si_sdr_44k": -0.01,
+    "rtf_wall": 0.525,
+    "rtf_cpu": 2.018,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.007
+   }
+  },
+  {
+   "speech": "en-male",
+   "snr_db": -6,
+   "melody_in_voice_band": false,
+   "seconds": 7.89,
+   "mix_si_sdr": -6.01,
+   "hpss": {
+    "si_sdr": -15.6,
+    "rtf_cpu": 0.0153
+   },
+   "voiceband": {
+    "si_sdr": -0.82,
+    "rtf_cpu": 0.0017
+   },
+   "dtln_1thread": {
+    "si_sdr": 4.79,
+    "rtf_cpu": 0.069,
+    "block_ms_median": 0.533,
+    "block_ms_p99": 1.292,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 12.88,
+    "mix_si_sdr_44k": -6.09,
+    "rtf_wall": 0.18,
+    "rtf_cpu": 0.69,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.667
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 16.86,
+    "mix_si_sdr_44k": -6.09,
+    "rtf_wall": 0.533,
+    "rtf_cpu": 2.05,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.041
+   }
+  },
+  {
+   "speech": "en-male",
+   "snr_db": -6,
+   "melody_in_voice_band": true,
+   "seconds": 7.89,
+   "mix_si_sdr": -6.05,
+   "hpss": {
+    "si_sdr": -15.51,
+    "rtf_cpu": 0.016
+   },
+   "voiceband": {
+    "si_sdr": -1.81,
+    "rtf_cpu": 0.0017
+   },
+   "dtln_1thread": {
+    "si_sdr": 4.6,
+    "rtf_cpu": 0.066,
+    "block_ms_median": 0.504,
+    "block_ms_p99": 1.165,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 13.41,
+    "mix_si_sdr_44k": -5.94,
+    "rtf_wall": 0.203,
+    "rtf_cpu": 0.76,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.754
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 17.16,
+    "mix_si_sdr_44k": -5.94,
+    "rtf_wall": 0.552,
+    "rtf_cpu": 2.075,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.057
+   }
+  },
+  {
+   "speech": "en-female",
+   "snr_db": 0,
+   "melody_in_voice_band": false,
+   "seconds": 8.02,
+   "mix_si_sdr": -0.01,
+   "hpss": {
+    "si_sdr": -4.61,
+    "rtf_cpu": 0.0173
+   },
+   "voiceband": {
+    "si_sdr": 2.72,
+    "rtf_cpu": 0.0018
+   },
+   "dtln_1thread": {
+    "si_sdr": 10.35,
+    "rtf_cpu": 0.065,
+    "block_ms_median": 0.52,
+    "block_ms_p99": 0.729,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 17.46,
+    "mix_si_sdr_44k": -0.0,
+    "rtf_wall": 0.188,
+    "rtf_cpu": 0.715,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.706
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 20.39,
+    "mix_si_sdr_44k": -0.0,
+    "rtf_wall": 0.527,
+    "rtf_cpu": 2.008,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.029
+   }
+  },
+  {
+   "speech": "en-female",
+   "snr_db": 0,
+   "melody_in_voice_band": true,
+   "seconds": 8.02,
+   "mix_si_sdr": 0.02,
+   "hpss": {
+    "si_sdr": -4.39,
+    "rtf_cpu": 0.0157
+   },
+   "voiceband": {
+    "si_sdr": 2.13,
+    "rtf_cpu": 0.0018
+   },
+   "dtln_1thread": {
+    "si_sdr": 10.26,
+    "rtf_cpu": 0.07,
+    "block_ms_median": 0.559,
+    "block_ms_p99": 1.021,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 17.34,
+    "mix_si_sdr_44k": -0.06,
+    "rtf_wall": 0.179,
+    "rtf_cpu": 0.682,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.675
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 20.44,
+    "mix_si_sdr_44k": -0.06,
+    "rtf_wall": 0.547,
+    "rtf_cpu": 2.072,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.109
+   }
+  },
+  {
+   "speech": "en-female",
+   "snr_db": -6,
+   "melody_in_voice_band": false,
+   "seconds": 8.02,
+   "mix_si_sdr": -6.05,
+   "hpss": {
+    "si_sdr": -11.22,
+    "rtf_cpu": 0.0168
+   },
+   "voiceband": {
+    "si_sdr": -1.98,
+    "rtf_cpu": 0.0016
+   },
+   "dtln_1thread": {
+    "si_sdr": 5.51,
+    "rtf_cpu": 0.065,
+    "block_ms_median": 0.5,
+    "block_ms_p99": 1.014,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 15.08,
+    "mix_si_sdr_44k": -6.07,
+    "rtf_wall": 0.182,
+    "rtf_cpu": 0.697,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.686
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 17.69,
+    "mix_si_sdr_44k": -6.07,
+    "rtf_wall": 0.533,
+    "rtf_cpu": 2.032,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.071
+   }
+  },
+  {
+   "speech": "en-female",
+   "snr_db": -6,
+   "melody_in_voice_band": true,
+   "seconds": 8.02,
+   "mix_si_sdr": -5.88,
+   "hpss": {
+    "si_sdr": -10.97,
+    "rtf_cpu": 0.0162
+   },
+   "voiceband": {
+    "si_sdr": -2.66,
+    "rtf_cpu": 0.0018
+   },
+   "dtln_1thread": {
+    "si_sdr": 4.73,
+    "rtf_cpu": 0.066,
+    "block_ms_median": 0.518,
+    "block_ms_p99": 0.905,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 15.27,
+    "mix_si_sdr_44k": -6.09,
+    "rtf_wall": 0.199,
+    "rtf_cpu": 0.761,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.752
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 17.89,
+    "mix_si_sdr_44k": -6.09,
+    "rtf_wall": 0.659,
+    "rtf_cpu": 2.488,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.541
+   }
+  },
+  {
+   "speech": "zh-male",
+   "snr_db": 0,
+   "melody_in_voice_band": false,
+   "seconds": 14.65,
+   "mix_si_sdr": -0.01,
+   "hpss": {
+    "si_sdr": -7.32,
+    "rtf_cpu": 0.018
+   },
+   "voiceband": {
+    "si_sdr": 4.26,
+    "rtf_cpu": 0.0024
+   },
+   "dtln_1thread": {
+    "si_sdr": 8.14,
+    "rtf_cpu": 0.078,
+    "block_ms_median": 0.616,
+    "block_ms_p99": 1.036,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 14.71,
+    "mix_si_sdr_44k": 0.04,
+    "rtf_wall": 0.174,
+    "rtf_cpu": 0.653,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.749
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 18.66,
+    "mix_si_sdr_44k": 0.04,
+    "rtf_wall": 0.504,
+    "rtf_cpu": 1.899,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.41
+   }
+  },
+  {
+   "speech": "zh-male",
+   "snr_db": 0,
+   "melody_in_voice_band": true,
+   "seconds": 14.65,
+   "mix_si_sdr": -0.05,
+   "hpss": {
+    "si_sdr": -7.29,
+    "rtf_cpu": 0.014
+   },
+   "voiceband": {
+    "si_sdr": 3.44,
+    "rtf_cpu": 0.0016
+   },
+   "dtln_1thread": {
+    "si_sdr": 7.65,
+    "rtf_cpu": 0.061,
+    "block_ms_median": 0.473,
+    "block_ms_p99": 0.745,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 14.53,
+    "mix_si_sdr_44k": 0.01,
+    "rtf_wall": 0.178,
+    "rtf_cpu": 0.68,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.735
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 18.65,
+    "mix_si_sdr_44k": 0.01,
+    "rtf_wall": 0.571,
+    "rtf_cpu": 2.161,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.523
+   }
+  },
+  {
+   "speech": "zh-male",
+   "snr_db": -6,
+   "melody_in_voice_band": false,
+   "seconds": 14.65,
+   "mix_si_sdr": -5.91,
+   "hpss": {
+    "si_sdr": -12.95,
+    "rtf_cpu": 0.0157
+   },
+   "voiceband": {
+    "si_sdr": -0.87,
+    "rtf_cpu": 0.0018
+   },
+   "dtln_1thread": {
+    "si_sdr": 3.0,
+    "rtf_cpu": 0.066,
+    "block_ms_median": 0.512,
+    "block_ms_p99": 0.842,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 12.17,
+    "mix_si_sdr_44k": -5.99,
+    "rtf_wall": 0.16,
+    "rtf_cpu": 0.608,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.729
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 16.53,
+    "mix_si_sdr_44k": -5.99,
+    "rtf_wall": 0.474,
+    "rtf_cpu": 1.804,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.192
+   }
+  },
+  {
+   "speech": "zh-male",
+   "snr_db": -6,
+   "melody_in_voice_band": true,
+   "seconds": 14.65,
+   "mix_si_sdr": -6.01,
+   "hpss": {
+    "si_sdr": -13.09,
+    "rtf_cpu": 0.0161
+   },
+   "voiceband": {
+    "si_sdr": -1.67,
+    "rtf_cpu": 0.0017
+   },
+   "dtln_1thread": {
+    "si_sdr": 2.24,
+    "rtf_cpu": 0.066,
+    "block_ms_median": 0.501,
+    "block_ms_p99": 0.867,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 11.72,
+    "mix_si_sdr_44k": -6.0,
+    "rtf_wall": 0.162,
+    "rtf_cpu": 0.617,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.708
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 16.27,
+    "mix_si_sdr_44k": -6.0,
+    "rtf_wall": 0.538,
+    "rtf_cpu": 2.044,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.458
+   }
+  },
+  {
+   "speech": "zh-female",
+   "snr_db": 0,
+   "melody_in_voice_band": false,
+   "seconds": 14.48,
+   "mix_si_sdr": -0.03,
+   "hpss": {
+    "si_sdr": -2.06,
+    "rtf_cpu": 0.0161
+   },
+   "voiceband": {
+    "si_sdr": 3.96,
+    "rtf_cpu": 0.002
+   },
+   "dtln_1thread": {
+    "si_sdr": 10.06,
+    "rtf_cpu": 0.078,
+    "block_ms_median": 0.597,
+    "block_ms_p99": 1.386,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 16.95,
+    "mix_si_sdr_44k": -0.02,
+    "rtf_wall": 0.232,
+    "rtf_cpu": 0.828,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.919
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 19.94,
+    "mix_si_sdr_44k": -0.02,
+    "rtf_wall": 0.587,
+    "rtf_cpu": 2.205,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.617
+   }
+  },
+  {
+   "speech": "zh-female",
+   "snr_db": 0,
+   "melody_in_voice_band": true,
+   "seconds": 14.48,
+   "mix_si_sdr": 0.03,
+   "hpss": {
+    "si_sdr": -2.08,
+    "rtf_cpu": 0.0164
+   },
+   "voiceband": {
+    "si_sdr": 3.42,
+    "rtf_cpu": 0.0016
+   },
+   "dtln_1thread": {
+    "si_sdr": 9.43,
+    "rtf_cpu": 0.08,
+    "block_ms_median": 0.628,
+    "block_ms_p99": 1.192,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 16.86,
+    "mix_si_sdr_44k": 0.01,
+    "rtf_wall": 0.153,
+    "rtf_cpu": 0.579,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.669
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 20.14,
+    "mix_si_sdr_44k": 0.01,
+    "rtf_wall": 0.47,
+    "rtf_cpu": 1.777,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.146
+   }
+  },
+  {
+   "speech": "zh-female",
+   "snr_db": -6,
+   "melody_in_voice_band": false,
+   "seconds": 14.48,
+   "mix_si_sdr": -6.05,
+   "hpss": {
+    "si_sdr": -8.85,
+    "rtf_cpu": 0.0166
+   },
+   "voiceband": {
+    "si_sdr": -1.29,
+    "rtf_cpu": 0.0016
+   },
+   "dtln_1thread": {
+    "si_sdr": 4.86,
+    "rtf_cpu": 0.061,
+    "block_ms_median": 0.481,
+    "block_ms_p99": 0.649,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 14.5,
+    "mix_si_sdr_44k": -6.07,
+    "rtf_wall": 0.178,
+    "rtf_cpu": 0.661,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.806
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 17.55,
+    "mix_si_sdr_44k": -6.07,
+    "rtf_wall": 0.493,
+    "rtf_cpu": 1.851,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.358
+   }
+  },
+  {
+   "speech": "zh-female",
+   "snr_db": -6,
+   "melody_in_voice_band": true,
+   "seconds": 14.48,
+   "mix_si_sdr": -5.92,
+   "hpss": {
+    "si_sdr": -8.91,
+    "rtf_cpu": 0.0163
+   },
+   "voiceband": {
+    "si_sdr": -1.72,
+    "rtf_cpu": 0.0018
+   },
+   "dtln_1thread": {
+    "si_sdr": 4.32,
+    "rtf_cpu": 0.067,
+    "block_ms_median": 0.519,
+    "block_ms_p99": 0.981,
+    "algorithmic_latency_ms": 32,
+    "note": "output aligned by the 24 ms block delay"
+   },
+   "mdx_kara_4threads": {
+    "si_sdr": 14.58,
+    "mix_si_sdr_44k": -6.04,
+    "rtf_wall": 0.216,
+    "rtf_cpu": 0.806,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 0.917
+   },
+   "mdx_kim_vocal2_4threads": {
+    "si_sdr": 17.33,
+    "mix_si_sdr_44k": -6.04,
+    "rtf_wall": 0.586,
+    "rtf_cpu": 2.21,
+    "segment_seconds": 5.92,
+    "inference_s_per_segment": 2.68
+   }
+  }
+ ],
+ "model_bytes": {
+  "Kim_Vocal_2.onnx": 66759214,
+  "UVR_MDXNET_KARA.onnx": 29704436,
+  "dtln_model_2.onnx": 2510010,
+  "dtln_model_1.onnx": 1458237
+ },
+ "peak_rss_mb": 3859.5,
+ "rss_added_mb": {
+  "dtln": 17,
+  "mdx_kara": 1143,
+  "mdx_kim_vocal2": 2619
+ },
+ "mdx_kara_1thread_s_per_segment": 3.04,
+ "measured": "2026-12-11, this build container (not a phone, not a browser)"
+}
