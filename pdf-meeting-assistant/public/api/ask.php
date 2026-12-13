@@ -114,7 +114,12 @@ if ($isChat) {
     $scope = in_array($req['scope'] ?? '', ['general', 'selection', 'document'], true) ? $req['scope'] : 'general';
     $chat = ['scope' => $scope];
     $chat['question'] = str_field($req, 'question', 4000);
-    $chat['action'] = in_array($req['action'] ?? '', ['summarise', 'explain', 'compare', 'examples', 'meeting'], true) ? $req['action'] : '';
+    // v4.0 Chandy AI Anywhere adds translate, detail, legal, improve and terms (one-tap actions on selected text)
+    $chat['action'] = in_array($req['action'] ?? '', ['summarise', 'explain', 'compare', 'examples', 'meeting', 'translate', 'detail', 'legal', 'improve', 'terms'], true) ? $req['action'] : '';
+    // v4.0: 'external' = text the user highlighted in ANOTHER app and sent with "Ask Chandy AI". The first selCount
+    // passages are that text; any further passages come from his own library ("search my library", chosen by him).
+    $chat['origin'] = ($req['origin'] ?? '') === 'external' ? 'external' : 'app';
+    $chat['selCount'] = $chat['origin'] === 'external' ? max(0, min(12, (int) ($req['selCount'] ?? 0))) : 0;
     $hist = [];
     $budget = 16000;
     foreach (array_reverse(array_slice(is_array($req['history'] ?? null) ? $req['history'] : [], -12)) as $h) {

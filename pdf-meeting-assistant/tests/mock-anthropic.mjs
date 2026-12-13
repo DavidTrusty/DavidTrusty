@@ -168,7 +168,8 @@ http.createServer((req, res) => {
       const last = b.messages[b.messages.length - 1].content;
       const txt = last.filter((x) => x.type === 'text').map((x) => x.text).join('\n');
       const hw = last.some((x) => x.type === 'image') && /handwritten question/.test(txt);
-      const hasPass = /<passages>\n\[1\]/.test(txt);
+      // v4.0: text from another app arrives in <selected_text> instead of <passages> (same canned cited answer)
+      const hasPass = /<passages>\n\[1\]/.test(txt) || /<selected_text>\n\[1\]/.test(txt);
       const turn = b.messages.filter((m) => m.role === 'user').length;
       chatAnswer = (hw ? '**សំណួរដែលអានបាន៖** តើរបាយការណ៍ត្រូវដាក់ជូន[?] នៅពេលណា\n\n' : '')
         + (/prepare a short verbal response/.test(txt) ? '### សម្រាប់លើកឡើងក្នុងអង្គប្រជុំ\nសូមគោរពជម្រាបជូនអង្គប្រជុំថា របាយការណ៍នឹងដាក់ជូនតាមកាលកំណត់។'

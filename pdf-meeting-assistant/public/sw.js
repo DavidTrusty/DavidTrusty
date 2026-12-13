@@ -11,16 +11,16 @@
  *    SKIP_WAITING), so an open document is never reloaded under the user.
  *  - Only this app's own "mas-…" caches are ever deleted. IndexedDB, localStorage and
  *    cookies are never touched. */
-const VERSION = 'mas-v3.5.1';
+const VERSION = 'mas-v4.0.0';
 const SHELL = [
   './',
   'manifest.webmanifest',
-  'assets/css/app.css?v=3.5.1',
-  'assets/js/app.js?v=3.5.1',
-  'assets/js/update.js?v=3.5.1',
+  'assets/css/app.css?v=4.0.0',
+  'assets/js/app.js?v=4.0.0',
+  'assets/js/update.js?v=4.0.0',
   'assets/js/viewer.js', 'assets/js/input.js', 'assets/js/gestures.js', 'assets/js/textmodel.js',
   'assets/js/ai.js', 'assets/js/klib.js', 'assets/js/workcore.js', 'assets/js/work.js', 'assets/js/refpane.js', 'assets/js/briefcore.js', 'assets/js/writecore.js', 'assets/js/write.js', 'assets/js/redact.js', 'assets/js/recorder.js', 'assets/js/knowledge.js', 'assets/js/news.js', 'assets/js/newscore.js', 'assets/js/foldercore.js', 'assets/js/libexplorer.js', 'assets/js/panel.js', 'assets/js/i18n.js', 'assets/js/docindex.js', 'assets/js/indexer.js', 'assets/js/nav.js',
-  'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/autobackup.js', 'assets/js/speak.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js', 'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js', 'assets/js/synccrypto.js', 'assets/js/syncmerge.js', 'assets/js/sync.js', 'assets/js/syncui.js', 'assets/js/claudebridge.js', 'assets/js/totpui.js', 'assets/js/secui.js', 'assets/js/biometric.js', 'assets/js/docmeta.js', 'assets/js/docintel.js', 'assets/js/bulkimport.js', 'assets/js/ocr.js',
+  'assets/js/annotations.js', 'assets/js/notes.js', 'assets/js/docsource.js', 'assets/js/doclibs.js', 'assets/js/gdrive.js', 'assets/js/scanner.js', 'assets/js/scanproc.js', 'assets/js/vault.js', 'assets/js/autobackup.js', 'assets/js/speak.js', 'assets/js/nativebridge.js', 'assets/js/assistant.js', 'assets/js/library.js', 'assets/js/outline.js', 'assets/js/compare.js', 'assets/js/ink.js', 'assets/js/penui.js', 'assets/js/chat.js', 'assets/js/hwpad.js', 'assets/js/calcore.js', 'assets/js/calendar.js', 'assets/js/schedule.js', 'assets/js/synccrypto.js', 'assets/js/syncmerge.js', 'assets/js/sync.js', 'assets/js/syncui.js', 'assets/js/claudebridge.js', 'assets/js/totpui.js', 'assets/js/secui.js', 'assets/js/biometric.js', 'assets/js/docmeta.js', 'assets/js/docintel.js', 'assets/js/bulkimport.js', 'assets/js/ocr.js',
   'assets/vendor/doclibs/doclibs.min.js', 'assets/vendor/heic/heic-worker.js', 'assets/vendor/heic/libheif-bundle.js',
   'assets/vendor/pdfjs/pdf.min.js', 'assets/vendor/pdfjs/pdf.worker.min.js',
   'assets/fonts/noto-sans-khmer-khmer-400-normal.woff2', 'assets/fonts/noto-sans-khmer-khmer-600-normal.woff2',
@@ -93,6 +93,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
+  if (path.includes('/__native/')) return;                 // v4.0: files handed over by the Android app (never cached)
   if (path.includes('/api/') || path.endsWith('.php') && !path.endsWith('/index.php')) return; // no API caching
   if (req.mode === 'navigate') {
     // Network first so the latest version and security headers are used; the cached

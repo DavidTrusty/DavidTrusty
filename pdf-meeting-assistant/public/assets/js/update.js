@@ -20,6 +20,8 @@
  */
 (function () {
   'use strict';
+  // v4.0: the compact Chandy AI window (Android "Ask Chandy AI", iPhone Shortcut) is marked before the page is drawn
+  if (/[?&]assistant=1(?:&|$)/.test(location.search)) document.documentElement.classList.add('assistant');
   var ORIGIN_PATH = location.pathname.replace(/[^/]*$/, '');          // folder of the app
   var VERSION = (function () {
     var s = document.currentScript && document.currentScript.src;

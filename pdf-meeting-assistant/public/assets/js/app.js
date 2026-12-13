@@ -1,3 +1,5 @@
+// v4.0: first, so the Android app's speech, share and download helpers are in place before any module needs them
+import './nativebridge.js';
 // Application controller: authentication & lock, document lifecycle,
 // gesture → selection → Claude answer pipeline, settings, offline handling.
 
@@ -40,6 +42,10 @@ import { renderMarkdown } from './panel.js';
 import { t, setLang, getLang, num } from './i18n.js';
 import * as SP from './speak.js';
 import { ClaudeBridge } from './claudebridge.js';
+import { Assistant } from './assistant.js';
+// v4.0 Chandy AI Anywhere: index.php?assistant=1 is the compact assistant window (Android "Ask Chandy AI")
+const ASSISTANT = /[?&]assistant=1(?:&|$)/.test(location.search);
+let assistant = null;
 
 const $ = (id) => document.getElementById(id);
 // The previous version's page (kept by a browser without a service worker) running this version's script:
@@ -618,6 +624,7 @@ function showLock(message, disabled = false) {
   if (writer) writer.drop();
   if (redactor) redactor.stop();
   if (refpane) refpane.close();
+  if (assistant) assistant.onLock();
   sessionTabs.length = 0;          // decrypted texts are not kept while locked
   if (!state.lockedAt) state.lockedAt = Date.now();
   $('lock').hidden = false;
@@ -658,7 +665,8 @@ function unlockUI() {
   if (state.session && state.session.usage) updateUsage(state.session.usage);
   notes.setVaultMode(library.active);
   updateDocUI();
-  setTimeout(() => { if (typeof takeSharedFiles === 'function') takeSharedFiles(); if (typeof takeLaunch === 'function') takeLaunch(); }, 300);
+  if (assistant) assistant.unlocked();
+  else setTimeout(() => { if (typeof takeSharedFiles === 'function') takeSharedFiles(); if (typeof takeLaunch === 'function') takeLaunch(); }, 300);
   updateOnline();
   if (scanner) scanner.resume();
   if (!store.get('ack.v1', false)) {
@@ -1921,6 +1929,17 @@ const claude = new ClaudeBridge({
 });
 claude.start();
 
+// ------------------------------------------------------------------ v4.0 Chandy AI Anywhere (compact assistant window)
+if (ASSISTANT) {
+  assistant = new Assistant({
+    askStream, store, toast, dialog, actionSheet, library, knowledge, work, notes, aiPerm, withAiDocs, loadOcr, uid,
+    locked: () => state.locked !== false, lockNow: () => lockNow(),
+    online: () => navigator.onLine && !state.offline,
+    errText: (code) => { const k = 'err_' + (code || 'api_error'); const m = t(k); return m === k ? t('err_api_error') : m; },
+    syncSoon: () => { if (syncui) syncui.soon(); },
+  });
+}
+
 // ------------------------------------------------------------------ v2.1 sync between devices
 syncui = new SyncUI({
   library, dialog, toast, actionSheet, busy,
@@ -2451,7 +2470,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Test instrumentation hooks (read-only state, no document content).
-if (store.get("debug", false)) window.__mas = { takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, news, work, writer, redactor, recorder, refpane, claude, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
+if (store.get("debug", false)) window.__mas = { assistant, takeLaunchParams: (p) => takeLaunchParams(p), viewer, input, state, panel, nav, indexer, annotations, notes, scanner, library, compare, chat, calendar, schedule, knowledge, news, work, writer, redactor, recorder, refpane, claude, get syncui() { return syncui; }, lockNow: () => lockNow(), importState: () => (importQ ? importQ.state : null), textState: () => (textQ ? { ...textQ.state } : null), textCanRun: () => textCanRun(), ocrLoaded: async () => (ocrMod ? (await ocrMod).isLoaded() : false), aiGuard: (url, body, ids) => withAiDocs(ids || null, () => aiGuardFn(url, body || {})),
   /** debug/test only: the raw schedule answer for the open document (used by tests/schedule-eval.mjs) */
   async scheduleRaw(evalModel) { const { pages } = await schedule._pages(); const t0 = performance.now(); const res = await postJson('api/schedule.php', { pages, docName: state.doc.title || state.doc.name, today: new Date().toISOString().slice(0, 10), ...(evalModel ? { evalModel } : {}) }); res.clientMs = Math.round(performance.now() - t0); return res; } };
 
