@@ -2258,12 +2258,12 @@ html.native-app .asst { width: 100vw; height: min(var(--asst-vh, 100dvh), 100dvh
 .asst-head { display: flex; align-items: center; gap: 4px; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--a-line); flex: none; }
 .asst-logo { width: 34px; height: 34px; border-radius: 10px; flex: none; }
 .asst-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; padding-left: 6px; cursor: default; }
-.asst-name b { font-size: 17px; letter-spacing: .2px; background: linear-gradient(90deg, var(--a-accent), var(--a-accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.asst-name b { white-space: nowrap; font-size: 17px; letter-spacing: .2px; background: linear-gradient(90deg, var(--a-accent), var(--a-accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .asst-name small { font-size: 12.5px; color: var(--a-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .asst-ic { width: 44px; height: 44px; border: 0; border-radius: 14px; background: transparent; color: var(--a-muted); display: grid; place-items: center; font: 600 15px var(--font); cursor: pointer; flex: none; }
 .asst-ic:hover, .asst-ic:focus-visible { background: var(--a-soft); color: var(--a-text); }
 .asst-x:hover { color: #b3261e; }
-@media (max-width: 380px) { .asst-ic[data-a="smaller"] { display: none; } }
+@media (max-width: 380px) { .asst-ic[data-a="smaller"] { display: none; } .asst-ic { width: 40px; } .asst-head { padding-left: 10px; } }
 
 .asst-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 8px; display: flex; flex-direction: column; gap: 12px; }
 .asst-sel { background: var(--a-chip); border: 1px solid var(--a-line); border-radius: 18px; padding: 12px 14px; }

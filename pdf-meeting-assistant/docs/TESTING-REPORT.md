@@ -1,5 +1,61 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v4.0.0: Chandy AI Anywhere and the Android app
+
+**Simulated and real-device tests are kept apart here.** No Android emulator could run in the build environment (no
+hardware virtualisation) and no physical device was available. **No test in this section was performed on a
+Samsung phone, tablet or any Android device.** The website part ran in Chromium with a stand-in for the app bridge
+that sends the same messages as the real app.
+
+### Done (simulated / build-time)
+
+| Test | Result |
+|---|---|
+| `tests/e2e-assistant.cjs` (Chromium, Galaxy S9+ profile, simulated bridge, mock Claude API) | **13/13** |
+| — signed in on the full site, then "Ask Chandy AI": window open with **0** password prompts; text shown as text (HTML payload not run) | PASS |
+| — opening the window sends **0** AI requests | PASS |
+| — Explain: request framed `<origin>other_app</origin>` + `<selected_text>`; injected `</selected_text>` neutralised; no library content | PASS |
+| — Khmer follow-up: earlier turns + selection resent | PASS |
+| — "Also search my library": excerpt with title added; RESTRICTED document never sent | PASS |
+| — new text pushed while open: mode back to "selected text only", conversation reset | PASS |
+| — 10,000-char selection → 4 passages ≤ 2,900; 30,000 → capped at 8 | PASS |
+| — read aloud via the bridge (km voice); voice input fills the box | PASS (bridge messages only; real engines not tested) |
+| — save to "ច្បាប់ និងបទប្បញ្ញត្តិ" as an encrypted library document with passage, questions, answers, date, source app | PASS |
+| — close → app told to close; lock → answers dropped, window hidden; `chat.php` without a session refused (403) | PASS |
+| — browser fallback `#t=` text used and removed from the address bar | PASS |
+| — layouts 360×740, 740×360, 360×380 (split-screen half), 1280×800: no sideways scroll, question box on screen | PASS |
+| Targeted regression (`tests/run.mjs`, Chromium): assistant, chat, launch, speak, docmgmt, one-login and their dependants | **18/18 suites** |
+| `tests/security.sh` | **90/90** |
+| Android: compile (AGP 8.11.1, compileSdk/targetSdk 36, minSdk 26), lint debug + release | **0 warnings, 0 errors** |
+| Android: `ProtocolTest` JVM unit tests (origin lock, own-site navigation, message whitelist, text bounds, tokens, file names, versionCode, speech rate) | **9/9** |
+| Release APK: `apksigner verify` (v2 signature, 1 signer, SHA-256 51:AA:82:…:19:33); `aapt2` badging: app ID, versionCode 40000, permissions INTERNET/CAMERA/RECORD_AUDIO/MODIFY_AUDIO_SETTINGS | PASS |
+| Release APK unpacked and scanned for API-key patterns and the keystore password | none found |
+
+### Owner's 18 test points
+
+| # | Point | Status |
+|---|---|---|
+| 1 | Install APK | **Not tested on a device** (APK built and verified only) |
+| 2 | Sign in once | Simulated: PASS (shared session, 0 prompts). Device: not tested |
+| 3 | Library loads in the app | Device: not tested (same website as the passing web suites) |
+| 4 | Select text in another app | **Not tested** (needs a device) |
+| 5 | "Ask Chandy AI" appears | **Not tested** (manifest filter verified with `aapt2`) |
+| 6 | Correct text received | Simulated: PASS. Device: not tested |
+| 7 | Compact assistant opens | Simulated layout: PASS. Native window: not tested |
+| 8 | Khmer custom question | Simulated: PASS |
+| 9 | Streamed answer | Simulated: PASS (mock API) |
+| 10 | Follow-ups | Simulated: PASS |
+| 11 | Close and return to the reading app | Simulated message: PASS. Return to app: not tested |
+| 12 | Save to library | Simulated: PASS |
+| 13 | Saved item on another device | Covered by the central-library suites (one-login, sync); not re-run with the assistant on two devices |
+| 14 | Screenshot OCR | Crop + OCR code path not run in this suite; OCR engine covered by earlier OCR suites. Device: not tested |
+| 15 | Orientation, split screen | Simulated viewport sizes: PASS. Device rotation, split screen, Fold, DeX: not tested |
+| 16 | Offline | Code path present (clear "offline" message); not run on a device |
+| 17 | Unauthorised AI requests blocked | PASS (403 without a session) |
+| 18 | Session preserved | Simulated: PASS. Across app restarts on a device: not tested |
+
+The real-device checklist is in `docs/V4.0-ANDROID-INSTALL-AND-UPDATES.md` §5.
+
 ## v3.5.1: one login (targeted runs, Chromium only, emulated Desktop Chrome / iPhone 13, synthetic documents, local PHP server with the default configuration — no `stay_signed_in` line, like the live config)
 
 `tests/e2e-one-login.cjs` 10/10 — every password request (sign-in screen shown, or a dialog with a password field) is

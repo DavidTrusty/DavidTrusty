@@ -1,0 +1,177 @@
+<title>Chandy AI preview</title>
+<meta name="claude:search" content="Interactive preview of the Chandy AI floating assistant for Android. Select text in a sample Khmer PDF, choose Ask Chandy AI, then try quick actions, library mode, read aloud and window sizes. A phone mock-up in a frosted light theme or a midnight dark theme, like a text-selection popup assistant.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a product preview the owner judges before the interface is final
+   IDEA a real Samsung phone with another app open and the assistant floating over it
+   PICTURE the phone itself, live: select, ask, answer, read aloud
+   COLOUR Frosted Executive (white glass, indigo #3b3fd8, violet) / Midnight Intelligence (#0e1424, periwinkle)
+   TYPE Noto Sans Khmer + Inter
+   LAYOUT laptop: phone left, controls and notes right; phone: title, phone, controls */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f7,#080b14);--ink:light-dark(#141a2e,#e6e9f5);--mut:light-dark(#5b6380,#9aa3c0);--card:light-dark(rgba(255,255,255,.86),rgba(22,28,48,.9));--line:light-dark(#dfe3ef,#2a3352);--acc:light-dark(#3b3fd8,#8f9bff);--acc2:light-dark(#7a3fe0,#b48cff);--chip:light-dark(#f3f4fb,#1b2238);--doc:light-dark(#fbfbf8,#1a1d24);--sel:light-dark(#c9d2ff,#33407a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Khmer",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px}
+.lede{color:var(--mut);margin:0 0 24px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.phone{position:relative;width:100%;max-width:380px;aspect-ratio:9/19;border-radius:44px;background:#0b0d12;padding:12px;box-shadow:0 1px 0 #2a2f3a inset,0 20px 50px -30px #000;margin-inline:auto}
+.screen{position:relative;height:100%;border-radius:34px;overflow:hidden;background:var(--doc);font-family:"Noto Sans Khmer",Inter,sans-serif}
+.status{display:flex;justify-content:space-between;padding:10px 22px 4px;font:600 12px Inter;color:var(--ink)}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);font:600 14px Inter}
+.bar i{width:22px;height:22px;border-radius:5px;background:#d7322b;display:inline-block}
+.doc{padding:16px 20px;font-size:15px;line-height:1.9;color:var(--ink)}
+.doc h3{font-size:16px;margin:0 0 6px}
+.doc p{margin:0 0 12px}
+mark{background:var(--sel);color:inherit;border-radius:3px;cursor:pointer}
+.menu{position:absolute;left:18px;right:18px;top:210px;display:flex;gap:2px;background:#22252d;color:#fff;border-radius:12px;padding:4px;font-size:13px;box-shadow:0 8px 20px -8px #000;overflow-x:auto}
+.menu button{background:none;border:0;color:inherit;padding:8px 10px;border-radius:8px;white-space:nowrap;font:inherit;cursor:pointer}
+.menu .ask{background:linear-gradient(135deg,#4a4fe6,#8a4ce8);font-weight:700}
+.scrim{position:absolute;inset:0;background:rgba(10,12,20,.28)}
+.asst{position:absolute;left:8px;right:8px;bottom:8px;height:72%;background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:26px;display:flex;flex-direction:column;overflow:hidden;transition:height .25s}
+.asst.full{height:calc(100% - 16px)}
+.asst.min{height:56px;left:auto;width:190px;border-radius:28px;cursor:pointer}
+.asst.min .body,.asst.min .ask-row,.asst.min .tools{display:none}
+.hd{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line)}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font:700 16px Inter;display:grid;place-items:center;flex:none}
+.nm{flex:1;line-height:1.2}.nm b{display:block;font:700 15px Inter;color:var(--acc);white-space:nowrap}.nm small{color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ib{border:0;background:none;color:var(--mut);width:34px;height:34px;border-radius:10px;font:600 14px Inter;cursor:pointer}
+.ib:hover{background:var(--chip)}
+.body{flex:1;overflow:auto;padding:12px;font-size:14px}
+.selc{background:var(--chip);border-radius:16px;padding:10px 12px;font-size:13px}
+.selc q{display:block;border-left:3px solid var(--acc);padding-left:8px;margin-top:4px;quotes:none}
+.lbl{color:var(--mut);font-size:12px}
+.pills{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.pill{border:1px solid var(--line);background:none;color:var(--mut);border-radius:999px;padding:7px 4px;font:600 12px "Noto Sans Khmer";cursor:pointer}
+.pill.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:12px;padding:7px 11px;font:13px "Noto Sans Khmer";cursor:pointer}
+.chip:hover{border-color:var(--acc)}
+.q{margin:10px 0 6px auto;max-width:80%;width:fit-content;background:var(--chip);border-radius:14px;padding:6px 12px}
+.a{border:1px solid var(--line);border-radius:16px;padding:10px 12px;line-height:1.8;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.a sup{background:var(--chip);color:var(--acc);border-radius:4px;padding:0 4px;font:700 10px Inter}
+.tools{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.tools button{border:0;background:none;color:var(--acc);font:600 12px "Noto Sans Khmer";padding:5px 8px;border-radius:8px;cursor:pointer}
+.tools button:hover{background:var(--chip)}
+.ask-row{display:flex;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--line)}
+.ask-row input{flex:1;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:14px;padding:9px 12px;font:16px "Noto Sans Khmer"}
+.send{border:0;border-radius:14px;width:44px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font:700 18px Inter;cursor:pointer}
+.side h2{font-size:20px;margin:0 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.ctl button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 14px;font:600 14px Inter;cursor:pointer}
+.ctl button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.notes{margin:0;padding-left:20px;color:var(--ink)}
+.notes li{margin-bottom:8px}
+.small{color:var(--mut);font-size:13px;margin-top:18px}
+.speak{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut)}
+.speak input{flex:1}
+</style>
+
+<div class="band">
+  <h1>Chandy AI Anywhere, interactive preview</h1>
+  <p class="lede">Tap the highlighted Khmer passage in the sample PDF, then choose “សួរ Chandy AI”. Try the quick actions, switch to library mode, read aloud, and the window sizes. Everything here is canned sample text; no AI is called.</p>
+  <div class="grid">
+    <div class="phone"><div class="screen" id="screen">
+      <div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><i></i>PDF Reader · ច្បាប់សាកល្បង.pdf</div>
+      <div class="doc">
+        <h3>ជំពូកទី ២ — របាយការណ៍</h3>
+        <p>មាត្រា ៤.- ក្រសួង ស្ថាប័ន ត្រូវរៀបចំផែនការសកម្មភាពប្រចាំឆ្នាំ។</p>
+        <p><mark id="mk">មាត្រា ៥.- ក្រសួង ស្ថាប័ន ត្រូវដាក់របាយការណ៍ប្រចាំត្រីមាសជូនទីស្តីការគណៈរដ្ឋមន្ត្រី ក្នុងរយៈពេល ១៥ ថ្ងៃ បន្ទាប់ពីបញ្ចប់ត្រីមាសនីមួយៗ។</mark></p>
+        <p>មាត្រា ៦.- របាយការណ៍ត្រូវមានហត្ថលេខាប្រធានអង្គភាព។</p>
+        <p>មាត្រា ៧.- ឯកសារនេះជាឯកសារសាកល្បងសម្រាប់ការបង្ហាញប៉ុណ្ណោះ។</p>
+      </div>
+      <div class="menu" id="menu" hidden><button>ចម្លង</button><button>ជ្រើសទាំងអស់</button><button class="ask" id="askBtn">សួរ Chandy AI</button><button>ចែករំលែក</button></div>
+    </div></div>
+
+    <div class="side">
+      <h2>Theme</h2>
+      <div class="ctl" id="themes"><button data-t="light" aria-pressed="true">Frosted Executive</button><button data-t="dark" aria-pressed="false">Midnight Intelligence</button></div>
+      <h2>Try</h2>
+      <div class="ctl"><button id="reset">Start again</button><button id="openNow">Open assistant</button></div>
+      <h2>What the real app does</h2>
+      <ul class="notes">
+        <li>Appears in the text-selection menu of apps that support Android’s “process text” option, and in the Share sheet as a fallback.</li>
+        <li>Default mode sends only the selected text. Library search runs only when you choose it.</li>
+        <li>Nothing is sent until you tap a quick action or send a question. Close returns you to the app you came from.</li>
+        <li>Read Aloud uses the phone’s Khmer voice when one is installed, with pause, speed and Bluetooth output.</li>
+        <li>Save only on request: as a document in a folder or project, a note, or a file.</li>
+      </ul>
+      <p class="small">Sample document and answers are synthetic. Real behaviour on Samsung phones still needs the device checklist in the install guide.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const screen=$('#screen'),menu=$('#menu');
+const SEL='មាត្រា ៥.- ក្រសួង ស្ថាប័ន ត្រូវដាក់របាយការណ៍ប្រចាំត្រីមាសជូនទីស្តីការគណៈរដ្ឋមន្ត្រី ក្នុងរយៈពេល ១៥ ថ្ងៃ បន្ទាប់ពីបញ្ចប់ត្រីមាសនីមួយៗ។';
+const CHIPS=['ពន្យល់','សង្ខេប','បកប្រែ','ពន្យល់លម្អិត','លើកឧទាហរណ៍','វិភាគផ្នែកច្បាប់','រៀបចំចម្លើយសំណួរ','កែលម្អអត្ថបទ','ពាក្យគន្លឹះ'];
+const ANS={
+ 'ពន្យល់':'មាត្រានេះតម្រូវឲ្យក្រសួង និងស្ថាប័ន ផ្ញើរបាយការណ៍រៀងរាល់ត្រីមាស ទៅទីស្តីការគណៈរដ្ឋមន្ត្រី <sup>1</sup>។ ពេលកំណត់គឺ ១៥ ថ្ងៃ ក្រោយចប់ត្រីមាស។',
+ 'សង្ខេប':'• របាយការណ៍ប្រចាំត្រីមាស <sup>1</sup><br>• ផ្ញើទៅទីស្តីការគណៈរដ្ឋមន្ត្រី<br>• ក្នុងរយៈពេល ១៥ ថ្ងៃ',
+ 'បកប្រែ':'Article 5. Ministries and institutions shall submit a quarterly report to the Office of the Council of Ministers within 15 days after the end of each quarter <sup>1</sup>.',
+ 'វិភាគផ្នែកច្បាប់':'កាតព្វកិច្ច៖ ផ្ញើរបាយការណ៍ <sup>1</sup>។ ពេលកំណត់៖ ១៥ ថ្ងៃ។ អត្ថបទមិនបញ្ជាក់ទោសប្បញ្ញត្តិទេ ប្រសិនបើយឺតពេល។<br><b>ចំណេះដឹងទូទៅ (មិនមែនពីឯកសារ)៖</b> គួរពិនិត្យអនុក្រឹត្យពាក់ព័ន្ធ។'
+};
+const LIB='បណ្ណាល័យរបស់អ្នកមាន «សេចក្តីណែនាំរបាយការណ៍ ២០២៦» <sup>2</sup> ដែលបញ្ជាក់ទម្រង់គំរូនៃរបាយការណ៍ត្រីមាស។ មាត្រា ៥ <sup>1</sup> កំណត់តែពេលវេលា។';
+let mode='sel',size='',timer;
+function ui(){
+ screen.querySelector('.asst')?.remove();screen.querySelector('.scrim')?.remove();
+ const sc=document.createElement('div');sc.className='scrim';screen.append(sc);
+ const a=document.createElement('div');a.className='asst '+size;
+ a.innerHTML=`<div class="hd"><div class="logo">C</div><div class="nm"><b>Chandy AI</b><small>ពីកម្មវិធីផ្សេង · PDF Reader</small></div><button class="ib" data-w="full" title="ពង្រីក">⤢</button><button class="ib" data-w="min" title="បង្រួម">–</button><button class="ib" data-w="x" title="បិទ">✕</button></div>
+ <div class="body"><div class="selc"><span class="lbl">អត្ថបទដែលបានជ្រើស · ${SEL.length} តួអក្សរ</span><q>${SEL}</q></div>
+ <div class="pills"><button class="pill ${mode==='sel'?'on':''}" data-m="sel">តែអត្ថបទដែលបានជ្រើស</button><button class="pill ${mode==='lib'?'on':''}" data-m="lib">ស្វែងរកក្នុងបណ្ណាល័យផងដែរ</button></div>
+ <div class="chips">${CHIPS.map(c=>`<button class="chip">${c}</button>`).join('')}</div><div id="conv"></div></div>
+ <div class="ask-row"><input id="qin" placeholder="សួរអ្វីក៏បាន អំពីអត្ថបទនេះ..."><button class="send" id="go">➤</button></div>`;
+ screen.append(a);
+ a.onclick=e=>{
+  const t=e.target;
+  if(a.classList.contains('min')&&!t.closest('.ib')){size='';a.className='asst';return}
+  if(t.dataset.w==='x'){close();return}
+  if(t.dataset.w){size=size===t.dataset.w?'':t.dataset.w;a.className='asst '+size;e.stopPropagation();return}
+  if(t.dataset.m){mode=t.dataset.m;a.querySelectorAll('.pill').forEach(p=>p.classList.toggle('on',p.dataset.m===mode))}
+  if(t.classList.contains('chip'))ask(t.textContent);
+  if(t.id==='go'){const v=$('#qin').value.trim();if(v){$('#qin').value='';ask(v)}}
+  if(t.dataset.tool)tool(t);
+ };
+ $('#qin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}};
+}
+function ask(q){
+ clearInterval(timer);
+ const conv=$('#conv');
+ const body=mode==='lib'?LIB:(ANS[q]||'នេះជាចម្លើយគំរូ សម្រាប់ការបង្ហាញ ផ្អែកលើអត្ថបទដែលបានជ្រើស <sup>1</sup>។');
+ const qd=document.createElement('div');qd.className='q';qd.textContent=q;conv.append(qd);
+ const ad=document.createElement('div');ad.className='a';ad.innerHTML='<span class="lbl">កំពុងគិត...</span>';conv.append(ad);
+ const parts=body.split(/(<[^>]+>)/);let out='',i=0,j=0;
+ timer=setInterval(()=>{
+  if(i>=parts.length){clearInterval(timer);ad.innerHTML=out+`<div class="tools"><button data-tool="read">អានឮៗ</button><button data-tool="copy">ចម្លង</button><button data-tool="save">រក្សាទុក</button><button data-tool="share">ចែករំលែក</button></div>`;return}
+  const p=parts[i];
+  if(p.startsWith('<')){out+=p;i++;j=0}else{out+=p.slice(j,j+3);j+=3;if(j>=p.length){i++;j=0}}
+  ad.innerHTML=out;ad.scrollIntoView({block:'nearest'});
+ },28);
+}
+function tool(b){
+ const a=b.closest('.a');a.querySelector('.speak')?.remove();
+ const k=b.dataset.tool,n=document.createElement('div');n.className='speak';
+ if(k==='read')n.innerHTML='▶ កំពុងអាន (សំឡេងខ្មែរ) <input type="range" min="0.6" max="1.6" step="0.1" value="1" aria-label="ល្បឿន"><button class="ib" title="ផ្អាក">⏸</button>';
+ else n.textContent={copy:'បានចម្លង',save:'រក្សាទុកជា៖ ឯកសារ · កំណត់ចំណាំ · ឯកសារ​ទាញយក',share:'បើកផ្ទាំងចែករំលែក Android'}[k];
+ a.append(n);
+}
+function close(){clearInterval(timer);screen.querySelector('.asst')?.remove();screen.querySelector('.scrim')?.remove();menu.hidden=true}
+$('#mk').onclick=()=>{menu.hidden=false};
+$('#askBtn').onclick=()=>{menu.hidden=true;mode='sel';size='';ui()};
+$('#openNow').onclick=()=>{menu.hidden=true;mode='sel';size='';ui()};
+$('#reset').onclick=close;
+document.querySelectorAll('#themes button').forEach(b=>b.onclick=()=>{
+ document.documentElement.dataset.theme=b.dataset.t;
+ document.querySelectorAll('#themes button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+});
+menu.hidden=false;
+}
+</script>

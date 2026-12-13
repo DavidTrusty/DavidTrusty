@@ -133,6 +133,18 @@ const NATIVE = (payload) => {
     return note;
   });
 
+  await step('5b. A new selection pushed by the app (window already open) starts over in "selected text only" mode', async () => {
+    const P = await openAssistant({ text: 'SYNTHETIC first text', app: 'Chrome', kind: 'process_text' });
+    await waitFor(P, () => { const r = document.getElementById('asst'); return r && !r.hidden; }, null, 30000, 'open');
+    await P.click('.asst-pill[data-mode="lib"]');
+    await P.evaluate(() => window.ChandyNative.onmessage({ data: JSON.stringify({ type: 'payload', text: 'SYNTHETIC second text', app: 'Gmail', kind: 'process_text' }) }));
+    await waitFor(P, () => /second text/.test(document.getElementById('asst-seltxt').textContent), null, 5000, 'new text shown');
+    const st = await P.evaluate(() => ({ mode: window.__mas.assistant.mode, msgs: window.__mas.assistant.conv.msgs.length, src: document.getElementById('asst-src').textContent }));
+    assert(st.mode === 'sel' && st.msgs === 0 && /Gmail/.test(st.src), JSON.stringify(st));
+    await P.close();
+    return JSON.stringify(st);
+  });
+
   await step('6. Long selection (10,000 characters) is split into passages the server accepts; selCount sent', async () => {
     const r = await A.evaluate(async () => { const m = await import('./assets/js/assistant.js'); const t = 'ក'.repeat(4000) + '។ ' + 'ខ'.repeat(3000) + '\n\n' + 'គ'.repeat(3000); const c = m.chunkSelection(t); return { n: c.pieces.length, max: Math.max(...c.pieces.map((p) => p.length)), cut: c.cut, total: c.pieces.join('').length }; });
     assert(r.n === 4 && r.max <= 2900 && !r.cut, JSON.stringify(r));

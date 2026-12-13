@@ -1,5 +1,39 @@
 # Changelog
 
+## v4.0.0 — Chandy AI Anywhere and the Android app (not deployed; update prompt in docs/PRODUCTION-V4.0-UPDATE-HANDOVER.md)
+
+Owner request (13 December 2026): highlight a paragraph in any Android app → "Ask Chandy AI" → a small floating
+assistant answers in Khmer → close and keep reading. Details: `docs/V4.0-CHANDY-AI-ANYWHERE.md`.
+
+- **Android app** (`android/`, `dist/archive/ChandyDocument-v4.0.0.apk`):
+  - The chandyhack.com website in an app window, with one login shared with the assistant.
+  - Samsung phones, foldables, tablets, split screen and DeX.
+  - Share → Open in ChandyDocument for PDF and Word.
+  - Fixed app ID `com.chandyhack.chandydocument`; one release key, kept out of git.
+- **"សួរ Chandy AI" / "Ask Chandy AI"** in other apps' text-selection menu (PROCESS_TEXT), plus Share → Chandy AI
+  for text and pictures. The window is a translucent rounded card: no overlay, accessibility or screen-capture
+  permission.
+- **Compact assistant page** `?assistant=1` (`assistant.js`):
+  - Selected-text card (expand, edit, add a picture → crop → on-device Khmer OCR → review).
+  - Modes "selected text only" (default) and "also search my library" (on-device search; up to 4 excerpts;
+    "never send" documents excluded).
+  - 9 quick actions, any typed or spoken question, streamed answers and follow-ups.
+  - Read aloud (device voice, pause, speed), copy, share.
+  - Save only on request: library document in a chosen folder or project, notes, .txt export or copy.
+  - Text size A−/A+, expand, minimise, close.
+  - Web fallback `#t=<text>` for iPhone Shortcuts.
+- **AI:**
+  - New actions translate, detail, legal, improve and terms.
+  - Highlighted text is framed as an excerpt (`<selected_text>`), kept apart from `<library_passages>`, and
+    neutralised against block escapes.
+  - The AI never claims to have read the whole document.
+- `nativebridge.js`: device speech, share and file saving inside the app; the website is unchanged in browsers.
+- No new database, service, subscription or login. Same encryption model. Includes v3.5.1.
+- Tests:
+  - New `tests/e2e-assistant.cjs` (13 steps; Android bridge simulated) and `android/…/ProtocolTest.kt` (9 JVM
+    unit tests).
+  - `tests/mock-anthropic.mjs` now answers `<selected_text>` requests like `<passages>` ones.
+
 ## v3.5.1 — one login, one password entry (not deployed; update prompt in docs/PRODUCTION-V3.5.1-UPDATE-HANDOVER.md)
 
 Owner request (8 December 2026): open the site, type the password once, everything is there — like Dneth Apartment.

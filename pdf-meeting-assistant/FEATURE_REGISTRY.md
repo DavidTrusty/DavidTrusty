@@ -24,3 +24,5 @@
 | Model comparison | Paid evaluation of a cheaper model | — | Waiting for approval (#52) | — |
 
 Add a row for every new feature, with its version and status.
+| Android app | ChandyDocument for Android (WebView shell of the website, one login), Share → open documents | 4.0.0 | Built and signed; not tested on a device; not deployed | android/ |
+| Chandy AI Anywhere | "Ask Chandy AI" in other apps' selection menu, Share → Chandy AI, compact assistant (`?assistant=1`), 9 quick actions, library mode, read aloud, save on request | 4.0.0 | Tested in simulation; not deployed | assistant.js, nativebridge.js, AssistantActivity.kt, Prompt.php |

@@ -229,6 +229,7 @@ export class Assistant {
     if (!p) return;
     if (this.busy) this._stop();
     this.reset({ text: String(p.text || '').slice(0, 100000), app: p.app || '', kind: p.kind || 'share' });
+    this.mode = 'sel';                 // every new text starts with "selected text only"
     if (p.image && typeof p.image === 'string' && /^\/__native\/shared\/[A-Za-z0-9_-]{8,64}$/.test(p.image)) {
       try { const r = await fetch(p.image, { cache: 'no-store' }); if (r.ok) await this._setImage(await r.blob()); } catch (_) { /* no picture */ }
     }
@@ -396,11 +397,11 @@ export class Assistant {
   /** Answer HTML: escaped Markdown; [n] becomes a small marker (selected text or a library source). */
   _md(m) {
     const sel = m.selCount || 0;
-    return renderMarkdown(m.text).replace(/\[(\d{1,2})\]/g, (all, n) => {
+    return renderMarkdown(m.text).replace(/\[(\d{1,3})\]/g, (all, n) => {
       const k = Number(n);
       if (k >= 1 && k <= sel) return `<sup class="asst-ref sel" title="${esc(tr('selSrc'))}">${k}</sup>`;
       const s = (m.lib || []).find((x) => x.n === k);
-      return s ? `<sup class="asst-ref lib" title="${esc(s.title)}">${k}</sup>` : all;
+      return s ? `<sup class="asst-ref lib" title="${esc(s.title)}">${k}</sup>` : '';   // a number that matches nothing sent is dropped
     });
   }
   _update(m) {

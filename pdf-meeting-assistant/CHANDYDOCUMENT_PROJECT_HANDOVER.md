@@ -18,6 +18,11 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
 - **Ready to deploy after 3.5.0: v3.5.1, one login** (stay signed in on by default, no second password prompt, plain
   status words). Handover: `docs/PRODUCTION-V3.5.1-UPDATE-HANDOVER.md`. ZIP `dist/archive/pdf-meeting-assistant-v3.5.1.zip`,
   SHA-256 `96ca32af7a58de726bf8700cafdbbd228cfe1ffbb7b16965ae93cca193c86f4a`.
+- **Ready to deploy after 3.5.1: v4.0.0, Chandy AI Anywhere + Android app** (`docs/V4.0-CHANDY-AI-ANYWHERE.md`).
+  Website handover: `docs/PRODUCTION-V4.0-UPDATE-HANDOVER.md` (ZIP `dist/archive/pdf-meeting-assistant-v4.0.0.zip`).
+  APK `dist/archive/ChandyDocument-v4.0.0.apk` (app ID `com.chandyhack.chandydocument`, signer SHA-256
+  `51:AA:82:D9:…:70:19:33`; the keystore is with the owner, never in git). Install, updates and signing:
+  `docs/V4.0-ANDROID-INSTALL-AND-UPDATES.md`. Not yet tested on a real Android device.
 - **In development: v3.6, the Claude connector** (section 9). Off by default (`claude_connector` => false).
 - History: `CHANGELOG.md`. Test results for each release: `docs/TESTING-REPORT.md`.
 
