@@ -1996,10 +1996,17 @@ if ('launchQueue' in window) { try { window.launchQueue.setConsumer((p) => { tak
 
 /** v2.0: files shared from another app (Android "Share" → ChandyDocument) are opened after sign-in. */
 async function takeSharedFiles() {
-  if (!/[?&]shared=1/.test(location.search) || !('caches' in window)) return;
+  // v4.0: the Android app hands shared documents over as /__native/shared/<token> (served by the app, never the server)
+  const nat = /[?&]nativeShared=([A-Za-z0-9_,-]{16,800})/.exec(location.search);
+  if (!nat && (!/[?&]shared=1/.test(location.search) || !('caches' in window))) return;
   try { history.replaceState(null, '', location.pathname); } catch (_) { /* ignore */ }
   let files = [];
-  try {
+  if (nat) {
+    for (const tok of nat[1].split(',').slice(0, 10)) {
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(tok)) continue;
+      try { const r = await fetch('__native/shared/' + tok, { cache: 'no-store' }); if (r.ok) files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Name') || 'document'), { type: r.headers.get('Content-Type') || '' })); } catch (_) { /* not available */ }
+    }
+  } else try {
     const inbox = await caches.open('mas-share-inbox');
     for (const req of await inbox.keys()) {
       const res = await inbox.match(req);

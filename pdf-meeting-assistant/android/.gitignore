@@ -1,0 +1,11 @@
+# Build output
+/build/
+/app/build/
+/.gradle/
+/local.properties
+/.idea/
+*.iml
+# SIGNING SECRETS — never commit (see docs/V4.0-ANDROID-SIGNING.md)
+keystore.properties
+*.jks
+*.keystore

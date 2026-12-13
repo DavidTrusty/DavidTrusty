@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChandyDocument</string>
+    <string name="ask_label">សួរ Chandy AI</string>
+    <string name="share_label">Chandy AI</string>
+    <string name="share_open_doc">បើកក្នុង ChandyDocument</string>
+    <string name="offline_title">គ្មានអ៊ីនធឺណិត</string>
+    <string name="offline_body">ChandyDocument ត្រូវការអ៊ីនធឺណិតនៅពេលបើកលើកដំបូង។ ឯកសារដែលមាននៅលើឧបករណ៍នេះ អាចបើកបាន បន្ទាប់ពីកម្មវិធីបានផ្ទុករួចម្តង។</string>
+    <string name="retry">ព្យាយាមម្តងទៀត</string>
+    <string name="save_done">បានរក្សាទុក</string>
+    <string name="save_failed">រក្សាទុកឯកសារមិនបាន</string>
+    <string name="too_large">ឯកសារធំពេក</string>
+    <string name="no_app">គ្មានកម្មវិធីណាមួយនៅលើឧបករណ៍នេះអាចធ្វើការនេះបានទេ</string>
+    <string name="share_title">ចែករំលែក</string>
+</resources>

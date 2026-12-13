@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChandyDocument</string>
+    <string name="ask_label">Ask Chandy AI</string>
+    <string name="share_label">Chandy AI</string>
+    <string name="share_open_doc">Open in ChandyDocument</string>
+    <string name="offline_title">No internet connection</string>
+    <string name="offline_body">ChandyDocument needs the internet the first time. Documents already on this device open when the app has loaded once.</string>
+    <string name="retry">Try again</string>
+    <string name="save_done">Saved</string>
+    <string name="save_failed">Could not save the file</string>
+    <string name="too_large">The file is too large</string>
+    <string name="no_app">No app on this device can do this</string>
+    <string name="share_title">Share</string>
+</resources>
