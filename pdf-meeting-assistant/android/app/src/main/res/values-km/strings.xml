@@ -12,4 +12,9 @@
     <string name="too_large">ឯកសារធំពេក</string>
     <string name="no_app">គ្មានកម្មវិធីណាមួយនៅលើឧបករណ៍នេះអាចធ្វើការនេះបានទេ</string>
     <string name="share_title">ចែករំលែក</string>
+    <string name="tile_label">Chandy AI</string>
+    <string name="tile_subtitle">សួរអំពីអេក្រង់</string>
+    <string name="capture_channel">រូបអេក្រង់សម្រាប់ Chandy AI</string>
+    <string name="capture_note">កំពុងថតរូបអេក្រង់មួយសម្រាប់ Chandy AI</string>
+    <string name="capture_failed">មិនអាចថតរូបអេក្រង់បានទេ</string>
 </resources>

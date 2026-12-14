@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ChandyDocument for Android (v4.0 "Chandy AI Anywhere").
      Permissions: INTERNET only by default. CAMERA (document scanner) and RECORD_AUDIO (meeting recorder) are asked
-     only at the moment the website asks for them, and only for https://chandyhack.com. No overlay ("draw over other
-     apps"), no accessibility service, no screen capture, no storage permission, no background service. -->
+     only at the moment the website asks for them, and only for https://chandyhack.com. Screen pictures (v4.0.2) use
+     Android's MediaProjection with Android's own consent screen EVERY time, for one picture, started only from the
+     Quick Settings tile; the FOREGROUND_SERVICE* permissions below exist only for that one-second capture.
+     No overlay ("draw over other apps"), no accessibility service, no QUERY_ALL_PACKAGES, no storage permission,
+     no clipboard reading, no background work. android/tools/check-apk-visibility.sh enforces this list. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -10,6 +13,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -83,7 +88,8 @@
         </activity>
 
         <!-- The compact floating assistant. Starts in the task of the app he was reading in, so closing it returns
-             there. It never returns a result: the text in the other app is never changed. -->
+             there. When Android must start it in a task of its own (Quick Settings tile, some apps), its own
+             taskAffinity keeps it away from the main ChandyDocument window, so closing still returns to that app. It never returns a result: the text in the other app is never changed. -->
         <activity
             android:name=".AssistantActivity"
             android:exported="true"
@@ -92,6 +98,7 @@
             android:theme="@style/Theme.Chandy.Floating"
             android:excludeFromRecents="true"
             android:documentLaunchMode="never"
+            android:taskAffinity="com.chandyhack.chandydocument.assistant"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:windowSoftInputMode="adjustResize|stateHidden">
             <!-- "Ask Chandy AI" / "សួរ Chandy AI" in the text-selection menu of other apps -->
@@ -108,5 +115,29 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- v4.0.2: the "Chandy AI" Quick Settings tile (swipe down in any app) -> one screen picture -> assistant.
+             For apps whose selection menu has no "Ask Chandy AI" and that cannot Share text. -->
+        <service
+            android:name=".ChandyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name=".CaptureActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Chandy.Invisible"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.chandyhack.chandydocument.assistant"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode" />
+        <service
+            android:name=".CaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>

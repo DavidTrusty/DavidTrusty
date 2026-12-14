@@ -10,7 +10,7 @@ public class Main extends Activity {
       public boolean onPrepareActionMode(ActionMode m, Menu menu) {
         StringBuilder z = new StringBuilder("MENU items=" + menu.size());
         for (int k = 0; k < menu.size(); k++) z.append(" | ").append(menu.getItem(k).getTitle());
-        Log.i("PROBE", z.toString()); return true; }
+        Log.i("PROBE", getPackageName() + " " + z); return true; }
       public boolean onActionItemClicked(ActionMode m, MenuItem it) { return false; }
       public void onDestroyActionMode(ActionMode m) {} });
     // Exactly what TextView's selection menu asks the package manager for
@@ -18,5 +18,8 @@ public class Main extends Activity {
     List<ResolveInfo> r = getPackageManager().queryIntentActivities(i, 0);
     StringBuilder s = new StringBuilder("PROBE count=" + r.size());
     for (ResolveInfo x : r) s.append(" | ").append(x.activityInfo.packageName).append('/').append(x.activityInfo.name).append(" label=").append(x.loadLabel(getPackageManager()));
-    Log.i("PROBE", s.toString()); }
+    Log.i("PROBE", getPackageName() + " " + s);
+    // optional: share text to the system chooser (tests whether sharing creates visibility afterwards)
+    if (getIntent().getBooleanExtra("share", false)) startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Synthetic probe text"), "Share"));
+  }
 }

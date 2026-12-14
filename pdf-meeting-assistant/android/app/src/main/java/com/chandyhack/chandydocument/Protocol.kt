@@ -9,7 +9,10 @@ import org.json.JSONObject
  * can never make the app read files, open other sites or run code. Anything unknown is ignored.
  */
 object Protocol {
-    const val ORIGIN = "https://chandyhack.com"
+    /** The site the app shows. Release and debug: exactly https://chandyhack.com (pinned by a unit test); only the
+     *  separate "e2e" test build (own app ID, never signed for release) points at a local test server. */
+    val ORIGIN: String = BuildConfig.SITE
+    private val SITE = java.net.URI(ORIGIN)
     const val MAX_TEXT = 100_000           // characters of selected/shared text handed to the page
     const val MAX_MESSAGE = 90_000_000     // a saveFile message (base64 of at most 60 MB) is the largest
     val TYPES = setOf("getPayload", "close", "window", "share", "copy", "tts", "stt", "saveFile", "toast", "openMain")
@@ -22,7 +25,19 @@ object Protocol {
     fun isOwnSite(url: String?): Boolean {
         if (url == null) return false
         val u = try { java.net.URI(url) } catch (_: Exception) { return false }
-        return u.scheme == "https" && u.host.equals("chandyhack.com", ignoreCase = true) && (u.port == -1 || u.port == 443)
+        return u.scheme == SITE.scheme && u.host != null && u.host.equals(SITE.host, ignoreCase = true) && port(u) == port(SITE)
+    }
+    private fun port(u: java.net.URI) = if (u.port != -1) u.port else if (u.scheme == "https") 443 else 80
+
+    /**
+     * Text shared with "Share → Chandy AI". A shared web page usually arrives as its title (EXTRA_SUBJECT) plus its
+     * address (EXTRA_TEXT); both are kept so the answer knows what the page is. Bounded like any other text.
+     */
+    fun sharedText(text: CharSequence?, subject: CharSequence?): String? {
+        val t = cleanText(text)
+        val sub = cleanText(subject)?.take(300)
+        if (sub == null || (t != null && t.contains(sub))) return t
+        return cleanText(if (t == null) sub else sub + "\n" + t)
     }
 
     /** Parse a message from the page; null for anything malformed, oversized or unknown. */
@@ -40,7 +55,7 @@ object Protocol {
         return if (s.length > MAX_TEXT) s.substring(0, MAX_TEXT) else s
     }
 
-    /** The payload message for the assistant page. kind: process_text | share */
+    /** The payload message for the assistant page. kind: process_text | share | screen */
     fun payload(text: String?, imagePath: String?, app: String?, kind: String, re: String? = null): String {
         val o = JSONObject()
         o.put("type", "payload")

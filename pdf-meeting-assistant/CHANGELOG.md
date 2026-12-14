@@ -1,5 +1,41 @@
 # Changelog
 
+## v4.0.2 — Chandy AI from any app: menu, Share, or the new "Chandy AI" screen tile (Android app only; website unchanged)
+
+Owner request (14 December 2026): make Ask Chandy AI work across as many Android apps as possible, without
+Gmail-specific tricks, without misleading filters, and without Accessibility or overlay permissions. Details,
+compatibility matrix and evidence: `docs/V4.0.2-UNIVERSAL-COMPATIBILITY.md`.
+
+- **Three ways in, one assistant:**
+  1. **Select text → Ask Chandy AI** in the selection menu, in apps whose package visibility allows it (unchanged
+     from v4.0.1).
+  2. **Share → Chandy AI** for text, links and pictures, from any app with a Share button. Links now arrive with
+     their page title (`EXTRA_SUBJECT`) plus the address. The page itself is not fetched.
+  3. **New "Chandy AI" Quick Settings tile**, for apps where the menu cannot show it (PDF viewers, Telegram,
+     WhatsApp, apps that draw their own text, pictures of text). Tap the tile → Android's own consent screen →
+     one picture of the screen → it opens in the assistant → crop → Khmer/English OCR → ask.
+- The capture uses Android's MediaProjection with consent every time. It takes **one frame and stops**: no recording,
+  no background capture, no clipboard reading. Protected windows (FLAG_SECURE: banking, passwords) stay black, as
+  Android requires. The picture stays in the app's memory for at most 15 minutes and is sent only if a question is
+  asked.
+- The assistant now opens in its own task, so closing it always returns to the app being read. Verified: from
+  Share it sits on top of the host app's task.
+- Android 13+ offers once to add the tile (`requestAddTileService`). Otherwise it can be added from the
+  quick-panel editor.
+- New permissions: `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PROJECTION` (both install-time, no prompt).
+  Still none of: overlay, Accessibility, QUERY_ALL_PACKAGES, clipboard.
+- Investigated and **not** added:
+  - A floating bubble: it needs the "display over other apps" permission or a conversation notification, and is
+    not justified for one user.
+  - Extra filters to "become visible" (such as registering as a browser): rejected as misleading.
+- Tests (emulators Android 13, 14, 15, 16; no physical phone):
+  - New `android/tools/emulator-compat.sh`, which checks resolution, filters, permissions, upgrade, and the real
+    selection menu inside five typical host-app visibility patterns.
+  - Real Google apps from the Android 16 Play image installed and checked for visibility.
+  - `check-apk-visibility.sh` extended with the tile, capture, Share and forbidden-permission guards.
+  - `ProtocolTest` 11/11.
+- Same app ID and release key; versionCode 40002; installs over 4.0.0/4.0.1 with data kept.
+
 ## v4.0.1 — "Ask Chandy AI" now appears in Gmail's selection menu (Android app only; website unchanged)
 
 Owner report from a physical Samsung (14 December 2026): in Gmail, ⋮ showed "Ask Claude" but not "Ask Chandy AI",

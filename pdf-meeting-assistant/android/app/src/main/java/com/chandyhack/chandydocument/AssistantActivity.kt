@@ -24,6 +24,12 @@ import androidx.core.view.WindowInsetsCompat
  * window never returns a result, so the text in the other app is never changed. Closing it returns to that app.
  */
 class AssistantActivity : WebActivity() {
+    companion object {
+        /** Internal: opened by CaptureActivity with one screen picture (a token of SharedFiles in this process). */
+        const val ACTION_SCREEN = "com.chandyhack.chandydocument.action.SCREEN"
+        const val EXTRA_TOKEN = "com.chandyhack.chandydocument.extra.TOKEN"
+    }
+
     private var text: String? = null
     private var image: String? = null
     private var app: String? = null
@@ -122,8 +128,15 @@ class AssistantActivity : WebActivity() {
             }
             Intent.ACTION_SEND -> {
                 kind = "share"
-                text = Protocol.cleanText(i.getCharSequenceExtra(Intent.EXTRA_TEXT))
+                // a shared web page arrives as title + address: keep both
+                text = Protocol.sharedText(i.getCharSequenceExtra(Intent.EXTRA_TEXT), i.getCharSequenceExtra(Intent.EXTRA_SUBJECT))
                 if (i.type?.startsWith("image/") == true) stream(i)?.let { u -> SharedFiles.fromUri(this, u)?.let { image = Protocol.sharedPath(it) } }
+            }
+            ACTION_SCREEN -> {
+                // only a token this process created a moment ago is accepted; anything else opens an empty assistant
+                kind = "screen"
+                val t = i.getStringExtra(EXTRA_TOKEN)
+                if (SharedFiles.has(t)) image = Protocol.sharedPath(t!!)
             }
         }
         app = callerName()

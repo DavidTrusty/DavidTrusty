@@ -21,6 +21,10 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
 - **v4.0.1 (Android app only, website unchanged):** fixes Ask Chandy AI missing from Gmail's selection menu
   (package visibility). APK `dist/archive/ChandyDocument-v4.0.1.apk`, same app ID and key; see
   `docs/V4.0.1-TEXT-SELECTION-FIX.md` and `docs/PRODUCTION-V4.0.1-UPDATE-HANDOVER.md` (no hosting action).
+- **v4.0.2 (Android app only, website unchanged):** Chandy AI from any app — selection menu where Android allows it,
+  Share → Chandy AI everywhere, and a new "Chandy AI" Quick Settings tile (one consented screen picture → crop → OCR).
+  APK `dist/archive/ChandyDocument-v4.0.2.apk`; hosting only replaces `https://chandyhack.com/download/ChandyDocument.apk`.
+  See `docs/V4.0.2-UNIVERSAL-COMPATIBILITY.md` and `docs/PRODUCTION-V4.0.2-UPDATE-HANDOVER.md`.
 - **Ready to deploy after 3.5.1: v4.0.0, Chandy AI Anywhere + Android app** (`docs/V4.0-CHANDY-AI-ANYWHERE.md`).
   Website handover: `docs/PRODUCTION-V4.0-UPDATE-HANDOVER.md` (ZIP `dist/archive/pdf-meeting-assistant-v4.0.0.zip`).
   APK `dist/archive/ChandyDocument-v4.0.0.apk` (app ID `com.chandyhack.chandydocument`, signer SHA-256

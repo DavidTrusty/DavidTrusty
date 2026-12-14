@@ -1,5 +1,53 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v4.0.2: Chandy AI from any app (Android app only)
+
+No physical phone. Emulators: Android 13, 14, 15, 16 ATD images (AOSP, rooted, software CPU, no KVM). Real Google
+app APKs were taken from Google's Android 16 Play image and installed on the Android 16 ATD image. Full matrix and
+explanations: `docs/V4.0.2-UNIVERSAL-COMPATIBILITY.md` §6–7.
+
+| Check | 13 | 14 | 15 | 16 |
+|---|---|---|---|---|
+| Install 4.0.2 over 4.0.1 (same key), data kept | PASS | PASS | PASS | PASS |
+| Resolves: PROCESS_TEXT, SEND text, SEND image → assistant; SEND/SEND_MULTIPLE/VIEW PDF, VIEW .docx → app | PASS | PASS | PASS | PASS |
+| Not claimed: VIEW video, VIEW html, SEND_MULTIPLE images | PASS | PASS | PASS | PASS |
+| Tile service registered + BIND_QUICK_SETTINGS_TILE; FGS media-projection permission (14+) | PASS | PASS | PASS | PASS |
+| No overlay / accessibility / QUERY_ALL_PACKAGES / clipboard permission | PASS | PASS | PASS | PASS |
+| Host with Gmail / SEND / PROCESS_TEXT queries sees Ask Chandy AI | PASS | PASS | PASS | PASS |
+| … real selection menu shows Ask Chandy AI | PASS | not captured¹ | PASS | PASS |
+| Host with no queries / browser-only queries: not visible (expected; Android rule) | confirmed | confirmed | confirmed | confirmed |
+
+¹ On the Android 14 run the long-press did not open the menu within 3 tries. Visibility, which decides the menu, passed.
+
+**Android 16 only:**
+- Share sheet (AOSP IntentResolver) lists "ChandyDocument — Chandy AI". Tapping it starts AssistantActivity on top
+  of the sharing app's task (Back returns there).
+- Sharing does not grant visibility to a no-queries app (re-queried: 0; system log `AppsFilter … BLOCKED`).
+- Capture: tile path → Android consent dialog ("Start recording or casting?") → Start now → projection and
+  1080×2400 virtual display created → no frame → clean stop after 4 s.
+  - The emulator produces no frames for anyone (`screencap` all black, `screenrecord` 0 bytes), so the picture,
+    crop and OCR steps are **not verified**.
+  - The first version polled 15 × 150 ms. It was changed to Android's frame callback with a 4 s limit and a
+    content-free failure log.
+- Real Google apps (from the Play image), installed, then Android's own visibility table read:
+  - **Visible:** Gmail, Drive, Photos, Maps, YouTube; Chrome and the Google app (both hold QUERY_ALL_PACKAGES).
+  - **Not visible:** Google Messages, Calendar, Contacts, Clock, Gboard, Markup. Share and the tile are the routes
+    there.
+  - Chrome's own menu was not observed: Chrome cannot render on this emulator.
+- Not testable: the assistant screen. The system WebView aborts (SIGTRAP) on this CPU in every app, including
+  Google's shell. Samsung One UI and non-Google third-party apps: not available here.
+
+**Build:** assembleRelease, lintRelease (0 warnings after removing three obsolete SDK checks), ProtocolTest 11/11.
+`check-apk-visibility.sh`: 10/10 OK on 4.0.2; on 4.0.1 it fails the tile and capture lines, as expected.
+
+**Test-script corrections (justified, none weakens a check):**
+- The multi-image Share check expected something the app never claimed. It was replaced by "multiple documents →
+  import" plus "multiple images → not claimed".
+- The FGS media-projection permission check now applies only on API 34+, because that permission does not exist
+  on Android 13.
+- The first Android 15 run failed at install because the package manager was not ready yet. It was rerun after
+  waiting for `pm`, and the script now prints the install error.
+
 ## v4.0.1: Ask Chandy AI missing in Gmail (Android app only)
 
 **Real device (owner, Samsung, v4.0.0):** Gmail → select → ⋮ showed "Manage apps" and "Ask Claude"; Ask Chandy AI was

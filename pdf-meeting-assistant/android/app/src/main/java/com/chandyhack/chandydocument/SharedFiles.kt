@@ -76,6 +76,10 @@ object SharedFiles {
     @Synchronized
     fun clear() { items.clear() }
 
+    /** True while a token still refers to a file held here (not expired). */
+    @Synchronized
+    fun has(token: String?): Boolean { prune(); return token != null && Protocol.isToken(token) && items.containsKey(token) }
+
     private fun prune() {
         val now = System.currentTimeMillis()
         items.entries.removeAll { now - it.value.at > TTL_MS }

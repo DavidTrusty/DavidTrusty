@@ -74,4 +74,18 @@ class ProtocolTest {
         assertEquals(2.0f, Protocol.rate(9.0))
         assertEquals(1.15f, Protocol.rate(1.15), 0.0001f)
     }
+
+    @Test fun releaseAndDebugBuildsTalkOnlyToTheRealSite() {
+        // only the separate e2e test build (app ID ...e2e) may point elsewhere
+        if (BuildConfig.BUILD_TYPE != "e2e") assertEquals("https://chandyhack.com", Protocol.ORIGIN)
+    }
+
+    @Test fun sharedLinksKeepTitleAndAddress() {
+        assertEquals("Budget law 2027\nhttps://example.org/a", Protocol.sharedText("https://example.org/a", "Budget law 2027"))
+        assertEquals("plain text", Protocol.sharedText("plain text", null))
+        assertEquals("Title only", Protocol.sharedText(null, "Title only"))
+        assertEquals("Title inside text https://x.org", Protocol.sharedText("Title inside text https://x.org", "Title inside text"))
+        assertNull(Protocol.sharedText("  ", "  "))
+        assertEquals(300, Protocol.sharedText(null, "x".repeat(1000))!!.length)
+    }
 }

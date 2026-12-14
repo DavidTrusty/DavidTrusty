@@ -22,8 +22,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // versionCode = major*10000 + minor*100 + patch; must grow with every APK
-        versionCode = 40001
-        versionName = "4.0.1"
+        versionCode = 40002
+        versionName = "4.0.2"
         buildConfigField("String", "SITE", "\"https://chandyhack.com\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -49,6 +49,16 @@ android {
         debug {
             applicationIdSuffix = ".debug"      // a test build installs beside the real app, never over it
             versionNameSuffix = "-debug"
+        }
+        // Emulator end-to-end tests only: the same app pointed at a local test server (tests/run-local-port.sh 5,
+        // reached through "adb reverse tcp:8350 tcp:8350", so the page is a secure context on 127.0.0.1). Own app ID,
+        // debug-signed, never released. Its cleartext exception lives in src/e2e/res/xml (127.0.0.1 only).
+        create("e2e") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".e2e"
+            versionNameSuffix = "-e2e"
+            buildConfigField("String", "SITE", "\"http://127.0.0.1:8350\"")
+            matchingFallbacks += listOf("debug")
         }
     }
 

@@ -1,6 +1,10 @@
 package com.chandyhack.chandydocument
 
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Icon
+import androidx.core.content.edit
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,6 +38,7 @@ class MainActivity : WebActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else { isEnabled = false; onBackPressedDispatcher.onBackPressed() } }
         })
+        offerTileOnce()
         val url = readIntent(intent)
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(url ?: startUrl())
     }
@@ -41,6 +46,26 @@ class MainActivity : WebActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readIntent(intent)?.let { web.loadUrl(it) }
+    }
+
+    /**
+     * Android 13+: once, a few seconds after the app opens, Android's own dialog asks whether to add the "Chandy AI"
+     * tile to Quick Settings (the screen fallback for apps without "Ask Chandy AI"). One tap; never asked again.
+     * Older Android: the tile is added by hand (pencil in Quick Settings), see the install guide.
+     */
+    private fun offerTileOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val prefs = getSharedPreferences("chandy", MODE_PRIVATE)
+        if (prefs.getBoolean("tileOffered", false)) return
+        web.postDelayed({
+            if (isFinishing || prefs.getBoolean("tileOffered", false)) return@postDelayed
+            prefs.edit { putBoolean("tileOffered", true) }
+            try {
+                getSystemService(StatusBarManager::class.java).requestAddTileService(
+                    ComponentName(this, ChandyTileService::class.java), getString(R.string.tile_label),
+                    Icon.createWithResource(this, R.drawable.ic_tile), mainExecutor) { }
+            } catch (_: Exception) { /* not offered on this device: the guide explains the manual way */ }
+        }, 4000)
     }
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
