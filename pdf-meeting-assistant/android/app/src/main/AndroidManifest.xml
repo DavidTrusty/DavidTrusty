@@ -51,6 +51,24 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- v4.0.1 — "Open with ChandyDocument" for PDF and Word files (attachments, downloads, Drive …).
+                 ALSO REQUIRED for "Ask Chandy AI" to appear in other apps' text-selection menu. Since Android 11
+                 that menu is built inside the OTHER app's process, so it only lists PROCESS_TEXT apps the other app
+                 is allowed to SEE (package visibility, per whole package). Gmail, for example, does not declare
+                 PROCESS_TEXT in its <queries>; it sees other apps only through its other queries, one of which is
+                 "VIEW + DEFAULT + any mime type" (apps that open files). Verified on Android 16 with Gmail's own
+                 <queries>: without this filter ChandyDocument is invisible to Gmail and the menu entry never shows;
+                 with it, it appears. A host-specific https link filter does NOT help (Gmail's https query only
+                 matches browsers). Do not remove. -->
+            <intent-filter android:label="@string/share_open_doc">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+                <data android:mimeType="application/rtf" />
+            </intent-filter>
             <!-- "Share" a document (PDF, Word, picture …) to ChandyDocument: it opens in the library -->
             <intent-filter android:label="@string/share_open_doc">
                 <action android:name="android.intent.action.SEND" />

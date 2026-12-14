@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Checks a built ChandyDocument APK for what "Ask Chandy AI" in other apps needs (see docs/V4.0.1-TEXT-SELECTION-FIX.md):
+#  1. AssistantActivity: exported, PROCESS_TEXT + DEFAULT + text/plain   (the menu entry itself)
+#  2. MainActivity: VIEW + DEFAULT + a document mime type                 (makes the app VISIBLE to apps such as Gmail)
+#  3. the signing certificate is the ChandyDocument release key          (so it installs over the previous version)
+# Usage: android/tools/check-apk-visibility.sh path/to/app.apk
+set -euo pipefail
+APK=${1:?usage: $0 app.apk}
+BT=$(ls -d "${ANDROID_HOME:-/root/android-sdk}"/build-tools/* | sort -V | tail -1)
+EXPECT_CERT=51aa82d9b75651f65b696f9dcc81601c025a968d82309107a4feba83c8701933
+X=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK")
+fail=0
+block() { awk -v a="$1" '/E: activity/{p=0} $0 ~ "android:name.*\"com.chandyhack.chandydocument." a "\"" {p=1} p' <<<"$X"; }
+AS=$(block AssistantActivity); MA=$(block MainActivity)
+grep -q 'exported(0x01010010)=true' <<<"$AS" && grep -q '"android.intent.action.PROCESS_TEXT"' <<<"$AS" \
+  && grep -q '"text/plain"' <<<"$AS" && echo "OK   PROCESS_TEXT on exported AssistantActivity" || { echo "FAIL PROCESS_TEXT filter"; fail=1; }
+awk '/E: intent-filter/{f=""} {f=f $0 "\n"} /application\/pdf/ && f ~ /action.VIEW/ {print "x"}' <<<"$MA" | grep -q x \
+  && echo "OK   VIEW application/pdf on MainActivity (package visible to Gmail-style <queries>)" || { echo "FAIL VIEW document filter missing: Ask Chandy AI will be invisible in Gmail"; fail=1; }
+CERT=$("$BT/apksigner" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256/{print $NF}')
+[ "$CERT" = "$EXPECT_CERT" ] && echo "OK   signed with the ChandyDocument release key" || { echo "FAIL signer $CERT (expected $EXPECT_CERT)"; fail=1; }
+"$BT/aapt2" dump badging "$APK" | sed -n "/^package:/{p;q}" || true
+exit $fail

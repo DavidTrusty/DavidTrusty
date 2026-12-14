@@ -49,7 +49,17 @@ class MainActivity : WebActivity() {
     private fun readIntent(i: Intent?): String? {
         if (i == null) return null
         when (i.action) {
-            Intent.ACTION_VIEW -> return i.data?.toString()?.takeIf { Protocol.isOwnSite(it) }
+            Intent.ACTION_VIEW -> {
+                val d = i.data ?: return null
+                // "Open with ChandyDocument" (v4.0.1): a PDF/Word file from another app. Only content:// is accepted;
+                // it goes through the same size-limited, in-memory path as Share, then into the library.
+                if (d.scheme == "content") {
+                    sharedTokens = listOfNotNull(SharedFiles.fromUri(this, d))
+                    if (sharedTokens.isEmpty()) { toast(R.string.too_large); return null }
+                    return startUrl()
+                }
+                return d.toString().takeIf { Protocol.isOwnSite(it) }
+            }
             Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
                 val uris = mutableListOf<Uri>()
                 if (i.action == Intent.ACTION_SEND) stream(i)?.let { uris.add(it) } else streams(i)?.let { uris.addAll(it) }

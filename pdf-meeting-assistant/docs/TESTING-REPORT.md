@@ -1,5 +1,33 @@
 # Testing report — v3.0.0 release candidate (latest section first; earlier versions below)
 
+## v4.0.1: Ask Chandy AI missing in Gmail (Android app only)
+
+**Real device (owner, Samsung, v4.0.0):** Gmail → select → ⋮ showed "Manage apps" and "Ask Claude"; Ask Chandy AI was
+missing, also from Manage apps. **v4.0.1 has not yet been tested on the Samsung.**
+
+**Emulator (Android 16, software CPU; not Samsung One UI):** Gmail's APK was taken from Google's Android 16 Play image.
+Tests ran on the Android 16 ATD image with Gmail installed, plus a probe app with exactly Gmail's `<queries>`
+(`android/tools/visibility-probe/`). Android's visibility table shows the probe and Gmail see the same apps.
+
+| Check | v4.0.0 | v4.0.1 |
+|---|---|---|
+| Release APK manifest: exported AssistantActivity, PROCESS_TEXT + DEFAULT + text/plain | PASS | PASS |
+| Package manager (shell) resolves ChandyDocument for PROCESS_TEXT | PASS | PASS |
+| Gmail can see ChandyDocument (`dumpsys package queries`) | **FAIL (not visible)** | **PASS** |
+| Probe `queryIntentActivities(PROCESS_TEXT)` | 0 | 1 ("Ask Chandy AI") |
+| Probe TextView selection menu after long-press | Copy, Share, Select all | Copy, Share, Select all, **Ask Chandy AI** |
+| Install over v4.0.0 without uninstall (same key), data kept | — | PASS |
+| `android/tools/check-apk-visibility.sh` | FAIL (as expected) | PASS |
+| assembleRelease, lintRelease + lintDebug (0 issues), ProtocolTest 9/9, `apksigner` same signer | — | PASS |
+
+**Not testable here:** opening the assistant screen. The emulator's system WebView aborts (SIGTRAP) in every app,
+including Google's own WebView shell, so the cause is the emulator, not ChandyDocument. The website and assistant
+are unchanged from v4.0.0. Also not tested: "Open in ChandyDocument" with a real file. The code path is the same
+as Share.
+
+**Owner to confirm on the Samsung:** after installing v4.0.1 and force-stopping Gmail, Ask Chandy AI appears under ⋮
+in Gmail, then tapping it opens the assistant.
+
 ## v4.0.0: Chandy AI Anywhere and the Android app
 
 **Simulated and real-device tests are kept apart here.** No Android emulator could run in the build environment (no

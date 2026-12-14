@@ -1,5 +1,23 @@
 # Changelog
 
+## v4.0.1 — "Ask Chandy AI" now appears in Gmail's selection menu (Android app only; website unchanged)
+
+Owner report from a physical Samsung (14 December 2026): in Gmail, ⋮ showed "Ask Claude" but not "Ask Chandy AI",
+not even under Manage apps. Details and evidence: `docs/V4.0.1-TEXT-SELECTION-FIX.md`.
+
+- **Root cause:** Android package visibility. The selection menu is built inside Gmail, and Gmail's `<queries>` do
+  not include PROCESS_TEXT, so Gmail could not see ChandyDocument at all. The v4.0.0 manifest itself was correct.
+- **Fix:** MainActivity also handles **VIEW** for PDF and Word files ("Open in ChandyDocument"). That matches Gmail's
+  "apps that open files" query, so the whole app becomes visible and Ask Chandy AI is listed. Only `content://` files
+  are accepted, through the same size-limited path as Share.
+- Verified on Android 16 (emulator) with Gmail's real APK and a probe that copies Gmail's queries:
+  - before: 0 results, menu Copy/Share/Select all;
+  - after: menu Copy/Share/Select all/**Ask Chandy AI**.
+  - Not yet confirmed on the Samsung phone.
+- Same app ID and release key; versionCode 40001; installs over v4.0.0.
+- New `android/tools/check-apk-visibility.sh` (release-APK guard) and `android/tools/visibility-probe/` (test app).
+- No website, backend, permission or security-model change. No Accessibility or overlay permission.
+
 ## v4.0.0 — Chandy AI Anywhere and the Android app (not deployed; update prompt in docs/PRODUCTION-V4.0-UPDATE-HANDOVER.md)
 
 Owner request (13 December 2026): highlight a paragraph in any Android app → "Ask Chandy AI" → a small floating

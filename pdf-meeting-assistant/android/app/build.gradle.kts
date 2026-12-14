@@ -22,8 +22,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // versionCode = major*10000 + minor*100 + patch; must grow with every APK
-        versionCode = 40000
-        versionName = "4.0.0"
+        versionCode = 40001
+        versionName = "4.0.1"
         buildConfigField("String", "SITE", "\"https://chandyhack.com\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

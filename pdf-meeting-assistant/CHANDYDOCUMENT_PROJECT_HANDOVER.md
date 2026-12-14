@@ -18,6 +18,9 @@ installable app (PWA) on iPad, iPhone, Android and computers, with a small PHP b
 - **Ready to deploy after 3.5.0: v3.5.1, one login** (stay signed in on by default, no second password prompt, plain
   status words). Handover: `docs/PRODUCTION-V3.5.1-UPDATE-HANDOVER.md`. ZIP `dist/archive/pdf-meeting-assistant-v3.5.1.zip`,
   SHA-256 `96ca32af7a58de726bf8700cafdbbd228cfe1ffbb7b16965ae93cca193c86f4a`.
+- **v4.0.1 (Android app only, website unchanged):** fixes Ask Chandy AI missing from Gmail's selection menu
+  (package visibility). APK `dist/archive/ChandyDocument-v4.0.1.apk`, same app ID and key; see
+  `docs/V4.0.1-TEXT-SELECTION-FIX.md` and `docs/PRODUCTION-V4.0.1-UPDATE-HANDOVER.md` (no hosting action).
 - **Ready to deploy after 3.5.1: v4.0.0, Chandy AI Anywhere + Android app** (`docs/V4.0-CHANDY-AI-ANYWHERE.md`).
   Website handover: `docs/PRODUCTION-V4.0-UPDATE-HANDOVER.md` (ZIP `dist/archive/pdf-meeting-assistant-v4.0.0.zip`).
   APK `dist/archive/ChandyDocument-v4.0.0.apk` (app ID `com.chandyhack.chandydocument`, signer SHA-256
