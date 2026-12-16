@@ -12,8 +12,8 @@ def cut(a_txt,b_txt,want,new):
     s=s[:a]+new+s[b:]
 JS=r'''/* 12-16b: owner request — Dneth Apartment (all locations) as a compact bar on top; locations as side-by-side cards, buttons at the top of each card */
 const LCOL=['#2563eb','#0d9488','#7c3aed','#d97706','#db2777','#0891b2'];
-/* one-time (per browser) order requested by the owner on 2026-12-16: Royal, Toul Tom Pong, Heng Ly; afterwards ◀ ▶ work as before */
-async function locOrder1216(){try{if(readOnly||(ME&&ME.loc)||localStorage.getItem('dn-locord-1216'))return;localStorage.setItem('dn-locord-1216','1');
+/* one-time (per browser, only until 2026-12-23 so a later manual order is never undone) order requested by the owner on 2026-12-16: Royal, Toul Tom Pong, Heng Ly; afterwards ◀ ▶ work as before */
+async function locOrder1216(){try{if(today()>'2026-12-23'||readOnly||(ME&&ME.loc)||localStorage.getItem('dn-locord-1216'))return;localStorage.setItem('dn-locord-1216','1');
  const L=locs(),k=l=>{const n=String(l.name||'').toLowerCase().replace(/\s+/g,'');return /royal/.test(n)?0:/toul|tompo?ung|tompong/.test(n)?1:/heng/.test(n)?2:3};
  if(L.filter(l=>k(l)<3).length<3)return;const W=[...L].sort((a,b)=>k(a)-k(b));if(W.every((l,i)=>l.id===L[i].id))return;await locReorder(W)}catch(e){}}
 function vLocations(){
@@ -52,7 +52,8 @@ CSS=r'''/* 12-16b: locations page — compact summary bar + cards */
 .dl-on{font-size:11.5px;vertical-align:middle}
 .dl-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dl-act .btn{min-height:36px}
-.dl-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.dl-ks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(min-width:1400px){.dl-ks{grid-template-columns:repeat(8,minmax(0,1fr))}}
 .dl-k{background:var(--pan);border-radius:10px;padding:7px 10px;min-width:0}
 .dl-k span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dl-k b{display:block;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
