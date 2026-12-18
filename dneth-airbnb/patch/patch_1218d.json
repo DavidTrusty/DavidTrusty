@@ -1,0 +1,42 @@
+[
+ {
+  "a": "function crossDebt(){const m=curMonth(),X=L('stays').filter(s=>S.rooms[s.roomId]).map(s=>{const o=owed(s.id),c=monPart(s.id,m);return [s,o,c,r2(o-c)]}).filter(x=>x[3]>0.004).sort((a,b)=>b[3]-a[3]);if(!X.length)return '';",
+  "b": "function crossList(id){const m=curMonth();return Object.values(S.stays).filter(s=>{const r=S.rooms[s.roomId];return r&&(id==='all'||(r.locId||'')===id)}).map(s=>{const o=owed(s.id),c=monPart(s.id,m);return [s,o,c,r2(o-c)]}).filter(x=>x[3]>0.004).sort((a,b)=>b[3]-a[3])}\n/* 12-18d: Locations page — the old «ជ្រើសយក» button becomes «ភ្ញៀវជំពាក់ឆ្លងខែ», shown only where that location has such guests; the location name still selects it */\nfunction xBtn(id){const n=crossList(id).length;return n?`<button type=\"button\" class=\"btn s xd-btn\" data-act=\"xDebt\" data-id=\"${id}\">📋 ភ្ញៀវជំពាក់ឆ្លងខែ <b>${n}</b></button>`:''}\nfunction xRow([s,o,c,old],showLoc){const m=curMonth(),n=debtN(s.id),om=oldest(s.id);return `<button type=\"button\" class=\"tdi\" data-act=\"stay\" data-id=\"${s.id}\"><i class=\"dot\"></i><span class=\"tx\"><b>${esc(s.name||'—')} <span class=\"mut\" style=\"font-weight:500\">· បន្ទប់ ${esc(roomNo(s.roomId))}</span>${n>=2?` <span class=\"dbadge\">⚠ ជំពាក់ ${n} ខែ</span>`:''}</b><small>${om&&om<m?'ជំពាក់តាំងពីខែ '+mName(om)+' · ':''}ខែមុនៗ ${usd(old)}${c>0.004?' · ខែនេះ '+usd(c):''}${s.status!=='active'?' · បានចេញ':''}${showLoc?' · '+esc(locName(locOf(s.roomId))):''}</small></span><span class=\"go red\">${usd(o)} ›</span></button>`}\nfunction crossDebt(){const m=curMonth(),X=crossList(curLoc);if(!X.length)return '';",
+  "n": 1
+ },
+ {
+  "a": "${X.map(R).join('')}</div>`}",
+  "b": "${X.map(x=>xRow(x,curLoc==='all')).join('')}</div>`}",
+  "n": 1
+ },
+ {
+  "a": "ACT.pickLoc=id=>{setLoc(id);location.hash='#home';toast('ទីតាំង: '+curLocName())};",
+  "b": "ACT.pickLoc=id=>{setLoc(id);location.hash='#home';toast('ទីតាំង: '+curLocName())};\nACT.xDebt=id=>{const X=crossList(id);if(!X.length)return toast('គ្មានភ្ញៀវជំពាក់ឆ្លងខែទេ');open('📋 ភ្ញៀវជំពាក់ឆ្លងខែ · '+esc(id==='all'?BRAND():locName(id)),`<p class=\"mut\" style=\"margin:0 0 6px\">${X.length} នាក់ · ខែមុនៗ <b class=\"red\">${usd(sum(X,x=>x[3]))}</b> · សរុប <b class=\"red\">${usd(sum(X,x=>x[1]))}</b><br><small>ចុចលើឈ្មោះ ដើម្បីមើលព័ត៌មាន ហើយកែ ✏️ ឬលុប 🗑 វិក្កយបត្រដែលជំពាក់</small></p><div class=\"xdebt xdm\">${X.map(x=>xRow(x,id==='all')).join('')}</div>`)};",
+  "n": 1
+ },
+ {
+  "a": "<h2>${esc(BRAND())} <span class=\"chip dl-tag\">",
+  "b": "<h2><a href=\"#home\" class=\"dl-pick\" data-act=\"pickLoc\" data-id=\"all\" title=\"ជ្រើសយក\">${esc(BRAND())}</a> <span class=\"chip dl-tag\">",
+  "n": 1
+ },
+ {
+  "a": "<div class=\"dl-act\">${on?'':`<button class=\"btn p s\" data-act=\"pickLoc\" data-id=\"all\">ជ្រើសយក</button>`}",
+  "b": "<div class=\"dl-act\">${xBtn('all')}",
+  "n": 1
+ },
+ {
+  "a": "<h2>${esc(l.name)}</h2>",
+  "b": "<h2><a href=\"#home\" class=\"dl-pick\" data-act=\"pickLoc\" data-id=\"${id}\" title=\"ជ្រើសយក\">${esc(l.name)}</a></h2>",
+  "n": 1
+ },
+ {
+  "a": "${on?'<button class=\"btn s\" disabled>✓ កំពុងប្រើ</button>':`<button class=\"btn p s\" data-act=\"pickLoc\" data-id=\"${id}\">ជ្រើសយក</button>`}",
+  "b": "${xBtn(id)}",
+  "n": 1
+ },
+ {
+  "a": ".xdebt .dbadge{font-size:11.5px}",
+  "b": ".xdebt .dbadge{font-size:11.5px}\n.xd-btn{border-color:color-mix(in srgb,var(--debt) 45%,var(--line));color:var(--debt)}.xd-btn b{background:var(--debt);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:2px}.dl-pick{color:inherit;text-decoration:none}.dl-pick:hover{text-decoration:underline}.xdm .tdi{width:100%}",
+  "n": 1
+ }
+]
