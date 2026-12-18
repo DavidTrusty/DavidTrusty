@@ -52,7 +52,12 @@ export type NativeEvent =
   | { event: 'permissions'; data: NativePermissions }
   | { event: 'meeting'; data: { running: boolean; reason: '' | 'notification_stop' | 'start_failed' } }
   /** bridge 7 (3.8): the answer of ocrImage (on-device text recognition) */
-  | { event: 'ocr'; data: NativeOcr };
+  | { event: 'ocr'; data: NativeOcr }
+  /** bridge 9 (4.2): the answer of previewVoice: which provider and voice really spoke, or why none could */
+  | { event: 'voicePreview'; data: NativeVoicePreview };
+
+/** bridge 9 (4.2): a Compare voices preview played by the Android app itself */
+export interface NativeVoicePreview { id: string; ok: boolean; provider: string; voiceName: string; error?: { cause: string; untilMs?: number } }
 
 /** bridge 7 (3.8): what Google ML Kit read on the phone. Boxes are [x0, y0, x1, y1] fractions 0…1 of the picture. */
 export interface NativeOcr {
@@ -110,6 +115,9 @@ interface RawBridge {
   mediaTranscript?(): string; // NativeLine[] JSON
   replayMediaLine?(id: number): void; // only while the session runs
   clearMediaTranscript?(): void;
+  /** bridge 9 (4.2): play one Compare voices sample with the app's own voice path; answer = event 'voicePreview' */
+  previewVoice?(json: string): void; // {id, provider, voice, text}
+  stopVoicePreview?(): void;
   /** bridge 5 (3.5.2) */
   deviceStatus(): string; // DeviceStatus JSON: phone, Android version, capture support, consent, service, battery — never keys
 }
@@ -220,6 +228,20 @@ export const native = {
   mediaTranscript: (): NativeLine[] => parse<NativeLine[]>(raw()?.mediaTranscript?.()) ?? [],
   replayMediaLine: (id: number) => raw()?.replayMediaLine?.(id),
   clearMediaTranscript: () => raw()?.clearMediaTranscript?.(),
+  /** the bridge version of this Android app (0 in a browser) */
+  bridgeVersion: (): number => { try { return Number((JSON.parse(raw()?.info?.() ?? '{}') as { bridge?: number }).bridge) || 0; } catch { return 0; } },
+  /** 4.2: this Android app plays Compare voices previews itself (bridge 9) */
+  canVoicePreview: (): boolean => native.bridgeVersion() >= 9 && !!raw()?.previewVoice,
+  /** Play one sample through the app's own voice path; resolves with what really spoke (null after 30 s without an answer). */
+  previewVoice(p: { provider: string; voice: string; text: string }): Promise<NativeVoicePreview | null> {
+    const id = 'v' + Math.random().toString(36).slice(2, 12);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { off(); resolve(null); }, 30000);
+      const off = native.on((e) => { if (e.event === 'voicePreview' && e.data.id === id) { clearTimeout(timer); off(); resolve(e.data); } });
+      raw()?.previewVoice?.(JSON.stringify({ id, ...p }));
+    });
+  },
+  stopVoicePreview: () => raw()?.stopVoicePreview?.(),
   canPrint: (): boolean => !!raw()?.printHtml,
   printHtml: (html: string, jobName: string) => raw()?.printHtml?.(html, jobName),
 };

@@ -198,6 +198,7 @@ function kl_curl(string $url, array $headers, ?string $body, int $timeout = 20):
 function kl_register(mixed $v): string { return in_array($v, ['formal', 'casual', 'literal'], true) ? $v : 'everyday'; }
 
 require_once __DIR__ . '/_router.php';
+require_once __DIR__ . '/_voice.php';
 require_once __DIR__ . '/_db.php';
 
 /** Which recognition engines exist at all (regardless of today's allowance). */

@@ -9,7 +9,7 @@ import org.junit.Test
 class BridgeJsonTest {
     @Test fun infoHasTheBridgeVersion() {
         val j = JSONObject(BridgeJson.info("3.0.0", 300, 35))
-        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(8, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
+        assertEquals("android", j.getString("platform")); assertEquals(300, j.getInt("versionCode")); assertEquals(9, j.getInt("bridge")); assertEquals(35, j.getInt("sdk"))
     }
 
     @Test fun mediaStatusUsesTheBridgeNames() {
@@ -66,7 +66,7 @@ class BridgeJsonTest {
             "denied", false, false, exempt, restricted, true, false, true)))
         val x = dev("Xiaomi", "Redmi")
         assertEquals("xiaomi", x.getString("family")); assertEquals(true, x.getBoolean("captureSupported")); assertEquals("denied", x.getString("consent"))
-        assertEquals("battery_optimised", x.getJSONArray("risks").getString(0)); assertEquals(30502, x.getInt("versionCode")); assertEquals(8, x.getInt("bridge"))
+        assertEquals("battery_optimised", x.getJSONArray("risks").getString(0)); assertEquals(30502, x.getInt("versionCode")); assertEquals(9, x.getInt("bridge"))
         assertEquals(0, dev("Xiaomi", "POCO", exempt = true).getJSONArray("risks").length())
         // capture support is the same for every maker: only the Android version decides
         for ((m, b) in listOf("samsung" to "samsung", "Xiaomi" to "POCO", "OPPO" to "OPPO", "vivo" to "vivo", "Google" to "google", "HMD" to "Nokia"))
@@ -93,7 +93,7 @@ class BridgeJsonTest {
         m.latency.cut(1, 3000); m.latency.stt(1, 400, 250); m.latency.translateStart(1); m.latency.translated(1, 600, 350, 500); m.latency.voiceReady(1, 200); m.latency.voiceStart(1)
         val raw = BridgeJson.diagnostics(true, 120, "strong", "media", "balanced")
         val j = JSONObject(raw)
-        assertEquals(8, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
+        assertEquals(9, j.getInt("bridge")); assertEquals("groq-whisper-turbo", j.getString("sttProvider")); assertEquals("device", j.getString("voiceEngine"))
         assertEquals(400, j.getInt("sttMs")); assertEquals(250, j.getInt("sttProviderMs")); assertEquals(600, j.getInt("translateMs")); assertEquals(200, j.getInt("voiceFirstAudioMs"))
         assertEquals(120, j.getInt("volumePercent")); assertEquals("strong", j.getString("boost")); assertEquals(6.0, j.getDouble("boostDb"), 0.01)
         assertEquals("bluetooth", j.getString("route")); assertEquals("media", j.getString("channel")); assertEquals(1, j.getInt("samples"))
@@ -171,5 +171,70 @@ class BridgeJsonTest {
         m.newSession(9000)
         val after = JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced"))
         assertEquals("", after.getString("downCause")); assertTrue(after.isNull("lastError")); assertEquals(0, after.getJSONArray("events").length())
+    }
+
+    /** 4.2 bridge 9: voice order and Gemini presets from the page, validated; anything else ignored. */
+    @Test fun bridge9SettingsAreValidated() {
+        val ok = BridgeJson.settings("""{"voiceOrder":["gemini","azure","device"],"geminiFemale":"Kore","geminiMale":"Puck"}""")
+        assertEquals(listOf("gemini", "azure", "device"), ok.voiceOrder); assertEquals("Kore", ok.geminiFemale); assertEquals("Puck", ok.geminiMale)
+        for (bad in listOf("""{"voiceOrder":["azure","hologram"]}""", """{"voiceOrder":["azure","azure"]}""", """{"voiceOrder":[]}""",
+                """{"voiceOrder":"azure,device"}""", """{"voiceOrder":[1,2]}""", """{"voiceOrder":["azure","gemini","device","local"]}""")) assertNull(bad, BridgeJson.settings(bad).voiceOrder)
+        val presets = BridgeJson.settings("""{"geminiFemale":"Ko re","geminiMale":"<script>"}""")
+        assertNull(presets.geminiFemale); assertNull(presets.geminiMale)
+        assertEquals("", BridgeJson.settings("""{"geminiMale":""}""").geminiMale) // back to the owner's default
+        assertNull(BridgeJson.settings("""{"geminiMale":"${"a".repeat(25)}"}""").geminiMale)
+    }
+
+    @Test fun previewRequestsAreValidated() {
+        val r = BridgeJson.previewRequest("""{"id":"p-1","provider":"gemini","voice":"Kore","text":" សួស្តី "}""")!!
+        assertEquals("p-1", r.id); assertEquals("gemini", r.provider); assertEquals("Kore", r.voice); assertEquals("សួស្តី", r.text)
+        assertEquals("male", BridgeJson.previewRequest("""{"id":"a","provider":"azure","voice":"male","text":"ក"}""")!!.voice)
+        for (bad in listOf(
+            """{"id":"a","provider":"azure","voice":"Kore","text":"ក"}""", // a preset is only a Gemini thing
+            """{"id":"a b","provider":"azure","voice":"male","text":"ក"}""",
+            """{"id":"a","provider":"local","voice":"male","text":"ក"}""",
+            """{"id":"a","provider":"device","voice":"female","text":""}""",
+            """{"id":"a","provider":"device","voice":"female","text":"${"ក".repeat(301)}"}""",
+            "not json", "")) assertNull(bad.take(60), BridgeJson.previewRequest(bad))
+        assertTrue(BridgeJson.previewRequest("""{"id":"a","provider":"device","voice":"female","text":"${"ក".repeat(300)}"}""") != null)
+    }
+
+    @Test fun voicePreviewEventShape() {
+        val ok = JSONObject(BridgeJson.voicePreview("p1", true, "azure", "km-KH-PisethNeural"))
+        assertEquals(setOf("id", "ok", "provider", "voiceName"), ok.keys().asSequence().toSet())
+        assertTrue(ok.getBoolean("ok")); assertEquals("km-KH-PisethNeural", ok.getString("voiceName"))
+        val no = JSONObject(BridgeJson.voicePreview("p2", false, "gemini", "", "quota", 1_800_000_000_000))
+        assertEquals("quota", no.getJSONObject("error").getString("cause")); assertEquals(1_800_000_000_000, no.getJSONObject("error").getLong("untilMs"))
+        assertTrue(!JSONObject(BridgeJson.voicePreview("p3", false, "device", "", "not_offered")).getJSONObject("error").has("untilMs"))
+        assertTrue(com.chandyhack.khmerlive.web.NativeBridge.eventScript("voicePreview", "{}") != null)
+        assertNull(com.chandyhack.khmerlive.web.NativeBridge.eventScript("voice-preview", "{}"))
+    }
+
+    @Test fun diagnosticsCarryTheVoiceManagerState() {
+        val m = com.chandyhack.khmerlive.core.LiveMetrics
+        m.newSession(1000)
+        val none = JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced", voiceOrder = listOf("gemini", "azure", "device"))).getJSONObject("voices")
+        assertEquals(setOf("active", "activeName", "order", "states", "switches", "azureRes"), none.keys().asSequence().toSet())
+        assertEquals("gemini", none.getJSONArray("order").getString(0)); assertEquals(0, none.getJSONArray("states").length())
+        val failing = object : com.chandyhack.khmerlive.core.VoiceEngine {
+            override val name = "azure"
+            override fun prepare(text: String, rate: Double): Any = throw com.chandyhack.khmerlive.core.ApiException(402, "free_exhausted", 4_102_444_800)
+            override fun play(prepared: Any, cancel: com.chandyhack.khmerlive.core.CancelToken) {}
+        }
+        val device = object : com.chandyhack.khmerlive.core.VoiceEngine {
+            override val name = "device"
+            override fun prepare(text: String, rate: Double): Any = "x"
+            override fun play(prepared: Any, cancel: com.chandyhack.khmerlive.core.CancelToken) {}
+        }
+        val r = com.chandyhack.khmerlive.core.VoiceRouter(listOf(failing, device), { listOf("azure", "device") }, listOf("azure", "device"))
+        r.prepare("ក", 1.0)
+        m.voiceRouter = r; m.voiceEngine = "device"; m.voiceName = "engine / km"; m.azureRes = "backup"
+        val v = JSONObject(BridgeJson.diagnostics(true, 100, "normal", "media", "balanced")).getJSONObject("voices")
+        assertEquals("device", v.getString("active")); assertEquals("backup", v.getString("azureRes"))
+        val st = v.getJSONArray("states")
+        assertEquals("azure", st.getJSONObject(0).getString("id")); assertEquals("exhausted", st.getJSONObject(0).getString("state"))
+        assertEquals(4_102_444_800_000, st.getJSONObject(0).getLong("untilMs")); assertEquals("ready", st.getJSONObject(1).getString("state"))
+        assertEquals(0, v.getInt("switches"))
+        m.newSession(2000)
     }
 }

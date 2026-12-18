@@ -1,5 +1,43 @@
 # Changelog — Khmer Live
 
+## 4.2.0 — 2026-12-18 (Smart Voice Manager; automated tests with fake servers and a simulated bridge only — NOT tested on any device or against real Azure/Google; NOT deployed)
+
+**New APK 4.2.0 / 42000** (same application ID, same signature, same 14 permissions; updates 4.1.1 in place; bridge 9) **and new website ZIP**. The request named an existing "4.2.0 Endurance Update"; none existed, so 4.2.0 is built on 4.1.1. Report: `docs/RELEASE_4.2.md`. Owner's checklist: `docs/ACCEPTANCE_CHECKLIST_4.2.md`.
+
+- **Voice order Azure → Gemini voice → phone voice**, switched automatically per sentence (`core/voiceRouter.ts` = `core/VoiceRouter.kt`, shared vectors `docs/voice-router-vectors.json`). Each provider is ready / resting (≥ 1 min) / limited / exhausted (until its reset) / off. There is at most one attempt per provider per sentence and no polling. A switch gives one notice, keeps the male/female choice, and never restarts Live Media or asks consent again.
+- **Several Azure resources** (`azure_resources` in `config.php`, `_voice.php`):
+  - priority order and up to 3 tries per token;
+  - auth, rate, quota and error are told apart;
+  - the phone reports Microsoft's refusals (`azureRefused`) and asks for another resource (`avoid`);
+  - allowances are counted per quota group (the same key, or KEY 1 + KEY 2, = one), and a possible sharing is flagged `sharedSuspect`;
+  - S0 is never used in free mode.
+
+  Guide: `docs/AZURE_RESOURCES_4.2.md`.
+- **Gemini voice** (`api/voice.php`): `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts`, as listed in Google's guide with Khmer support. Free tier only (reuses Gemini Live's key and billing confirmation), Live media and previews only, never confidential. Off by default. Never run against Google.
+- **Settings → Voice → Compare voices**:
+  - eight Khmer sample sentences in every available voice;
+  - shows the voice that really spoke;
+  - Gemini male/female choice and the voice order;
+  - bridge 9 `previewVoice` in the app.
+- **AI Usage → Voice:**
+  - active voice, Azure resources, Gemini state, characters per provider, switches;
+  - capacity: hours left, and what 150–180 h would need, labelled measured / estimate / assumed.
+
+  Report: `docs/VOICE_CAPACITY_4.2.md`.
+- **Efficiency:**
+  - in-memory audio cache (≤ 40 sentences / 8 MB) for repeats and replay;
+  - the same sentence is never made twice in parallel;
+  - no voice for music or symbol-only text;
+  - voice characters are counted only when synthesised.
+- **No offline Khmer voice shipped.** Zio, Khmer VITS and Meta MMS were measured on a server CPU (automatic recognition error, speed, size, licences): `docs/VOICE_QUALITY_4.2.md`, `tools/voice-eval/`, samples in `docs/voice-samples-4.2/`.
+- Tests:
+  - Android 344 (+24);
+  - website vitest 440 (+42);
+  - server 175 (+18);
+  - new `tools/e2e-42.mjs` with 65 checks;
+  - all earlier e2e suites pass.
+- Rollback checkpoint: `release/rollback-4.1.1/`.
+
 ## 4.1.1 — 2026-12-18 (connection and Live Media reliability; automated tests with scripted servers, fake networks and a fake clock only — NOT tested on any device, emulator or real provider; NOT deployed)
 
 **New APK 4.1.1 / 41001** (same application ID, same signature, same 14 permissions; updates 4.1.0 in place) **and new website ZIP**. Bridge 8 and protocol 8 are unchanged. Report with root causes and rollback: `docs/RELEASE_4.1.1.md`. Owner's checklist: `docs/ACCEPTANCE_CHECKLIST_4.1.1.md`.

@@ -1,4 +1,5 @@
 import { appliedBoostDb, boostDb, boostLabel, voiceOut } from '../audio/loudness';
+import { voiceDiag } from './voiceManager';
 import type { CaptureInfo } from '../audio/types';
 import type { Strings } from '../i18n';
 import type { MediaDiagnostics } from '../native/mediaDiag';
@@ -123,5 +124,39 @@ export function voiceRows(): DiagRow[] {
   return [
     { id: 'vboost', label: 'dg_vBoost', value: `${asked}${held} · volume ${Math.round(voiceOut.volume * 100)} %` },
     { id: 'vpath', label: 'dg_vPath', value: path, warn: (l.path === 'device' || l.path === 'element') && voiceOut.boost !== 'normal' },
+  ];
+}
+
+/**
+ * 4.2 Smart Voice Manager (web engine): the order, each provider's state, the voice that spoke last and the switches.
+ * Provider ids, states, times and counts only: no text, no keys.
+ */
+export function voiceManagerRows(v: typeof voiceDiag = voiceDiag, now = Date.now()): DiagRow[] {
+  if (!v.order.length) return [];
+  const time = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const states = v.order.map((id) => {
+    const s = v.states[id];
+    const k = s && s.kind !== 'ready' && s.kind !== 'off' && s.until <= now ? 'ready' : s?.kind ?? 'ready';
+    return `${id} ${k}${k !== 'ready' && k !== 'off' && s ? ` until ${time(s.until)}` : ''}`;
+  });
+  const last = v.events.slice(-5).map((e) => `${time(e.at)} ${e.from}→${e.to} (${e.why})`).join('; ');
+  return [
+    { id: 'vmorder', label: 'dg_vmOrder', value: `${v.order.join(' → ')}${v.running ? '' : ' (last session)'}` },
+    { id: 'vmstates', label: 'dg_vmStates', value: states.join(' · '), warn: v.order.every((id) => (v.states[id]?.kind ?? 'ready') !== 'ready' && (v.states[id]?.until ?? Infinity) > now) },
+    { id: 'vmactive', label: 'dg_vmActive', value: v.active ? `${v.active.provider}${v.active.voice ? ` (${v.active.voice})` : ''}` : '–' },
+    { id: 'vmswitches', label: 'dg_vmSwitches', value: `${v.switches}${last ? ` — ${last}` : ''} · audio reused ${v.cacheHits} · not spoken (no words) ${v.skippedNoSpeech}` },
+  ];
+}
+
+/** 4.2: the Android voice manager (bridge 9, mediaDiagnostics().voices); nothing with an older app. */
+export function nativeVoiceManagerRows(md: MediaDiagnostics, now = Date.now()): DiagRow[] {
+  const v = md.voices;
+  if (!v) return [];
+  const time = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  return [
+    { id: 'vmorder', label: 'dg_vmOrder', value: v.order.join(' → ') || '–' },
+    { id: 'vmstates', label: 'dg_vmStates', value: v.states.map((s) => `${s.id} ${s.state}${s.untilMs > now ? ` until ${time(s.untilMs)}` : ''}`).join(' · ') || '–' },
+    { id: 'vmactive', label: 'dg_vmActive', value: v.active ? `${v.active}${v.activeName ? ` (${v.activeName})` : ''}${v.azureRes ? ` · Azure resource ${v.azureRes}` : ''}` : '–' },
+    { id: 'vmswitches', label: 'dg_vmSwitches', value: String(v.switches) },
   ];
 }

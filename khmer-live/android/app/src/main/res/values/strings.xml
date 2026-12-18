@@ -91,9 +91,6 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="m_start_failed">មិនអាចចាប់ផ្តើមបានទេ។ សូមបើកកម្មវិធី រួចចុច «ចាប់ផ្តើមបកប្រែ» ម្តងទៀត។</string>
     <string name="hint_blocked">មិនមានសំឡេងមកពីកម្មវិធីដែលកំពុងចាក់ទេ។ កម្មវិធីនោះប្រហែលជាមិនអនុញ្ញាតឱ្យចាប់យកសំឡេងរបស់វា (ឧ. វីដេអូមានការការពារ) ឬសំឡេងត្រូវបានបិទ។ Khmer Live មិនប្តូរទៅមីក្រូហ្វូនដោយខ្លួនឯងទេ។ សម្រាប់ទូរទស្សន៍ ឬសំឡេងខាងក្រៅ សូមប្រើ «អ្នកបកប្រែផ្ទាល់» នៅទំព័រដើម។</string>
     <string name="hint_quiet">មិនទាន់ឮសំឡេងអ្វីទេ។ សូមចាក់វីដេអូ។</string>
-    <string name="v_quota_device">សំឡេងធម្មជាតិឥតគិតថ្លៃអស់ហើយ — ប្តូរទៅសំឡេងរបស់ទូរសព្ទ។</string>
-    <string name="v_quota_none">សំឡេងធម្មជាតិឥតគិតថ្លៃអស់ហើយ ហើយទូរសព្ទនេះគ្មានសំឡេងខ្មែរ — បង្ហាញតែអក្សរ។</string>
-    <string name="v_failed_device">សំឡេងធម្មជាតិមានបញ្ហា — ប្រើសំឡេងរបស់ទូរសព្ទ។</string>
     <string name="v_failed_none">សំឡេងខ្មែរមានបញ្ហា — បង្ហាញតែអក្សរ។</string>
     <string name="v_none">គ្មានសំឡេងខ្មែរសម្រាប់ប្រើទេ — បង្ហាញតែអក្សរ។</string>
     <string name="voice_line">សំឡេង៖ %1$s</string>
@@ -255,4 +252,11 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="m_unreachable">មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេ Khmer Live បានទេ។ ការបកប្រែនឹងបន្តដោយខ្លួនឯង។</string>
     <string name="m_service_wait">សេវាបកប្រែឥតគិតថ្លៃមិនឆ្លើយតបនៅពេលនេះទេ។ ការបកប្រែនឹងបន្តដោយខ្លួនឯង។</string>
     <string name="m_offline_wait">គ្មានអ៊ីនធឺណិត។ ការបកប្រែនៅបើក ហើយនឹងបន្តដោយខ្លួនឯង ពេលមានអ៊ីនធឺណិតវិញ។</string>
+    <!-- 4.2 Smart Voice Manager: one notice per provider switch (names both providers and the reason class) -->
+    <string name="v_provider_device">ទូរសព្ទ</string>
+    <string name="v_switch_quota">សំឡេង %1$s អស់កូតាឥតគិតថ្លៃហើយ — ប្រើសំឡេង %2$s</string>
+    <string name="v_switch_limit">សំឡេង %1$s ឈានដល់ដែនកំណត់បណ្ដោះអាសន្ន — ប្រើសំឡេង %2$s មួយភ្លែត</string>
+    <string name="v_switch_outage">សំឡេង %1$s មិនដំណើរការឥឡូវនេះ — ប្រើសំឡេង %2$s</string>
+    <string name="v_switch_not_set_up">សំឡេង %1$s មិនទាន់បានរៀបចំ — ប្រើសំឡេង %2$s</string>
+    <string name="v_switch_back">ត្រឡប់មកប្រើសំឡេង %2$s វិញ (ជំនួស %1$s)</string>
 </resources>

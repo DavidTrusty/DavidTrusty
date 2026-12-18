@@ -16,6 +16,13 @@ $now = time();
 const KL_AVG_CHUNK_SECONDS = 6;
 /** Translation requests per minute of continuous speech (measured in tests with ~6 s units). */
 const KL_LLM_REQ_PER_MINUTE = 10;
+/**
+ * 4.2 capacity: Khmer characters the voice speaks per hour of Live media, until this server has measured it.
+ * = 9.8 Khmer characters per second of speech (measured on Google's FLEURS km_kh recordings, 326 clips, 18 Dec
+ * 2026) × 50 % of the time with translated speech (an ASSUMPTION: films and news differ). Replaced by the measured
+ * figure (characters spoken ÷ hours listened) once at least one hour has been listened this month.
+ */
+const KL_VOICE_CHARS_PER_HOUR_ASSUMED = 17600;
 
 $out = kl_store('router', function (array &$d) use ($cfg, $mode, $now) {
     $row = function (array $p, string $kind) use (&$d, $now, $mode) {
@@ -87,6 +94,37 @@ $out = kl_store('router', function (array &$d) use ($cfg, $mode, $now) {
                 'source' => 'estimated', 'resetAt' => $azT['resetAt'], 'inMode' => $azureInMode($azT),
             ] : null,
             'device' => !empty($cfg['device_voice']),
+            // 4.2: every Azure resource (public facts only), the Gemini voice and what each provider spoke
+            'azureResources' => kl_azure_rows($cfg, $d, $mode),
+            'gemini' => (function () use (&$d, $cfg, $row) {
+                $g = kl_gtts_cfg($cfg);
+                $t = kl_gtts_day($d);
+                return ['available' => $g['available'], 'reason' => $g['reason'], 'models' => array_map(fn($p) => $row($p, 'gtts'), kl_providers(kl_with_gtts($cfg), 'gtts')),
+                    'todayChars' => $t['chars'], 'todayRequests' => $t['requests'], 'dailyCharsCap' => (int) $g['daily_chars_cap'] ?: null,
+                    'limitsSource' => array_filter((array) $g['limits']) ? 'owner' : 'unknown'];
+            })(),
+            'byProvider' => [
+                'today' => (array) ($d['days'][gmdate('Y-m-d')]['voice'] ?? []) + ['gemini' => (int) ($d['days'][gmdate('Y-m-d')]['gttsChars'] ?? 0)],
+                'month' => (array) ($d['months'][gmdate('Y-m')]['voice'] ?? []),
+            ],
+            'switches' => ['today' => (int) ($d['days'][gmdate('Y-m-d')]['voiceSwitches'] ?? 0), 'month' => (int) ($d['months'][gmdate('Y-m')]['voiceSwitches'] ?? 0)],
+            'capacity' => (function () use (&$d, $azT) {
+                $m = $d['months'][gmdate('Y-m')] ?? [];
+                $hours = (float) ($m['listenSeconds'] ?? 0) / 3600;
+                $spoken = array_sum(array_map('intval', (array) ($m['voice'] ?? [])));
+                $measured = $hours >= 1 && $spoken > 0;
+                $perHour = $measured ? (int) round($spoken / $hours) : KL_VOICE_CHARS_PER_HOUR_ASSUMED;
+                $left = is_finite($azT['left']) ? $azT['left'] : null;
+                $daysLeft = max(1, (int) ceil((kl_next_month() - time()) / 86400));
+                return [
+                    'charsPerHour' => $perHour, 'charsPerHourSource' => $measured ? 'measured' : 'assumed', 'listenedHoursThisMonth' => round($hours, 1),
+                    'azureHoursLeft' => $left !== null ? round($left / $perHour, 1) : null,
+                    'azureHoursPerDayLeft' => $left !== null ? round($left / $perHour / $daysLeft, 2) : null,
+                    // what 5–6 hours a day would need from the natural voices: a target, not a promise
+                    'charsFor150Hours' => 150 * $perHour, 'charsFor180Hours' => 180 * $perHour,
+                    'freeAzureChars' => (int) $azT['limit'],
+                ];
+            })(),
         ],
         'translation' => [
             'providers' => $llm,

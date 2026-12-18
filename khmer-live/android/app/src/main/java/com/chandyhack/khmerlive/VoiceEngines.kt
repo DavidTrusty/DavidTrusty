@@ -14,6 +14,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.chandyhack.khmerlive.core.VoiceStyle
 import com.chandyhack.khmerlive.core.AzureToken
+import com.chandyhack.khmerlive.core.AzureRefusal
 import com.chandyhack.khmerlive.core.AzureTokenCache
 import com.chandyhack.khmerlive.core.CancelToken
 import com.chandyhack.khmerlive.core.FocusPolicy
@@ -206,11 +207,29 @@ class AzureVoiceEngine(
 
     override fun prepare(text: String, rate: Double): Any = prepare(text, rate, null)
 
+    private fun voiceOf(style: VoiceStyle?): String = style?.let { s -> voiceFor?.invoke(s.gender) } ?: voiceName()
+
+    /**
+     * 4.2: the sentence on the current resource; when Azure refuses it (quota / rate / auth / connection), the refusal is
+     * reported, the token dropped and one of another resource asked for (`avoid`), and the SAME sentence tried once more
+     * (AzureRefusal.withRetry). A refusal of token.php itself (402 / 429 / 503) is thrown: the router then moves on.
+     */
     @Synchronized
     override fun prepare(text: String, rate: Double, style: VoiceStyle?): Any {
         previous?.awaitDone(10_000) // one synthesis at a time on this synthesizer
-        val tok = tokens.get() // ApiException(402 free_exhausted) ends this engine for the session
-        val voice = style?.let { s -> voiceFor?.invoke(s.gender) } ?: voiceName()
+        return AzureRefusal.withRetry(tokens) { tok -> speakOnce(tok, text, rate, style) }
+    }
+
+    override fun cacheKey(text: String, rate: Double, style: VoiceStyle?): String {
+        val pitch = if (voiceFor != null) style?.pitchPct ?: 0 else 0
+        val expr = if (voiceFor != null) style?.expr ?: "" else ""
+        return com.chandyhack.khmerlive.core.VoiceCache.key(name, voiceOf(style), rate, "$pitch/$expr", text)
+    }
+    override fun reusable(prepared: Any): Boolean = prepared is StreamedAudio && prepared.error == null && prepared.bytes() > 0
+    override fun sizeBytes(prepared: Any): Int = (prepared as? StreamedAudio)?.bytes() ?: 0
+
+    private fun speakOnce(tok: AzureToken, text: String, rate: Double, style: VoiceStyle?): StreamedAudio {
+        val voice = voiceOf(style)
         val pitch = if (voiceFor != null) style?.pitchPct ?: 0 else 0
         val result = try { synthesizer(tok).StartSpeakingSsml(Ssml.khmer(text, voice, rate, pitch, if (voiceFor != null) style?.expr ?: "" else "")) } catch (e: Throwable) {
             // includes a native library that could not be loaded on this device
@@ -230,7 +249,8 @@ class AzureVoiceEngine(
             val audio = StreamedAudio()
             audio.append(chunk, n)
             audio.voiceKey = voice
-            meter.addAzureChars(text.length)
+            meter.addAzureChars(text.length, tok.res)
+            LiveMetrics.azureRes = tok.resName.ifEmpty { tok.res }
             LiveMetrics.voiceName = voice + if (pitch != 0) " (same voice, pitch ${if (pitch > 0) "+" else ""}$pitch %)" else ""
             previous = audio
             val reader = Thread({
@@ -263,10 +283,14 @@ class AzureVoiceEngine(
         if (code == CancellationErrorCode.AuthenticationFailure || code == CancellationErrorCode.Forbidden) tokens.invalidate()
         if (code == CancellationErrorCode.ConnectionFailure || code == CancellationErrorCode.ServiceTimeout) reset()
         LiveMetrics.lastVoiceError = "azure: $code" // the code only: the detail text can hold addresses
+        // 4.2: a refusal by the resource (quota / rate / auth / connection): reported, and another resource tried once
+        AzureRefusal.kindOf(code.name, detail)?.let { kind -> return AzureRefusal(kind, code.name) }
         return IOException("Azure voice: $code $detail")
     }
 
     private fun synthesizer(tok: AzureToken): SpeechSynthesizer {
+        // 4.2: another resource may live in another region: a new synthesizer for it
+        if (synth != null && tokenInUse != null && tok.region.ifEmpty { fallbackRegion } != tokenInUse!!.region.ifEmpty { fallbackRegion }) reset()
         synth?.let { s ->
             if (tok !== tokenInUse) { s.authorizationToken = tok.token; tokenInUse = tok }
             return s

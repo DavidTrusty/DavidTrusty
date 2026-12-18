@@ -9,7 +9,10 @@ import { DeviceTts, FallbackTts, deviceHasVoice } from './deviceVoice';
 import type { Link, LinkFactory } from './link';
 import { causeStops, classifyFailure, retryAfterMs } from '../core/netCause';
 import { browserOffline, netDiag, noteNetError } from './netLog';
-import { Api, ApiError, PhpMeter, PhpTranslator, WhisperHttpStt, tokenSource, type Pace, type SessionInfo } from './phpProviders';
+import { Api, ApiError, AzureTokens, PhpMeter, PhpTranslator, WhisperHttpStt, tokenSource, type Pace, type SessionInfo } from './phpProviders';
+import { GeminiTts } from './geminiTts';
+import { ManagedTts, voiceDiag } from './voiceManager';
+import { DEFAULT_VOICE_ORDER, type VoiceProviderId } from '../core/voiceRouter';
 
 export interface LocalLinkOptions {
   /** Folder the app is served from; the API is `${base}/api/`. */
@@ -23,6 +26,8 @@ export interface LocalLinkOptions {
   onRenewToken?: (token: string) => void | Promise<void>;
   /** 4.1.1: does the platform say there is no network? (default: navigator.onLine === false) */
   offline?: () => boolean;
+  /** 4.2: the user's voice order and Gemini presets (Settings → Voice → Compare voices), read at every sentence */
+  voicePrefs?: () => { order: readonly string[]; geminiMale: string; geminiFemale: string };
 }
 
 /** What the interpreter remembers across a reconnect (context, numbering). In memory only. */
@@ -42,7 +47,7 @@ const REFUSALS: Record<string, ErrorCode> = { unauthorized: 'unauthorized', free
 export function localLink(opts: LocalLinkOptions): LinkFactory {
   const api = new Api(opts.base, opts.getToken);
   const sttToken = tokenSource(api, 'stt');
-  const ttsToken = tokenSource(api, 'tts');
+  const prefs = () => opts.voicePrefs?.() ?? { order: DEFAULT_VOICE_ORDER, geminiMale: '', geminiFemale: '' };
 
   return (h) => {
     let open = true;
@@ -96,24 +101,45 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
       let voiceNote: 'device' | 'none' | null = null;
       try {
         const sdk = info.stt === 'azure' || info.tts.includes('azure') ? await opts.loadSdk() : null;
-        // voice engines, in the server's order, minus what this device cannot do
-        const voices: TtsProvider[] = [];
-        for (const kind of info.tts) {
-          if (kind === 'azure') voices.push(new AzureTts(sdk!, { region: info.azure.region, token: ttsToken }, { female: info.azure.voiceFemale, male: info.azure.voiceMale }));
-          // the phone's own voices: needed for Khmer, and in a conversation for the other person's language
-          else if (kind === 'device') { if (msg.mode === 'conversation' || (await deviceHasVoice('km'))) voices.push(new DeviceTts()); }
-          else voices.push(new MockTts());
+        const offline = opts.offline ?? browserOffline;
+        let tts: TtsProvider;
+        if (info.tts.includes('demo')) {
+          // the simulated server: the 3.x chain with the simulated voice
+          const voices: TtsProvider[] = info.tts.map((k) => (k === 'device' ? new DeviceTts() : new MockTts()));
+          tts = new FallbackTts(voices, (to) => { if (open) h.onMessage({ t: 'error', code: 'voice_fallback', message: to ? 'device' : 'none', fatal: false }); });
+          noVoice = voices.length === 0;
+        } else {
+          // 4.2 Smart Voice Manager: the providers the server allowed for this session, minus what this device cannot do;
+          // the user's order decides who speaks first (core/voiceRouter.ts)
+          const engines: Partial<Record<VoiceProviderId, TtsProvider>> = {};
+          const allowed: VoiceProviderId[] = [];
+          // a new Azure token (and resource) for every session; usage is counted against the resource that served it
+          const azureTokens = new AzureTokens(api, 'tts', info.azure.region);
+          for (const kind of info.tts) {
+            if (kind === 'azure') {
+              engines.azure = new AzureTts(sdk!, { get region() { return azureTokens.region; }, token: azureTokens.token }, { female: info.azure.voiceFemale, male: info.azure.voiceMale });
+              allowed.push('azure');
+            } else if (kind === 'gemini') {
+              // public Live media only: never a confidential session (the server refuses as well)
+              if (!confidential && info.geminiVoice?.available !== false) {
+                engines.gemini = new GeminiTts(api, msg.mode, () => { const p = prefs(); return { male: p.geminiMale, female: p.geminiFemale }; });
+                allowed.push('gemini');
+              }
+            } else if (kind === 'device') {
+              // the phone's own voices: needed for Khmer, and in a conversation for the other person's language
+              if (msg.mode === 'conversation' || (await deviceHasVoice('km'))) { engines.device = new DeviceTts(); allowed.push('device'); }
+            }
+          }
+          tts = new ManagedTts({
+            engines, allowed, order: () => prefs().order, azureTokens, meter: m, confidential, offline,
+            onSwitch: (e) => { if (open) h.onMessage({ t: 'error', code: 'voice_fallback', message: `switch:${e.from}:${e.to}:${e.why}`, fatal: false, ...(e.until ? { resetAt: Math.ceil(e.until / 1000) } : {}) }); },
+            onNone: () => { if (open) h.onMessage({ t: 'error', code: 'voice_fallback', message: 'none', fatal: false }); },
+          });
+          noVoice = allowed.length === 0;
         }
-        const isAzure = (t: TtsProvider | null) => t instanceof AzureTts;
-        const tts = new FallbackTts(voices, (to) => {
-          m.azureTts = isAzure(to);
-          if (open) h.onMessage({ t: 'error', code: 'voice_fallback', message: to ? 'device' : 'none', fatal: false });
-        });
-        m.azureTts = isAzure(tts.current);
+        m.azureTts = false; // 4.2: each provider's characters are reported by the voice manager (noteVoice)
         m.azureStt = info.stt === 'azure';
-        noVoice = voices.length === 0;
         if (noVoice && msg.speak) voiceNote = 'none';
-        else if (!info.tts.includes('azure') && voices[0] instanceof DeviceTts) voiceNote = null; // device voice is simply the voice here
         providers = {
           stt: info.stt === 'azure' ? new AzureStt(sdk!, { region: info.azure.region, token: sttToken })
             : info.stt === 'whisper' ? new WhisperHttpStt(api, opts.pace, () => msg.mode === 'tv' && (msg.voiceMatch === 'auto' || msg.voiceMatch === 'original'))
@@ -123,7 +149,7 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
           simulated: info.simulated,
         };
       } catch { m.stop(); close(); return; }
-      if (!open) { m.stop(); providers.tts.close?.(); return; }
+      if (!open) { m.stop(); providers.tts.close?.(); voiceDiag.running = false; return; }
       meter = m;
       const { t: _t, v: _v, token: _token, resume, ...settings } = msg;
       const mem = resume ? parked.get(resume) : undefined;

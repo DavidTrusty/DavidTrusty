@@ -50,6 +50,11 @@ if (count(kl_providers($cfg, 'llm'))) {
 // ---- voice: every engine the phone may use, best first. The phone drops what it cannot do. ---------
 $tts = [];
 if ($azureOk($azTts)) $tts[] = 'azure';
+// 4.2: Gemini text-to-speech (free tier, public content only: Live media unless the owner allows more kinds)
+$gtts = kl_gtts_status($cfg, $conf);
+$gttsKinds = (array) (kl_gtts_cfg($cfg)['kinds'] ?? ['tv']);
+if ($gtts['available'] && !in_array($kind, $gttsKinds, true)) $gtts = ['available' => false, 'reason' => 'media_only'];
+if ($gtts['available']) $tts[] = 'gemini';
 if (!empty($cfg['device_voice'])) $tts[] = 'device';
 if ($sim && !$tts) $tts[] = 'demo';
 
@@ -69,5 +74,7 @@ kl_json($renew + [
     // can the recogniser chosen for this session understand spoken Khmer well?
     // 3.5: may this session use the experimental direct engine (public media only, free only)? Facts only, never a key.
     'geminiLive' => kl_live_status($cfg, $kind, $conf),
+    // 4.2: the Gemini voice's public facts (preset names, the owner's male/female choice) — never a key
+    'geminiVoice' => $gtts,
     'khmerRecognition' => $stt === 'azure' ? 'good' : ($stt === 'demo' ? 'simulated' : 'weak'),
 ]);

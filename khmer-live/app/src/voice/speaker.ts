@@ -22,6 +22,47 @@ export interface Speaker {
 
 let outCtx: AudioContext | null = null;
 
+const audioCtor = () => (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
+  ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+
+/** 4.2: call at the very start of a tap (before any await) so the browser lets the next sound play. */
+export function primeOutput(): void {
+  const Ctx = audioCtor();
+  if (!Ctx) return;
+  try { if (!outCtx || outCtx.state === 'closed') outCtx = new Ctx(); void outCtx.resume().catch(() => undefined); } catch { /* no audio */ }
+}
+
+/**
+ * 4.2: plays raw PCM16LE mono (Azure / Gemini previews) through the same loudness stage as live translation
+ * (normalisation, boost, limiter: rule 21). Resolves when it has finished or was stopped; false = cannot play here.
+ */
+export async function playPcmLevelled(pcm: Uint8Array, rate: number, signal: AbortSignal): Promise<boolean> {
+  const Ctx = audioCtor();
+  if (!Ctx || pcm.length < 2) return false;
+  let ctx: AudioContext;
+  try {
+    ctx = outCtx && outCtx.state !== 'closed' ? outCtx : (outCtx = new Ctx());
+    if (ctx.state !== 'running') await ctx.resume();
+  } catch { return false; }
+  const n = pcm.length >> 1;
+  const dv = new DataView(pcm.buffer, pcm.byteOffset, n * 2);
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = dv.getInt16(i * 2, true) / 32768;
+  levelVoice(x, rate, { whole: true });
+  if (signal.aborted) return true;
+  const buf = ctx.createBuffer(1, n, rate);
+  buf.getChannelData(0).set(x);
+  await new Promise<void>((resolve) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.connect(ctx.destination);
+    const stop = () => { try { src.stop(); } catch { /* not started */ } resolve(); };
+    signal.addEventListener('abort', stop, { once: true });
+    src.onended = () => { signal.removeEventListener('abort', stop); resolve(); };
+    src.start();
+  });
+  return true;
+}
+
 /**
  * Plays an encoded sentence through Web Audio with the app's loudness stage. Returns false when this
  * browser cannot (no AudioContext, or it cannot decode the audio): the caller then uses a plain audio element.

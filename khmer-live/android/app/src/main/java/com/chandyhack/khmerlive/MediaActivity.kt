@@ -30,7 +30,6 @@ import com.chandyhack.khmerlive.core.ErrorMessages
 import com.chandyhack.khmerlive.core.LagStatus
 import com.chandyhack.khmerlive.core.Langs
 import com.chandyhack.khmerlive.core.UsageMeter
-import com.chandyhack.khmerlive.core.VoiceChain
 import com.chandyhack.khmerlive.core.VoiceEngine
 import com.chandyhack.khmerlive.core.KhmerSpeech
 import com.chandyhack.khmerlive.core.LiveMetrics
@@ -216,7 +215,7 @@ class MediaActivity : Activity() {
     // ---- voice preview ----------------------------------------------------------------------------
 
     /**
-     * "Test voice": a fixed short Khmer sentence through the same VoiceChain as a session — the
+     * "Test voice": a fixed short Khmer sentence through the same voice engines as a session — the
      * engines and their order come from the server (api/session.php), the natural voice only with a
      * token the server grants for the current spending mode (free by default). When it is refused the
      * phone's own voice speaks, with the usual message. Never while a translation is running.
@@ -240,7 +239,7 @@ class MediaActivity : Activity() {
                     // exactly the voice asked for: a preview never plays another voice in its place
                     val engine: VoiceEngine? = when {
                         kind == "device" -> DeviceVoiceEngine(this, p) { prefs.volume }.also { device = it }.takeIf { it.available() }
-                        "azure" in VoicePreview.engines(info) -> AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { VoicePreview.voiceName(info, kind) }, meter, p).also { azure = it }
+                        "azure" in VoicePreview.engines(info) -> AzureVoiceEngine(AzureTokenCache({ api.azureToken() }, fetchAvoiding = { res -> api.azureToken(res) }), info.azureRegion, { VoicePreview.voiceName(info, kind) }, meter, p).also { azure = it }
                         else -> null
                     }
                     if (engine == null) msg = getString(if (kind == "device") R.string.preview_device_none else R.string.preview_azure_off)
@@ -260,7 +259,7 @@ class MediaActivity : Activity() {
             } finally {
                 azure?.close(); device?.close(); player?.release()
                 // the natural voice's characters count against the free allowance: report them like a session does
-                if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars) }
+                if (tokens.get() != null) meter.flush { r -> api.usage(r.listenSeconds, r.azureChars, azureRes = r.azureRes) }
             }
             runOnUiThread { previewing = false; showLocal(msg) }
         }, "kl-voice-test").start()

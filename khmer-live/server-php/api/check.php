@@ -51,6 +51,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $vs !== 200 ? "could not read the voice list (HTTP {$vs}); not verified" : 'Azure lists: ' . (implode(', ', array_map(fn($n, $g) => "$n ($g)", array_keys($km), $km)) ?: 'no Khmer voice') . ($missing ? ' — MISSING: ' . implode(', ', $missing) : ' — both configured voices are offered')];
             }
         } else $rows[] = ['Azure Speech key', true, 'not set (optional): the Khmer voice will be the phone\'s own voice, or subtitles only'];
+        // 4.2: the other Azure resources (a token request each: no characters are used). Two keys of one resource
+        // share one allowance: give them the same quota_group (docs/AZURE_RESOURCES_4.2.md).
+        foreach (kl_azure_resources($cfg) as $r) {
+            if ($r['index'] === 0) continue;
+            $t0 = microtime(true);
+            [$st, $out, $err] = kl_curl((string) ($r['token_url'] ?? "https://{$r['region']}.api.cognitive.microsoft.com/sts/v1.0/issueToken"), ['Ocp-Apim-Subscription-Key: ' . $r['key'], 'Content-Length: 0'], '', 10);
+            $rows[] = ["Azure resource '{$r['name']}' ({$r['region']}, plan {$r['plan']}, priority {$r['priority']}" . ($r['enabled'] ? '' : ', DISABLED') . ')', !$r['enabled'] || ($st === 200 && $out !== ''),
+                $st === 200 ? round((microtime(true) - $t0) * 1000) . ' ms' . ($r['groupNamed'] ? ' — shares the allowance of quota group ' . substr($r['group'], 2) : ' — counted as its own allowance') : "HTTP {$st} {$err} — check the key and the region"];
+        }
+        $gv = kl_gtts_cfg($cfg);
+        $rows[] = ['Gemini voice (4.2, free tier, Live media)', true, ['off' => 'off (optional)', 'no_key' => 'enabled but no key is set', 'billing_unconfirmed' => 'NOT used: confirm billing_disabled => true only after checking that the key\'s Google project has no billing account', 'no_model' => 'no model configured', 'ok' => 'on — ' . implode(', ', $gv['models']) . '; voices ' . ($gv['voice_female'] && $gv['voice_male'] ? "female {$gv['voice_female']}, male {$gv['voice_male']}" : 'not chosen yet (Settings → Voice → Compare voices)') . '; free-tier limits ' . (array_filter((array) $gv['limits']) ? 'from config.php' : 'unknown: copy them from aistudio.google.com/rate-limit')][$gv['reason']] ?? $gv['reason']];
         $ls = kl_live_status($cfg, 'tv', false);
         $rows[] = ['Gemini Live (experimental engine)', true, $ls['available'] ? 'on — ' . $ls['model'] . ', used today about ' . $ls['usedMinutes'] . ' of ' . $ls['capMinutes'] . ' min (this server\'s own estimate; never tested from here)' : ['off' => 'off (optional): the Standard engine is used', 'no_key' => 'enabled but no key is set', 'billing_unconfirmed' => 'NOT used: set billing_disabled => true only after checking that the key\'s Google project has no billing account', 'daily_cap' => 'paused: this server\'s daily cap is reached', 'cooling' => 'paused: Google reported that the free allowance is used up'][$ls['reason']] ?? $ls['reason']];
         $rows[] = ['Spending mode: ' . strtoupper((string) $cfg['spending_mode']), true, $cfg['spending_mode'] === 'free' ? 'paid services are never used' : 'paid services may be used within the budget'];

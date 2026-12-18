@@ -3,7 +3,7 @@ package com.chandyhack.khmerlive.core
 /**
  * "Test voice" on the live-media screen: which voice name the server's Azure configuration gives for
  * a gender, and the engines the server allows (in its order). The sample itself is a fixed Khmer
- * sentence from the resources. It goes through the same VoiceChain as a session: the server's
+ * sentence from the resources. It uses the same engines as a session: the server's
  * spending mode and free allowance apply, and when the natural voice is refused the phone's own voice
  * takes over with the usual message. Nothing here can choose a paid service.
  */

@@ -13,9 +13,9 @@ kl_json([
     'config_file' => $cfg['_configured'], 'data_writable' => $writable, 'data_protected' => $dataProtected,
     'access_codes' => count($cfg['access_codes']),
     'spending_mode' => $cfg['spending_mode'],
-    'recognition_providers' => count(kl_providers($cfg, 'whisper')) + (int) ($cfg['azure']['key'] !== '' && !empty($cfg['azure']['recognition'])),
+    'recognition_providers' => count(kl_providers($cfg, 'whisper')) + count(array_filter(kl_azure_resources($cfg), fn($r) => $r['enabled'] && $r['recognition'])),
     'translation_providers' => count(kl_providers($cfg, 'llm')),
-    'azure_voice' => $cfg['azure']['key'] !== '' && !empty($cfg['azure']['voice']), 'device_voice' => !empty($cfg['device_voice']),
+    'azure_voice' => (bool) array_filter(kl_azure_resources($cfg), fn($r) => $r['enabled'] && $r['voice']), 'azure_resources' => count(kl_azure_resources($cfg)), 'gemini_voice' => kl_gtts_cfg($cfg)['available'], 'device_voice' => !empty($cfg['device_voice']),
     'simulated' => kl_simulated($cfg),
     'database' => kl_db_status($cfg), // not_configured | ok | needs_install | error (optional: accounts and sync)
 ]);

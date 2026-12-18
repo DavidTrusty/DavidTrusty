@@ -136,6 +136,42 @@ return [
         'stt_per_hour_usd' => 1.00, 'tts_per_million_chars_usd' => 15.00,
     ],
 
+    // ---- 4.2: more Azure Speech resources (optional) --------------------------------------------------
+    // The 'azure' block above is resource number one ("primary"). Add more here; they can be added, disabled or
+    // removed at any time without a new app. Read docs/AZURE_RESOURCES_4.2.md first. In short:
+    //  * Only resources Microsoft lets you hold. The free account is one per customer; do NOT open more accounts
+    //    to get more free characters — that breaks Microsoft's terms and this app's rules.
+    //  * KEY 1 and KEY 2 of ONE resource share ONE allowance: list both only with the same 'quota_group'.
+    //  * A resource on plan S0 is PAID: it is used only when 'spending_mode' allows it and within the budget.
+    // Each entry inherits voices, allowances and list prices from the 'azure' block unless it sets them.
+    'azure_resources' => [
+        // [
+        //     'name' => 'backup', 'key' => '', 'region' => 'eastasia', 'plan' => 'F0',
+        //     'enabled' => true, 'priority' => 2, 'quota_group' => '',   // '' = its own allowance
+        //     'voice' => true, 'recognition' => false,
+        //     'free_tts_chars_per_month' => 500000, 'free_stt_seconds_per_month' => 18000,
+        // ],
+    ],
+
+    // ---- 4.2: Gemini text-to-speech (optional, FREE tier only) ----------------------------------------
+    // A second natural voice for the Standard engine when Azure's allowance is used up. Live media only by
+    // default (on the free tier Google may use the text to improve its products); never confidential sessions.
+    // Model names and the endpoint were read on Google's speech-generation guide on 18 Dec 2026; this server
+    // never ran them against Google. Google does not publish the free-tier limits: copy your project's numbers
+    // from aistudio.google.com/rate-limit into 'limits' (0 = unknown; the server then waits whenever Google says).
+    'gemini_tts' => [
+        'enabled' => false,
+        'api_key' => '',              // '' = reuse the Gemini Live key below AND its billing_disabled confirmation
+        'billing_disabled' => false,  // true ONLY after checking that this key's Google project has no billing account
+        'models' => ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'],
+        'voices' => ['Kore', 'Charon', 'Aoede', 'Puck', 'Leda', 'Orus', 'Fenrir', 'Zephyr'],
+        'voice_female' => '',         // chosen by listening (Settings → Voice → Compare voices); Google gives no gender
+        'voice_male' => '',
+        'limits' => ['rpm' => 0, 'rpd' => 0],
+        'kinds' => ['tv'],            // session kinds that may use it: 'tv' = Live media
+        'daily_chars_cap' => 0,       // this server's own safety cap per day (0 = none)
+    ],
+
     // ---- Gemini Live Translate (3.5, EXPERIMENTAL): direct speech-to-speech, Google's own Khmer voice ------
     // Sound goes from the phone / browser straight to Google with a 30-minute token made here; this key
     // never leaves the server. Used ONLY for public media (Live media translation), never for meetings,

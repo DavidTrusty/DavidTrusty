@@ -56,6 +56,8 @@ class NativeBridgeRobolectricTest {
         override fun requestPermission(name: String) { calls.add("ask $name") }
         override fun openSettings(page: String) { calls.add("settings $page") }
         override fun ocr(id: String, dataUrl: String, script: String) { calls.add("ocr $id $script ${dataUrl.length}") }
+        override fun previewVoice(r: com.chandyhack.khmerlive.web.BridgeJson.PreviewRequest) { calls.add("preview ${r.id} ${r.provider} ${r.voice}") }
+        override fun stopVoicePreview() { calls.add("stopPreview") }
     }
 
     private lateinit var host: FakeHost
@@ -73,7 +75,7 @@ class NativeBridgeRobolectricTest {
 
     @Test fun answersTheAppOrigin() {
         val info = JSONObject(bridge.info())
-        assertEquals(8, info.getInt("bridge")); assertEquals("android", info.getString("platform"))
+        assertEquals(9, info.getInt("bridge")); assertEquals("android", info.getString("platform"))
         assertEquals("playback", JSONObject(bridge.mediaStatus()).getString("source"))
         assertEquals("saved", bridge.saveFile("a.docx", "application/octet-stream", "AA=="))
         bridge.keepScreenOn(true)
@@ -103,6 +105,28 @@ class NativeBridgeRobolectricTest {
         bridge.clearMediaTranscript() // refused for another page: still there
         assertEquals(1, AppState.history.all().size)
         AppState.clearHistory()
+    }
+
+    /** 4.2 bridge 9: voice order and presets persist; previews only for the app page and valid requests. */
+    @Test fun voiceManagerSettingsAndPreviews() {
+        assertEquals(listOf("azure", "gemini", "device"), host.prefs.voiceOrder)
+        bridge.setMediaOptions("""{"voiceOrder":["gemini","azure","device"],"geminiFemale":"Kore","geminiMale":"Puck"}""")
+        assertEquals(listOf("gemini", "azure", "device"), host.prefs.voiceOrder)
+        assertEquals("Kore", host.prefs.geminiFemale); assertEquals("Puck", host.prefs.geminiMale)
+        bridge.setMediaOptions("""{"voiceOrder":["hologram"],"geminiMale":"no way"}""") // ignored
+        assertEquals(listOf("gemini", "azure", "device"), host.prefs.voiceOrder); assertEquals("Puck", host.prefs.geminiMale)
+        bridge.setMediaOptions("""{"geminiMale":""}""")
+        assertEquals("", host.prefs.geminiMale)
+        val d = JSONObject(bridge.mediaDiagnostics()).getJSONObject("voices")
+        assertEquals("gemini", d.getJSONArray("order").getString(0))
+        bridge.previewVoice("""{"id":"p1","provider":"azure","voice":"male","text":"សួស្តី"}""")
+        bridge.previewVoice("""{"id":"p2","provider":"azure","voice":"Kore","text":"សួស្តី"}""") // invalid: not even answered
+        bridge.stopVoicePreview()
+        assertEquals(listOf("preview p1 azure male", "stopPreview"), host.calls)
+        host.page = "https://evil.example.com/"
+        bridge.previewVoice("""{"id":"p3","provider":"device","voice":"female","text":"សួស្តី"}"""); bridge.stopVoicePreview()
+        bridge.setMediaOptions("""{"voiceOrder":["device","azure","gemini"]}""")
+        assertEquals(2, host.calls.size); assertEquals(listOf("gemini", "azure", "device"), host.prefs.voiceOrder)
     }
 
     @Test fun refusesEveryOtherPage() {

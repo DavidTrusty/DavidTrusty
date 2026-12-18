@@ -196,6 +196,15 @@ class WebActivity : Activity(), NativeBridge.Host {
     override fun openSettings(page: String) = main.post { PermissionStatus.openSettings(this, page) }.let { }
     override fun ocr(id: String, dataUrl: String, script: String) { ocrEngine.read(id, dataUrl, script) { json -> main.post { emit("ocr", json) } } }
 
+    // 4.2 bridge 9: Compare voices plays through the app's own player; the answer is event "voicePreview"
+    private val previewer by lazy {
+        com.chandyhack.khmerlive.VoicePreviewer(this, prefs,
+            com.chandyhack.khmerlive.core.ApiClient({ prefs.baseUrl }, { tokenStore.get() }, { prefs.spend }, register = { prefs.register }, glossary = { prefs.glossary }),
+            { tokenStore.get() != null }) { json -> main.post { emit("voicePreview", json) } }
+    }
+    override fun previewVoice(r: BridgeJson.PreviewRequest) = previewer.play(r)
+    override fun stopVoicePreview() = previewer.stop()
+
     /** Shows Android's dialog (queued), records the outcome, tells the page, then calls [then] with the permissions only Settings can still allow. */
     private fun askAndroid(permissions: List<String>, then: (blocked: List<String>) -> Unit) {
         permQueue.ask(permissions) {

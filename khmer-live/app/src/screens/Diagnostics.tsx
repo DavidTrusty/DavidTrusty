@@ -15,7 +15,7 @@ import { useT, type Strings } from '../i18n';
 import { native } from '../native/bridge';
 import { permissionReportLines, webPermission, type MediaFailure, type NativePermissions } from '../native/permissions';
 import { mediaDiagLines, ms, sec, type MediaDiagnostics } from '../native/mediaDiag';
-import { abLine, abRows, nativeEngineRows, rowsToLines, voiceRows, webEngineRows, type LiveQuota } from '../engine/engineDiag';
+import { abLine, abRows, nativeEngineRows, nativeVoiceManagerRows, rowsToLines, voiceManagerRows, voiceRows, webEngineRows, type LiveQuota } from '../engine/engineDiag';
 import { strings } from '../i18n';
 import { transcribeWav } from '../tools/client';
 import { useTheme } from '../theme';
@@ -106,7 +106,7 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const [quota, setQuota] = useState<LiveQuota | null>(null);
   const [engineTick, setEngineTick] = useState(0);
   useEffect(() => { if (simulated) return; api.json<{ geminiLive?: LiveQuota }>('dashboard.php', 'GET').then((d) => setQuota(d.geminiLive ?? null)).catch(() => undefined); }, [api, simulated, engineTick]);
-  const engineRows = [...(native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' })), ...voiceRows(), ...(native.available ? (mdiag ? nativeDubRows(mdiag) : []) : dubRows())];
+  const engineRows = [...(native.available ? (mdiag ? nativeEngineRows(mdiag, quota) : []) : webEngineRows({ quota, volume: volume ?? 1, route: route ?? '' })), ...voiceRows(), ...(native.available ? (mdiag ? nativeVoiceManagerRows(mdiag) : []) : voiceManagerRows()), ...(native.available ? (mdiag ? nativeDubRows(mdiag) : []) : dubRows())];
   // 3.5.2: what this is (Android app, or the website that only looks like it) and why native Live media is or is not there
   const [dev, setDev] = useState(() => native.deviceStatus());
   const rt = currentRuntime(native.available, native.answers);

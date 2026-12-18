@@ -1,4 +1,5 @@
 import { isVoiceMatch, type VoiceMatch } from './core/speaker';
+import { DEFAULT_VOICE_ORDER, normaliseOrder, type VoiceProviderId } from './core/voiceRouter';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isBoost, type Boost } from './audio/loudness';
 import * as SecureStore from 'expo-secure-store';
@@ -76,6 +77,11 @@ export interface AppSettings extends SessionSettings {
    * 'male' / 'female' here and `voice` are kept the same (useApp.update).
    */
   voiceMatch: VoiceMatch;
+  /** 4.2 Smart Voice Manager: which voice provider speaks first (Settings → Voice → Compare voices); device last unless put first */
+  voiceOrder: VoiceProviderId[];
+  /** 4.2: the Gemini preset the user chose for male / female sentences ('' = the server owner's setting). Google gives no gender. */
+  geminiMale: string;
+  geminiFemale: string;
 }
 
 /** 'php' = the engine runs in the app with the PHP backend (the PWA). 'relay' = Node WebSocket relay. */
@@ -131,6 +137,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   voiceBoost: 'normal',
   voiceMatch: 'female',
   liveEngine: 'standard', // stays the default until real-device tests say otherwise
+  voiceOrder: [...DEFAULT_VOICE_ORDER],
+  geminiMale: '',
+  geminiFemale: '',
   partnerLang: 'auto', // conversation: recognise the other person's language by itself
 };
 
@@ -155,12 +164,20 @@ export async function loadSettings(): Promise<AppSettings> {
     if (!isVoiceMatch(saved.voiceMatch)) saved.voiceMatch = saved.voice === 'male' ? 'male' : 'female';
     // the saved voice is the older setting: when the two disagree, it wins (never changed by an update)
     else if ((saved.voiceMatch === 'male' || saved.voiceMatch === 'female') && (saved.voice === 'male' || saved.voice === 'female')) saved.voiceMatch = saved.voice;
+    // 4.2: the voice order is cleaned (unknown ids out, missing ones in, device last unless first); presets are names only
+    saved.voiceOrder = normaliseOrder(saved.voiceOrder, true);
+    for (const k of ['geminiMale', 'geminiFemale'] as const) if (typeof saved[k] !== 'string' || !/^([A-Za-z]{2,24})?$/.test(saved[k] as string)) delete saved[k];
     return { ...DEFAULT_APP_SETTINGS, ...saved, serverUrl: (FIXED_SERVER ? '' : saved.serverUrl) || DEFAULT_APP_SETTINGS.serverUrl };
   } catch { return DEFAULT_APP_SETTINGS; }
 }
 
 export async function saveSettings(s: AppSettings): Promise<void> {
   await AsyncStorage.setItem(K_SETTINGS, JSON.stringify(s)).catch(() => undefined);
+}
+
+/** 4.2: what the Android Live Media service needs of the voice manager settings (bridge 9, setMediaOptions) */
+export function voiceManagerOptions(s: Pick<AppSettings, 'voiceOrder' | 'geminiMale' | 'geminiFemale'>): { voiceOrder: VoiceProviderId[]; geminiFemale: string; geminiMale: string } {
+  return { voiceOrder: normaliseOrder(s.voiceOrder, true), geminiFemale: s.geminiFemale, geminiMale: s.geminiMale };
 }
 
 export function sessionSettings(s: AppSettings): SessionSettings {

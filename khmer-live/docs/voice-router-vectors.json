@@ -1,0 +1,393 @@
+{
+  "about": "4.2 Smart Voice Manager: shared test vectors. Kotlin core/VoiceRouter.kt and TypeScript app/src/core/voiceRouter.ts must both pass every case (docs/VOICE_MANAGER_4.2.md §2). Times are ms. 'speak' = a sentence: the router picks providers in order; each listed outcome is what the chosen provider answered ('ok' or a NetCause with optional untilMs = Retry-After/resetAt as an absolute time). 'expect' = the provider that finally spoke (null = none could) and the state of every provider after the sentence, evaluated at that step's time (a resting/limited/exhausted state whose time has passed reads 'ready'). 'switched' = the provider that spoke differs from the one that spoke the previous sentence (false for the first sentence and when nothing spoke).",
+  "defaults": {
+    "restMs": 60000,
+    "minLimitMs": 2000,
+    "maxWaitMs": 900000
+  },
+  "cases": [
+    {
+      "name": "the first ready provider speaks",
+      "order": [
+        "azure",
+        "gemini",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "switched": false,
+            "states": {
+              "azure": "ready",
+              "gemini": "ready",
+              "device": "ready"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "quota moves on to the next provider until the reset, then comes back by itself",
+      "order": [
+        "azure",
+        "gemini",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "switched": false
+          }
+        },
+        {
+          "at": 1000,
+          "speak": {
+            "azure": {
+              "cause": "quota",
+              "untilMs": 500000
+            },
+            "gemini": "ok"
+          },
+          "expect": {
+            "spoke": "gemini",
+            "switched": true,
+            "states": {
+              "azure": "exhausted",
+              "gemini": "ready"
+            }
+          }
+        },
+        {
+          "at": 2000,
+          "speak": {
+            "gemini": "ok"
+          },
+          "expect": {
+            "spoke": "gemini",
+            "switched": false,
+            "states": {
+              "azure": "exhausted"
+            }
+          }
+        },
+        {
+          "at": 500001,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "switched": true,
+            "states": {
+              "azure": "ready"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a rate limit waits at least 2 s (or as asked), a network failure rests 60 s; each provider is tried at most once per sentence",
+      "order": [
+        "azure",
+        "gemini",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": {
+              "cause": "rate_limit",
+              "untilMs": 500
+            },
+            "gemini": {
+              "cause": "unreachable"
+            },
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "switched": false,
+            "states": {
+              "azure": "limited",
+              "gemini": "resting",
+              "device": "ready"
+            }
+          }
+        },
+        {
+          "at": 1999,
+          "speak": {
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "switched": false,
+            "states": {
+              "azure": "limited"
+            }
+          }
+        },
+        {
+          "at": 2000,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "switched": true,
+            "states": {
+              "azure": "ready",
+              "gemini": "resting"
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "switched": false,
+            "states": {
+              "gemini": "ready"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a server Retry-After longer than the rest is honoured, capped at 15 minutes",
+      "order": [
+        "azure",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": {
+              "cause": "provider",
+              "untilMs": 5000000
+            },
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "states": {
+              "azure": "resting"
+            }
+          }
+        },
+        {
+          "at": 899999,
+          "speak": {
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "states": {
+              "azure": "resting"
+            }
+          }
+        },
+        {
+          "at": 900000,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "states": {
+              "azure": "ready"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "auth, not_approved and config turn a provider off for the session",
+      "order": [
+        "gemini",
+        "azure",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "gemini": {
+              "cause": "config"
+            },
+            "azure": {
+              "cause": "auth"
+            },
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "states": {
+              "gemini": "off",
+              "azure": "off",
+              "device": "ready"
+            }
+          }
+        },
+        {
+          "at": 99999999,
+          "speak": {
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "states": {
+              "gemini": "off",
+              "azure": "off"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "nothing can speak: the sentence is not spoken (subtitles stay), nobody is retried twice",
+      "order": [
+        "azure",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": {
+              "cause": "offline"
+            },
+            "device": {
+              "cause": "provider"
+            }
+          },
+          "expect": {
+            "spoke": null,
+            "states": {
+              "azure": "resting",
+              "device": "resting"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "device stays last unless the user put it first",
+      "order": [
+        "device",
+        "azure",
+        "gemini"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "switched": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "providers the server does not allow for this session are skipped",
+      "order": [
+        "azure",
+        "gemini",
+        "device"
+      ],
+      "allowed": [
+        "azure",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": {
+              "cause": "quota",
+              "untilMs": 10
+            },
+            "device": "ok"
+          },
+          "expect": {
+            "spoke": "device",
+            "states": {
+              "azure": "exhausted"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an outage rests at least a minute even when the server asks for 5 s, then the voice is tried again",
+      "order": [
+        "azure",
+        "gemini",
+        "device"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "speak": {
+            "azure": {
+              "cause": "provider",
+              "untilMs": 5000
+            },
+            "gemini": "ok"
+          },
+          "expect": {
+            "spoke": "gemini",
+            "switched": false,
+            "states": {
+              "azure": "resting"
+            }
+          }
+        },
+        {
+          "at": 30000,
+          "speak": {
+            "gemini": "ok"
+          },
+          "expect": {
+            "spoke": "gemini",
+            "switched": false,
+            "states": {
+              "azure": "resting"
+            }
+          }
+        },
+        {
+          "at": 60001,
+          "speak": {
+            "azure": "ok"
+          },
+          "expect": {
+            "spoke": "azure",
+            "switched": true,
+            "states": {
+              "azure": "ready"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

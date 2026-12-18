@@ -50,6 +50,8 @@ import { Meeting } from './src/screens/Meeting';
 import { Settings } from './src/screens/Settings';
 import { Transcript } from './src/screens/Transcript';
 import { Usage } from './src/screens/Usage';
+import { CompareVoices } from './src/screens/CompareVoices';
+import { loadSpeechSdk } from './src/engine/sdkLoader';
 import { PREVIEW, getToken, sessionSettings, setToken } from './src/store';
 import { native, type SharedItem } from './src/native/bridge';
 import { shouldLock } from './src/security/lock';
@@ -63,7 +65,7 @@ import { PageTransition } from './src/ui/motion';
 import { useApp } from './src/useApp';
 import { pickFile } from './src/web';
 
-type Screen = 'tabs' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest' | 'diagnostics' | 'offline';
+type Screen = 'tabs' | 'voices' | 'sync' | 'pending' | 'language' | 'assistant' | 'briefing' | 'calendar' | 'camera' | 'screenshot' | 'audio' | 'text' | 'travel' | 'conversation' | 'meeting' | 'media' | 'doc' | 'settings' | 'fullscreen' | 'transcript' | 'usage' | 'devicetest' | 'diagnostics' | 'offline';
 
 export default function App() {
   const [ui, setUi] = useState<'km' | 'en'>('km');
@@ -382,7 +384,11 @@ function Main({ onUi }: { onUi: (u: 'km' | 'en') => void }) {
       )}
       {screen === 'settings' && (
         <Settings settings={app.settings} update={app.update} snap={app.snap} onClose={home} onOpenHistory={() => { setTab('library'); home(); }} onOpenUsage={() => go('usage')} onOpenDeviceTest={() => go('devicetest')} setInput={(id) => void app.client.setInput(id)} ceiling={ceiling}
-          onPreviewVoice={() => { speaker.stop(); void speaker.speak(i18n.t.ob2_voiceSample, 'km', { gender: st.voice, rate: st.rate }).catch(() => undefined); }} />
+          onPreviewVoice={() => { speaker.stop(); void speaker.speak(i18n.t.ob2_voiceSample, 'km', { gender: st.voice, rate: st.rate }).catch(() => undefined); }}
+          onOpenCompare={() => { speaker.stop(); go('voices'); }} />
+      )}
+      {screen === 'voices' && (
+        <CompareVoices api={app.api} settings={app.settings} update={app.update} simulated={PREVIEW} loadSdk={() => loadSpeechSdk(st.serverUrl)} onBack={() => setScreen('settings')} />
       )}
       {screen === 'usage' && <Usage api={app.api} mode={app.settings.spend} stats={app.client.stats()} onClose={() => setScreen(back === 'usage' ? 'tabs' : back)} />}
       {screen === 'devicetest' && <DeviceTest onClose={home} />}

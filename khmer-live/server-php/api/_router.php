@@ -94,17 +94,29 @@ function kl_budget_block(array $cfg, array &$d): ?string {
     return null;
 }
 
-/** Azure as a provider-like record: tier follows the plan (F0 = free and capped by Azure, S0 = paid). */
+/**
+ * Azure as a provider-like record, summed over every configured resource (4.2: several resources, counted per
+ * quota group in _voice.php). tier = 'free' while a free allowance is left, else 'paid' when a paid resource exists.
+ * used / limit / left: free allowances only, each quota group counted once.
+ */
 function kl_azure(array $cfg, array &$d, string $use): array {
-    $a = $cfg['azure'];
-    $free = strtoupper((string) $a['plan']) !== 'S0';
-    $m = kl_month_state($d);
-    $used = $use === 'stt' ? $m['azureSttSeconds'] : $m['azureTtsChars'];
-    $limit = $use === 'stt' ? (float) $a['free_stt_seconds_per_month'] : (float) $a['free_tts_chars_per_month'];
-    $enabled = $a['key'] !== '' && !empty($a[$use === 'stt' ? 'recognition' : 'voice']);
-    // stop a little before the provider's own cap: our count is an estimate reported by the phones
-    $left = $free ? max(0.0, $limit * 0.97 - $used) : INF;
-    return ['enabled' => $enabled, 'tier' => $free ? 'free' : 'paid', 'confidential_ok' => !empty($a['confidential_ok']), 'used' => $used, 'limit' => $free ? $limit : 0, 'left' => $left, 'resetAt' => kl_next_month()];
+    $now = time(); $used = 0.0; $limit = 0.0; $left = 0.0; $groups = [];
+    $enabled = false; $conf = false; $paid = false;
+    foreach (kl_azure_resources($cfg) as $r) {
+        if (!$r['enabled'] || !$r[$use === 'stt' ? 'recognition' : 'voice']) continue;
+        $enabled = true; $conf = $conf || $r['confidential_ok'];
+        if ($r['tier'] === 'paid') { $paid = true; continue; }
+        if (isset($groups[$r['group']])) continue;
+        $groups[$r['group']] = true;
+        [, $state, , $l] = kl_az_state($r, $d, $use, 'free', false, null, $now);
+        $q = kl_azq($d, $r['group'], $r['index'] === 0);
+        $used += (float) $q[$use];
+        $limit += $use === 'stt' ? $r['free_stt_seconds_per_month'] : $r['free_tts_chars_per_month'];
+        if ($state !== 'exhausted') $left += is_finite($l) ? $l : 0.0;
+    }
+    $tier = $left > 0 || !$paid ? 'free' : 'paid';
+    return ['enabled' => $enabled, 'tier' => $tier, 'confidential_ok' => $conf, 'used' => $used, 'limit' => $limit,
+        'left' => $tier === 'paid' ? INF : $left, 'resetAt' => kl_next_month()];
 }
 
 /**

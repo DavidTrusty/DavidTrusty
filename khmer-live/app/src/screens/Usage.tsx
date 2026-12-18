@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import { PREVIEW } from '../store';
 import { TOUCH, useTheme } from '../theme';
 import { Section, Txt } from '../ui/kit';
+import { VoiceUsage } from './VoiceUsage';
 
 /** Local date/time of a unix timestamp, short. */
 export function when(at: number | null | undefined): string {
@@ -155,6 +156,8 @@ export function Usage({ api, mode, onClose, stats }: { api: Api; mode: SpendMode
                 <Txt testID="usage-device-voice" size={14} color={th.textDim} style={{ flex: 1 }}>{t.u_deviceVoice}: {kmVoice ? t.u_deviceVoiceYes : t.u_deviceVoiceNo}</Txt>
               </View>
             </Section>
+
+            <VoiceUsage data={data} />
 
             <Section title={t.u_translation}>
               {big(t.u_left, data.translation.remainingMinutesToday !== null ? `≈ ${dur(data.translation.remainingMinutesToday)}` : t.u_unknown, 'usage-llm-left')}

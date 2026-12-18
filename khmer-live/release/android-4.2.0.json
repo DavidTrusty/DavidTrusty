@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 42000,
+  "versionName": "4.2.0",
+  "apkUrl": "khmer-live-4.2.0.apk",
+  "sha256": "968d7256a908f94ad324cc770d42a39c7b9b9cda63caa3fd9bd6e7923ca91e0c",
+  "size": 34610148,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "អ្នកគ្រប់គ្រងសំឡេងឆ្លាតវៃ៖ នៅពេលសំឡេងធម្មជាតិមួយអស់កម្រិតឥតគិតថ្លៃ កម្មវិធីប្តូរទៅសំឡេងបន្ទាប់ដោយខ្លួនឯង ដោយមិនបញ្ឈប់ការបកប្រែ។ ថ្មី៖ ការកំណត់ → សំឡេង → ប្រៀបធៀបសំឡេង និងផ្នែកសំឡេងក្នុងការប្រើប្រាស់ AI។",
+  "notesEn": "Smart Voice Manager: when a natural voice reaches its free limit, the app moves to the next voice by itself without stopping translation. New: Settings → Voice → Compare voices, and a Voice section in AI Usage.",
+  "published": "2026-12-18"
+}

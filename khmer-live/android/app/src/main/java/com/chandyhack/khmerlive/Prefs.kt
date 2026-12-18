@@ -58,6 +58,16 @@ class Prefs(ctx: Context) {
     /** 3.7 personal dictionary ("source = translation" lines) from the page; only matching terms are sent (core/Glossary) */
     var glossary: String get() = str("glossary37", ""); set(v) = put("glossary37", v.take(com.chandyhack.khmerlive.core.Glossary.KEEP_CHARS))
     var voiceBoost: String get() = str("voiceBoost", "normal", setOf("normal", "enhanced", "strong", "maximum")); set(v) = put("voiceBoost", v)
+    /**
+     * 4.2 Smart Voice Manager: the order voice providers are tried in (Settings → Voice → Compare voices), stored as
+     * "azure,gemini,device". The server still decides what is available; `device` stays last unless put first.
+     */
+    var voiceOrder: List<String>
+        get() = com.chandyhack.khmerlive.core.VoiceRouter.parseOrder(str("voiceOrder42", "azure,gemini,device"))
+        set(v) = put("voiceOrder42", com.chandyhack.khmerlive.core.VoiceRouter.parseOrder(v.joinToString(",")).joinToString(","))
+    /** 4.2: the Gemini preset the user chose (by listening) for "male" / "female" sentences; "" = the owner's default */
+    var geminiMale: String get() = str("geminiMale42", "").takeIf { it.isEmpty() || PRESET.matches(it) } ?: ""; set(v) = put("geminiMale42", if (PRESET.matches(v)) v else "")
+    var geminiFemale: String get() = str("geminiFemale42", "").takeIf { it.isEmpty() || PRESET.matches(it) } ?: ""; set(v) = put("geminiFemale42", if (PRESET.matches(v)) v else "")
     /** speaking speed in percent, 70…150 */
     var speed: Int get() = sp.getInt("speed", 100).coerceIn(70, 150); set(v) = sp.edit().putInt("speed", v).apply()
     /** Khmer voice volume in percent of the synthesised level, 20…200 */
@@ -117,6 +127,7 @@ class Prefs(ctx: Context) {
     companion object {
         /** API base of the media service until the web app hands over its own (setSession). */
         const val DEFAULT_BASE = "https://live.chandyhack.com"
+        private val PRESET = Regex("^[A-Za-z]{2,24}$")
 
         /** The app speaks Khmer whatever the phone's language is (or English, if chosen in the advanced area). */
         fun localized(base: Context): Context {

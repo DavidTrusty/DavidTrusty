@@ -20,7 +20,7 @@ class SpeechQueue(
     private val onStart: (id: Int) -> Unit = {},
 ) {
     private enum class St { NEW, PREPARING, READY, NO_VOICE }
-    private class Item(val id: Int, val text: String, var estMs: Long, val style: VoiceStyle? = null) {
+    private class Item(val id: Int, val text: String, var estMs: Long, val style: VoiceStyle? = null, val replay: Boolean = false) {
         var st = St.NEW
         var prepared: Voice.Prepared? = null
         @Volatile var dropped = false
@@ -84,7 +84,7 @@ class SpeechQueue(
     fun enqueueNext(id: Int, text: String, style: VoiceStyle? = null) {
         synchronized(lock) {
             if (closed) return
-            waiting.addFirst(Item(id, text, policy.estimateMs(text, userRate()), style))
+            waiting.addFirst(Item(id, text, policy.estimateMs(text, userRate()), style, replay = true))
             lock.notifyAll()
         }
     }
@@ -126,7 +126,8 @@ class SpeechQueue(
                 }
                 val rate = userRate() * policy.boost(lag)
                 val t0 = clock()
-                val p = voice.prepare(item.text, rate, item.style) // never throws
+                // 4.2: a replay may reuse the audio kept for this text (VoiceRouter cache), whatever speed it was made at
+                val p = if (item.replay) voice.prepareReplay(item.text, rate, item.style) else voice.prepare(item.text, rate, item.style) // never throws
                 if (p != null) metrics?.voiceReady(item.id, clock() - t0) else metrics?.dropped(item.id)
                 synchronized(lock) {
                     item.prepared = p

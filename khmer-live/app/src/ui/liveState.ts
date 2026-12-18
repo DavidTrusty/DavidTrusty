@@ -37,11 +37,33 @@ export function formatElapsed(ms: number): string {
 export const clockTime = (ms: number): string => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** 4.1.1: the notice sentence, with "continues at about HH:MM" when the server said when (waiting notices only). */
-export function noticeText(snap: Pick<Snapshot, 'notice' | 'waitUntil'>, t: Strings, now = Date.now()): string | null {
+export function noticeText(snap: Pick<Snapshot, 'notice' | 'waitUntil'> & { voiceSwitch?: Snapshot['voiceSwitch'] }, t: Strings, now = Date.now()): string | null {
   if (!snap.notice) return null;
+  if (snap.notice === 'voice_switch') return voiceSwitchText(snap.voiceSwitch ?? null, snap.waitUntil, t);
   const base = t[`n_${snap.notice}` as const];
   const timed = (snap.notice === 'rate_limited' || snap.notice === 'provider_trouble') && snap.waitUntil && snap.waitUntil > now + 60_000;
   return timed ? `${base} · ${t.n_continuesAt.replace('{time}', clockTime(snap.waitUntil!))}` : base;
+}
+
+/** 4.2: a time today as 14:05, another day as 01/01 14:05 */
+export const dayTime = (ms: number, now = Date.now()): string => {
+  const d = new Date(ms);
+  return d.toDateString() === new Date(now).toDateString() ? clockTime(ms) : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${clockTime(ms)}`;
+};
+
+/** 4.2: the voice provider's name as the user sees it */
+export function voiceProviderName(id: string, t: Strings): string {
+  return id === 'azure' ? 'Azure' : id === 'gemini' ? 'Gemini' : id === 'device' ? t.vp_device : id === 'local' ? t.vp_local : id;
+}
+
+/** 4.2: «សំឡេង Azure អស់កូតា … — ប្រើសំឡេង Gemini»: both providers and the reason class, once per switch. */
+export function voiceSwitchText(s: { from: string; to: string; why: string } | null, until: number | null, t: Strings): string {
+  if (!s) return t.n_voice_device;
+  const to = voiceProviderName(s.to, t);
+  if (s.why === 'back') return t.n_voiceBack.replace('{to}', to);
+  const why = s.why === 'quota' ? (until ? t.n_whyQuotaUntil.replace('{time}', dayTime(until)) : t.n_whyQuota)
+    : s.why === 'limit' ? t.n_whyLimit : s.why === 'setup' ? t.n_whySetup : t.n_whyOutage;
+  return t.n_voiceSwitch.replace('{from}', voiceProviderName(s.from, t)).replace('{why}', why).replace('{to}', to);
 }
 
 /**

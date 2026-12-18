@@ -274,15 +274,26 @@ class Connectivity411Test {
             override fun prepare(text: String, rate: Double): Any { fails()?.let { throw it }; return "$name:$text" }
             override fun play(prepared: Any, cancel: CancelToken) {}
         }
-        val chain = VoiceChain(listOf(engine("azure") { if (azureDown) IOException("no route") else null }, engine("device") { null }), { t }) { f, to, why -> changes.add("$f>$to $why") }
-        repeat(10) { assertEquals("device", chain.prepare("x", 1.0)!!.engine.name) } // ten sentences during the outage
-        assertEquals("azure", chain.current()); assertTrue(changes.isEmpty())
-        azureDown = false; t += VoiceChain.REST_MS
-        assertEquals("azure", chain.prepare("x", 1.0)!!.engine.name) // the natural voice is back
-        // the free characters really used up: that one is retired, and the listener is told
-        val q = VoiceChain(listOf(engine("azure") { ApiException(402, "free_exhausted", 1) }, engine("device") { null }), { t }) { f, to, why -> changes.add("$f>$to $why") }
-        assertEquals("device", q.prepare("x", 1.0)!!.engine.name)
-        assertEquals(listOf("azure>device free_exhausted"), changes)
+        val router = VoiceRouter(listOf(engine("azure") { if (azureDown) IOException("no route") else null }, engine("device") { null }),
+            { listOf("azure", "device") }, listOf("azure", "device"), { t }, listener = object : VoiceRouter.Listener {
+                override fun onSwitch(from: String, to: String, why: VoiceRouter.SwitchReason) { changes.add("$from>$to ${why.wire}") }
+            })
+        repeat(10) { assertEquals("device", router.prepare("x$it", 1.0)!!.engine.name) } // ten sentences during the outage
+        assertEquals(VoiceRouter.State.RESTING, router.state("azure"))
+        azureDown = false; t += VoiceRouter.REST_MS
+        assertEquals("azure", router.prepare("y", 1.0)!!.engine.name) // the natural voice is back
+        assertEquals(listOf("device>azure back"), changes)
+        // the free characters really used up: exhausted until the reset (4.2: no longer retired for good), and the switch is announced
+        changes.clear()
+        var quota = false
+        val q = VoiceRouter(listOf(engine("azure") { if (quota) ApiException(402, "free_exhausted", 1) else null }, engine("device") { null }),
+            { listOf("azure", "device") }, listOf("azure", "device"), { t }, listener = object : VoiceRouter.Listener {
+                override fun onSwitch(from: String, to: String, why: VoiceRouter.SwitchReason) { changes.add("$from>$to ${why.wire}") }
+            })
+        assertEquals("azure", q.prepare("a", 1.0)!!.engine.name)
+        quota = true
+        assertEquals("device", q.prepare("b", 1.0)!!.engine.name)
+        assertEquals(listOf("azure>device quota"), changes)
     }
 
     @Test fun anExpiredSignInStillStopsWithItsOwnReasonNotNoInternet() {

@@ -1,4 +1,19 @@
-# Regression and test report — Khmer Live 4.1.1 (18 December 2026)
+# Regression and test report — Khmer Live 4.2.0 (18 December 2026)
+
+## 4.2.0 — Smart Voice Manager (18 Dec 2026)
+
+Nothing ran on a phone or emulator or against real Azure or Google; nothing was deployed.
+
+| Kind | Result |
+|---|---|
+| Android JVM/Robolectric | **344 run, 0 failed, 17 skipped** (preview renders), lint 0 errors. New `VoiceManager42Test` (router vectors, cache, Azure refusal → `avoid` → single retry, Gemini against MockWebServer, bridge 9 shapes). `manualSkipStopsTheVoice…` failed once while the e2e suites ran in parallel on this 4-CPU machine; it passed 3 of 3 alone and in the final full run |
+| Website vitest | **440 passed** (+42: router vectors, voice manager, Gemini client against a stubbed fetch, Azure avoid flow, Compare voices logic, dashboard view model, settings migration) |
+| Automated, real `php` with fake providers | **175 passed**, run serially (+18 `php-voice42`: resources and quota groups, shared-suspect, S0 never in free mode, Gemini off by default / billing confirmation / confidential and other kinds refused / 402 / 429 / 503 / WAV parsing / daily cap, dashboard capacity labels) |
+| Browser e2e (Chromium + php, FAKE answers, SIMULATED bridge) | e2e 115, e2e-lang 20, e2e-33 79, e2e-35 47, e2e-37 25, e2e-38 36, e2e-39 41, e2e-40 32, e2e-41 66, **e2e-42 65 (new)**: all passed |
+| APK checks | `aapt`: versionCode 42000, versionName 4.2.0, same application ID, the same 14 permissions; `apksigner`: same certificate |
+| Measurements (not tests) | Offline Khmer voices on an x86 server CPU (not a phone): recognition error, speed, memory — `docs/VOICE_QUALITY_4.2.md` |
+
+Contract difference found while integrating and fixed in the code: the Android router let a server Retry-After shorter than 60 s shorten an outage rest, while the website kept at least a minute. Both now keep ≥ 1 min (rule 24), pinned by vectors case 9. One Kotlin test was updated to the agreed rule.
 
 ## 4.1.1 — connection causes, the false "No internet", continuous Live Media (18 Dec 2026)
 

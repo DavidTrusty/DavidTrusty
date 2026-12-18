@@ -13,7 +13,10 @@ object BridgeJson {
     // 5 (3.5.2): deviceStatus() (device, Android, capture support, consent, service, battery), openAppSettings("battery")
     // 4 (3.5): setMediaOptions({engine}), engine and Gemini Live facts in mediaDiagnostics()
     // 7 (3.8): ocrImage(id, dataUrl, script) → event "ocr" (on-device ML Kit text recognition)
-    const val BRIDGE_VERSION = 8
+    // 8 (3.9): mediaTranscript(), replayMediaLine(id), clearMediaTranscript()
+    // 9 (4.2): setMediaOptions({voiceOrder, geminiFemale, geminiMale}), previewVoice(json) → event "voicePreview",
+    //          stopVoicePreview(), mediaDiagnostics().voices
+    const val BRIDGE_VERSION = 9
 
     fun info(versionName: String, versionCode: Int, sdk: Int): String = JSONObject()
         .put("platform", "android").put("versionName", versionName).put("versionCode", versionCode)
@@ -116,6 +119,8 @@ object BridgeJson {
         /** 3.9 output and floating subtitles (Live media) */
         val liveOutput: String? = null, val subWindow: Boolean? = null, val subDual: Boolean? = null, val subSize: String? = null,
         val subOpacity: Int? = null, val subBg: String? = null, val subLayout: String? = null, val subVisible: Boolean? = null,
+        /** 4.2: provider order (ids of VoiceRouter.PROVIDERS, no repeats) and the Gemini presets chosen by listening ("" = owner default) */
+        val voiceOrder: List<String>? = null, val geminiFemale: String? = null, val geminiMale: String? = null,
     )
 
     fun settings(json: String?): Settings {
@@ -156,7 +161,57 @@ object BridgeJson {
             subBg = pick("subBg", setOf("dark", "light", "none")),
             subLayout = pick("subLayout", setOf("compact", "expanded")),
             glossary = if (j.has("glossary") && j.opt("glossary") is String) j.getString("glossary").take(com.chandyhack.khmerlive.core.Glossary.KEEP_CHARS) else null,
+            voiceOrder = (j.opt("voiceOrder") as? JSONArray)?.let { a ->
+                val ids = (0 until a.length()).map { a.opt(it) }
+                // all-or-nothing: an unknown id or a repeat means the page sent something this app does not understand
+                if (ids.size in 1..VOICE_IDS.size && ids.all { it is String && it in VOICE_IDS } && ids.distinct().size == ids.size) ids.map { it as String } else null
+            },
+            geminiFemale = preset(j, "geminiFemale"), geminiMale = preset(j, "geminiMale"),
         )
+    }
+
+    val VOICE_IDS = com.chandyhack.khmerlive.core.VoiceRouter.PROVIDERS.toSet()
+    private val PRESET = Regex("^[A-Za-z]{2,24}$")
+
+    /** a Gemini preset name, or "" to go back to the owner's default; anything else is ignored (null) */
+    private fun preset(j: JSONObject, key: String): String? = (j.opt(key) as? String)?.takeIf { it.isEmpty() || PRESET.matches(it) }
+
+    /** 4.2 bridge 9: previewVoice({id, provider, voice, text}) → validated, or null (then nothing is played and nothing answered). */
+    data class PreviewRequest(val id: String, val provider: String, val voice: String, val text: String)
+
+    fun previewRequest(json: String?): PreviewRequest? {
+        val j = try { JSONObject(json ?: "") } catch (_: Exception) { return null }
+        val id = j.optString("id", "")
+        val provider = j.optString("provider", "")
+        val voice = j.optString("voice", "")
+        val text = (j.opt("text") as? String)?.trim().orEmpty()
+        if (!Regex("^[A-Za-z0-9_-]{1,40}$").matches(id)) return null
+        if (provider !in VOICE_IDS) return null
+        if (voice != "female" && voice != "male" && !(provider == "gemini" && PRESET.matches(voice))) return null
+        if (text.isEmpty() || text.length > 300) return null
+        return PreviewRequest(id, provider, voice, text)
+    }
+
+    /**
+     * 4.2 bridge 9: the answer to previewVoice, delivered as event "voicePreview". [voiceName] = who REALLY spoke (Azure voice
+     * name, the Gemini preset from the server's X-KL-Voice header, or the phone engine's voice); "" when nothing played.
+     * [cause] = a NetCause wire word, or "not_offered" (the server does not offer that voice now / no Khmer voice on the
+     * phone), "busy" (Live media is running), "stopped" (stopVoicePreview), "failed" (playback); [untilMs] when it comes back.
+     */
+    fun voicePreview(id: String, ok: Boolean, provider: String, voiceName: String, cause: String? = null, untilMs: Long = 0): String {
+        val o = JSONObject().put("id", id).put("ok", ok).put("provider", provider).put("voiceName", voiceName)
+        if (!ok) o.put("error", JSONObject().put("cause", cause ?: "failed").apply { if (untilMs > 0) put("untilMs", untilMs) })
+        return o.toString()
+    }
+
+    /** 4.2: mediaDiagnostics().voices — which provider speaks, the order, each provider's state, switches, the Azure resource. */
+    fun voices(m: com.chandyhack.khmerlive.core.LiveMetrics, order: List<String>, now: Long = System.currentTimeMillis()): JSONObject {
+        val r = m.voiceRouter
+        val states = JSONArray()
+        r?.statuses(now)?.forEach { s -> states.put(JSONObject().put("id", s.id).put("state", s.state.wire).put("untilMs", s.untilMs)) }
+        return JSONObject().put("active", m.voiceEngine).put("activeName", m.voiceName)
+            .put("order", JSONArray(r?.order() ?: order)).put("states", states)
+            .put("switches", r?.switches ?: 0).put("azureRes", m.azureRes)
     }
 
     /**
@@ -172,7 +227,8 @@ object BridgeJson {
     class Power(val ignoringOptimizations: Boolean = false, val powerSave: Boolean = false, val backgroundRestricted: Boolean = false, val standbyBucket: String = "")
 
     fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics, lastEnd: String = "", subs: SubtitleSettings = SubtitleSettings(),
-                    power: Power = Power(), appVersion: String = "", appCode: Int = 0, outages: String = "[]"): String {
+                    power: Power = Power(), appVersion: String = "", appCode: Int = 0, outages: String = "[]",
+                    voiceOrder: List<String> = com.chandyhack.khmerlive.core.VoiceRouter.DEFAULT_ORDER): String {
         val l = m.latency.summary()
         fun n(v: Long?): Any = v ?: JSONObject.NULL
         fun r(d: Double): Double = Math.round(d * 10) / 10.0
@@ -229,6 +285,7 @@ object BridgeJson {
                 .put("backgroundRestricted", power.backgroundRestricted).put("standbyBucket", power.standbyBucket))
             .put("appVersion", appVersion).put("appCode", appCode)
             .put("events", try { JSONArray(outages) } catch (_: Exception) { JSONArray() })
+            .put("voices", voices(m, voiceOrder))
             .toString()
     }
 

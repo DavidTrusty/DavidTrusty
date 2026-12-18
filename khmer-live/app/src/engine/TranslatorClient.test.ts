@@ -359,4 +359,18 @@ describe('TranslatorClient 3.3', () => {
     expect(FakeWS.instances.length).toBe(n + 1);
     expect(s.client.snapshot.problem).toBeNull();
   });
+
+  it('4.2: a voice switch is one notice naming both providers; nothing playing is flushed, nothing restarts', async () => {
+    const s = setup();
+    await s.client.start(DEFAULT_SETTINGS); await s.tick();
+    s.ws().open(); s.ws().server(ready);
+    const ws = s.ws();
+    ws.server({ t: 'error', code: 'voice_fallback', message: 'switch:azure:gemini:quota', fatal: false, resetAt: 1_900_000_000 });
+    expect(s.client.snapshot.notice).toBe('voice_switch');
+    expect(s.client.snapshot.voiceSwitch).toEqual({ from: 'azure', to: 'gemini', why: 'quota' });
+    expect(s.client.snapshot.waitUntil).toBe(1_900_000_000_000);
+    expect(s.client.snapshot.phase).toBe('listening');
+    expect(s.ws()).toBe(ws); // the same session: Live media is never restarted for a voice change
+    await s.client.stop();
+  });
 });

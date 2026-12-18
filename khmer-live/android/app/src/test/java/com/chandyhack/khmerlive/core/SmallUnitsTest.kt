@@ -93,15 +93,16 @@ class BacklogPolicyTest {
 
 class UsageMeterTest {
     @Test fun keepsWhatCouldNotBeReported() {
+        // 4.2: flush hands over a Report (per Azure resource) instead of two numbers; the guarantee is unchanged
         val m = UsageMeter()
-        assertFalse(m.flush { _, _ -> fail("nothing to report") })
+        assertFalse(m.flush { _ -> fail("nothing to report") })
         m.addListen(12.5); m.addAzureChars(40)
-        assertFalse(m.flush { _, _ -> throw java.io.IOException("offline") })
+        assertFalse(m.flush { _ -> throw java.io.IOException("offline") })
         m.addListen(7.5); m.addAzureChars(2)
         var got: Pair<Double, Int>? = null
-        assertTrue(m.flush { l, c -> got = l to c })
+        assertTrue(m.flush { r -> got = r.listenSeconds to r.azureChars })
         assertEquals(20.0 to 42, got)
-        assertFalse(m.flush { _, _ -> fail("already reported: must not be sent twice") })
+        assertFalse(m.flush { _ -> fail("already reported: must not be sent twice") })
     }
 }
 
@@ -161,51 +162,54 @@ class TranslateStreamParserTest {
     }
 }
 
+/** 4.2: VoiceChain was replaced by VoiceRouter; the 3.x / 4.1.1 guarantees it gave, restated against the router. */
 class VoiceChainTest {
     private class Fake(override val name: String, var error: Exception? = null) : VoiceEngine {
         var prepared = 0
         override fun prepare(text: String, rate: Double): Any { prepared++; error?.let { throw it }; return "$name:$text" }
         override fun play(prepared: Any, cancel: CancelToken) {}
     }
+    private fun router(vararg e: VoiceEngine, clock: () -> Long = { 0L }, switches: MutableList<String> = ArrayList()) =
+        VoiceRouter(e.toList(), { e.map { it.name } }, e.map { it.name }, clock, listener = object : VoiceRouter.Listener {
+            override fun onSwitch(from: String, to: String, why: VoiceRouter.SwitchReason) { switches.add("$from>$to:${why.wire}") }
+        })
 
-    @Test fun freeAllowanceSpentMovesToTheNextEngineForGood() {
+    @Test fun freeAllowanceSpentMovesToTheNextEngineUntilTheReset() {
+        // was: retired for the session. 4.2: exhausted until the server's reset time, then tried again by itself
+        var t = 0L
         val azure = Fake("azure", ApiException(402, "free_exhausted", 1234)); val device = Fake("device")
-        val changes = ArrayList<String>()
-        val chain = VoiceChain(listOf(azure, device)) { from, to, why -> changes.add("$from>$to:$why") }
-        assertEquals("device:a", chain.prepare("a", 1.0)!!.data)
-        assertEquals("device:b", chain.prepare("b", 1.0)!!.data)
-        assertEquals(1, azure.prepared) // refused once, never asked again
-        assertEquals(listOf("azure>device:free_exhausted"), changes)
-        assertEquals("device", chain.current())
+        val r = router(azure, device, clock = { t })
+        assertEquals("device:a", r.prepare("a", 1.0)!!.data)
+        assertEquals("device:b", r.prepare("b", 1.0)!!.data)
+        assertEquals(1, azure.prepared) // refused once, not asked again before the reset
+        assertEquals(VoiceRouter.State.EXHAUSTED, r.state("azure"))
+        assertEquals("device", r.current())
+        t = 1234_000; azure.error = null
+        assertEquals("azure:c", r.prepare("c", 1.0)!!.data)
     }
 
     @Test fun nothingAfterTheLastEngine() {
         val azure = Fake("azure", ApiException(402, "free_exhausted"))
-        val changes = ArrayList<String>()
-        val chain = VoiceChain(listOf(azure)) { from, to, why -> changes.add("$from>$to:$why") }
-        assertNull(chain.prepare("a", 1.0)); assertNull(chain.prepare("b", 1.0))
-        assertEquals(listOf("azure>null:free_exhausted"), changes)
-        assertNull(chain.current())
+        val r = router(azure)
+        assertNull(r.prepare("a", 1.0)); assertNull(r.prepare("b", 1.0))
+        assertEquals(1, azure.prepared)
+        assertNull(r.current())
     }
 
-    @Test fun transientFailureFallsBackForOneSentenceAndRetiresAfterThree() {
-        // 4.1.1: a NETWORK failure no longer counts toward retiring the natural voice (an outage cost it for the rest of a
-        // long session); the engine rests for a minute and is tried again. Other repeated failures still retire it.
+    @Test fun transientFailureFallsBackAndTheEngineRestsAMinute() {
+        // 4.1.1 + 4.2: a network failure rests the natural voice for a minute; it is never retired for it
         var t = 0L
         val azure = Fake("azure", java.io.IOException("net")); val device = Fake("device")
-        val changes = ArrayList<String>()
-        val chain = VoiceChain(listOf(azure, device), { t }) { from, to, _ -> changes.add("$from>$to") }
-        assertEquals("device:1", chain.prepare("1", 1.0)!!.data); assertTrue(changes.isEmpty())
+        val switches = ArrayList<String>()
+        val r = router(azure, device, clock = { t }, switches = switches)
+        assertEquals("device:s1", r.prepare("s1", 1.0)!!.data); assertTrue(switches.isEmpty())
         azure.error = null
-        assertEquals("device:2", chain.prepare("2", 1.0)!!.data) // resting: not asked during the minute
-        t += VoiceChain.REST_MS
-        assertEquals("azure:3", chain.prepare("3", 1.0)!!.data) // recovered: strikes are forgotten
+        assertEquals("device:s2", r.prepare("s2", 1.0)!!.data) // resting: not asked during the minute
+        t += VoiceRouter.REST_MS
+        assertEquals("azure:s3", r.prepare("s3", 1.0)!!.data)
+        assertEquals(listOf("device>azure:back"), switches)
         azure.error = java.io.IOException("net")
-        repeat(10) { t += VoiceChain.REST_MS; chain.prepare("x", 1.0) }
-        assertTrue("network failures never retire it: $changes", changes.isEmpty())
-        azure.error = IllegalStateException("bad audio")
-        t += VoiceChain.REST_MS // past the last rest
-        repeat(3) { chain.prepare("x", 1.0) }
-        assertEquals(listOf("azure>device"), changes)
+        repeat(10) { t += VoiceRouter.REST_MS; r.prepare("x$it", 1.0) }
+        assertEquals("never turned off for network failures", VoiceRouter.State.RESTING, r.state("azure"))
     }
 }

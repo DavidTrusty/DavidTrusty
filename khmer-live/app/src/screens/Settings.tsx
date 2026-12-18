@@ -12,7 +12,7 @@ import { VoiceMatchPicker } from './VoiceMatchPicker';
 import { Button, Label, Section, Segmented, Stepper, ToggleRow, Txt } from '../ui/kit';
 import { useShake } from '../ui/motion';
 
-export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling, onPreviewVoice }: { onPreviewVoice?: () => void; settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
+export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpenUsage, onOpenDeviceTest, setInput, ceiling, onPreviewVoice, onOpenCompare }: { onPreviewVoice?: () => void; onOpenCompare?: () => void; settings: AppSettings; update: (p: Partial<AppSettings>) => void; snap: Snapshot; onClose: () => void; onOpenHistory: () => void; onOpenUsage: () => void; onOpenDeviceTest: () => void; setInput: (id: string) => void; ceiling: SpendMode | null }) {
   const th = useTheme();
   const { t, ui } = useT();
   const [url, setUrl] = useState(settings.serverUrl);
@@ -64,6 +64,7 @@ export function Settings({ settings, update, snap, onClose, onOpenHistory, onOpe
         <Section title={t.s_voice}>
           <Segmented testID="voice" value={settings.voice} onChange={(voice) => update({ voice })} options={[{ value: 'female', label: t.s_female, icon: 'woman-outline' }, { value: 'male', label: t.s_male, icon: 'man-outline' }]} />
           {onPreviewVoice && <Button testID="voice-preview" kind="ghost" icon="play" label={t.s_voiceTest} onPress={onPreviewVoice} />}
+          {onOpenCompare && <Button testID="voice-compare" kind="ghost" icon="git-compare-outline" label={t.cmp_open} onPress={onOpenCompare} />}
           <Label>{t.s_speed}</Label>
           <Stepper testID="rate" value={settings.rate} min={0.7} max={1.5} step={0.1} format={pct} onChange={(rate) => update({ rate })} />
           <Label>{t.s_volume}</Label>

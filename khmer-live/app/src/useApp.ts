@@ -18,7 +18,7 @@ import { isConfidential } from './core/protocol';
 import { loadSpeechSdk } from './engine/sdkLoader';
 import { strings } from './i18n';
 import { keepScreenOn } from './wakeLock';
-import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, autoLogin, clearToken, getToken, setToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
+import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, autoLogin, clearToken, getToken, setToken, loadSettings, saveSettings, sessionSettings, voiceManagerOptions, type AppSettings } from './store';
 
 /** Wires settings, the audio device and the streaming client together for the screens. */
 export function useApp() {
@@ -33,7 +33,10 @@ export function useApp() {
     () => {
       const standard: LinkFactory = PREVIEW ? previewLink()
         : BACKEND === 'php'
-        ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace, onRenewToken: setToken })
+        ? localLink({
+          base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace, onRenewToken: setToken,
+          voicePrefs: () => ({ order: ref.current.voiceOrder, geminiMale: ref.current.geminiMale, geminiFemale: ref.current.geminiFemale }),
+        })
         : wsLink(() => ref.current.serverUrl);
       return new TranslatorClient({
         audio: createAudioIO({ synthetic: PREVIEW }),
@@ -79,6 +82,8 @@ export function useApp() {
       // 3.7: the Android Live Media service translates with the same style and personal dictionary (the service
       // sends only the terms used in each sentence; the list stays on the phone)
       if (native.available) native.setMediaOptions({ register: s.register, glossary: s.glossary });
+      // 4.2: the Android voice manager (bridge 9) follows the same order and presets; older apps have none
+      if (native.available && native.bridgeVersion() >= 9) native.setMediaOptions(voiceManagerOptions(s));
       dub.mode = s.voiceMatch;
       voiceOut.boost = s.voiceBoost; voiceOut.volume = Math.max(0, Math.min(1.5, s.volume));
       setSettings(s);
@@ -159,6 +164,7 @@ export function useApp() {
       // 3.5.1: one boost for every mode; the Android Live Media service keeps its own copy of the same choice
       if (patch.voiceBoost !== undefined) { voiceOut.boost = next.voiceBoost; if (native.available) native.setMediaOptions({ voiceBoost: next.voiceBoost }); }
       if (patch.pauseOnUnplug !== undefined) client.setPauseOnUnplug(next.pauseOnUnplug);
+      if ((patch.voiceOrder !== undefined || patch.geminiMale !== undefined || patch.geminiFemale !== undefined) && native.available && native.bridgeVersion() >= 9) native.setMediaOptions(voiceManagerOptions(next));
       if ((patch.register !== undefined || patch.glossary !== undefined) && native.available) native.setMediaOptions({ register: next.register, glossary: next.glossary });
     },
     [client],

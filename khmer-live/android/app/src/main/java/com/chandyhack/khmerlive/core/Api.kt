@@ -93,6 +93,9 @@ data class SessionInfo(
     val liveAvailable: Boolean = false, val liveReason: String = "old_server", val liveModel: String = "", val liveResetAt: Long = 0,
     /** 4.1.1: a fresh device token when the current one expires within 30 days (kept in the encrypted store, never shown) */
     val renewToken: String? = null,
+    /** 4.2: the Gemini voice (api/voice.php) for this session: offered when [tts] contains "gemini"; presets the owner listed */
+    val geminiVoiceAvailable: Boolean = false, val geminiVoiceReason: String = "old_server",
+    val geminiVoices: List<String> = emptyList(), val geminiVoiceFemale: String = "", val geminiVoiceMale: String = "",
 )
 
 data class Transcript(val text: String, val language: String, val remainingRequests: Int?, val remainingSource: String?,
@@ -101,7 +104,12 @@ data class Transcript(val text: String, val language: String, val remainingReque
 
 /** How the last translation went, for diagnostics: no text. */
 class TranslateTiming(val provider: String?, val providerMs: Long?, val firstByteMs: Long?)
-data class AzureToken(val token: String, val region: String, val expiresInSeconds: Int)
+data class AzureToken(val token: String, val region: String, val expiresInSeconds: Int,
+    /** 4.2: which of the owner's Azure resources issued it (an id, never a key), for usage.php `azureRes` / `azureRefused` */
+    val res: String = "", val resName: String = "")
+
+/** 4.2: one sentence of the Gemini voice (api/voice.php): raw PCM16LE 24 kHz mono, and who really spoke it (response headers). */
+class GeminiSpeech(val pcm: ByteArray, val provider: String, val voice: String)
 data class AuthResult(val token: String, val simulated: Boolean)
 
 /** What the pipeline needs from the server. */
@@ -228,6 +236,11 @@ class ApiClient(
             liveModel = j.optJSONObject("geminiLive")?.optString("model", "") ?: "",
             liveResetAt = j.optJSONObject("geminiLive")?.optLong("resetAt", 0) ?: 0,
             renewToken = j.optString("renewToken", "").takeIf { it.length in 20..2000 && !it.contains(' ') },
+            geminiVoiceAvailable = j.optJSONObject("geminiVoice")?.optBoolean("available", false) ?: false,
+            geminiVoiceReason = j.optJSONObject("geminiVoice")?.optString("reason", "") ?: "old_server",
+            geminiVoices = j.optJSONObject("geminiVoice")?.optJSONArray("voices")?.let { a -> (0 until a.length()).map { a.optString(it, "") }.filter { PRESET.matches(it) } } ?: emptyList(),
+            geminiVoiceFemale = j.optJSONObject("geminiVoice")?.optString("voiceFemale", "")?.takeIf { PRESET.matches(it) } ?: "",
+            geminiVoiceMale = j.optJSONObject("geminiVoice")?.optString("voiceMale", "")?.takeIf { PRESET.matches(it) } ?: "",
         )
     }
 
@@ -276,15 +289,52 @@ class ApiClient(
     }
 
     /** 10-minute Azure authorization token for the Khmer voice. Refused (402) when the free characters are used up. */
-    fun azureToken(): AzureToken {
-        val j = json(post("token.php", JSONObject().put("purpose", "tts").put("mode", spend()).put("confidential", false)))
+    fun azureToken(): AzureToken = azureToken(null)
+
+    /** 4.2: [avoid] = the resource Azure just refused; the server then picks another of the owner's resources if it has one. */
+    fun azureToken(avoid: String?): AzureToken {
+        val body = JSONObject().put("purpose", "tts").put("mode", spend()).put("confidential", false)
+        if (!avoid.isNullOrEmpty()) body.put("avoid", avoid.take(48))
+        val j = json(post("token.php", body))
         val t = j.optString("token", "")
         if (t.isEmpty()) throw IOException("no token in the answer")
-        return AzureToken(t, j.optString("region", ""), j.optInt("expiresIn", 600))
+        return AzureToken(t, j.optString("region", ""), j.optInt("expiresIn", 600), j.optString("res", "").take(48), j.optString("resName", "").take(60))
     }
 
-    fun usage(listenSeconds: Double, azureTtsChars: Int, geminiSeconds: Double = 0.0) {
-        json(post("usage.php", JSONObject().put("listenSeconds", listenSeconds).put("azureSttSeconds", 0).put("azureTtsChars", azureTtsChars).put("geminiSeconds", geminiSeconds)))
+    /**
+     * Counts only, never text. 4.2: [azureRes] = the resource the Azure characters were spoken with; [voiceChars] = characters
+     * each voice provider synthesised; [voiceSwitches] = provider changes; [azureRefused] = (res, kind) of a refusal by Azure.
+     */
+    fun usage(listenSeconds: Double, azureTtsChars: Int, geminiSeconds: Double = 0.0, azureRes: String? = null,
+              voiceChars: Map<String, Int> = emptyMap(), voiceSwitches: Int = 0, azureRefused: Pair<String, String>? = null) {
+        val b = JSONObject().put("listenSeconds", listenSeconds).put("azureSttSeconds", 0).put("azureTtsChars", azureTtsChars).put("geminiSeconds", geminiSeconds)
+        if (!azureRes.isNullOrEmpty()) b.put("azureRes", azureRes)
+        if (voiceChars.values.any { it > 0 }) b.put("voiceChars", JSONObject().also { o -> voiceChars.forEach { (k, v) -> if (v > 0) o.put(k, v) } })
+        if (voiceSwitches > 0) b.put("voiceSwitches", voiceSwitches)
+        azureRefused?.let { (res, kind) -> b.put("azureRefused", JSONObject().put("res", res).put("kind", kind).put("use", "tts")) }
+        json(post("usage.php", b))
+    }
+
+    /**
+     * 4.2: one sentence of the Gemini voice through api/voice.php (the key stays on the server; free tier only, Live media
+     * and preview only, never confidential: the server refuses anything else). [voice] = "female" | "male" | a preset the
+     * server listed; [style] natural | calm | lively | serious | gentle; [rate] 0.8–1.3; [kind] "tv" | "preview".
+     * A refusal is an [ApiException] like every other endpoint (402 free_exhausted, 429 rate_limited, 503 provider_unavailable).
+     */
+    fun geminiVoice(text: String, voice: String, style: String, rate: Double, kind: String, cancel: CancelToken? = null): GeminiSpeech {
+        val body = JSONObject().put("text", text).put("voice", voice).put("style", style)
+            .put("rate", Math.round(rate.coerceIn(0.8, 1.3) * 100) / 100.0).put("kind", kind).put("confidential", false).put("mode", spend())
+        val call = http.newCall(post("voice.php", body))
+        cancel?.onCancel { call.cancel() }
+        call.execute().use { res ->
+            ok(res)
+            val type = res.header("Content-Type", "") ?: ""
+            if (type.contains("json") || type.contains("html")) throw BadAnswerException("the voice answer is not audio")
+            val pcm = res.body?.bytes() ?: throw BadAnswerException("empty voice answer")
+            if (pcm.size < 480) throw BadAnswerException("the voice answer is too short")
+            return GeminiSpeech(if (pcm.size % 2 == 0) pcm else pcm.copyOf(pcm.size - 1),
+                (res.header("X-KL-Provider") ?: "").take(60), (res.header("X-KL-Voice") ?: "").take(24))
+        }
     }
 
     /**
@@ -320,23 +370,47 @@ class ApiClient(
     companion object {
         /** 3.7 translation styles the server knows ("everyday" = Natural) */
         val REGISTERS = setOf("everyday", "formal", "casual", "literal")
+        /** 4.2: a Gemini voice preset name as the server validates it */
+        val PRESET = Regex("^[A-Za-z]{2,24}$")
         private val JSON = "application/json".toMediaType()
         private val WAV = "audio/wav".toMediaType()
     }
 }
 
-/** Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced. */
-class AzureTokenCache(private val fetch: () -> AzureToken, private val clock: () -> Long = System::currentTimeMillis, private val reuseMs: Long = 8 * 60_000) {
+/**
+ * Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced.
+ * 4.2: when Azure refuses a synthesis, [refused] reports it ([onRefused]: res, kind), drops the token, and the next
+ * [get] asks token.php with `avoid` = that resource ([fetchAvoiding]) so the server picks another of the owner's resources.
+ */
+class AzureTokenCache(
+    private val fetch: () -> AzureToken,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val reuseMs: Long = 8 * 60_000,
+    private val fetchAvoiding: ((String) -> AzureToken)? = null,
+    private val onRefused: (res: String, kind: String) -> Unit = { _, _ -> },
+) {
     private var cached: AzureToken? = null
     private var at = 0L
+    private var avoid: String? = null
 
     @Synchronized
     fun get(): AzureToken {
         cached?.let { if (clock() - at < reuseMs) return it }
-        val t = fetch()
+        val a = avoid
+        val t = if (a != null && fetchAvoiding != null) fetchAvoiding.invoke(a) else fetch()
+        avoid = null
         cached = t; at = clock()
         return t
     }
 
     @Synchronized fun invalidate() { cached = null }
+
+    /** The resource of the token in use ("" = unknown / older server). */
+    @Synchronized fun currentRes(): String = cached?.res ?: ""
+
+    /** Azure refused a synthesis made with [tok]: report it, drop the token, avoid that resource at the next request. */
+    fun refused(tok: AzureToken, kind: String) {
+        synchronized(this) { if (cached === tok) cached = null; avoid = tok.res.ifEmpty { null } }
+        if (tok.res.isNotEmpty()) try { onRefused(tok.res, kind) } catch (_: Exception) { }
+    }
 }

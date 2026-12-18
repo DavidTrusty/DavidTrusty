@@ -90,9 +90,6 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="m_start_failed">Could not start. Open the app and press Start again.</string>
     <string name="hint_blocked">No sound is arriving from the app that is playing. That app may not allow its audio to be captured (for example protected video), or the sound is muted. Khmer Live does not switch to the microphone by itself. For a television or outside sound, use “Live interpreter” on the home screen.</string>
     <string name="hint_quiet">Nothing heard yet. Please play a video.</string>
-    <string name="v_quota_device">The free natural voice is used up — switched to the phone\'s own voice.</string>
-    <string name="v_quota_none">The free natural voice is used up and this phone has no Khmer voice — subtitles only.</string>
-    <string name="v_failed_device">The natural voice has a problem — using the phone\'s own voice.</string>
     <string name="v_failed_none">The Khmer voice has a problem — subtitles only.</string>
     <string name="v_none">No Khmer voice is available — subtitles only.</string>
     <string name="voice_line">Voice: %1$s</string>
@@ -254,4 +251,11 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="m_unreachable">Cannot reach the Khmer Live server. The translation will continue by itself.</string>
     <string name="m_service_wait">The free translation service is not answering right now. The translation will continue by itself.</string>
     <string name="m_offline_wait">No internet. The translation stays on and continues by itself when the internet is back.</string>
+    <!-- 4.2 Smart Voice Manager: one notice per provider switch (names both providers and the reason class) -->
+    <string name="v_provider_device">phone</string>
+    <string name="v_switch_quota">%1$s voice: free allowance used up — using %2$s voice</string>
+    <string name="v_switch_limit">%1$s voice is at a short limit — using %2$s voice for now</string>
+    <string name="v_switch_outage">%1$s voice is not working right now — using %2$s voice</string>
+    <string name="v_switch_not_set_up">%1$s voice is not set up — using %2$s voice</string>
+    <string name="v_switch_back">Back to the %2$s voice (instead of %1$s)</string>
 </resources>

@@ -3,8 +3,13 @@
  * (`KhmerLiveNative.mediaDiagnostics()`, bridge 3). Measured on the device by the Android service;
  * this module only formats it. Service names and numbers only: never a key or any spoken text.
  */
+/** 4.2 (bridge 9; absent with an older Android app): the Android voice manager. Ids, states, times and counts only. */
+export interface NativeVoices { active: string; activeName: string; order: string[]; states: { id: string; state: string; untilMs: number }[]; switches: number; azureRes: string }
+
 export interface MediaDiagnostics {
   bridge: number; running: boolean; startedAt: number;
+  /** 4.2 bridge 9: the voice manager */
+  voices?: NativeVoices;
   sttProvider: string; translateProvider: string;
   /** 'azure' | 'device' | '' (subtitles only) */
   voiceEngine: string; voiceName: string; deviceTts: string; deviceDirect: boolean;

@@ -56,7 +56,8 @@ import com.chandyhack.khmerlive.core.SessionInfo
 import com.chandyhack.khmerlive.core.SilenceWatch
 import com.chandyhack.khmerlive.core.TransitionDetector
 import com.chandyhack.khmerlive.core.UsageMeter
-import com.chandyhack.khmerlive.core.VoiceChain
+import com.chandyhack.khmerlive.core.VoiceRouter
+import com.chandyhack.khmerlive.core.GeminiVoiceEngine
 import com.chandyhack.khmerlive.core.VoiceEngine
 import com.chandyhack.khmerlive.core.NetCause
 import com.chandyhack.khmerlive.core.NetFacts
@@ -300,31 +301,42 @@ class TranslateService : Service() {
             AppState.update { it.copy(message = text) }
         }
 
-        // 2. voice engines, in the order the server gave; the phone drops what it cannot do
+        // 2. voice providers (4.2 Smart Voice Manager): the ones the server allows for this session that this phone can build.
+        // VoiceRouter picks one per sentence in the user's order (voiceOrder), moves on when one is used up, limited or
+        // down, and comes back by itself after the reset — without touching capture, recognition, translation or subtitles.
         val engines = ArrayList<VoiceEngine>()
         val p = PcmPlayer(voiceAttrs, { prefs.volume }, { VoiceBoost.of(prefs.voiceBoost) }, { focus.headphones() }).also { player = it }
-        for (name in info.tts) when (name) {
-            "azure" -> engines.add(AzureVoiceEngine(AzureTokenCache({ api.azureToken() }), info.azureRegion, { if (prefs.voice == "male") info.voiceMale else info.voiceFemale }, meter, p,
+        for (name in info.tts.distinct()) when (name) {
+            "azure" -> engines.add(AzureVoiceEngine(
+                AzureTokenCache({ api.azureToken() }, fetchAvoiding = { res -> api.azureToken(res) }, onRefused = { res, kind -> reportRefused(res, kind) }),
+                info.azureRegion, { if (prefs.voice == "male") info.voiceMale else info.voiceFemale }, meter, p,
                 voiceFor = { g -> if (g == "male") info.voiceMale else info.voiceFemale }).also { azure = it })
+            // Gemini voice: Live media only (public content; this service is never confidential), as the server offered it
+            "gemini" -> if (source == "media") engines.add(GeminiVoiceEngine(
+                speak = { text, voice, style, rate -> api.geminiVoice(text, voice, style, rate, "tv") },
+                preset = { g -> if (g == "male") prefs.geminiMale else prefs.geminiFemale },
+                offered = info.geminiVoices, defaultGender = { prefs.voice },
+                play = { a, c -> p.play(StreamedAudio().also { s -> s.voiceKey = "gemini:" + a.voice; s.append(a.pcm, a.pcm.size); s.finish(null) }, c) },
+                onSpoken = { a -> LiveMetrics.voiceName = "Gemini · " + a.voice.ifEmpty { "?" } + if (a.provider.isNotEmpty()) " (${a.provider})" else "" },
+            ))
             "device" -> DeviceVoiceEngine(this, p) { prefs.volume }.let { d -> device = d; if (d.available()) engines.add(d) }
         }
         // open the connection to the natural voice now, not with the first sentence (no characters are used)
         if (!useGemini) azure?.let { a -> Thread({ a.warmUp() }, "kl-voice-warm").apply { isDaemon = true; start() } }
         LiveMetrics.serverVoices = info.tts.joinToString(",")
         LiveMetrics.deviceTts = device?.description ?: ""
-        noteVoice(engines.firstOrNull()?.name, when {
+        val router = VoiceRouter(engines, { prefs.voiceOrder }, info.tts, classify = { e -> reach.classify(e) }, listener = voiceListener)
+        LiveMetrics.voiceRouter = router
+        voiceRouter = router
+        val first = router.current()
+        noteVoice(first, when {
             engines.isEmpty() -> "no voice available"
             "azure" !in info.tts -> "natural voice (Azure) not offered by the server"
             else -> ""
         })
-        val chain = VoiceChain(engines) { from, to, why ->
-            noteVoice(to, "$from stopped: $why")
-            val msg = voiceChangeText(this, from, to, why)
-            AppState.update { it.copy(voiceEngine = to, voiceKnown = true, message = msg) }
-        }
-        AppState.update { it.copy(voiceEngine = chain.current(), voiceKnown = true, message = if (engines.isEmpty()) getString(R.string.v_none) else it.message) }
+        AppState.update { it.copy(voiceEngine = first, voiceKnown = true, message = if (engines.isEmpty()) getString(R.string.v_none) else it.message) }
 
-        standardVoice = { chain.current() }
+        standardVoice = { router.lastSpoke() ?: router.current() }
 
         // 3. the pipeline
         // 3.6 Smart Dubbing: Live media only. The voice of each sentence follows the pitch of its own recording
@@ -332,7 +344,7 @@ class TranslateService : Service() {
         val dubbing = SmartDubbing({ if (source == "media") prefs.voiceMatch else prefs.voice }, { prefs.voice }) { style, stats, ms, auto ->
             LiveMetrics.dubDecision(style, stats, ms, auto, System.currentTimeMillis())
         }
-        val pipe = Pipeline(api, chain, events, Pipeline.Options(
+        val pipe = Pipeline(api, router, events, Pipeline.Options(
             dubbing = dubbing,
             userRate = { prefs.speed / 100.0 }, dropAllowed = { source == "media" }, spellNumbers = { info.spellNumbers },
             metrics = LiveMetrics.latency,
@@ -379,6 +391,7 @@ class TranslateService : Service() {
             // back on the main thread, where stop is handled: if Stop came in meanwhile, undo what was just built
             if (!running || pipeline !== pipe) {
                 runner?.close()
+                router.close(); if (voiceRouter === router) voiceRouter = null
                 pipe.close(); timer?.shutdownNow(); timer = null
                 azure?.close(); device?.close(); player?.release()
                 azure = null; device = null; player = null; chunker = null; pipeline = null
@@ -522,6 +535,45 @@ class TranslateService : Service() {
         override fun onRemaining(requests: Int, source: String?) = AppState.update { it.copy(remainingRequests = requests, remainingSource = source) }
         override fun onStretch(stretch: Double) { chunker?.stretch = stretch; AppState.update { it.copy(paceSeconds = minOf(25.0, Pace.of(prefs.pace).max * stretch)) } }
         override fun onFatal(e: ApiException) = fatal(e)
+    }
+
+    // ---- 4.2 Smart Voice Manager ---------------------------------------------------------------------
+
+    @Volatile private var voiceRouter: VoiceRouter? = null
+    /** "subtitles only" was announced since the last sentence that had a voice */
+    @Volatile private var voiceLostNoted = false
+
+    private val voiceListener = object : VoiceRouter.Listener {
+        override fun onSwitch(from: String, to: String, why: VoiceRouter.SwitchReason) {
+            meter.addSwitch()
+            // Diagnostics: providers and the reason class only, never text
+            outages.add("voice", "$from -> $to: ${why.wire}")
+            LiveMetrics.continuity.note("voice $from -> $to (${why.wire})")
+            val text = voiceSwitchText(this@TranslateService, from, to, why)
+            main.post { if (running) { AppState.update { it.copy(voiceEngine = to, voiceKnown = true, message = text) }; flashNotice(text) } }
+        }
+        override fun onSpoke(id: String, chars: Int, synthesised: Boolean) {
+            if (synthesised) meter.addVoiceChars(id, chars)
+            val first = voiceRouter?.order()?.firstOrNull()
+            noteVoice(id, if (id == first) "" else "${first ?: "?"} not speaking: ${voiceRouter?.state(first ?: "")?.wire ?: ""}")
+            if (voiceLostNoted) { voiceLostNoted = false; main.post { if (running) AppState.update { it.copy(voiceEngine = id, voiceKnown = true) } } }
+        }
+        override fun onState(id: String, state: VoiceRouter.State, untilMs: Long, cause: NetCause?) {
+            if (state != VoiceRouter.State.READY) LiveMetrics.lastVoiceError = "$id: ${cause?.wire ?: state.wire}"
+        }
+        override fun onNoVoice() {
+            if (voiceLostNoted || voiceRouter?.lastSpoke() == null) return
+            voiceLostNoted = true
+            outages.add("voice", "no voice available: subtitles only")
+            val text = getString(R.string.v_failed_none)
+            main.post { if (running) { AppState.update { it.copy(voiceEngine = null, voiceKnown = true, message = text) }; flashNotice(text) } }
+        }
+    }
+
+    /** Azure refused a synthesis: tell usage.php at once (the server then prefers another resource), off this thread. */
+    private fun reportRefused(res: String, kind: String) {
+        outages.add("voice", "azure resource refused: $kind")
+        checks.execute { try { if (tokens.get() != null) api.usage(0.0, 0, azureRefused = res to kind) } catch (_: Exception) { } }
     }
 
     // ---- Gemini Live events (3.5) ------------------------------------------------------------------
@@ -681,7 +733,9 @@ class TranslateService : Service() {
 
     private fun reportUsage() {
         if (tokens.get() == null) return
-        meter.flush { listen, chars -> api.usage(listen, chars, gemini?.takeSeconds() ?: 0.0) }
+        val gem = gemini?.takeSeconds() ?: 0.0
+        var first = true
+        meter.flush { r -> api.usage(r.listenSeconds, r.azureChars, if (first) gem else 0.0, r.azureRes, r.voiceChars, r.switches); first = false }
     }
 
     // ---- pause / settings / stop --------------------------------------------------------------------
@@ -947,6 +1001,8 @@ class TranslateService : Service() {
         projection = null
         // tear down off the main thread; the last usage report goes out if the connection allows
         val az = azure; val dev = device; val pl = player; val rec = activeRecord
+        // 4.2: the session's kept audio goes with the session (memory only, never written anywhere)
+        voiceRouter?.close(); voiceRouter = null; voiceLostNoted = false
         azure = null; device = null; player = null; chunker = null
         Thread({
             try {
@@ -958,7 +1014,8 @@ class TranslateService : Service() {
             gem?.close()
             pipe?.close()
             az?.close(); dev?.close(); pl?.release()
-            if (tokens.get() != null) meter.flush { listen, chars -> api.usage(listen, chars, gemSeconds) }
+            var firstReport = true
+            if (tokens.get() != null) meter.flush { r -> api.usage(r.listenSeconds, r.azureChars, if (firstReport) gemSeconds else 0.0, r.azureRes, r.voiceChars, r.switches); firstReport = false }
         }, "kl-teardown").start()
         lastNotified = null
         AppState.sessionEnded(message, reason)
@@ -1015,15 +1072,19 @@ class TranslateService : Service() {
             ErrorMessages.Key.SERVICE_STOPPED -> R.string.m_service_stopped
         })
 
-        /** What the listener is told when the voice chain moves from one engine to the next. */
-        fun voiceChangeText(ctx: Context, from: String, to: String?, why: String): String {
-            val quota = why == "free_exhausted" || why == "limit_reached"
-            return when {
-                from == "azure" && to == "device" -> ctx.getString(if (quota) R.string.v_quota_device else R.string.v_failed_device)
-                from == "azure" -> ctx.getString(if (quota) R.string.v_quota_none else R.string.v_failed_none)
-                else -> ctx.getString(R.string.v_failed_none)
-            }
+        /** 4.2: a provider's name for the notice (Khmer / English from the resources). */
+        fun providerName(ctx: Context, id: String): String = when (id) {
+            "azure" -> "Azure"; "gemini" -> "Gemini"; "device" -> ctx.getString(R.string.v_provider_device); else -> id
         }
+
+        /** 4.2: the one notice of a switch: names both providers and the reason class (quota / limit / outage / not set up / back). */
+        fun voiceSwitchText(ctx: Context, from: String, to: String, why: VoiceRouter.SwitchReason): String = ctx.getString(when (why) {
+            VoiceRouter.SwitchReason.QUOTA -> R.string.v_switch_quota
+            VoiceRouter.SwitchReason.LIMIT -> R.string.v_switch_limit
+            VoiceRouter.SwitchReason.OUTAGE -> R.string.v_switch_outage
+            VoiceRouter.SwitchReason.NOT_SET_UP -> R.string.v_switch_not_set_up
+            VoiceRouter.SwitchReason.BACK -> R.string.v_switch_back
+        }, providerName(ctx, from), providerName(ctx, to))
 
         fun statusText(ctx: Context, st: Status): String = ctx.getString(when (st) {
             Status.IDLE -> R.string.st_idle; Status.STARTING -> R.string.st_starting; Status.LISTENING -> R.string.st_listening

@@ -40,6 +40,8 @@ export function deviceIsSpeaking(): boolean {
 
 export class DeviceTts implements TtsProvider {
   readonly name = 'device-voice';
+  /** 4.2: the name of the phone's voice that spoke last (Compare voices shows it) */
+  lastVoice = '';
 
   async synthesize(req: TtsRequest, _onChunk: (audio: Uint8Array) => void, signal: AbortSignal): Promise<void> {
     const s = synth();
@@ -50,6 +52,7 @@ export class DeviceTts implements TtsProvider {
     const want = req.gender === 'male' ? /male|man|piseth|#male/i : /female|woman|sreymom/i;
     const voice = voices.find((v) => want.test(v.name) && !(req.gender === 'male' && /female/i.test(v.name))) ?? voices[0]!;
     if (signal.aborted) return;
+    this.lastVoice = voice.name;
     await new Promise<void>((resolve, reject) => {
       const u = new SpeechSynthesisUtterance(req.text);
       u.voice = voice; u.lang = voice.lang; u.rate = Math.min(2, Math.max(0.5, req.rate));

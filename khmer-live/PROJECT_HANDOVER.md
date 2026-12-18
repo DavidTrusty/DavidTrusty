@@ -1,6 +1,6 @@
 # Khmer Live — project handover
 
-Version 4.1.1 (connection and Live Media reliability on top of 4.1.0; awaiting the owner's phone checklist, not deployed) · 18 December 2026
+Version 4.2.0 (Smart Voice Manager on top of 4.1.1; awaiting the owner's phone checklist, not deployed) · 18 December 2026
 
 ## What it is
 
@@ -66,6 +66,34 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 ## Current state (3.3)
 
 3.3 adds the guided setup, queue control (Skip/Catch up, delay indicator), unplug/interruption/outage handling, live Diagnostics timings, bounded context and prompt refinements, and the Android media reliability work (168 JVM tests). Targeted tests: app 257, server 122, `tools/e2e-33.mjs` 36/36, `tools/e2e-lang.mjs` 20/20, existing e2e suite 114/114, Android 168 with APK 3.3.0 / 30300 (debug-signed). Screenshots: `docs/screenshots/3.3/`. Performance: `docs/PERFORMANCE.md` §3.3. **Not deployed; nothing run on the real server, with real keys, on a phone or emulator.**
+
+**4.2.0 (18 Dec 2026): Smart Voice Manager. Built and tested with fake servers and a simulated Android bridge only; NOT deployed; NOT run on a phone or against real Azure/Google.** The request named an existing "4.2.0 Endurance Update"; none existed, so 4.2.0 is built on 4.1.1. Report: `docs/RELEASE_4.2.md`; contract: `docs/VOICE_MANAGER_4.2.md`.
+
+What changed:
+- **Voice router** azure → gemini → device (`app/src/core/voiceRouter.ts` = `android/.../core/VoiceRouter.kt`, vectors `docs/voice-router-vectors.json`):
+  - states ready / resting ≥ 1 min / limited / exhausted until reset / off;
+  - one attempt per provider per sentence, no polling;
+  - one notice per switch, gender kept, no restart.
+- **Azure resources** (`server-php/api/_voice.php`, `token.php` `avoid`, `usage.php` `azureRefused`/`azureRes`), counted per quota group; `sharedSuspect`. Guide: `docs/AZURE_RESOURCES_4.2.md`.
+- **Gemini voice** `api/voice.php`: free only, Live media + preview only, never confidential, off by default, never run against Google.
+- **Screens:** Compare voices (`screens/CompareVoices.tsx`; bridge 9 `previewVoice`), AI Usage → Voice (`screens/VoiceUsage.tsx`), Diagnostics voice rows.
+- **Efficiency:** in-memory audio cache (≤ 40 sentences / 8 MB); no voice for non-speech; characters counted when synthesised.
+- **No local voice shipped:** measured in `docs/VOICE_QUALITY_4.2.md` / `tools/voice-eval/`; Khmer VITS female is the candidate for a later trial.
+- **APK** 42000: same certificate, same 14 permissions, bridge 9, protocol 8.
+
+**Capacity reality** (`docs/VOICE_CAPACITY_4.2.md`):
+- one Azure free allowance ≈ 0.65–1.5 h/day of Live Media;
+- 150–180 h/month would need ≈ 3–9 such allowances;
+- extra free accounts are not allowed;
+- Gemini free limits are unpublished.
+
+**Owed by the owner:**
+- `docs/ACCEPTANCE_CHECKLIST_4.2.md`;
+- optionally enable the Gemini voice and copy its limits from AI Studio;
+- decide whether Azure should be spread evenly over the month;
+- deploy the ZIP before or with the APK, after approval, via the deployment chat.
+
+Rollback: `release/rollback-4.1.1/`, commit `ec2f9b4`.
 
 **4.1.1 (18 Dec 2026): connection classification, the false "No internet", continuous Live Media. Built and tested with scripted servers, fake networks and a fake clock only; NOT deployed; NOT tested on a phone, an emulator or a real provider.** Root causes and fixes are in `docs/RELEASE_4.1.1.md`:
 - the Pipeline mapped every recognition failure to offline;

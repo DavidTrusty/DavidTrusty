@@ -57,6 +57,9 @@ class NativeBridge(private val host: Host) {
         fun openSettings(page: String)
         /** 3.8: read the text in a picture on the phone (ML Kit); the answer arrives as event "ocr" */
         fun ocr(id: String, dataUrl: String, script: String)
+        /** 4.2: play [r] through the app's own player, exactly that provider (no substitute); the answer arrives as event "voicePreview" */
+        fun previewVoice(r: BridgeJson.PreviewRequest) {}
+        fun stopVoicePreview() {}
     }
 
     /** True only for a page of the configured origin. */
@@ -96,8 +99,14 @@ class NativeBridge(private val host: Host) {
         BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace, p.voiceMatch, lastEnd = p.lastSessionEnd,
             subs = BridgeJson.SubtitleSettings(p.liveOutput, p.subWindow, p.subDual, p.subSize, p.subOpacity, p.subBg, p.subLayout, p.subVisible),
             power = host.power(), appVersion = host.versionName, appCode = host.versionCode,
-            outages = com.chandyhack.khmerlive.core.LiveMetrics.outages?.json() ?: p.outageLog.ifEmpty { "[]" })
+            outages = com.chandyhack.khmerlive.core.LiveMetrics.outages?.json() ?: p.outageLog.ifEmpty { "[]" },
+            voiceOrder = com.chandyhack.khmerlive.core.VoiceRouter.effectiveOrder(p.voiceOrder, com.chandyhack.khmerlive.core.VoiceRouter.PROVIDERS))
     }
+
+    // ---- bridge 9 (4.2): Settings → Voice → Compare voices plays each voice through the app's own player
+    /** {id, provider: azure|gemini|device, voice: female|male|<Gemini preset>, text ≤ 300 chars} → event "voicePreview". Invalid → ignored. */
+    @JavascriptInterface fun previewVoice(json: String?) = guarded(Unit) { BridgeJson.previewRequest(json)?.let { host.previewVoice(it) } }
+    @JavascriptInterface fun stopVoicePreview() = guarded(Unit) { host.stopVoicePreview() }
 
     @JavascriptInterface fun stopMedia() = guarded(Unit) { host.send(TranslateService.ACTION_STOP) }
     @JavascriptInterface fun pauseMedia() = guarded(Unit) { host.send(TranslateService.ACTION_PAUSE) }
@@ -206,6 +215,9 @@ class NativeBridge(private val host: Host) {
         s.glossary?.let { p.glossary = it }
         if (!AppState.snapshot.running) s.engine?.let { p.engine = it } // the engine cannot change while a session runs
         s.uiLang?.let { p.uiLang = it }
+        s.voiceOrder?.let { p.voiceOrder = it } // 4.2: applies from the next sentence of a running session (no restart)
+        s.geminiFemale?.let { p.geminiFemale = it }
+        s.geminiMale?.let { p.geminiMale = it }
         if (AppState.snapshot.running) host.send(TranslateService.ACTION_REFRESH)
     }
 
@@ -214,7 +226,8 @@ class NativeBridge(private val host: Host) {
         val PERMISSION_NAMES = setOf("microphone", "camera", "notifications")
         val SETTINGS_PAGES = setOf("app", "overlay", "notifications", "battery")
         val OCR_SCRIPTS = setOf("auto", "latin", "chinese", "japanese", "korean", "devanagari")
-        private val EVENT = Regex("^[a-z]{1,20}$")
+        /** 4.2: camelCase allowed ("voicePreview"); letters only, so it can never break out of the script */
+        private val EVENT = Regex("^[a-z][A-Za-z]{0,19}$")
 
         /** A JavaScript string literal for [s] (safe inside a script: quotes, backslashes, control characters, U+2028/9 and '<' escaped). */
         fun jsString(s: String): String = buildString(s.length + 16) {

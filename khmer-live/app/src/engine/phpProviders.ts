@@ -65,6 +65,8 @@ export class ApiError extends ProviderError {
   }
 }
 
+export interface GeminiVoiceInfo { available: boolean; reason: string; resetAt?: number; models?: string[]; voices?: string[]; voiceFemale?: string; voiceMale?: string; genderSet?: boolean }
+
 export interface SessionInfo {
   v: number;
   simulated: boolean;
@@ -73,8 +75,10 @@ export interface SessionInfo {
   confidential: boolean;
   stt: 'azure' | 'whisper' | 'demo';
   translate: 'server' | 'demo';
-  /** voice engines the server permits, best first */
-  tts: ('azure' | 'device' | 'demo')[];
+  /** voice engines the server permits, best first (4.2: may include 'gemini') */
+  tts: ('azure' | 'gemini' | 'device' | 'demo')[];
+  /** 4.2: Gemini text-to-speech for this session (presets have no gender: the user or the owner chooses) */
+  geminiVoice?: GeminiVoiceInfo;
   azure: { region: string; voiceFemale: string; voiceMale: string };
   spellNumbers: boolean;
   /** whether this session's recogniser handles spoken Khmer well (matters for two-way conversation) */
@@ -85,15 +89,56 @@ export interface SessionInfo {
 
 /** Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced. */
 export function tokenSource(api: Api, purpose: 'stt' | 'tts'): () => Promise<string> {
-  let cached: { token: string; at: number } | null = null;
-  let pending: Promise<string> | null = null;
-  return () => {
-    if (cached && Date.now() - cached.at < 8 * 60_000) return Promise.resolve(cached.token);
-    pending ??= api.json<{ token: string }>('token.php', 'POST', { purpose, mode: api.ctx.spend, confidential: api.ctx.confidential })
-      .then((r) => { cached = { token: r.token, at: Date.now() }; return r.token; })
-      .finally(() => { pending = null; });
-    return pending;
+  return new AzureTokens(api, purpose).token;
+}
+
+/** token.php's answer (4.2: which Azure resource the server picked; its public name only, never a key) */
+export interface AzureToken { token: string; region?: string; expiresIn?: number; res?: string; resName?: string; plan?: string }
+
+/**
+ * 4.2: the Azure token of a session, with the resource it belongs to. Usage is reported against `res`; when Azure
+ * refuses that resource, `refused()` drops the token and the next one is asked with `avoid: res`, so the server
+ * picks another resource (if it has one whose allowance is not the same). The server alone knows keys.
+ */
+export class AzureTokens {
+  /** the resource of the current token ('' = not known: an older server) */
+  res = '';
+  resName = '';
+  plan = '';
+  private regionNow = '';
+  private avoid = '';
+  private cached: { token: string; at: number } | null = null;
+  private pending: Promise<string> | null = null;
+
+  constructor(private api: Api, private purpose: 'stt' | 'tts', private fallbackRegion = '', private clock: () => number = Date.now) {}
+
+  /** the region of the current token's resource (resources may live in different regions) */
+  get region(): string { return this.regionNow || this.fallbackRegion; }
+
+  token = (): Promise<string> => {
+    if (this.cached && this.clock() - this.cached.at < 8 * 60_000) return Promise.resolve(this.cached.token);
+    const body: Record<string, unknown> = { purpose: this.purpose, mode: this.api.ctx.spend, confidential: this.api.ctx.confidential };
+    if (this.avoid) body.avoid = this.avoid;
+    this.pending ??= this.api.json<AzureToken>('token.php', 'POST', body)
+      .then((r) => {
+        this.cached = { token: r.token, at: this.clock() };
+        this.res = typeof r.res === 'string' ? r.res : ''; this.resName = typeof r.resName === 'string' ? r.resName : '';
+        this.plan = typeof r.plan === 'string' ? r.plan : '';
+        if (typeof r.region === 'string' && r.region) this.regionNow = r.region;
+        this.avoid = '';
+        return r.token;
+      })
+      .finally(() => { this.pending = null; });
+    return this.pending;
   };
+
+  /** Azure refused the current resource: forget its token; the next token is asked with avoid = that resource. */
+  refused(): string {
+    const res = this.res;
+    this.cached = null;
+    this.avoid = res;
+    return res;
+  }
 }
 
 const TRAILER = '\x1e';
@@ -160,9 +205,14 @@ export class PhpTranslator implements Translator {
  */
 export class PhpMeter implements Meter {
   private pending = { listenSeconds: 0, azureSttSeconds: 0, azureTtsChars: 0 };
+  /** 4.2: the Azure resource the pending voice characters were spoken with, characters per provider, switches */
+  private res = '';
+  private voice: Record<'azure' | 'gemini' | 'local' | 'device', number> = { azure: 0, gemini: 0, local: 0, device: 0 };
+  private switches = 0;
   private timer: ReturnType<typeof setInterval>;
   /** set by the link: which engines are Azure right now */
   azureStt = false;
+  /** 3.x: count every voice character as Azure's (4.2 links report per provider with `noteVoice` instead) */
   azureTts = false;
 
   constructor(private api: Api) { this.timer = setInterval(() => this.flush(), 20_000); }
@@ -172,6 +222,28 @@ export class PhpMeter implements Meter {
     if (this.azureStt) this.pending.azureSttSeconds += d.sttSeconds ?? 0;
     if (this.azureTts) this.pending.azureTtsChars += d.ttsChars ?? 0;
   }
+
+  /** 4.2: characters a voice provider really spoke (Azure: with the resource of the token used). */
+  noteVoice(provider: 'azure' | 'gemini' | 'local' | 'device', chars: number, res = ''): void {
+    if (chars <= 0) return;
+    if (provider === 'azure') {
+      // one resource per report: usage is counted against the allowance that served it
+      if (res !== this.res && this.pending.azureTtsChars > 0) this.flush();
+      this.res = res;
+      this.pending.azureTtsChars += chars;
+    }
+    this.voice[provider] += chars;
+  }
+
+  /** 4.2: the voice changed provider (one per switch) */
+  noteSwitch(): void { this.switches++; }
+
+  /** 4.2: Azure refused a resource (quota | rate | auth | error): told to the server at once, counts only. */
+  refused(res: string, kind: 'quota' | 'rate' | 'auth' | 'error', use: 'tts' | 'stt' = 'tts'): void {
+    if (!res) return;
+    this.api.json('usage.php', 'POST', { listenSeconds: 0, azureSttSeconds: 0, azureTtsChars: 0, azureRefused: { res, kind, use } }).catch(() => undefined);
+  }
+
   limitReached(): string | null { return null; } // the server refuses at the source
   sessionUsd(): number { return 0; }
   dayUsd(): number { return 0; }
@@ -179,11 +251,20 @@ export class PhpMeter implements Meter {
 
   flush(): void {
     const body = this.pending;
-    if (!body.listenSeconds && !body.azureSttSeconds && !body.azureTtsChars) return;
+    const voice = this.voice, switches = this.switches, res = this.res;
+    const anyVoice = Object.values(voice).some((n) => n > 0);
+    if (!body.listenSeconds && !body.azureSttSeconds && !body.azureTtsChars && !anyVoice && !switches) return;
     this.pending = { listenSeconds: 0, azureSttSeconds: 0, azureTtsChars: 0 };
-    this.api.json('usage.php', 'POST', body).catch(() => {
+    this.voice = { azure: 0, gemini: 0, local: 0, device: 0 }; this.switches = 0;
+    const send: Record<string, unknown> = { ...body };
+    if (res && body.azureTtsChars) send.azureRes = res;
+    if (anyVoice) send.voiceChars = voice;
+    if (switches) send.voiceSwitches = switches;
+    this.api.json('usage.php', 'POST', send).catch(() => {
       // offline: report later
       this.pending.listenSeconds += body.listenSeconds; this.pending.azureSttSeconds += body.azureSttSeconds; this.pending.azureTtsChars += body.azureTtsChars;
+      for (const k of Object.keys(voice) as (keyof typeof voice)[]) this.voice[k] += voice[k];
+      this.switches += switches;
     });
   }
 

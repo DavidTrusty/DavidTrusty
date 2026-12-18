@@ -46,7 +46,11 @@ export interface Snapshot {
   notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | 'engine_quota' | 'engine_unavailable' | 'rate_limited' | 'offline' | 'reconnecting_live' | 'resumed'
     // 4.1.1: why translation is interrupted, honestly: the Khmer Live server cannot be reached / had a problem /
     // the free translation service is not answering. 'offline' only when the browser itself says there is no network.
-    | 'unreachable' | 'server_trouble' | 'provider_trouble' | null;
+    | 'unreachable' | 'server_trouble' | 'provider_trouble'
+    // 4.2: the voice changed provider (voiceSwitch says from which, to which and why)
+    | 'voice_switch' | null;
+  /** 4.2: with notice 'voice_switch' */
+  voiceSwitch?: VoiceSwitchNotice | null;
   /** 4.1.1: with a waiting notice (rate_limited, provider_trouble): when it continues (ms since 1970), if the server said */
   waitUntil: number | null;
   /** estimated delay of the Khmer voice behind the original speech, ms (0 = live) */
@@ -60,6 +64,9 @@ export interface Snapshot {
   /** which services really run this session (from the engine's own `ready`) */
   providers: { stt: string; translate: string; tts: string } | null;
 }
+
+/** 4.2: one voice switch as the user is told (provider ids and the reason class; no text) */
+export interface VoiceSwitchNotice { from: string; to: string; why: string }
 
 export interface StatRow { median: number | null; p95: number | null; n: number }
 export interface Stats { recognition: StatRow; translation: StatRow; voice: StatRow; total: StatRow }
@@ -610,6 +617,13 @@ export class TranslatorClient {
     if (!fatal) {
       if (code === 'engine_fallback') { this.notify(message === 'quota' ? 'engine_quota' : 'engine_unavailable', 15000); return; }
       if (code === 'weak_khmer_recognition') { this.notify('weak_khmer', 12000); return; }
+      if (code === 'voice_fallback' && message.startsWith('switch:')) {
+        // 4.2: only the voice stage changed: what is already playing continues, nothing is flushed or restarted
+        const [, from = '', to = '', why = ''] = message.split(':');
+        this.set({ voiceSwitch: { from, to, why } });
+        this.notify('voice_switch', 9000, why !== 'back' && resetAt ? resetAt * 1000 : null);
+        return;
+      }
       if (code === 'voice_fallback') { this.deps.audio.flush(); this.notify(message === 'device' ? 'voice_device' : 'voice_none', 9000); return; }
       if (code === 'translate_failed') this.notify('translate_failed');
       else if (code === 'tts_failed') this.notify('tts_failed');

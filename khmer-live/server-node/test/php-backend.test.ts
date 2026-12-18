@@ -134,7 +134,8 @@ describe.skipIf(!hasPhp)('PHP backend (real PHP, fake upstream services)', () =>
 
   it('token.php exchanges the Azure key for a short-lived token; the key never reaches the phone', async () => {
     const text = await (await post('token.php', { purpose: 'tts' }, await login())).text();
-    expect(JSON.parse(text)).toEqual({ token: 'AZURE-SHORT-LIVED-TOKEN', region: 'southeastasia', expiresIn: 600 });
+    // 4.2: plus the public name of the resource that served it (several Azure resources), never its key
+    expect(JSON.parse(text)).toEqual({ token: 'AZURE-SHORT-LIVED-TOKEN', region: 'southeastasia', expiresIn: 600, res: 'az-primary', resName: 'primary', plan: 'F0' });
     expect(text).not.toContain('AZURE-SECRET-KEY');
     expect(seen.find((s) => s.path === '/issueToken')!.auth).toBe('AZURE-SECRET-KEY');
   });

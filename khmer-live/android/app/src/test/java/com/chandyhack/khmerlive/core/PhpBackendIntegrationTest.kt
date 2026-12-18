@@ -153,13 +153,17 @@ class PhpBackendIntegrationTest {
             override fun play(prepared: Any, cancel: CancelToken) {}
         }
         val changes = ArrayList<String>()
-        val chain = VoiceChain(listOf(azure, device)) { from, to, why -> changes.add("$from>$to:$why") }
+        // 4.2: the router in place of VoiceChain; the real server's refusal must lead to the next free voice, never a paid one
+        val chain = VoiceRouter(listOf(azure, device), { listOf("azure", "gemini", "device") }, listOf("azure", "device"), listener = object : VoiceRouter.Listener {
+            override fun onSwitch(from: String, to: String, why: VoiceRouter.SwitchReason) { changes.add("$from>$to:${why.wire}") }
+        })
         assertEquals("AZURE-SHORT-LIVED-TOKEN", chain.prepare("a", 1.0)!!.data)
 
         api.usage(60.0, 990) // the phone reports the characters it sent to Azure: past 97 % of the 1000 free ones
         tokens.invalidate()
         assertEquals("device", chain.prepare("b", 1.0)!!.data)
-        assertEquals(listOf("azure>device:free_exhausted"), changes)
+        assertEquals(listOf("azure>device:quota"), changes)
+        assertEquals(VoiceRouter.State.EXHAUSTED, chain.state("azure"))
         // the server no longer offers Azure for a new session either
         assertEquals(listOf("device"), api.session().tts)
     }

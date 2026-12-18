@@ -14,6 +14,18 @@ export function buildSsml(text: string, voice: string, locale: string, rate: num
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${voice}">${prosody}</voice></speak>`;
 }
 
+/**
+ * 4.2: what kind of refusal an Azure synthesis error is (docs/VOICE_MANAGER_4.2.md §2), from the SDK's error text:
+ * quota → 'quota'; 429 without quota → 'rate'; 401/403 → 'auth'; a connection problem or 5xx → 'error'.
+ */
+export function azureRefusalKind(err: unknown): 'quota' | 'rate' | 'auth' | 'error' {
+  const m = String((err as { message?: string })?.message ?? err ?? '');
+  if (/quota|exceeded the (free|monthly)|out of call volume/i.test(m)) return 'quota';
+  if (/\b429\b|too many requests|throttl/i.test(m)) return 'rate';
+  if (/\b40[13]\b|unauthori[sz]ed|forbidden|authenticat|invalid (subscription|token)/i.test(m)) return 'auth';
+  return 'error';
+}
+
 interface Entry { synth: SDK.SpeechSynthesizer; busy: Promise<void>; born: number; }
 
 /**
@@ -93,6 +105,16 @@ export class AzureTts implements TtsProvider {
     );
     entry.busy = run.catch(() => {});
     return run;
+  }
+
+  /** 4.2: the voice this request is spoken with (shown to the user as the voice that really spoke) */
+  voiceFor(lang: string, gender: 'female' | 'male'): string {
+    return lang === 'km' ? this.khmerVoices[gender] : langInfo(lang)?.azureVoice[gender] ?? '';
+  }
+
+  /** 4.2: the token now belongs to another Azure resource: stop reusing the open synthesizers (each closes when idle). */
+  retire(): void {
+    for (const pool of Object.values(this.pools)) for (const e of pool.splice(0)) void e.busy.then(() => { try { e.synth.close(); } catch { /* closed */ } });
   }
 
   private drop(entry: Entry): void {
