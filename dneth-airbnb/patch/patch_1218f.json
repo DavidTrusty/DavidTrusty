@@ -1,0 +1,17 @@
+[
+ {
+  "a": "<div class=\"dl-act\">${xBtn('all')}",
+  "b": "<div class=\"dl-act\">${on?'':`<button class=\"btn p s\" data-act=\"pickLoc\" data-id=\"all\">ជ្រើសយក</button>`}${xBtn('all')}",
+  "n": 1
+ },
+ {
+  "a": "${xBtn(id)}",
+  "b": "${on?'<button class=\"btn s\" disabled>✓ កំពុងប្រើ</button>':`<button class=\"btn p s\" data-act=\"pickLoc\" data-id=\"${id}\">ជ្រើសយក</button>`}${xBtn(id)}",
+  "n": 1
+ },
+ {
+  "a": ".xd-btn{border-color",
+  "b": ".dl-act .btn.btn{min-width:max-content}.xd-btn{border-color",
+  "n": 1
+ }
+]
