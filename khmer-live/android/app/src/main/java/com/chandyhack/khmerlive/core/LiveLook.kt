@@ -14,7 +14,7 @@ object LiveLook {
     enum class Look { STOPPED, STARTING, LISTENING, TRANSLATING, SPEAKING, PAUSED, CALL, RECONNECTING, OFFLINE, WAITING }
 
     /** the connection line under the state chip */
-    enum class Conn { NONE, CONNECTING, ONLINE, RECONNECTING, OFFLINE, WAITING }
+    enum class Conn { NONE, CONNECTING, ONLINE, RECONNECTING, OFFLINE, WAITING, UNREACHABLE, SERVICE }
 
     /** [status] = AppState Status name; [speaking] = SpeakingHold's answer for the current voice level */
     fun of(status: String, speaking: Boolean): Look = when (status) {
@@ -23,7 +23,7 @@ object LiveLook {
         "LISTENING", "TRANSLATING" -> if (speaking) Look.SPEAKING else if (status == "LISTENING") Look.LISTENING else Look.TRANSLATING
         "PAUSED" -> Look.PAUSED
         "CALL" -> Look.CALL
-        "RECONNECTING" -> Look.RECONNECTING
+        "RECONNECTING", "UNREACHABLE", "SERVICE" -> Look.RECONNECTING
         "OFFLINE" -> Look.OFFLINE
         "WAITING" -> Look.WAITING
         else -> Look.STOPPED
@@ -35,6 +35,8 @@ object LiveLook {
         "RECONNECTING" -> Conn.RECONNECTING
         "OFFLINE" -> Conn.OFFLINE
         "WAITING" -> Conn.WAITING
+        "UNREACHABLE" -> Conn.UNREACHABLE
+        "SERVICE" -> Conn.SERVICE
         else -> Conn.ONLINE
     }
 

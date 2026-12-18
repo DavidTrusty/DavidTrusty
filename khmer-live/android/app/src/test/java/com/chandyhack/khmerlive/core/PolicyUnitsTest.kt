@@ -199,26 +199,28 @@ class PolicyUnitsTest {
 
     // ---- IdlePolicy ---------------------------------------------------------------------------------
 
-    @Test fun startBackoffStopsAfterFiveMinutesInTotal() {
+    @Test fun startBackoffDoublesToThirtySecondsAndNeverGivesUp() {
+        // 4.1.1: the owner asked for Live Media to run until he stops it. The 5-minute "no internet, stopped" at Start is gone.
         val p = IdlePolicy()
-        var elapsed = 0L; var wait = 0L
+        var wait = 0L
         val waits = ArrayList<Long>()
-        while (true) { val w = p.nextStartWait(elapsed, wait) ?: break; waits.add(w); wait = w; elapsed += w }
-        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L), waits.take(6))
-        assertEquals(5 * 60_000L, elapsed) // exactly the budget, never beyond
-        assertNull(p.nextStartWait(5 * 60_000L, 30_000))
+        repeat(500) { wait = p.nextStartWait(wait); waits.add(wait) } // > 4 hours of waiting: still a next try
+        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L), waits.take(7))
+        assertTrue(waits.all { it in 1_000L..30_000L })
     }
 
-    @Test fun quietStopOnlyAfterTwoHoursOfSilence() {
+    @Test fun longSilenceOnlyLowersPowerItNeverStops() {
         val p = IdlePolicy()
-        assertFalse(p.stopForSilence(119 * 60_000L)) // 3.6.1: was 15 minutes
-        assertTrue(p.stopForSilence(120 * 60_000L))
-        // SilenceWatch counts continuous silence and forgets it at the first sound
+        assertFalse(p.lowPower(14 * 60_000L))
+        assertTrue(p.lowPower(15 * 60_000L))
+        assertTrue(p.lowPower(4 * 60 * 60_000L)) // four hours of a paused film: waiting in low power, not ended
+        // SilenceWatch counts continuous silence and forgets it at the first sound (→ the wake lock is taken again)
         val w = SilenceWatch()
-        repeat(72_000) { w.feed(0.0, false) }
-        assertTrue(p.stopForSilence(w.silentMs()))
+        repeat(9_000) { w.feed(0.0, false) }
+        assertTrue(p.lowPower(w.silentMs()))
         w.feed(0.1, false)
         assertEquals(0L, w.silentMs())
+        assertFalse(p.lowPower(w.silentMs()))
     }
 
     // ---- VoicePreview -------------------------------------------------------------------------------

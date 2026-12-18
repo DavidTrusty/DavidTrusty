@@ -18,6 +18,8 @@ class ApiException(
     val status: Int, val code: String, val resetAt: Long = 0, message: String = "",
     /** what the server's Retry-After header asked for (0 = nothing said) */
     val retryAfterMs: Long = 0,
+    /** 4.1.1: the server's own word for what failed ("provider_error", "rate_limit"; "" from older servers) */
+    val serverCause: String = "",
 ) : Exception("$code (HTTP $status) $message".trim()) {
     /**
      * 3.6.1: a refusal that passes by itself within minutes (a per-minute limit, a provider's short cooldown):
@@ -28,7 +30,9 @@ class ApiException(
     /** how long to wait before asking again: what the server said, at most [BRIEF_WAIT_MS] */
     val waitMs: Long get() = maxOf(retryAfterMs, if (resetAt > 0) resetAt * 1000 - System.currentTimeMillis() else 0L).coerceIn(0L, BRIEF_WAIT_MS)
     /** The session must stop and say why; retrying or switching service would be wrong. */
-    val fatal: Boolean get() = !temporary && (code in STOP_CODES || status == 401 || status == 402)
+    val fatal: Boolean get() = NetCause.classifyApi(this).stops
+    /** 4.1.1: what kind of failure this is ([NetCause]) */
+    val netCause: NetCause get() = NetCause.classifyApi(this)
     val unauthorized: Boolean get() = status == 401 || code == "unauthorized"
 
     companion object {
@@ -43,14 +47,17 @@ class ApiException(
         }
 
         fun from(status: Int, body: String, retryAfterMs: Long = 0): ApiException {
-            var code = "http_$status"; var reset = 0L; var msg = ""
+            var code = "http_$status"; var reset = 0L; var msg = ""; var cause = ""; var after = retryAfterMs
             try {
                 val j = JSONObject(body)
                 code = j.optString("error", code).ifEmpty { code }
                 reset = j.optLong("resetAt", 0)
                 msg = j.optString("message", "")
+                cause = j.optString("cause", "")
+                // 4.1.1: some hosts drop the Retry-After header; the body carries the same number
+                if (after <= 0) after = j.optLong("retryAfter", 0).coerceIn(0L, 86_400L) * 1000
             } catch (_: Exception) { /* not JSON */ }
-            return ApiException(status, code, reset, msg, retryAfterMs)
+            return ApiException(status, code, reset, msg, after, cause)
         }
     }
 }
@@ -84,6 +91,8 @@ data class SessionInfo(
     val azureRegion: String, val voiceFemale: String, val voiceMale: String, val spellNumbers: Boolean,
     /** 3.5: may this session use Gemini Live (public media, free only)? [liveReason] says why not ('' when it may, or with an older server) */
     val liveAvailable: Boolean = false, val liveReason: String = "old_server", val liveModel: String = "", val liveResetAt: Long = 0,
+    /** 4.1.1: a fresh device token when the current one expires within 30 days (kept in the encrypted store, never shown) */
+    val renewToken: String? = null,
 )
 
 data class Transcript(val text: String, val language: String, val remainingRequests: Int?, val remainingSource: String?,
@@ -163,6 +172,8 @@ class ApiClient(
     private val http: OkHttpClient = http.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).writeTimeout(20, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS).build()
+    private val pingHttp: OkHttpClient = this.http.newBuilder()
+        .connectTimeout(5, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(7, TimeUnit.SECONDS).build()
 
     fun url(path: String): String {
         val b = base().trim().trimEnd('/')
@@ -188,7 +199,7 @@ class ApiClient(
 
     private fun json(req: Request): JSONObject = http.newCall(req).execute().use { res ->
         ok(res)
-        try { JSONObject(res.body?.string() ?: "") } catch (e: Exception) { throw IOException("the server did not answer with JSON (HTTP ${res.code})") }
+        try { JSONObject(res.body?.string() ?: "") } catch (e: IOException) { throw e } catch (e: Exception) { throw BadAnswerException("the server did not answer with JSON (HTTP ${res.code})") }
     }
 
     private fun post(path: String, body: JSONObject, auth: Boolean = true): Request = request(path, auth).post(body.toString().toRequestBody(JSON)).build()
@@ -216,6 +227,7 @@ class ApiClient(
             liveReason = j.optJSONObject("geminiLive")?.optString("reason", "") ?: "old_server",
             liveModel = j.optJSONObject("geminiLive")?.optString("model", "") ?: "",
             liveResetAt = j.optJSONObject("geminiLive")?.optLong("resetAt", 0) ?: 0,
+            renewToken = j.optString("renewToken", "").takeIf { it.length in 20..2000 && !it.contains(' ') },
         )
     }
 
@@ -291,7 +303,19 @@ class ApiClient(
             j.optString("voiceMode", ""), j.optString("voiceGender", ""), j.optString("voiceNote", ""))
     }
 
-    fun ping(): Boolean = try { json(request("ping.php", auth = false).get().build()).optBoolean("ok", false) } catch (e: Exception) { false }
+    fun ping(): Boolean = pingMs() != null
+
+    /**
+     * 4.1.1: the round trip to the server's public ping.php in ms, or null when it did not answer "ok". Short
+     * timeouts of its own: it is asked only to tell "no internet" from "the server is in trouble".
+     */
+    fun pingMs(): Long? = try {
+        val t0 = System.nanoTime()
+        val ok = pingHttp.newCall(request("ping.php", auth = false).get().build()).execute().use { res ->
+            res.isSuccessful && JSONObject(res.body?.string() ?: "").optBoolean("ok", false)
+        }
+        if (ok) (System.nanoTime() - t0) / 1_000_000 else null
+    } catch (e: Exception) { null }
 
     companion object {
         /** 3.7 translation styles the server knows ("everyday" = Natural) */

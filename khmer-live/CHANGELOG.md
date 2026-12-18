@@ -1,5 +1,41 @@
 # Changelog — Khmer Live
 
+## 4.1.1 — 2026-12-18 (connection and Live Media reliability; automated tests with scripted servers, fake networks and a fake clock only — NOT tested on any device, emulator or real provider; NOT deployed)
+
+**New APK 4.1.1 / 41001** (same application ID, same signature, same 14 permissions; updates 4.1.0 in place) **and new website ZIP**. Bridge 8 and protocol 8 are unchanged. Report with root causes and rollback: `docs/RELEASE_4.1.1.md`. Owner's checklist: `docs/ACCEPTANCE_CHECKLIST_4.1.1.md`.
+
+- **The false "No internet" is fixed at its cause.** Android reported every failed recognition request as "offline": a provider 5xx, a server 502, a timeout, or an answer that was not JSON. Each failure now gets one cause, the same on Android (`core/NetCause.kt`) and on the website (`core/netCause.ts`):
+  - **offline**: only when Android has no validated network **and** the server's `ping.php` does not answer (website: the browser says offline);
+  - **unreachable**: the network is there but the server was not reached;
+  - **server** or **provider** trouble;
+  - **rate limit**.
+  Only *quota*, *auth*, *not approved* and *config* end a session. There are new km/en messages for each cause.
+- **Live Media no longer stops by itself:**
+  - the 5-minute start give-up is gone;
+  - the 2-hour silence stop is gone; after 15 minutes of silence the app waits in low power and wakes at the first sound;
+  - a short provider outage (`provider_unavailable` with a time) no longer ends a session;
+  - a network change (Wi-Fi ↔ mobile) retries at once;
+  - Retry-After is honoured from the header or the body;
+  - the wake lock is renewed hourly.
+  Capture consent is never bypassed and the app never switches to the microphone.
+- **Server:**
+  - a brief cool-down after a provider error is no longer answered with 402 "free allowance used up". `kl_candidates` separates quota (402), brief limits (429 `busy`) and provider faults (new 503 `provider_unavailable` with Retry-After);
+  - `session.php` passes these through;
+  - `transcribe.php` adds a cause and Retry-After;
+  - `session.php` renews a device token that expires within 30 days.
+- **Natural voice:** a network failure now rests the Azure voice for one minute instead of retiring it for the session.
+- **Gemini Live:** no answer from our server is "unreachable" (or offline only without a network) and is not counted as a Gemini failure. A token 429 waits as asked.
+- **Website Live media (tv mode) never pauses by itself.** Back-off ≤ 30 s, and it retries at once when the browser comes back online or the page becomes visible. "Server not found" appears only for an address that is not a Khmer Live server.
+- **Diagnostics → Connection and continuity** (website and app):
+  - network type and validation, whether the server was reached and the ping time;
+  - providers, last translation, last error with its cause, counts of attempts, interruptions and recoveries;
+  - foreground service, consent, low-power state, battery restrictions;
+  - an interruption log kept across restarts (≤ 40 entries);
+  - Copy and Share.
+  No token, key, URL, transcript or translation is ever included.
+- **Tests:** Android 320 (16 new), app 398 (25 new), server 157 (8 new), including the six-second regression, 401/402/429/500/503, Wi-Fi drop and return, cause changes, and 4 simulated hours of repeated interruptions. All are simulated (see the report).
+- Rollback checkpoint: `release/rollback-4.1.0/` (commit `b7040b3`).
+
 ## 4.1.0 — 2026-12-11 (Prism Liquid Glass and motion overhaul; automated tests with simulated engines, fake microphone/camera and fake PiP only — NOT tested on any device or with a real provider; NOT deployed, waiting for the owner's visual review)
 
 **New APK 4.1.0 / 41000 (same application ID and signature, same 14 permissions, updates 4.0.0 in place) and new website ZIP** (bridge 8 and protocol 8 unchanged; a 4.0.0 APK also works with the 4.1 website). Release report and rollback: `docs/RELEASE_4.1.md`; design: `docs/DESIGN_SYSTEM_4.1.md`; measurements: `docs/PERFORMANCE_4.1.md`; device checklist: `docs/ACCEPTANCE_CHECKLIST_4.1.md`.

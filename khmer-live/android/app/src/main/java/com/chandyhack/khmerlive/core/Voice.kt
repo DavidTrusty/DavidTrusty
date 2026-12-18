@@ -34,9 +34,15 @@ interface Voice {
  * engine: the sentence then stays a subtitle. Nothing here can select a paid service — the list
  * and the tokens come from the server.
  */
-class VoiceChain(engines: List<VoiceEngine>, private val onChange: (from: String, to: String?, why: String) -> Unit) : Voice {
+class VoiceChain(
+    engines: List<VoiceEngine>,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val onChange: (from: String, to: String?, why: String) -> Unit,
+) : Voice {
     private val active = engines.toMutableList()
     private val strikes = HashMap<String, Int>()
+    /** 4.1.1: an engine whose service could not be reached (no answer, 5xx, "unavailable for now") rests until then */
+    private val restUntil = HashMap<String, Long>()
 
     @Synchronized fun current(): String? = active.firstOrNull()?.name
 
@@ -44,16 +50,23 @@ class VoiceChain(engines: List<VoiceEngine>, private val onChange: (from: String
 
     override fun prepare(text: String, rate: Double, style: VoiceStyle?): Voice.Prepared? {
         run {
-            val candidates = synchronized(this) { active.toList() }
+            val now = clock()
+            val candidates = synchronized(this) { active.filter { (restUntil[it.name] ?: 0L) <= now || it === active.last() } }
             for (e in candidates) {
                 try {
                     val data = e.prepare(text, rate, style)
-                    synchronized(this) { strikes[e.name] = 0 }
+                    synchronized(this) { strikes[e.name] = 0; restUntil.remove(e.name) }
                     val ms = try { e.durationMs(data) } catch (_: Exception) { null }
                     return Voice.Prepared(e, data, ms)
                 } catch (ex: Exception) {
                     val api = ex as? ApiException
-                    val quota = api != null && (api.status == 402 || api.status == 403 || api.status == 503 || api.status == 401)
+                    // 4.1.1: a network drop or a service that is down for now is not a reason to lose the natural voice
+                    // for the rest of a long session (it used to be retired after three failed sentences in an outage).
+                    // That engine rests for a minute (the next one speaks meanwhile) and is tried again afterwards.
+                    val passing = (api == null && ex is java.io.IOException) || (api != null && (api.status >= 500 || api.temporary))
+                    if (passing) { synchronized(this) { restUntil[e.name] = clock() + REST_MS }; continue }
+                    // the allowance is used up or the server refused this voice: not asked again in this session
+                    val quota = api != null && (api.status == 402 || api.status == 403 || api.status == 401)
                     val retire = synchronized(this) {
                         val n = (strikes[e.name] ?: 0) + 1
                         strikes[e.name] = n
@@ -71,6 +84,8 @@ class VoiceChain(engines: List<VoiceEngine>, private val onChange: (from: String
         synchronized(this) { if (!active.remove(e)) return; next = active.firstOrNull()?.name }
         onChange(e.name, next, why)
     }
+
+    companion object { const val REST_MS = 60_000L }
 
     override fun play(p: Voice.Prepared, cancel: CancelToken) {
         try { p.engine.play(p.data, cancel) } catch (ex: Exception) {

@@ -26,6 +26,8 @@ class NativeBridge(private val host: Host) {
         val versionName: String
         val versionCode: Int
         val sdk: Int
+        /** 4.1.1: battery facts for Diagnostics (what Android reports; nothing is changed) */
+        fun power(): BridgeJson.Power = BridgeJson.Power()
         /** URL of the top-level page right now (read on the UI thread), or null */
         fun pageUrl(): String?
         fun baseUrl(): String
@@ -92,7 +94,9 @@ class NativeBridge(private val host: Host) {
     @JavascriptInterface fun mediaDiagnostics(): String = guarded("") {
         val p = host.prefs
         BridgeJson.diagnostics(AppState.snapshot.running, p.volume, p.voiceBoost, p.voiceChannel, p.pace, p.voiceMatch, lastEnd = p.lastSessionEnd,
-            subs = BridgeJson.SubtitleSettings(p.liveOutput, p.subWindow, p.subDual, p.subSize, p.subOpacity, p.subBg, p.subLayout, p.subVisible))
+            subs = BridgeJson.SubtitleSettings(p.liveOutput, p.subWindow, p.subDual, p.subSize, p.subOpacity, p.subBg, p.subLayout, p.subVisible),
+            power = host.power(), appVersion = host.versionName, appCode = host.versionCode,
+            outages = com.chandyhack.khmerlive.core.LiveMetrics.outages?.json() ?: p.outageLog.ifEmpty { "[]" })
     }
 
     @JavascriptInterface fun stopMedia() = guarded(Unit) { host.send(TranslateService.ACTION_STOP) }

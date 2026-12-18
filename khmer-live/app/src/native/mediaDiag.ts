@@ -37,6 +37,24 @@ export interface MediaDiagnostics {
   dubTurnCuts?: number; dubExpr?: string;
   liveOutput?: string; subtitleWindowShown?: boolean; geminiVoiceMuted?: boolean;
   subtitles?: Partial<import('./bridge').SubtitleOptions>;
+  // 4.1.1 (APK 4.1.1; every key optional, absent with an older Android app): connection and continuity. Causes,
+  // statuses, codes, times and counts only — never a key, a token, an access code or any spoken/translated text.
+  net?: { type: 'wifi' | 'cellular' | 'ethernet' | 'vpn' | 'other' | 'none'; validated: boolean; metered: boolean };
+  backend?: { reachable: boolean | null; pingMs: number | null; checkedAt: number };
+  downCause?: '' | 'offline' | 'unreachable' | 'server' | 'provider' | 'rate_limit' | 'gemini';
+  /** ms since 1970; 0 = none */
+  lastTranslatedAt?: number;
+  lastError?: { at: number; cause: string; status: number; code: string; provider: string } | null;
+  /** reconnect attempts */
+  probes?: number;
+  /** the foreground service is running */
+  fgs?: boolean;
+  /** 'ended' = Android revoked the capture */
+  consent?: 'granted' | 'ended' | '';
+  battery?: { ignoringOptimizations: boolean; powerSave: boolean; backgroundRestricted: boolean; standbyBucket: string };
+  appVersion?: string; appCode?: number;
+  /** persisted on the phone across restarts, at most 40 */
+  events?: { at: number; kind: string; detail: string; status?: number; durMs?: number }[];
 }
 
 export const ms = (v: number | null | undefined): string => (v == null ? '–' : `${Math.round(v)} ms`);

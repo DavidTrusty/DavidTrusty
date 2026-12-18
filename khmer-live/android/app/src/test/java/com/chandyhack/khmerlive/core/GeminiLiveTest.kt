@@ -200,10 +200,26 @@ class GeminiLiveTest {
     @Test fun noNetworkIsWaitedOutAndNeverEndsTheEngine() {
         val r = Rig(); r.grantError = java.io.IOException("no route")
         r.session.start(); r.loop.run(r.loop.now + 10 * 60_000)
-        assertNull(r.stop); assertTrue(r.sockets.isEmpty()); assertEquals("offline", r.session.stats.state)
+        // 4.1.1: the phone has a network but the token request got no answer: the SERVER is unreachable, not "no internet"
+        assertNull(r.stop); assertTrue(r.sockets.isEmpty()); assertEquals("unreachable", r.session.stats.state)
+        r.online = false; r.loop.run(r.loop.now + 60_000)
+        assertNull(r.stop); assertEquals("offline", r.session.stats.state)
+        r.online = true
         r.grantError = null; r.loop.run(r.loop.now + 16_000); r.ready()
         assertEquals("live", r.session.stats.state); assertNull(r.stop)
         assertTrue(r.session.stats.outages >= 1)
+    }
+
+    @Test fun aTokenRateLimitIsWaitedOutAsAskedAndNeverCountedAsAFailure() {
+        // 4.1.1: a 429 for the token (or a provider's per-minute limit) used to count as one of three failures → Standard
+        val r = Rig(); r.grantError = ApiException(429, "rate_limited", 0, "", 20_000)
+        r.session.start(); r.loop.run()
+        assertEquals("waiting", r.session.stats.state)
+        r.loop.run(r.loop.now + 19_000); assertTrue(r.grants.isEmpty())
+        repeat(5) { r.loop.run(r.loop.now + 21_000) } // five more refusals in a row: still not a stop
+        assertNull(r.stop)
+        r.grantError = null; r.loop.run(r.loop.now + 21_000); r.ready()
+        assertEquals("live", r.session.stats.state); assertNull(r.stop)
     }
 
     @Test fun aConnectionThatFailsWithoutNetworkWaitsButGoogleRefusingWhileOnlineCounts() {

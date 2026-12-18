@@ -113,6 +113,7 @@ class WebActivity : Activity(), NativeBridge.Host {
     override val versionName: String get() = BuildConfig.VERSION_NAME
     override val versionCode: Int get() = BuildConfig.VERSION_CODE
     override val sdk: Int get() = Build.VERSION.SDK_INT
+    override fun power(): BridgeJson.Power = PermissionStatus.power(this)
     override fun baseUrl(): String = prefs.webUrl
     override fun saveToken(token: String) = tokenStore.set(token)
     override fun clearToken() = tokenStore.clear()

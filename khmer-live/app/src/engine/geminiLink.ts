@@ -6,6 +6,8 @@ import type { LiveGrant } from '../live/protocol';
 import type { Link, LinkFactory } from './link';
 import { liveStats } from './liveStats';
 import { Api, ApiError } from './phpProviders';
+import { classifyFailure, retryAfterMs } from '../core/netCause';
+import { browserOffline, noteNetError } from './netLog';
 
 export interface GeminiLinkOptions {
   base: () => string;
@@ -82,9 +84,14 @@ export function geminiLink(opts: GeminiLinkOptions): LinkFactory {
           }
           catch (e) {
             if (!(e instanceof ApiError)) throw new GrantError('network');
-            const kind: LiveStop | 'network' | 'busy' = e.code === 'free_exhausted' || e.code === 'limit_reached' ? 'quota' : e.code === 'not_approved' ? 'not_approved'
-              : e.status === 401 ? 'unauthorized' : e.status === 429 || e.status >= 500 && e.code !== 'provider_unavailable' ? 'busy' : 'unavailable';
-            throw new GrantError(kind, e.resetAt ?? 0, e.code);
+            // 4.1.1: the shared classifier. A 429 (or a free limit that comes back within minutes) is waited out as long as
+            // the server said, without counting toward the fallback; a server or provider error counts (3 → Standard).
+            const c = classifyFailure(e, { browserOffline: browserOffline() });
+            noteNetError(c, e);
+            const kind: LiveStop | 'network' | 'busy' | 'rate_limited' = c === 'quota' ? 'quota' : c === 'not_approved' ? 'not_approved' : c === 'auth' ? 'unauthorized'
+              : c === 'rate_limit' ? 'rate_limited' : c === 'provider' || c === 'server' ? 'busy' : c === 'offline' || c === 'unreachable' ? 'network' : 'unavailable';
+            const wait = retryAfterMs(e);
+            throw new GrantError(kind, kind === 'rate_limited' && wait ? Math.ceil((Date.now() + wait) / 1000) : e.resetAt ?? 0, e.code);
           }
         },
         open: opts.open ?? browserSocket,
@@ -94,6 +101,9 @@ export function geminiLink(opts: GeminiLinkOptions): LinkFactory {
           if (!open) return;
           // 3.6.1: every interruption is shown, and so is the recovery; nothing is silently "live" while it is not
           if (s === 'offline' || s === 'reconnecting') { down = true; h.onMessage({ t: 'error', code: 'reconnecting', message: s, fatal: false }); }
+          // 4.1.1: our server did not answer although the device is online (never "no internet"); a free limit: wait
+          if (s === 'unreachable') { down = true; h.onMessage({ t: 'error', code: 'provider_unavailable', message: 'unreachable', fatal: false }); }
+          if (s === 'waiting') { down = true; const u = session.stats.waitUntil; h.onMessage({ t: 'error', code: 'rate_limited', message: 'waiting', fatal: false, ...(u ? { resetAt: Math.ceil(u / 1000) } : {}) }); }
           if (s === 'live') {
             if (down) { down = false; h.onMessage({ t: 'error', code: 'reconnecting', message: 'resumed', fatal: false }); }
             h.onMessage({ t: 'state', state: 'listening' });

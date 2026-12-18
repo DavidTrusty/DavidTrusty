@@ -189,13 +189,22 @@ class VoiceChainTest {
     }
 
     @Test fun transientFailureFallsBackForOneSentenceAndRetiresAfterThree() {
+        // 4.1.1: a NETWORK failure no longer counts toward retiring the natural voice (an outage cost it for the rest of a
+        // long session); the engine rests for a minute and is tried again. Other repeated failures still retire it.
+        var t = 0L
         val azure = Fake("azure", java.io.IOException("net")); val device = Fake("device")
         val changes = ArrayList<String>()
-        val chain = VoiceChain(listOf(azure, device)) { from, to, _ -> changes.add("$from>$to") }
+        val chain = VoiceChain(listOf(azure, device), { t }) { from, to, _ -> changes.add("$from>$to") }
         assertEquals("device:1", chain.prepare("1", 1.0)!!.data); assertTrue(changes.isEmpty())
         azure.error = null
-        assertEquals("azure:2", chain.prepare("2", 1.0)!!.data) // recovered: strikes are forgotten
+        assertEquals("device:2", chain.prepare("2", 1.0)!!.data) // resting: not asked during the minute
+        t += VoiceChain.REST_MS
+        assertEquals("azure:3", chain.prepare("3", 1.0)!!.data) // recovered: strikes are forgotten
         azure.error = java.io.IOException("net")
+        repeat(10) { t += VoiceChain.REST_MS; chain.prepare("x", 1.0) }
+        assertTrue("network failures never retire it: $changes", changes.isEmpty())
+        azure.error = IllegalStateException("bad audio")
+        t += VoiceChain.REST_MS // past the last rest
         repeat(3) { chain.prepare("x", 1.0) }
         assertEquals(listOf("azure>device"), changes)
     }

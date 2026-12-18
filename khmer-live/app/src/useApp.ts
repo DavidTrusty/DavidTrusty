@@ -18,7 +18,7 @@ import { isConfidential } from './core/protocol';
 import { loadSpeechSdk } from './engine/sdkLoader';
 import { strings } from './i18n';
 import { keepScreenOn } from './wakeLock';
-import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, autoLogin, clearToken, getToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
+import { BACKEND, PREVIEW, DEFAULT_APP_SETTINGS, autoLogin, clearToken, getToken, setToken, loadSettings, saveSettings, sessionSettings, type AppSettings } from './store';
 
 /** Wires settings, the audio device and the streaming client together for the screens. */
 export function useApp() {
@@ -33,7 +33,7 @@ export function useApp() {
     () => {
       const standard: LinkFactory = PREVIEW ? previewLink()
         : BACKEND === 'php'
-        ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace })
+        ? localLink({ base: () => ref.current.serverUrl, getToken, loadSdk: () => loadSpeechSdk(ref.current.serverUrl), pace: () => ref.current.pace, onRenewToken: setToken })
         : wsLink(() => ref.current.serverUrl);
       return new TranslatorClient({
         audio: createAudioIO({ synthetic: PREVIEW }),

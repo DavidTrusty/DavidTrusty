@@ -11,6 +11,7 @@ import type { VoiceMatch } from '../core/speaker';
 import { RADIUS, useTheme } from '../theme';
 import { Orb, type OrbState } from '../ui/Orb';
 import { Reveal } from '../ui/motion';
+import { nativeStateView } from '../ui/liveState';
 import { SessionTime } from './Home';
 import { Banner, Button, Glass, ScreenHeader, Segmented, Txt } from '../ui/kit';
 import { EnginePicker, type LiveEngine } from './EnginePicker';
@@ -70,13 +71,12 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
   const wrongSource = running && st?.source === 'microphone';
   const start = () => { stopWeb(); if (wrongSource) native.stopMedia(); native.startMedia(nativeMediaOptions({ ...options, engine })); };
   const toggle = () => { if (running && !wrongSource) native.stopMedia(); else start(); };
-  // 3.6.1: the label follows what the Android service really does (an older APK sends no state)
-  const state = !running ? t.nm_ready : paused ? t.paused : st?.state === 'offline' ? t.nm_lblOffline : st?.state === 'waiting' ? t.nm_lblWaiting
-    : st?.state === 'reconnecting' ? t.reconnecting : t.nm_listening;
+  // 3.6.1 / 4.1.1: the label, banner and orb follow what the Android service really does (an older APK sends no state)
+  const view = nativeStateView(st, t);
+  const state = view.label;
   const lang = st?.lang && st.lang !== 'km' ? langLabel(st.lang, ui) : t.auto;
   // 4.1: the orb shows what the Android service reports (no level crosses the bridge, so no level is drawn)
-  const orb: OrbState = !running ? 'idle' : paused ? 'paused' : st?.state === 'offline' || st?.state === 'reconnecting' ? 'reconnecting'
-    : st?.state === 'waiting' ? 'waiting' : st?.state === 'translating' ? 'translating' : st?.state === 'starting' ? 'detecting' : st?.error ? 'error' : 'listening';
+  const orb: OrbState = view.orb;
 
   // 3.9: the session transcript (memory only on the phone), read while the screen shows it
   const subs = native.canSubtitles();
@@ -165,9 +165,9 @@ export function NativeMedia({ options, onBack, stopWeb, boost, onBoost, match, o
             {!running && <Button testID="nm-voice-settings" kind="ghost" icon="options-outline" label={t.nm_voiceSettings} onPress={() => native.openMediaSettings()} />}
           </Glass>
         )}
-        {running && (st?.state === 'offline' || st?.state === 'waiting' || st?.state === 'reconnecting') && (
+        {view.banner && (
           // 3.6.1: never "translating" while it is not; these states continue by themselves
-          <Banner testID="nm-state" tone="warn" icon="time-outline" text={st.state === 'offline' ? t.nm_stOffline : st.state === 'waiting' ? t.nm_stWaiting : t.nm_stReconnecting} />
+          <Banner testID="nm-state" tone="warn" icon="time-outline" text={view.banner} />
         )}
         {!!st?.error && <Banner testID="nm-error" tone="error" text={st.error} />}
         {wrongSource && <Banner testID="nm-wrong-source" tone="warn" text={t.nm_wrongSource} />}

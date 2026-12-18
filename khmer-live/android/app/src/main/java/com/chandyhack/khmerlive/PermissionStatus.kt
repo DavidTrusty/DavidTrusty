@@ -100,6 +100,29 @@ object PermissionStatus {
         )
     }
 
+    /** 4.1.1: what Android reports about battery restrictions for this app (read only). */
+    fun power(ctx: Context): BridgeJson.Power {
+        val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        val bucket = try {
+            when (ctx.getSystemService(android.app.usage.UsageStatsManager::class.java)?.appStandbyBucket) {
+                android.app.usage.UsageStatsManager.STANDBY_BUCKET_ACTIVE -> "active"
+                android.app.usage.UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> "working_set"
+                android.app.usage.UsageStatsManager.STANDBY_BUCKET_FREQUENT -> "frequent"
+                android.app.usage.UsageStatsManager.STANDBY_BUCKET_RARE -> "rare"
+                android.app.usage.UsageStatsManager.STANDBY_BUCKET_RESTRICTED -> "restricted"
+                null -> ""
+                else -> "other"
+            }
+        } catch (_: Exception) { "" }
+        return BridgeJson.Power(
+            ignoringOptimizations = try { pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true } catch (_: Exception) { false },
+            powerSave = try { pm?.isPowerSaveMode == true } catch (_: Exception) { false },
+            backgroundRestricted = try { am?.isBackgroundRestricted == true } catch (_: Exception) { false },
+            standbyBucket = bucket,
+        )
+    }
+
     /** "app" → this app's own page (Permissions are one tap away), "overlay", "notifications". */
     fun openSettings(activity: Activity, page: String) {
         val pkg = Uri.fromParts("package", activity.packageName, null)

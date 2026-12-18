@@ -1,6 +1,7 @@
 import { Api, ApiError } from '../engine/phpProviders';
 import type { Register, SpendMode } from '../core/protocol';
 import { relevantGlossary } from '../core/glossary';
+import { classifyFailure } from '../core/netCause';
 import { validBox } from './overlay';
 
 /**
@@ -105,6 +106,8 @@ export type ErrorKey = 'free_exhausted' | 'limit_reached' | 'not_approved' | 'no
 export function errorKey(e: unknown): ErrorKey {
   const code = (e as { code?: string })?.code ?? '';
   const known: ErrorKey[] = ['free_exhausted', 'limit_reached', 'not_approved', 'no_vision_provider', 'unauthorized', 'image_too_large', 'bad_image', 'provider_unavailable'];
+  // 4.1.1: provider_unavailable WITH a retry time = the services are failing for a moment, not "not configured"
+  if (code === 'provider_unavailable' && classifyFailure(e) === 'provider') return 'failed';
   if ((known as string[]).includes(code)) return code as ErrorKey;
   if (code === 'too_large') return 'image_too_large';
   if (e instanceof TypeError) return 'network'; // fetch could not connect

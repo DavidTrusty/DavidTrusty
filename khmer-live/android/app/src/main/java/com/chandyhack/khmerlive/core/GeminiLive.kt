@@ -242,11 +242,17 @@ class LiveSession(
                 e.code == "free_exhausted" || e.code == "limit_reached" -> stop(LiveStop.QUOTA, e.resetAt, e.code)
                 e.code == "not_approved" -> stop(LiveStop.NOT_APPROVED, 0, e.code)
                 e.unauthorized -> stop(LiveStop.UNAUTHORIZED, 0, e.code)
-                e.status == 429 || (e.status >= 500 && e.code != "provider_unavailable") -> failed("token: HTTP ${e.status}")
+                // 4.1.1: a per-minute limit (or the server asking to wait) is waited out as asked, never counted as a failure
+                e.temporary || e.status == 429 -> waitAsked(NetCause.askedWaitMs(e, now()), "token: HTTP ${e.status} ${e.code}")
+                e.status >= 500 && e.code != "provider_unavailable" -> failed("token: HTTP ${e.status}")
                 else -> stop(LiveStop.UNAVAILABLE, 0, e.code)
             }
             return
-        } catch (e: Exception) { offline("token: no connection"); return }
+        } catch (e: Exception) {
+            // 4.1.1: no answer from the Khmer Live server is not a failure of Gemini (Standard could not reach it either):
+            // wait and try again. "offline" only when Android reports no network; otherwise the server is unreachable.
+            offline(if (online()) "token: server not reachable" else "token: no connection", state = if (online()) "unreachable" else "offline"); return
+        }
         if (closed) return
         stats.model = g.model; stats.voice = g.voice
         stats.voiceMode = g.voiceMode.ifEmpty { if (g.voice.isEmpty()) "replicate" else "preset" }; stats.voiceGender = g.voiceGender; stats.voiceNote = g.voiceNote
@@ -324,13 +330,22 @@ class LiveSession(
     private fun markDown(why: String) { if (downSince == 0L) { downSince = now(); downWhy = why } }
 
     /** 3.6.1: no network. Wait and try again for as long as the user lets the translation run; never ends the engine. */
-    private fun offline(detail: String) {
+    private fun offline(detail: String, state: String = "offline") {
         if (closed) return
         if (downSince == 0L || netWaitMs == 0L) { stats.outages++; stats.log(now(), detail) }
         markDown(detail)
         netWaitMs = if (netWaitMs == 0L) 1000 else minOf(MAX_NET_WAIT_MS, netWaitMs * 2)
-        setState("offline")
+        setState(state)
         retry(netWaitMs)
+    }
+
+    /** 4.1.1: the server asked to wait (Retry-After / a per-minute limit): wait that long (at least 2 s), then a new token. */
+    private fun waitAsked(ms: Long, detail: String) {
+        if (closed) return
+        stats.log(now(), "waiting ${(maxOf(ms, 2000L) + 500) / 1000} s: $detail")
+        markDown(detail)
+        setState("waiting")
+        retry(maxOf(ms, 2000L))
     }
 
     private fun failed(detail: String) {

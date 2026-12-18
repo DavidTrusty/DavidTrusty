@@ -71,4 +71,4 @@ foreach (array_slice($providers, 0, 3) as $p) {
     $last = $p['name'] . ': HTTP ' . $r['status'];
     error_log('[khmer-live] vision provider failed: ' . $last); // never the image or the answer
 }
-kl_fail(502, 'vision_failed', $last);
+kl_fail(502, 'vision_failed', $last, ['cause' => 'provider_error']);

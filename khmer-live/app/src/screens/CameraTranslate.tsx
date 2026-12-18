@@ -7,6 +7,7 @@ import { RADIUS, useTheme } from '../theme';
 import { Button, Glass, IconButton, ScreenHeader, ToggleRow, Txt, primaryFill } from '../ui/kit';
 import { pickFile } from '../web';
 import { STOP_CODES } from '../tools/audio';
+import { classifyFailure } from '../core/netCause';
 import { scopedApi, visionTranslate, type VisionBlock, type VisionResult } from '../tools/client';
 import { OCR_SCRIPTS, onDeviceEngine, readOnDevice, translateBlocks, type OcrEngine, type OcrScript, type SegmentStats } from '../tools/ocr';
 import { containRect, LiveOcrPlan, overlayFont, SegmentCache, validBox, worthTranslating, type Box, type OcrBlock } from '../tools/overlay';
@@ -203,7 +204,7 @@ export function CameraTranslate(props: ToolProps & { mode?: 'camera' | 'image' }
   };
   useEffect(() => { if (initialFile) void importBlob(initialFile); }, [initialFile]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isStop = (e: unknown) => STOP_CODES.concat('no_vision_provider', 'not_approved').includes((e as { code?: string }).code ?? '');
+  const isStop = (e: unknown) => STOP_CODES.concat('no_vision_provider', 'not_approved').includes((e as { code?: string }).code ?? '') && classifyFailure(e) !== 'provider';
 
   /** The server's AI reads and translates the picture (any language incl. Khmer); boxes are approximate. */
   const runVision = async (src: Drawable, rect: Rect, extra: Partial<Shown> = {}): Promise<{ goOn: boolean; result?: Shown }> => {

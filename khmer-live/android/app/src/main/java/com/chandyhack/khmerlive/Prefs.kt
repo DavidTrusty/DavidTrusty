@@ -107,6 +107,8 @@ class Prefs(ctx: Context) {
     // updates
     /** 3.6.1: how the last Live Media session ended, "reason|endedAtMs|seconds" (Continuity.endLine). No text, no key. */
     var lastSessionEnd: String get() = sp.getString("lastSessionEnd", "") ?: ""; set(v) = sp.edit().putString("lastSessionEnd", v).apply()
+    /** 4.1.1: recent Live Media interruptions (OutageLog JSON). Causes, statuses and times only: no text, no key. */
+    var outageLog: String get() = sp.getString("outageLog", "") ?: ""; set(v) = sp.edit().putString("outageLog", v).apply()
     var lastUpdateCheck: Long get() = sp.getLong("lastUpdateCheck", 0); set(v) = sp.edit().putLong("lastUpdateCheck", v).apply()
     var updateNotifiedCode: Int get() = sp.getInt("updateNotifiedCode", 0); set(v) = sp.edit().putInt("updateNotifiedCode", v).apply()
     /** when the "this is a test build — back up before switching" notice was last dismissed */

@@ -1,4 +1,6 @@
 import { isTemporary } from '../core/session';
+import { classifyFailure, parseRetryAfter } from '../core/netCause';
+import { browserOffline, noteNetError } from './netLog';
 import { analyzeVoice, TURN_GAP_MS, TURN_MIN_AFTER_S, TURN_MIN_BEFORE_S, TurnBudget, turnChange } from '../core/speaker';
 import { normLang } from '../core/languages';
 import type { SpendMode } from '../core/protocol';
@@ -29,21 +31,37 @@ export class Api {
       headers: await this.headers(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       body: body !== undefined ? JSON.stringify(body) : method === 'POST' ? '{}' : undefined,
     });
-    if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
-    return (await res.json()) as T;
+    if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''), res.headers);
+    // 4.1.1: a 200 that is not JSON is not our server (a captive portal, another site at this address)
+    const text = await res.text();
+    try { return JSON.parse(text) as T; } catch { throw new ApiError(res.status, text, res.headers, true); }
   }
 }
 
 /** A refusal from the backend. `code` is what the app explains to the user. */
 export class ApiError extends ProviderError {
-  constructor(public status: number, body: string) {
-    let code = 'http_' + status, resetAt: number | undefined;
+  /** 4.1.1: the server's `cause` ('provider_error' | 'rate_limit'); named so as not to clash with Error.cause */
+  serverCause?: string;
+  /** 4.1.1: seconds to wait (body `retryAfter`, else the Retry-After header) */
+  retryAfter?: number;
+  /** 4.1.1: the answer was not JSON (2xx or an error page): probably not the Khmer Live server */
+  notJson: boolean;
+  constructor(public status: number, body: string, headers?: { get(name: string): string | null } | null, notJson?: boolean) {
+    let code = 'http_' + status, resetAt: number | undefined, cause: string | undefined, retryAfter: number | undefined, json = false;
     try {
-      const j = JSON.parse(body) as { error?: string; resetAt?: number };
-      code = j.error ?? code;
-      resetAt = j.resetAt || undefined;
+      const j = JSON.parse(body) as { error?: string; resetAt?: number; cause?: string; retryAfter?: number };
+      if (j && typeof j === 'object') {
+        json = true;
+        code = j.error ?? code;
+        resetAt = j.resetAt || undefined;
+        cause = typeof j.cause === 'string' ? j.cause : undefined;
+        retryAfter = typeof j.retryAfter === 'number' && j.retryAfter > 0 ? j.retryAfter : undefined;
+      }
     } catch { /* not JSON */ }
     super(code, code, resetAt);
+    this.serverCause = cause;
+    this.retryAfter = retryAfter ?? parseRetryAfter(headers?.get?.('retry-after'));
+    this.notJson = notJson ?? !json;
   }
 }
 
@@ -61,6 +79,8 @@ export interface SessionInfo {
   spellNumbers: boolean;
   /** whether this session's recogniser handles spoken Khmer well (matters for two-way conversation) */
   khmerRecognition?: 'good' | 'weak' | 'simulated';
+  /** 4.1.1: a renewed device token when the presented one expires within 30 days */
+  renewToken?: string;
 }
 
 /** Azure authorization tokens live 10 minutes; one is reused for 8 and then replaced. */
@@ -84,6 +104,15 @@ export class PhpTranslator implements Translator {
   constructor(private api: Api) {}
 
   async translate(req: TranslateRequest, onDelta: (d: string) => void, signal: AbortSignal): Promise<TranslateResult> {
+    try { return await this.request(req, onDelta, signal); }
+    catch (e) {
+      // 4.1.1: remember the cause for Diagnostics (status and code only); a cancelled request is not a failure
+      if (!signal.aborted) noteNetError(classifyFailure(e, { browserOffline: browserOffline() }), e);
+      throw e;
+    }
+  }
+
+  private async request(req: TranslateRequest, onDelta: (d: string) => void, signal: AbortSignal): Promise<TranslateResult> {
     const res = await fetch(this.api.url('translate.php'), {
       method: 'POST', signal, cache: 'no-store',
       headers: await this.api.headers({ 'Content-Type': 'application/json' }),
@@ -92,7 +121,7 @@ export class PhpTranslator implements Translator {
         spend: this.api.ctx.spend, confidential: this.api.ctx.confidential, glossary: req.glossary,
       }),
     });
-    if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
+    if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''), res.headers);
     let all = '', emitted = 0;
     const emit = () => {
       const cut = all.indexOf(TRAILER);
@@ -113,8 +142,14 @@ export class PhpTranslator implements Translator {
     emit();
     const cut = all.indexOf(TRAILER);
     if (cut < 0) throw new Error('translation was cut off');
-    const trailer = JSON.parse(all.slice(cut + 1)) as { ok?: boolean; error?: string };
-    if (!trailer.ok) throw new Error(trailer.error ?? 'translate_failed');
+    let trailer: { ok?: boolean; error?: string; cause?: string };
+    try { trailer = JSON.parse(all.slice(cut + 1)) as typeof trailer; } catch { throw new Error('bad trailer'); }
+    if (!trailer.ok) {
+      // 4.1.1: the translation services failed (not this server, not the connection): keep the code and cause
+      const e = new ProviderError(trailer.error ?? 'translate_failed', trailer.error ?? 'translate_failed') as ProviderError & { serverCause?: string };
+      e.serverCause = trailer.cause;
+      throw e;
+    }
     return { text: all.slice(0, cut), inTokens: 0, outTokens: 0 }; // counted by the server
   }
 }
@@ -262,8 +297,10 @@ export class WhisperHttpStt implements SttProvider {
             ...(useHint ? { 'X-KL-Lang': fixed || lang } : {}), ...(tail ? { 'X-KL-Prompt': b64utf8(tail) } : {}),
           }),
         });
-        if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
-        const j = (await res.json()) as TranscribeReply;
+        if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''), res.headers);
+        const raw = await res.text();
+        let j: TranscribeReply;
+        try { j = JSON.parse(raw) as TranscribeReply; } catch { throw new ApiError(res.status, raw, res.headers, true); }
         failures = 0;
         const l = fixed || (normLang(j.language) === 'und' ? lang : normLang(j.language));
         if (j.text) {
@@ -278,8 +315,11 @@ export class WhisperHttpStt implements SttProvider {
         const err = e as ApiError;
         // 3.6.1: only a real stop (allowance gone for the day, not approved, signed out) ends the session. A per-minute
         // limit or a run of failed recordings (network) does not: the session reopens with back-off until it works again.
+        noteNetError(classifyFailure(err, { browserOffline: browserOffline() }), err);
         const stop = ['free_exhausted', 'limit_reached', 'not_approved', 'unauthorized'].includes(err.code ?? '') && !isTemporary(err);
-        if (!closed) cb.onError(err.code ? err : new ProviderError('transcription: ' + err.message), stop);
+        // 4.1.1: a network failure (TypeError, no HTTP answer) is passed on as it is, so it is classified
+        // as "could not reach the server" — never as a provider refusal or "no internet"
+        if (!closed) cb.onError(err.code ? err : Object.assign(new ProviderError('transcription: ' + err.message), { name: err.name }), stop);
       } finally {
         inFlight--;
         waiting.shift()?.();

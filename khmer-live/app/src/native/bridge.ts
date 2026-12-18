@@ -22,12 +22,20 @@ export interface SubtitleOptions {
 export const DEFAULT_SUBTITLES: SubtitleOptions = { output: 'both', window: false, dual: false, size: 'm', opacity: 75, bg: 'dark', layout: 'compact', visible: true };
 
 export interface NativeInfo { platform: 'android' | 'ios'; versionName: string; versionCode: number; sdk: number; bridge: number }
+/**
+ * What the Android Live media service is doing. 4.1.1 adds 'unreachable' (cannot reach the Khmer Live server) and
+ * 'service' (the server or the free translation service is having trouble); older APKs never send them.
+ * 'offline' is sent only after Android verified there is no validated network.
+ */
+export type NativeMediaState = 'idle' | 'starting' | 'listening' | 'translating' | 'paused' | 'call' | 'reconnecting' | 'offline' | 'waiting' | 'unreachable' | 'service';
 export interface MediaStatus {
   running: boolean; paused: boolean; source: 'playback' | 'microphone'; lang: string; lastKhmer: string; error: string; bookmarks?: number;
   /** APK 3.6.1+: what the session is really doing; absent from older APKs */
-  state?: 'idle' | 'starting' | 'listening' | 'translating' | 'paused' | 'call' | 'reconnecting' | 'offline' | 'waiting';
+  state?: NativeMediaState;
   /** while waiting: when it continues (ms since 1970), 0 = unknown */
   until?: number;
+  /** APK 4.1.1+: with 'waiting' or 'service', when it continues (ms since 1970); absent/0 = unknown */
+  waitUntil?: number;
   /** why the last session ended: user | screen_locked | projection_ended | quota | silence | offline | unauthorized | error … */
   endReason?: string;
 }

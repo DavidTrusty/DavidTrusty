@@ -166,16 +166,33 @@ describe('Gemini Live session', () => {
   });
 
   it('3.6.1: no network is waited out (never ends the engine), then it carries on by itself', async () => {
-    const r = rig(); r.grantError = new GrantError('network');
+    const r = rig(); r.grantError = new GrantError('network'); r.setOnline(false);
     r.session.start(); await r.run(10 * 60_000);
     expect(r.stop).toBeNull(); expect(r.sockets.length).toBe(0); expect(r.session.stats.state).toBe('offline');
     expect(r.events).toContain('state:offline');
-    r.grantError = null; await r.run(16_000); await r.ready();
+    r.grantError = null; r.setOnline(true); await r.run(16_000); await r.ready();
     expect(r.session.stats.state).toBe('live'); expect(r.stop).toBeNull();
+    // 4.1.1: the token request failing while the device IS online is our server not answering: waited out the
+    // same way, but never called "no internet"
+    const u = rig(); u.grantError = new GrantError('network');
+    u.session.start(); await u.run(10 * 60_000);
+    expect(u.stop).toBeNull(); expect(u.session.stats.state).toBe('unreachable'); expect(u.events).not.toContain('state:offline');
+    u.grantError = null; await u.run(16_000); await u.ready();
+    expect(u.session.stats.state).toBe('live');
     // a busy token server (429/5xx) is Gemini not answering: three in a row → Standard
     const b = rig(); b.grantError = new GrantError('busy', 0, 'HTTP 503');
     b.session.start(); await b.run(10_000);
     expect(b.stop?.[0]).toBe('unavailable');
+  });
+
+  it('4.1.1: a 429 on the token is waited out as long as the server said and never counts toward the fallback', async () => {
+    const r = rig(); r.grantError = new GrantError('rate_limited', 40, 'rate_limited'); // the server: try again at t = 40 s
+    r.session.start(); await r.run(1000);
+    expect(r.session.stats.state).toBe('waiting'); expect(r.session.stats.waitUntil).toBe(40_000); expect(r.events).toContain('state:waiting');
+    await r.run(5 * 60_000); // refused again and again: still waiting, never "unavailable"
+    expect(r.stop).toBeNull(); expect(r.sockets.length).toBe(0);
+    r.grantError = null; await r.run(2000); await r.ready();
+    expect(r.session.stats.state).toBe('live'); expect(r.stop).toBeNull();
   });
 
   it('3.6.1: hiccups spread over a long session never add up to a stop (failures count afresh after a stable connection)', async () => {

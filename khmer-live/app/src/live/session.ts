@@ -12,7 +12,8 @@ export interface SocketLike {
 
 export type LiveStop = 'quota' | 'unavailable' | 'not_approved' | 'unauthorized';
 export class GrantError extends Error {
-  constructor(public kind: LiveStop | 'network' | 'busy', public resetAt = 0, message = '') { super(message || kind); }
+  /** 4.1.1: 'rate_limited' = the server asked to wait (429): waited out (resetAt), never counted as a failure */
+  constructor(public kind: LiveStop | 'network' | 'busy' | 'rate_limited', public resetAt = 0, message = '') { super(message || kind); }
 }
 
 export interface LiveDeps {
@@ -21,8 +22,10 @@ export interface LiveDeps {
   open(url: string): SocketLike;
   onEvent(e: LiveEvent): void;
   /** connected / reconnecting, for the screen and Diagnostics */
-  /** 3.6.1: 'offline' = no network, waiting to try again; 'idle' = no sound for a while, reopened when sound returns */
-  onState(s: 'connecting' | 'live' | 'reconnecting' | 'offline' | 'idle'): void;
+  /** 3.6.1: 'offline' = no network, waiting to try again; 'idle' = no sound for a while, reopened when sound returns.
+   *  4.1.1: 'unreachable' = the network is there but the Khmer Live server did not answer (token); 'waiting' = the server
+   *  asked to wait (a free limit), until stats.waitUntil. Both are waited out and never end the engine. */
+  onState(s: LiveState): void;
   /** the engine cannot continue: the caller falls back to Standard and says why */
   onStop(why: LiveStop, resetAt: number, detail: string): void;
   now?: () => number;
@@ -32,8 +35,11 @@ export interface LiveDeps {
   timers?: { set(fn: () => void, ms: number): unknown; clear(h: unknown): void };
 }
 
+export type LiveState = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'unreachable' | 'waiting' | 'idle';
 export interface LiveStats {
-  state: 'idle' | 'connecting' | 'live' | 'reconnecting' | 'offline' | 'stopped';
+  state: LiveState | 'stopped';
+  /** 4.1.1: with state 'waiting': when it continues (ms since 1970) */
+  waitUntil?: number;
   model: string; voice: string;
   connects: number; reconnections: number;
   lastClose: string;
@@ -55,6 +61,8 @@ export const STABLE_MS = 30_000;
 export const IDLE_MS = 90_000;
 export const SESSION_LIMIT_MS = 50 * 60_000;
 const MAX_NET_WAIT_MS = 15_000;
+/** 4.1.1: the longest a server-requested wait is honoured (server KL_BRIEF_WAIT) */
+const MAX_LIMIT_WAIT_MS = 15 * 60_000;
 
 /**
  * One continuous translation session over as many connections as it takes.
@@ -105,14 +113,25 @@ export class LiveSession {
     this.stats.log.push(`${t} ${what}`); if (this.stats.log.length > 8) this.stats.log.shift();
   }
   private markDown(why: string): void { if (!this.downSince) { this.downSince = this.now(); this.downWhy = why; } }
-  /** no network: wait and try again as long as the user lets it run; never ends the engine */
-  private offline(detail: string): void {
+  /** no network (or, 4.1.1, our server not answering): wait and try again as long as the user lets it run; never ends the engine */
+  private offline(detail: string, state: 'offline' | 'unreachable' = 'offline'): void {
     if (this.closed) return;
     if (!this.downSince || !this.netWaitMs) { this.stats.outages++; this.log(detail); }
     this.markDown(detail);
     this.netWaitMs = this.netWaitMs ? Math.min(MAX_NET_WAIT_MS, this.netWaitMs * 2) : 1000;
-    this.setState('offline');
+    this.setState(state);
     this.retry(this.netWaitMs);
+  }
+
+  /** 4.1.1: the server asked to wait (429 on the token): wait as long as it said, without counting a failure */
+  private waitFor(resetAt: number, detail: string): void {
+    if (this.closed) return;
+    const ms = Math.max(1000, Math.min(MAX_LIMIT_WAIT_MS, resetAt > 0 ? resetAt * 1000 - this.now() : 30_000));
+    this.markDown(detail);
+    this.log(`waiting ${Math.round(ms / 1000)} s: ${detail}`);
+    this.stats.waitUntil = this.now() + ms;
+    this.setState('waiting');
+    this.retry(ms);
   }
 
   /** PCM16LE mono 16 kHz, 100 ms frames. */
@@ -133,7 +152,7 @@ export class LiveSession {
     this.stats.state = 'stopped';
   }
 
-  private setState(s: 'connecting' | 'live' | 'reconnecting' | 'offline' | 'idle'): void { this.stats.state = s; this.deps.onState(s); }
+  private setState(s: LiveState): void { this.stats.state = s; if (s !== 'waiting') this.stats.waitUntil = undefined; this.deps.onState(s); }
   private clearTimers(): void { for (const t of [this.setupTimer, this.retryTimer, this.drainTimer]) if (t !== undefined) this.timers.clear(t); this.setupTimer = this.retryTimer = this.drainTimer = undefined; }
   private drop(): void {
     const s = this.sock; this.sock = null; this.ready = false;
@@ -154,7 +173,9 @@ export class LiveSession {
     catch (e) {
       if (this.closed || gen !== this.gen) return;
       const g = e instanceof GrantError ? e : new GrantError('network');
-      if (g.kind === 'network') { this.offline('token: no connection'); return; }
+      // 4.1.1: no answer from our server is "no internet" only when the device says it has no network
+      if (g.kind === 'network') { if (this.deps.online?.() === false) this.offline('token: no network'); else this.offline('token: server not reachable', 'unreachable'); return; }
+      if (g.kind === 'rate_limited') { this.waitFor(g.resetAt, 'token: ' + g.message); return; }
       if (g.kind === 'busy') { this.failed('token: ' + g.message); return; }
       this.stop(g.kind, g.resetAt, g.message); return;
     }

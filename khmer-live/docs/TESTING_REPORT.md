@@ -1,4 +1,18 @@
-# Regression and test report — Khmer Live 4.1.0 (11 December 2026)
+# Regression and test report — Khmer Live 4.1.1 (18 December 2026)
+
+## 4.1.1 — connection causes, the false "No internet", continuous Live Media (18 Dec 2026)
+
+| Kind | Result |
+|---|---|
+| Automated, JVM/Robolectric (Android) | **320 passed, 0 failures** (16 new; 17 preview renders skipped by default), lint 0 errors, debug APK assembled. New `Connectivity411Test`: the six-second regression (a 500, a 502 `stt_failed`, a timeout and a non-JSON answer while online → never "offline"), a proved offline, ping rate-limit, Retry-After from header/body, Wi-Fi drop and return (retry at once), cause changes, **4 simulated hours** of repeated interruptions with no stop, no give-up at start, OutageLog persistence and secret stripping, VoiceChain rest, 401 still stops. Updated on purpose (old behaviour was the bug): `PolicyUnitsTest`, `Continuity361Test`, `GeminiLiveTest`, `VoiceChainTest`, `BridgeJsonTest`. |
+| Automated (app, TypeScript) | **398 passed** (25 new: `netCause`, `connDiag` incl. planted secrets, `continuity411`: Live media never pauses, Retry-After, online/visibility retry, one retry timer only), `tsc` clean |
+| Automated, real `php` with fake providers | **157 passed** (8 new `php-continuity411`: a 5xx cool-down → 503 `provider_unavailable` + Retry-After, never 402; a refused key → 503; a per-minute block → 429; a real daily quota → still 402; `transcribe.php` cause; `renewToken`). Note: on this 4-CPU build machine single runs sometimes hit a 5-second test timeout or "php did not start" under load; the **4.1.0 code shows the same** (measured in the same session), and serial runs pass. Not a 4.1.1 regression; tests were not weakened. |
+| Automated browser, SIMULATED engines / bridges, FAKE devices and services | `e2e.mjs` 115, `e2e-33.mjs` 79, `e2e-35.mjs` 47, `e2e-lang.mjs` 20, `e2e-37.mjs` 25, `e2e-38.mjs` 36, `e2e-39.mjs` 41, `e2e-40.mjs` 32, `e2e-41.mjs` 66 — all against the final build, no failure |
+| APK checks | `aapt`: versionCode 41001, versionName 4.1.1, same application ID, the same 14 permissions as 4.1.0; `apksigner`: same certificate |
+| Real services | **none** |
+| Physical devices / emulator | **none** |
+
+Real failures found while testing and fixed in the code (not in the tests): `Reachability` pinged on every failure at clock 0; per-minute limits lost their "waiting" state with delegated pipeline events; `askedWaitMs` mixed a fake clock with wall-clock reset times. Details and root causes: `docs/RELEASE_4.1.1.md`. Phone checklist: `docs/ACCEPTANCE_CHECKLIST_4.1.1.md`.
 
 ## 4.1.0 — Prism Liquid Glass and motion overhaul (11 Dec 2026)
 

@@ -78,4 +78,4 @@ foreach (array_slice($providers, 0, 4) as $p) {
     if ($sent > 0) break; // text already went out: do not start a second, different translation
 }
 if ($used !== null) kl_store('router', function (array &$d) { kl_day_state($d); $d['days'][gmdate('Y-m-d')]['llmRequests']++; });
-echo "\x1e" . json_encode($used !== null ? ['ok' => true, 'provider' => $used, 'ms' => $ms] : ['error' => 'translate_failed', 'message' => $lastError]);
+echo "\x1e" . json_encode($used !== null ? ['ok' => true, 'provider' => $used, 'ms' => $ms] : ['error' => 'translate_failed', 'cause' => 'provider_error', 'message' => $lastError]);

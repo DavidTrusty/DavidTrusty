@@ -66,4 +66,6 @@ foreach (array_slice($providers, 0, 3) as $p) {
 // every candidate failed just now: tell the phone whether waiting helps
 $why = null;
 if (!kl_candidates($cfg, 'whisper', $ctx['mode'], $ctx['confidential'], $why)) kl_refuse($why);
-kl_fail(502, 'stt_failed', 'HTTP ' . $last);
+// 4.1.1: the recognition services failed (not this server, not the phone's connection): say so, and when to retry
+header('Retry-After: 5');
+kl_fail(502, 'stt_failed', 'HTTP ' . $last, ['cause' => 'provider_error', 'retryAfter' => 5]);

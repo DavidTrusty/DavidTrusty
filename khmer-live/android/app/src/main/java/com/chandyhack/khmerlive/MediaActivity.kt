@@ -357,9 +357,11 @@ class MediaActivity : Activity() {
                     LiveLook.Conn.RECONNECTING -> R.string.conn_reconnecting
                     LiveLook.Conn.OFFLINE -> R.string.conn_offline
                     LiveLook.Conn.WAITING -> R.string.conn_waiting
+                    LiveLook.Conn.UNREACHABLE -> R.string.conn_unreachable
+                    LiveLook.Conn.SERVICE -> R.string.conn_service
                     else -> R.string.conn_online
                 })
-                setTextColor(getColor(if (conn == LiveLook.Conn.RECONNECTING || conn == LiveLook.Conn.OFFLINE) R.color.reconnect_text else R.color.text2))
+                setTextColor(getColor(if (conn == LiveLook.Conn.RECONNECTING || conn == LiveLook.Conn.OFFLINE || conn == LiveLook.Conn.UNREACHABLE || conn == LiveLook.Conn.SERVICE) R.color.reconnect_text else R.color.text2))
             }
         }
         val elapsed = SessionClock.elapsed(s.running, LiveMetrics.startedAt, System.currentTimeMillis())

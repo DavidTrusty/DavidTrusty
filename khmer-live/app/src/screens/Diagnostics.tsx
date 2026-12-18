@@ -8,7 +8,9 @@ import type { SpendMode } from '../core/protocol';
 import type { Stats } from '../engine/TranslatorClient';
 import { diagReport, runDiagnostics, TEST_SENTENCES, type StepId, type StepResult } from '../diagnostics/run';
 import type { Api } from '../engine/phpProviders';
-import { copyText } from '../exporter';
+import { copyText, shareText } from '../exporter';
+import { connectionReport, connectionRows, webLogLine, type ConnInput } from '../engine/connDiag';
+import { netDiag, readNetLog } from '../engine/netLog';
 import { useT, type Strings } from '../i18n';
 import { native } from '../native/bridge';
 import { permissionReportLines, webPermission, type MediaFailure, type NativePermissions } from '../native/permissions';
@@ -110,12 +112,23 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
   const rt = currentRuntime(native.available, native.answers);
   const devRows = Platform.OS === 'web' ? deviceRows(rt, dev, { webVersion: APP_VERSION, bridge: info?.bridge ?? dev?.bridge ?? null, apk: info ? { name: info.versionName, code: info.versionCode } : null }) : [];
   const media = native.available ? native.mediaStatus() : null;
+  // 4.1.1: connection and continuity (web engine facts + the Android service's, when inside the app). No text, no token.
+  const [, setConnTick] = useState(0);
+  const [connCopied, setConnCopied] = useState(false);
+  const connInput: ConnInput = {
+    now: Date.now(), browserOnline: typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : null,
+    web: netDiag, log: readNetLog(), webVersion: APP_VERSION,
+    apk: info ? { name: info.versionName, code: info.versionCode } : null, bridge: info?.bridge ?? null, android: native.available ? mdiag : null,
+  };
+  const connRows = connectionRows(connInput);
+  const connText = connectionReport(connInput, strings.en);
   const report = diagReport({
     app: APP_VERSION, when: new Date(), userAgent: Platform.OS === 'web' ? navigator.userAgent : Platform.OS, steps, label,
     native: info, media, route, providers, device: devRows.map((r) => `${strings.en[r.label]}: ${r.value}`), permissions: permLines, liveMedia: native.available ? mediaDiagLines(mdiag) : undefined,
     engine: [...rowsToLines(engineRows, strings.en), ...(native.available ? [] : abRows().map((r) => `A/B ${r.engine}: ${abLine(r.run)}`))],
     live: live ? { recognition: live.stats.recognition.median, translation: live.stats.translation.median, voice: live.stats.voice.median, total: live.stats.total.median, n: live.stats.total.n, lagMs: live.lagMs, input: live.input, capture: live.capture } : null,
     voiceHeard: heard, voiceMs: voice?.ms ?? (voice ? null : undefined), voiceError: voice?.error, mic,
+    connection: connText.split('\n').slice(1),
   });
   const icon = (s: StepResult['state']) => (s === 'ok' ? 'checkmark-circle' : s === 'problem' ? 'alert-circle' : 'remove-circle-outline');
   const color = (s: StepResult['state']) => (s === 'ok' ? th.success : s === 'problem' ? th.danger : th.textFaint);
@@ -173,6 +186,22 @@ export function Diagnostics({ api, spend, glossary, speaker, simulated, route, o
             ? <Button testID="dg-perm-settings" kind="ghost" icon="settings-outline" label={t.pm_openAndroid} onPress={() => native.openAppSettings('app')} />
             : <Button testID="dg-perm-ask" kind="ghost" icon="mic-outline" label={t.dg_pAskMic} onPress={() => native.requestPermission('microphone')} />)}
           <Button testID="dg-perm-copy" kind="ghost" icon="copy-outline" label={copied ? t.copied : t.d_copy} onPress={() => void copyText(report).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined)} />
+        </Section>
+        <Section title={t.dg_conn} testID="dg-conn">
+          <Txt size={13} color={th.textDim}>{t.dg_cIntro}</Txt>
+          {connRows.map((r) => (
+            <View key={r.id} style={{ gap: 2 }}>
+              <Txt size={14} color={th.textDim}>{t[r.label]}</Txt>
+              <Txt testID={`dg-conn-${r.id}`} size={15} weight="semibold" color={r.warn ? th.danger : th.text} selectable>{r.value}</Txt>
+            </View>
+          ))}
+          <View style={{ gap: 2 }}>
+            <Txt size={14} color={th.textDim}>{t.dg_cLog}</Txt>
+            <Txt testID="dg-conn-log" size={13} color={th.text} selectable>{connInput.log.length ? connInput.log.slice(-12).map(webLogLine).join('\n') : '–'}</Txt>
+          </View>
+          <Button testID="dg-conn-copy" kind="ghost" icon="copy-outline" label={connCopied ? t.copied : t.dg_cCopy} onPress={() => void copyText(connectionReport({ ...connInput, now: Date.now() }, strings.en)).then(() => { setConnCopied(true); setTimeout(() => setConnCopied(false), 1500); }).catch(() => undefined)} />
+          <Button testID="dg-conn-share" kind="ghost" icon="share-outline" label={t.dg_cShare} onPress={() => void shareText(connectionReport({ ...connInput, now: Date.now() }, strings.en)).catch(() => undefined)} />
+          <Button testID="dg-conn-refresh" kind="ghost" icon="refresh" label={t.dg_lRefresh} onPress={() => { setMdiag(native.mediaDiagnostics()); setConnTick((n) => n + 1); }} />
         </Section>
         {native.available && (
           <Section title={t.dg_nlive} testID="dg-live">

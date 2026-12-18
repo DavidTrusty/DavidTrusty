@@ -94,6 +94,8 @@ export function diagReport(o: {
   liveMedia?: string[];
   /** 3.5: the engine (Standard / Gemini Live), its connection, allowance and the A/B measurements (names and numbers only) */
   engine?: string[];
+  /** 4.1.1: connection and continuity (connectionReport: causes, codes, times, counts only) */
+  connection?: string[];
 }): string {
   const ms = (v: number | null) => (v === null ? '–' : `${v} ms`);
   const mark = (s: StepState) => (s === 'ok' ? '✓' : s === 'problem' ? '✗' : '–');
@@ -111,6 +113,7 @@ export function diagReport(o: {
     ...(o.permissions?.length ? ['', 'Permissions', ...o.permissions] : []),
     ...(o.liveMedia?.length ? ['', 'Live media (measured by the Android app)', ...o.liveMedia] : []),
     ...(o.engine?.length ? ['', 'Translation engine (Live media)', ...o.engine] : []),
+    ...(o.connection?.length ? ['', 'Connection and continuity', ...o.connection] : []),
     '',
     ...o.steps.map((s) => `${mark(s.state)} ${o.label(s.id)}${s.ms !== undefined ? ` — ${s.ms} ms` : ''}${s.detail ? ` — ${s.detail}` : ''}${s.code ? ` [${s.code}]` : ''}`),
     o.voiceMs !== undefined || o.voiceHeard || o.voiceError ? `Khmer voice test: ${o.voiceError ? `error ${o.voiceError}` : `played in ${o.voiceMs ?? '?'} ms`} · heard by the tester: ${o.voiceHeard ?? 'not answered'}` : '',

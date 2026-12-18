@@ -146,4 +146,30 @@ class BridgeJsonTest {
         m.newSession(9000)
         assert(JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced", "auto")).isNull("dubSpeaker"))
     }
+
+    /** 4.1.1: Connection and continuity facts for Diagnostics; nothing secret and no words heard or translated. */
+    @Test fun diagnosticsCarryTheConnectivityReportWithoutSecrets() {
+        val m = com.chandyhack.khmerlive.core.LiveMetrics
+        m.newSession(1000)
+        m.netType = "wifi"; m.netValidated = true; m.backendReachable = true; m.backendPingMs = 120; m.downCause = "provider"
+        m.lastTranslatedAt = 5000; m.probes = 3; m.fgs = true
+        m.failure(com.chandyhack.khmerlive.core.ApiException(503, "provider_unavailable", 0, "", 30_000, "provider_error"), com.chandyhack.khmerlive.core.NetCause.PROVIDER, 4000)
+        val log = com.chandyhack.khmerlive.core.OutageLog()
+        log.add("down", "service trouble (HTTP 503 provider_unavailable)", 503)
+        log.add("down", "Bearer eyJhbGciOiJIUzI1NiJ9abcdefghijklmnopqrstuvwxyz and the words hello there")
+        val raw = BridgeJson.diagnostics(true, 100, "normal", "media", "balanced", power = BridgeJson.Power(ignoringOptimizations = false, powerSave = true, standbyBucket = "active"),
+            appVersion = "4.1.1", appCode = 41100, outages = log.json())
+        val j = JSONObject(raw)
+        assertEquals("wifi", j.getJSONObject("net").getString("type")); assertTrue(j.getJSONObject("net").getBoolean("validated"))
+        assertEquals(120, j.getJSONObject("backend").getInt("pingMs")); assertEquals("provider", j.getString("downCause"))
+        assertEquals(503, j.getJSONObject("lastError").getInt("status")); assertEquals("provider", j.getJSONObject("lastError").getString("cause"))
+        assertEquals(3, j.getInt("probes")); assertTrue(j.getBoolean("fgs")); assertEquals("granted", j.getString("consent"))
+        assertTrue(j.getJSONObject("battery").getBoolean("powerSave")); assertEquals("active", j.getJSONObject("battery").getString("standbyBucket"))
+        assertEquals("4.1.1", j.getString("appVersion")); assertEquals(41100, j.getInt("appCode"))
+        assertEquals(2, j.getJSONArray("events").length())
+        assertTrue(!raw.contains("eyJhbGciOiJIUzI1NiJ9abcdefghijklmnopqrstuvwxyz"))
+        m.newSession(9000)
+        val after = JSONObject(BridgeJson.diagnostics(false, 100, "normal", "media", "balanced"))
+        assertEquals("", after.getString("downCause")); assertTrue(after.isNull("lastError")); assertEquals(0, after.getJSONArray("events").length())
+    }
 }

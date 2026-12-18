@@ -54,6 +54,11 @@ class Pipeline(
          * (this is the listener's choice, not a dropped sentence: nothing is reported as skipped). Replay still speaks.
          */
         val speak: () -> Boolean = { true },
+        /**
+         * 4.1.1: why a recognition request failed. The service passes [Reachability.classify] (Android's validated
+         * network + the server's ping); the default knows only the exception, and never says OFFLINE without proof.
+         */
+        val classify: (Throwable) -> NetCause = { NetCause.classify(it) },
     )
 
     interface Events {
@@ -73,6 +78,12 @@ class Pipeline(
         /** 3.9: the voice of [id] starts playing now */
         fun onVoiceStart(id: Int) {}
         fun onOnline(online: Boolean) {}
+        /**
+         * 4.1.1: recognition is interrupted for [cause] (never a stop, never a per-minute limit: that is [onLimited]); the
+         * next try is at [untilMs]. Called when an interruption starts and again when its cause changes.
+         * The default keeps the 3.6.1 event.
+         */
+        fun onInterrupted(cause: NetCause, untilMs: Long) { onOnline(false) }
         /** 3.6.1: a free service's per-minute limit or short cooldown: waiting until [untilMs], then it goes on by itself */
         fun onLimited(untilMs: Long) {}
         fun onSpeaking(speaking: Boolean) {}
@@ -110,6 +121,10 @@ class Pipeline(
     private var nextAttemptAt = 0L
     private var probing = false
     private var probeSeq = -1
+    private var downCause: NetCause? = null
+    /** 4.1.1, Diagnostics: recordings sent to test the connection during interruptions, and interruptions that ended */
+    @Volatile var probes = 0; private set
+    @Volatile var recoveries = 0; private set
 
     // translation
     private val heard = LinkedBlockingQueue<Heard>()
@@ -141,7 +156,7 @@ class Pipeline(
             if (offline) {
                 // not queued while offline; one recording per back-off interval tests the connection
                 if (probing || clock() < nextAttemptAt) return
-                probing = true; probeSeq = seq
+                probing = true; probeSeq = seq; probes++
             }
             opts.metrics?.cut(seq, pcm.size * 1000L / Pcm.BYTES_PER_SEC)
             val analysis = opts.dubbing?.takeIf { it.auto() }?.let { d -> try { analysisPool.submit<SmartDubbing.Analysis?> { d.analyze(pcm, turn) } } catch (_: Exception) { null } }
@@ -276,9 +291,9 @@ class Pipeline(
                     val t = transcribeWithRetry(job, hint, prompt)
                     if (t != null) result = onTranscript(job, t)
                 } catch (e: ApiException) {
-                    if (e.fatal) fail(e) else wentOffline(if (e.temporary) e.waitMs else -1L)
+                    if (e.fatal) fail(e) else interrupted(opts.classify(e), NetCause.askedWaitMs(e)) // resetAt is wall-clock time
                 } catch (e: IOException) {
-                    wentOffline()
+                    interrupted(opts.classify(e), 0L)
                 } finally {
                     synchronized(lock) {
                         // a probe that was abandoned (clip changed) must not block the next probe
@@ -340,7 +355,7 @@ class Pipeline(
         var wasOffline = false
         val out: Heard?
         synchronized(lock) {
-            if (offline) { offline = false; wasOffline = true }
+            if (offline) { offline = false; wasOffline = true; downCause = null; recoveries++ }
             probing = false; backoffMs = opts.backoffStartMs
             if (job.epoch != epoch) return null
             val l = Langs.norm(t.language).let { if (it == "und") lang else it }
@@ -358,25 +373,41 @@ class Pipeline(
     }
 
     /**
-     * The recogniser cannot be reached ([limitedMs] < 0: network / server) or asked us to wait ([limitedMs] ≥ 0: a
-     * per-minute limit, 3.6.1). Either way the session goes on: it probes again after the back-off or the wait the
-     * server asked for, and never gives up by itself (only the user, a used-up DAILY allowance or Android stop it).
+     * 4.1.1 (was wentOffline): recognition failed for [cause], which is not a stop. The session goes on: recordings
+     * made meanwhile are not queued (they would be spoken minutes late); one recording per back-off interval tests
+     * the service again, never sooner than the server asked ([askedMs]: Retry-After / resetAt). A per-minute limit
+     * waits exactly what was asked; everything else doubles its back-off (1 s → 30 s). Only the user, a used-up
+     * DAILY allowance, a revoked sign-in or Android end the session — never a network or provider failure.
      */
-    private fun wentOffline(limitedMs: Long = -1L) {
-        val first: Boolean; val until: Long
+    private fun interrupted(cause: NetCause, askedMs: Long) {
+        val notify: Boolean; val until: Long
         synchronized(lock) {
             if (closed || fatal) return
-            first = !offline
-            if (!first && !probing) return // another request already reported it
-            offline = true; probing = false
-            nextAttemptAt = clock() + maxOf(backoffMs, limitedMs)
+            val first = !offline
+            if (!first && !probing && cause == downCause) return // another request already reported it
+            notify = first || cause != downCause
+            offline = true; probing = false; downCause = cause
+            val limited = cause == NetCause.RATE_LIMIT
+            nextAttemptAt = clock() + if (limited) maxOf(askedMs, 1_000L) else maxOf(backoffMs, askedMs)
             until = nextAttemptAt
-            if (limitedMs < 0) backoffMs = minOf(opts.backoffMaxMs, backoffMs * 2)
+            if (!limited) backoffMs = minOf(opts.backoffMaxMs, backoffMs * 2)
             for (j in waiting) done[j.seq] = null
             waiting.clear()
         }
-        if (limitedMs >= 0) events.onLimited(until) else if (first) events.onOnline(false)
+        if (notify) { if (cause == NetCause.RATE_LIMIT) events.onLimited(until) else events.onInterrupted(cause, until) }
     }
+
+    /**
+     * 4.1.1: the phone's network changed (Wi-Fi ↔ mobile, back from none). During an interruption the next
+     * recording tests the connection at once instead of waiting out the back-off. Nothing is re-sent.
+     */
+    fun networkChanged() = synchronized(lock) {
+        if (!offline || downCause == NetCause.RATE_LIMIT) return@synchronized
+        nextAttemptAt = 0L; backoffMs = opts.backoffStartMs
+    }
+
+    /** The cause of the current interruption, null while recognition works. */
+    fun interruption(): NetCause? = synchronized(lock) { if (offline) downCause else null }
 
     private fun fail(e: ApiException) {
         synchronized(lock) {

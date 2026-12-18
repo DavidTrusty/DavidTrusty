@@ -5,8 +5,10 @@ import android.os.Looper
 import java.util.concurrent.CopyOnWriteArraySet
 
 /** 3.6.1: OFFLINE = no network, it continues by itself; WAITING = a free service's per-minute limit, it continues by itself;
- *  RECONNECTING = Gemini Live opening a new connection. None of them is ever shown while the session is not running. */
-enum class Status { IDLE, STARTING, LISTENING, TRANSLATING, PAUSED, CALL, RECONNECTING, OFFLINE, WAITING }
+ *  RECONNECTING = Gemini Live opening a new connection. None of them is ever shown while the session is not running.
+ *  4.1.1: OFFLINE only after the phone's internet was verified missing; UNREACHABLE = the Khmer Live server cannot be
+ *  reached although the network is there; SERVICE = the server or the free translation service had a problem. */
+enum class Status { IDLE, STARTING, LISTENING, TRANSLATING, PAUSED, CALL, RECONNECTING, OFFLINE, WAITING, UNREACHABLE, SERVICE }
 
 /** One subtitle line. [khmer] is null while the translation is on its way or when it failed. */
 data class Line(val id: Int, val source: String, val khmer: String?, val failed: Boolean = false)

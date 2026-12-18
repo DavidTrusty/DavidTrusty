@@ -1,34 +1,25 @@
 package com.chandyhack.khmerlive.core
 
 /**
- * When a session gives up instead of using battery for nothing.
- *  - Start without a connection: retry with doubling waits (1 s, 2 s, 4 s … at most [maxWaitMs]) for
- *    [offlineBudgetMs] in total, then stop with a clear message.
- *  - [quietStopMs] of continuous silence from the capture (nothing playing, or an app that does not
- *    allow capture) → stop capturing, with a notification that says why.
- *  - While paused the capture thread does not spin: it waits [pausedWaitMs] at a time (and is woken
- *    at once by resume / stop).
+ * How a Live Media session waits without using battery for nothing. 4.1.1: nothing here ends a session any more.
+ *  - Start or restart without an answer from the server: try again with doubling waits (1 s, 2 s, 4 s … at most
+ *    [maxWaitMs]) for as long as the user lets it run. (Until 4.1.0 it gave up after 5 minutes, which ended sessions
+ *    that met a provider outage or a server hiccup at Start, reported as "no internet".)
+ *  - [lowPowerAfterMs] of continuous silence from the capture (nothing playing, or an app that does not allow
+ *    capture): the processor's wake lock is given back and the capture waits for sound; it is taken again the
+ *    moment sound returns. (Until 4.1.0 two hours of silence ended the session.)
+ *  - While paused the capture thread does not spin: it waits [pausedWaitMs] at a time (and is woken at once by
+ *    resume / stop).
  */
 class IdlePolicy(
-    val offlineBudgetMs: Long = 5 * 60_000L,
     val firstWaitMs: Long = 1_000,
     val maxWaitMs: Long = 30_000,
-    /** 3.6.1: was 15 minutes, which ended films with long quiet scenes or a paused video. Two hours of
-     *  continuous silence means nothing is playing at all; only then is the capture stopped for the battery. */
-    val quietStopMs: Long = 2 * 60 * 60_000L,
+    val lowPowerAfterMs: Long = 15 * 60_000L,
     val pausedWaitMs: Long = 500,
 ) {
-    /**
-     * Next wait before trying to start the session again, or null to give up. [elapsedMs] = time
-     * since the first attempt, [previousWaitMs] = the last wait (0 before the first retry).
-     * The waits never carry the total past [offlineBudgetMs].
-     */
-    fun nextStartWait(elapsedMs: Long, previousWaitMs: Long): Long? {
-        val left = offlineBudgetMs - elapsedMs
-        if (left <= 0) return null
-        val next = if (previousWaitMs <= 0) firstWaitMs else minOf(maxWaitMs, previousWaitMs * 2)
-        return minOf(next, left)
-    }
+    /** Next wait before trying to start the session again; [previousWaitMs] = the last wait (0 before the first retry). Never "give up". */
+    fun nextStartWait(previousWaitMs: Long): Long = if (previousWaitMs <= 0) firstWaitMs else minOf(maxWaitMs, previousWaitMs * 2)
 
-    fun stopForSilence(silentMs: Long): Boolean = silentMs >= quietStopMs
+    /** Is the capture in a long enough silence to wait for sound in low power? */
+    fun lowPower(silentMs: Long): Boolean = silentMs >= lowPowerAfterMs
 }

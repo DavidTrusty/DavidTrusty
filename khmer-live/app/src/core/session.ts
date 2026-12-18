@@ -31,8 +31,11 @@ export interface SessionConfig {
    * daily allowance and the text arrives in complete chunks anyway.
    */
   wholeFinals?: boolean;
+  /** 4.1.1: does the platform say there is no network at all? (browser: navigator.onLine === false). Only then is a failure "offline". */
+  offline?: () => boolean;
 }
 import { khmerSpeakable } from './khmerNumbers';
+import { classifyFailure, isTemporary, retryAfterMs } from './netCause';
 import { boundedContext, cleanTranslation } from './prompt';
 import { Segmenter, tokenize, type Unit } from './segmenter';
 import { analyzeVoice, exprProsody, fixedVoice, isVoiceMatch, SpeakerTracker, type DubVoice } from './speaker';
@@ -73,13 +76,7 @@ const CONTEXT_PAIRS = 6;
 const TICK_MS = 250;
 /** Provider error codes that end the session with their own explanation. */
 /** 3.6.1: refusals that pass by themselves within minutes never end a session (they ended Live media after ~5 min). */
-export const BRIEF_WAIT_MS = 15 * 60_000;
-export function isTemporary(err: { code?: string; resetAt?: number }, nowMs = Date.now()): boolean {
-  if (err.code === 'rate_limited') return true;
-  if (err.code !== 'free_exhausted' && err.code !== 'limit_reached' || !err.resetAt) return false;
-  const left = err.resetAt * 1000 - nowMs;
-  return left >= -60_000 && left <= BRIEF_WAIT_MS;
-}
+export { BRIEF_WAIT_MS, isTemporary } from './netCause';
 const STOP_CODES: Record<string, ErrorCode> = { free_exhausted: 'free_exhausted', limit_reached: 'limit_reached', not_approved: 'not_approved', unauthorized: 'unauthorized' };
 /** Start speeding the voice up once this much audio is waiting… */
 const LAG_SOFT_MS = 2500;
@@ -97,6 +94,8 @@ export class Session {
   private stt: SttStream | null = null;
   private sttLangs = '';
   private sttRetry = 0;
+  /** 4.1.1: an interruption of recognition was announced; announce the recovery once when text arrives again */
+  private sttDown = false;
   private sttBuffer: Uint8Array[] = [];
   private sttTimer: ReturnType<typeof setTimeout> | undefined;
   private queue: Pending[] = [];
@@ -273,8 +272,8 @@ export class Session {
       const mine: { s: SttStream | null } = { s: null };
       const live = () => !this.closed && this.stt === mine.s;
       mine.s = this.providers.stt.open(langs, {
-        onPartial: (text, lang, stable) => { if (live()) { this.sttRetry = 0; this.onPartial(text, normLang(lang), stable); } },
-        onFinal: (text, lang, pcm, turn) => { if (live()) { this.sttRetry = 0; this.onFinal(text, normLang(lang), pcm, turn); } },
+        onPartial: (text, lang, stable) => { if (live()) { this.sttRecovered(); this.onPartial(text, normLang(lang), stable); } },
+        onFinal: (text, lang, pcm, turn) => { if (live()) { this.sttRecovered(); this.onFinal(text, normLang(lang), pcm, turn); } },
         onError: (err, fatal) => { if (live()) this.onSttError(err, fatal); },
       });
       this.stt = mine.s;
@@ -297,13 +296,28 @@ export class Session {
     }
     // transient: reopen with back-off; audio is buffered meanwhile (a few seconds at most)
     this.sttRetry++;
-    // the free services are only at their per-minute limit: say so once, and wait as long as the server asked
-    if (isTemporary(err, this.now()) && this.sttRetry === 1) this.tx.sendJson({ t: 'error', code: 'rate_limited', message: 'the free services are busy for a moment', fatal: false, resetAt: err.resetAt });
-    else if (this.sttRetry === 3) this.tx.sendJson({ t: 'error', code: 'provider_unavailable', message: 'speech recognition is reconnecting', fatal: false });
-    const asked = isTemporary(err, this.now()) && err.resetAt ? err.resetAt * 1000 - this.now() : 0;
-    const delay = Math.max(Math.min(8000, 300 * 2 ** Math.min(this.sttRetry, 5)), Math.min(60_000, asked));
+    // 4.1.1: say WHY at once (not only at the 3rd retry) and only once per interruption: a per-minute limit
+    // (rate_limited, as in 3.6.1), or the cause (offline | unreachable | server | provider) in `message`.
+    // Before, every failure ended up as "No internet" on the phone, even a provider's HTTP 500 while online.
+    const cause = classifyFailure(err, { browserOffline: this.cfg.offline?.() ?? false }, this.now());
+    const asked = retryAfterMs(err, this.now());
+    if (!this.sttDown) {
+      this.sttDown = true;
+      if (cause === 'rate_limit') this.tx.sendJson({ t: 'error', code: 'rate_limited', message: 'the free services are busy for a moment', fatal: false, resetAt: err.resetAt });
+      else this.tx.sendJson({ t: 'error', code: 'provider_unavailable', message: cause, fatal: false, ...(asked ? { resetAt: Math.ceil((this.now() + asked) / 1000) } : {}) });
+    }
+    // wait as long as the server asked (capped at a minute: a reopen costs nothing until audio is sent)
+    const delay = Math.max(Math.min(8000, 300 * 2 ** Math.min(this.sttRetry, 5)), Math.min(60_000, asked ?? 0));
     clearTimeout(this.sttTimer);
     this.sttTimer = setTimeout(() => this.openStt(), delay);
+  }
+
+  /** 4.1.1: recognition works again after an announced interruption: say so once. */
+  private sttRecovered(): void {
+    this.sttRetry = 0;
+    if (!this.sttDown) return;
+    this.sttDown = false;
+    this.tx.sendJson({ t: 'error', code: 'reconnecting', message: 'resumed', fatal: false });
   }
 
   private feed(pcm: Uint8Array): void {

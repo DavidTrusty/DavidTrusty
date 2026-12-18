@@ -168,7 +168,11 @@ object BridgeJson {
     data class SubtitleSettings(val output: String = "both", val window: Boolean = false, val dual: Boolean = false, val size: String = "m",
                                 val opacity: Int = 75, val bg: String = "dark", val layout: String = "compact", val visible: Boolean = true)
 
-    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics, lastEnd: String = "", subs: SubtitleSettings = SubtitleSettings()): String {
+    /** 4.1.1: battery facts as Android reports them */
+    class Power(val ignoringOptimizations: Boolean = false, val powerSave: Boolean = false, val backgroundRestricted: Boolean = false, val standbyBucket: String = "")
+
+    fun diagnostics(running: Boolean, volumeSetting: Int, boostSetting: String, channelSetting: String, paceSetting: String, matchSetting: String = "", m: com.chandyhack.khmerlive.core.LiveMetrics = com.chandyhack.khmerlive.core.LiveMetrics, lastEnd: String = "", subs: SubtitleSettings = SubtitleSettings(),
+                    power: Power = Power(), appVersion: String = "", appCode: Int = 0, outages: String = "[]"): String {
         val l = m.latency.summary()
         fun n(v: Long?): Any = v ?: JSONObject.NULL
         fun r(d: Double): Double = Math.round(d * 10) / 10.0
@@ -215,6 +219,16 @@ object BridgeJson {
             .put("subtitles", JSONObject().put("output", subs.output).put("window", subs.window).put("dual", subs.dual).put("size", subs.size)
                 .put("opacity", subs.opacity).put("bg", subs.bg).put("layout", subs.layout).put("visible", subs.visible))
             .put("capture", "internal audio (MediaProjection)").put("feedback", "own playback excluded from the capture (uid)")
+            // 4.1.1: connection and continuity. Causes, statuses, provider names, versions and times only: no text, no key, no token
+            .put("net", JSONObject().put("type", m.netType.ifEmpty { "unknown" }).put("validated", m.netValidated ?: JSONObject.NULL).put("metered", m.netMetered))
+            .put("backend", JSONObject().put("reachable", m.backendReachable ?: JSONObject.NULL).put("pingMs", m.backendPingMs ?: JSONObject.NULL).put("checkedAt", m.backendCheckedAt))
+            .put("downCause", m.downCause).put("lastTranslatedAt", m.lastTranslatedAt)
+            .put("lastError", m.lastError?.let { e -> JSONObject().put("at", e.at).put("cause", e.cause).put("status", e.status).put("code", e.code).put("provider", e.provider) } ?: JSONObject.NULL)
+            .put("probes", m.probes).put("fgs", m.fgs).put("consent", if (running && m.consent != "ended") "granted" else m.consent).put("lowPower", m.lowPower)
+            .put("battery", JSONObject().put("ignoringOptimizations", power.ignoringOptimizations).put("powerSave", power.powerSave)
+                .put("backgroundRestricted", power.backgroundRestricted).put("standbyBucket", power.standbyBucket))
+            .put("appVersion", appVersion).put("appCode", appCode)
+            .put("events", try { JSONArray(outages) } catch (_: Exception) { JSONArray() })
             .toString()
     }
 

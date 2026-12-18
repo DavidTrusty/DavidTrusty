@@ -28,8 +28,8 @@ class Continuity361Test {
     }
 
     @Test fun quietScenesAndPausedVideosDoNotEndTheSession() {
+        // 4.1.1: no silence stop at all any more; only low-power waiting after 15 minutes of nothing heard
         val p = IdlePolicy()
-        assertFalse(p.stopForSilence(15 * 60_000L)); assertFalse(p.stopForSilence(90 * 60_000L))
-        assertTrue(p.stopForSilence(2 * 60 * 60_000L)) // two hours of nothing at all: only then, for the battery
+        assertFalse(p.lowPower(10 * 60_000L)); assertTrue(p.lowPower(90 * 60_000L))
     }
 }

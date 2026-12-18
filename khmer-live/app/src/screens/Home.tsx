@@ -197,7 +197,7 @@ export function Home(p: HomeProps) {
     </Pressable>
   );
 
-  const notice = snap.notice ? t[`n_${snap.notice}` as const] : on && out === 'speaker' && settings.speak ? t.speakerHint : null;
+  const notice = snap.notice ? noticeText(snap, t) : on && out === 'speaker' && settings.speak ? t.speakerHint : null;
 
   // how far the Khmer voice is behind the original speech (estimated by the engine, rounded to 0.5 s)
   const lagS = Math.round(snap.lagMs / 1000);
@@ -393,4 +393,4 @@ export function useSessionTime(on: boolean): string {
 }
 
 export { formatElapsed } from '../ui/liveState';
-import { formatElapsed } from '../ui/liveState';
+import { formatElapsed, noticeText } from '../ui/liveState';

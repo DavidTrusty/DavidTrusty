@@ -1,3 +1,4 @@
+import { noticeText } from '../ui/liveState';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
@@ -52,7 +53,7 @@ export function Conversation({ snap, settings, update, onToggle, onPause, onResu
   const partner = settings.partnerLang !== 'auto' ? settings.partnerLang : heard;
   const partnerName = partner ? langLabel(partner, ui) : t.c_auto;
   const state = snap.phase === 'listening' ? t.listening : snap.phase === 'translating' ? t.translating : snap.phase === 'paused' ? t.paused : snap.phase === 'connecting' ? t.connecting : snap.phase === 'reconnecting' ? t.reconnecting : t.ready;
-  const notice = snap.notice ? t[`n_${snap.notice}` as const] : null;
+  const notice = snap.notice ? noticeText(snap, t) : null;
 
   return (
     <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center' }}>

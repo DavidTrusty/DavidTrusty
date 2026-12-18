@@ -58,6 +58,10 @@ import com.chandyhack.khmerlive.core.TransitionDetector
 import com.chandyhack.khmerlive.core.UsageMeter
 import com.chandyhack.khmerlive.core.VoiceChain
 import com.chandyhack.khmerlive.core.VoiceEngine
+import com.chandyhack.khmerlive.core.NetCause
+import com.chandyhack.khmerlive.core.NetFacts
+import com.chandyhack.khmerlive.core.OutageLog
+import com.chandyhack.khmerlive.core.Reachability
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
@@ -89,7 +93,8 @@ class TranslateService : Service() {
     @Volatile private var running = false
     @Volatile private var paused = false
     @Volatile private var inCall = false
-    /** 3.6.1: why the translation is interrupted right now: "" | "offline" | "waiting" | "reconnecting" (Gemini) */
+    /** why the translation is interrupted right now: "" | "offline" | "waiting" | "reconnecting" (Gemini) |
+     *  4.1.1: "unreachable" (the server cannot be reached) | "service" (the server or the free service failed) */
     @Volatile private var down = ""
     @Volatile private var waitUntil = 0L
     private var wakeLock: android.os.PowerManager.WakeLock? = null
@@ -126,6 +131,14 @@ class TranslateService : Service() {
     private val drops = DropReport()
     private var dropsScheduled = false // main thread only
     private val idle = IdlePolicy()
+    /** 4.1.1: Android's validated network + the server's ping, to tell "no internet" from everything else */
+    private lateinit var reach: Reachability
+    private lateinit var outages: OutageLog
+    /** the session thread waits here between start attempts; a network change wakes it at once */
+    private val startLock = Object()
+    private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    /** classification needs a request (the ping): never on the main thread */
+    private val checks = Executors.newSingleThreadExecutor { r -> Thread(r, "kl-net-check").apply { isDaemon = true } }
     /** the capture thread waits here while paused; resume / stop wake it at once */
     private val holdLock = Object()
     private val output = OutputPolicy(setOf(
@@ -152,6 +165,8 @@ class TranslateService : Service() {
         super.onCreate()
         prefs = Prefs(this); tokens = TokenStore(this)
         api = ApiClient({ prefs.baseUrl }, { tokens.get() }, { prefs.spend }, register = { prefs.register }, glossary = { prefs.glossary })
+        reach = Reachability({ networkValidated() }, { api.pingMs() })
+        outages = OutageLog(prefs.outageLog, { prefs.outageLog = it }).also { LiveMetrics.outages = it }
         voiceAttrs = voiceAttributes(prefs)
         // another app takes the sound: hold the voice for a moment, or pause (microphone source only — see FocusPolicy)
         focus = FocusController(this, voiceAttrs, FocusPolicy { source == "mic" }) { a -> main.post { onFocus(a) } }
@@ -201,6 +216,9 @@ class TranslateService : Service() {
         running = true; paused = false; down = ""; waitUntil = 0L; inCall = false; speaking = false; skipRequested = false
         sessionStartedAt = System.currentTimeMillis()
         LiveMetrics.newSession(sessionStartedAt)
+        LiveMetrics.fgs = true
+        outages.add("start", source)
+        watchNetwork(true)
         AppState.clearHistory() // 3.9: the transcript of the previous session is gone when a new one starts
         holdLocks(true)
         noteOutput()
@@ -220,6 +238,7 @@ class TranslateService : Service() {
                 override fun onStop() {
                     LiveMetrics.consent = "ended"
                     if (!running) return
+                    outages.add("consent", if (screenLocked()) "ended by Android at screen lock" else "ended by Android")
                     // 3.6.1: Android 15 QPR1 and later end every screen sharing when the screen locks. That cannot be
                     // prevented or bypassed: say exactly that, and offer "Continue" (Android's own dialog asks again).
                     val locked = screenLocked()
@@ -240,28 +259,32 @@ class TranslateService : Service() {
         if (Build.VERSION.SDK_INT >= 30 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
 
     private fun runSession() {
-        // 1. the server decides the engines; keep trying while there is no connection
-        // (at most 5 minutes in total, then stop and say so — IdlePolicy)
+        // 1. the server decides the engines. 4.1.1: no time limit any more (the 5-minute "no internet, stopped" ended
+        // sessions that met a provider outage or a server hiccup at Start). Only a real stop ends it; everything else is
+        // shown with its true cause and tried again with back-off (1 s … 30 s, or what the server asked), at once after
+        // a change of network.
         var info: SessionInfo? = null
         var wait = 0L
-        val firstTry = System.currentTimeMillis()
         while (running && info == null) {
-            var serverAsked = 0L
-            try { info = api.session() } catch (e: ApiException) {
-                if (!ErrorMessages.retryable(e)) { fatal(e); return }
-                // 429 / 5xx: the server had a problem; wait as long as it asked (at most 10 s) and try again
-                flashNotice(getString(R.string.m_service_retrying))
-                serverAsked = minOf(10_000L, e.retryAfterMs)
-            } catch (e: IOException) {
-                setDown("offline")
-            } catch (e: Exception) { Log.w(TAG, "session", e); main.post { end(getString(R.string.no_internet), notify = true, reason = "offline") }; return }
+            var asked = 0L
+            try { info = api.session() } catch (e: Exception) {
+                if (e is InterruptedException) return
+                if (e !is IOException && e !is ApiException) { Log.w(TAG, "session", e) }
+                val cause = reach.classify(e)
+                if (cause.stops && e is ApiException) { fatal(e); return }
+                LiveMetrics.failure(e, cause)
+                asked = NetCause.askedWaitMs(e)
+                down(cause, System.currentTimeMillis() + maxOf(asked, idle.nextStartWait(wait)), e)
+            }
             if (info != null) break
-            val next = idle.nextStartWait(System.currentTimeMillis() - firstTry, wait)
-            if (next == null) { main.post { if (running) end(getString(R.string.m_offline_gave_up), notify = true, reason = "offline") }; return }
-            wait = next
-            try { Thread.sleep(maxOf(next, serverAsked)) } catch (_: InterruptedException) { return }
+            wait = idle.nextStartWait(wait)
+            val until = System.currentTimeMillis() + maxOf(wait, asked)
+            try {
+                synchronized(startLock) { while (running && System.currentTimeMillis() < until && !netChanged) startLock.wait(maxOf(1L, until - System.currentTimeMillis())) ; netChanged = false }
+            } catch (_: InterruptedException) { return }
         }
         if (!running || info == null) return
+        info.renewToken?.let { t -> try { tokens.set(t) } catch (_: Exception) { } }
         setUp()
         // A server without real services answers "simulated": this app has no mock engines and never invents a translation.
         if (info.simulated || info.stt == "demo" || info.translate == "demo") { end(getString(R.string.m_simulated), reason = "simulated"); return }
@@ -315,6 +338,7 @@ class TranslateService : Service() {
             metrics = LiveMetrics.latency,
             onProvider = { kind, name -> if (kind == "stt") LiveMetrics.sttProvider = name else LiveMetrics.translateProvider = name },
             speak = { speaks() },
+            classify = { e -> reach.classify(e).also { c -> LiveMetrics.failure(e, c) } },
         ))
         pipeline = pipe
         // playback capture is digital and may be ducked while the Khmer voice speaks: a lower "sound" threshold than for a microphone
@@ -348,6 +372,8 @@ class TranslateService : Service() {
             it.scheduleWithFixedDelay({ reportUsage() }, 20, 20, TimeUnit.SECONDS)
             // how far the voice is behind, for the badge and "catch up" (published only when the badge changes)
             it.scheduleWithFixedDelay({ publishLag() }, 1, 1, TimeUnit.SECONDS)
+            // 4.1.1: keep the wake lock's safety timeout ahead of a very long session (not while waiting in low power)
+            it.scheduleWithFixedDelay({ if (running && !LiveMetrics.lowPower) holdLocks(true) }, 60, 60, TimeUnit.MINUTES)
         }
         main.post {
             // back on the main thread, where stop is handled: if Stop came in meanwhile, undo what was just built
@@ -441,11 +467,11 @@ class TranslateService : Service() {
                         val text = when (h) { SilenceWatch.Hint.BLOCKED -> getString(R.string.hint_blocked); SilenceWatch.Hint.QUIET -> getString(R.string.hint_quiet); else -> "" }
                         AppState.update { it.copy(hint = text) }
                     }
-                    // a long stretch of nothing heard: stop instead of using the battery for nothing (IdlePolicy)
-                    if (idle.stopForSilence(silence.silentMs())) {
-                        main.post { if (running) end(getString(R.string.m_idle_stopped), notify = true, reason = "silence") }
-                        break
-                    }
+                    // 4.1.1: a long stretch of nothing heard no longer ends the session (it ended films after 2 hours of quiet).
+                    // The capture keeps waiting for sound at almost no cost; only the processor's wake lock is given back,
+                    // and taken again the moment sound returns (IdlePolicy).
+                    val low = idle.lowPower(silence.silentMs())
+                    if (low != LiveMetrics.lowPower) lowPower(low)
                     if (gemini == null && prefs.detectTransitions) detector.feed(frame)?.let { t ->
                         // a new clip began: forget the audio, the queued speech and the context of the previous one
                         ch.keepTail(t.boundaryAgoMs * Pcm.BYTES_PER_SEC / 1000)
@@ -480,6 +506,7 @@ class TranslateService : Service() {
         override fun onHeard(id: Int, text: String, lang: String) { synchronized(pending) { pending.add(id) }; AppState.heard(id, text, lang); publish() }
         override fun onTranslated(id: Int, khmer: String) {
             synchronized(pending) { pending.remove(id) }
+            LiveMetrics.lastTranslatedAt = System.currentTimeMillis()
             subs.translated(id, khmer, AppState.snapshot.lines.firstOrNull { it.id == id }?.source.orEmpty(), voiceWillSpeak = speaks())
             AppState.translated(id, khmer); publish()
         }
@@ -488,8 +515,9 @@ class TranslateService : Service() {
         override fun onTranslateFailed(id: Int, source: String) { synchronized(pending) { pending.remove(id) }; AppState.failed(id); publish() }
         override fun onAudioSkipped(id: Int, reason: String) { subs.voiceDropped(id); if (drops.add(reason)) flushDrops() }
         override fun onRetrying() = flashNotice(getString(R.string.m_service_retrying))
-        override fun onOnline(online: Boolean) { if (online) setUp() else setDown("offline") }
+        override fun onOnline(online: Boolean) { if (online) setUp() }
         override fun onLimited(untilMs: Long) = setDown("waiting", untilMs)
+        override fun onInterrupted(cause: NetCause, untilMs: Long) { LiveMetrics.probes = pipeline?.probes ?: LiveMetrics.probes; down(cause, untilMs, null) }
         override fun onSpeaking(speaking: Boolean) { this@TranslateService.speaking = speaking; applyFocus(); publish() }
         override fun onRemaining(requests: Int, source: String?) = AppState.update { it.copy(remainingRequests = requests, remainingSource = source) }
         override fun onStretch(stretch: Double) { chunker?.stretch = stretch; AppState.update { it.copy(paceSeconds = minOf(25.0, Pace.of(prefs.pace).max * stretch)) } }
@@ -509,7 +537,9 @@ class TranslateService : Service() {
             gemini?.let { LiveMetrics.voiceName = it.stats.voice; if (it.stats.model.isNotEmpty()) LiveMetrics.translateProvider = it.stats.model }
             // 3.6.1: every interruption is shown and logged, and so is the recovery
             when (state) {
-                "offline" -> setDown("offline")
+                // 4.1.1: Gemini's "offline" means its connection failed without an HTTP answer: verify before saying "no internet"
+                "offline", "unreachable" -> checks.execute { if (running && gemini != null) down(reach.classify(IOException("gemini: $state")), 0L, null) }
+                "waiting" -> setDown("waiting")
                 "reconnecting" -> { if (down != "reconnecting") flashNotice(getString(R.string.eg_reconnecting)); setDown("reconnecting") }
                 "live", "idle" -> setUp()
             }
@@ -530,6 +560,7 @@ class TranslateService : Service() {
         if (why == LiveStop.UNAUTHORIZED) { tokens.clear(); end(errorText(ErrorMessages.Key.UNAUTHORIZED), notify = true, reason = "unauthorized"); return }
         setUp(quiet = true); speaking = false; resetChunker = true
         LiveMetrics.continuity.note("switched to Standard: ${why.name.lowercase()}")
+        outages.add("engine", "Gemini Live -> Standard: ${why.name.lowercase()}")
         LiveMetrics.engineActive = "standard"
         LiveMetrics.engineFallback = "${why.name.lowercase()}${if (detail.isNotEmpty()) ": " + detail.take(80) else ""}"
         LiveMetrics.sttProvider = ""; LiveMetrics.translateProvider = ""
@@ -746,6 +777,8 @@ class TranslateService : Service() {
         down == "offline" -> Status.OFFLINE
         down == "waiting" -> Status.WAITING
         down == "reconnecting" -> Status.RECONNECTING
+        down == "unreachable" -> Status.UNREACHABLE
+        down == "service" -> Status.SERVICE
         pipeline == null -> Status.STARTING
         speaking || synchronized(pending) { pending.isNotEmpty() } -> Status.TRANSLATING
         else -> Status.LISTENING
@@ -753,7 +786,7 @@ class TranslateService : Service() {
 
     private fun publish() {
         val st = status()
-        AppState.update { it.copy(status = st, waitUntil = if (st == Status.WAITING) waitUntil else 0L) }
+        AppState.update { it.copy(status = st, waitUntil = if (st == Status.WAITING || st == Status.SERVICE || st == Status.UNREACHABLE || st == Status.OFFLINE) waitUntil else 0L) }
         val snap = AppState.snapshot
         val key = Triple(st, snap.lastKhmer + "\u0000" + snap.pauseReason, snap.overlayHidden)
         if (key != lastNotified && running) {
@@ -767,16 +800,25 @@ class TranslateService : Service() {
         if (!running) return
         val was = down
         down = kind; waitUntil = until
-        LiveMetrics.continuity.down(when (kind) { "offline" -> "no network"; "waiting" -> "free service limit"; else -> "Gemini reconnecting" })
-        if (kind == "waiting" && was != "waiting") flashNotice(getString(R.string.m_waiting_limit))
+        val why = when (kind) { "offline" -> "no internet"; "waiting" -> "free service limit"; "unreachable" -> "server unreachable"; "service" -> "service trouble"; else -> "Gemini reconnecting" }
+        if (LiveMetrics.continuity.down(why) || was != kind) outages.add("down", why + (LiveMetrics.lastError?.let { e -> if (e.status > 0) " (HTTP ${e.status} ${e.code})" else if (e.code.isNotEmpty() && kind != "waiting") " (${e.code})" else "" } ?: ""), LiveMetrics.lastError?.status ?: 0)
+        LiveMetrics.downCause = when (kind) { "waiting" -> "rate_limit"; "reconnecting" -> "gemini"; "service" -> LiveMetrics.lastError?.cause?.takeIf { it == "server" || it == "provider" } ?: "provider"; else -> kind }
+        if (kind != was) when (kind) {
+            "waiting" -> flashNotice(getString(R.string.m_waiting_limit))
+            "offline" -> flashNotice(getString(R.string.m_offline_wait))
+            "unreachable" -> flashNotice(getString(R.string.m_unreachable))
+            "service" -> flashNotice(getString(R.string.m_service_wait))
+        }
         publish()
     }
 
     /** It works again: say so once (never silently "translating" while it was not, never silently back either). */
     private fun setUp(quiet: Boolean = false) {
         if (down.isEmpty()) return
-        down = ""; waitUntil = 0L
-        if (LiveMetrics.continuity.up() != null && !quiet) flashNotice(getString(R.string.m_resumed))
+        down = ""; waitUntil = 0L; LiveMetrics.downCause = ""
+        val ms = LiveMetrics.continuity.up()
+        if (ms != null) outages.add("up", "recovered", durMs = ms)
+        if (ms != null && !quiet) flashNotice(getString(R.string.m_resumed))
         publish()
     }
 
@@ -784,6 +826,71 @@ class TranslateService : Service() {
         val cm = getSystemService(android.net.ConnectivityManager::class.java)
         cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     } catch (_: Exception) { true }
+
+    /**
+     * 4.1.1: Android's own verdict on the active network: true = it checked that the internet works (VALIDATED),
+     * false = no network or not validated, null = unknown. Also records the network type for Diagnostics.
+     */
+    private fun networkValidated(): Boolean? = try {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        LiveMetrics.netType = NetFacts.type(caps)
+        LiveMetrics.netMetered = cm.isActiveNetworkMetered
+        val v = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        LiveMetrics.netValidated = v
+        v
+    } catch (_: Exception) { null }
+
+    @Volatile private var netChanged = false
+
+    /** 4.1.1: Wi-Fi ↔ mobile, lost, back: try again at once instead of waiting out a back-off. Only while a session runs. */
+    private fun watchNetwork(on: Boolean) {
+        val cm = try { getSystemService(android.net.ConnectivityManager::class.java) } catch (_: Exception) { null } ?: return
+        if (on && netCallback == null) {
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) = changed("network available")
+                override fun onLost(network: android.net.Network) = changed("network lost")
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    val v = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (v != LiveMetrics.netValidated || NetFacts.type(caps) != LiveMetrics.netType) changed("network ${NetFacts.type(caps)}${if (v) " validated" else ""}")
+                }
+            }
+            try { cm.registerDefaultNetworkCallback(cb); netCallback = cb } catch (e: Exception) { Log.w(TAG, "network callback", e) }
+        } else if (!on) {
+            netCallback?.let { try { cm.unregisterNetworkCallback(it) } catch (_: Exception) { } }
+            netCallback = null
+        }
+    }
+
+    private fun changed(what: String) {
+        if (!running) return
+        reach.invalidate()
+        networkValidated()
+        if (down.isNotEmpty()) outages.add("network", what)
+        pipeline?.networkChanged()
+        netChanged = true
+        synchronized(startLock) { startLock.notifyAll() }
+    }
+
+    /** 4.1.1: show an interruption with its real cause (any thread). */
+    private fun down(cause: NetCause, until: Long, e: Throwable?) {
+        if (e != null && LiveMetrics.lastError == null) LiveMetrics.failure(e, cause)
+        LiveMetrics.backendReachable = reach.lastReachable; LiveMetrics.backendPingMs = reach.lastPingMs; LiveMetrics.backendCheckedAt = reach.checkedAt
+        val kind = when (cause) {
+            NetCause.OFFLINE -> "offline"
+            NetCause.UNREACHABLE -> "unreachable"
+            NetCause.RATE_LIMIT -> "waiting"
+            else -> "service"
+        }
+        main.post { if (running) setDown(kind, until) }
+    }
+
+    /** 4.1.1: long silence → give the wake lock back (low-power waiting); sound again → take it at once. */
+    private fun lowPower(on: Boolean) {
+        LiveMetrics.lowPower = on
+        holdLocks(!on)
+        outages.add(if (on) "quiet" else "sound", if (on) "low-power waiting for sound" else "sound again")
+    }
 
     private fun screenLocked(): Boolean = try {
         !getSystemService(android.os.PowerManager::class.java).isInteractive || getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
@@ -794,9 +901,12 @@ class TranslateService : Service() {
      * sleep under the capture during a film with the screen off. Released when the session ends, whatever the reason.
      */
     @android.annotation.SuppressLint("WakelockTimeout")
-    private fun holdLocks(on: Boolean) {
+    @Synchronized private fun holdLocks(on: Boolean) {
         try {
             if (on) {
+                if (!running) return
+                // 4.1.1: taken again while held = its 12-hour safety timeout starts again (a session may run longer)
+                wakeLock?.let { if (it.isHeld) it.acquire(12 * 60 * 60_000L) }
                 if (wakeLock == null) wakeLock = getSystemService(android.os.PowerManager::class.java)
                     .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "KhmerLive:live-media").apply { setReferenceCounted(false); acquire(12 * 60 * 60_000L) }
                 // Android 14+ ignores this mode (Wi-Fi no longer sleeps under active traffic); older versions honour it
@@ -817,9 +927,13 @@ class TranslateService : Service() {
         LiveMetrics.endReason = reason; LiveMetrics.endedAt = endedAt
         LiveMetrics.continuity.note("ended: $reason")
         if (sessionStartedAt > 0) prefs.lastSessionEnd = Continuity.endLine(reason, endedAt, (endedAt - sessionStartedAt) / 1000)
+        if (running) outages.add("end", reason, durMs = if (sessionStartedAt > 0) endedAt - sessionStartedAt else 0)
+        LiveMetrics.fgs = false; LiveMetrics.lowPower = false
+        watchNetwork(false)
         holdLocks(false)
         running = false
         synchronized(holdLock) { holdLock.notifyAll() }
+        synchronized(startLock) { startLock.notifyAll() }
         watchOutput(false)
         sessionThread?.interrupt(); captureThread?.interrupt()
         timer?.shutdownNow(); timer = null
@@ -915,6 +1029,7 @@ class TranslateService : Service() {
             Status.IDLE -> R.string.st_idle; Status.STARTING -> R.string.st_starting; Status.LISTENING -> R.string.st_listening
             Status.TRANSLATING -> R.string.st_translating; Status.PAUSED -> R.string.st_paused; Status.CALL -> R.string.st_call
             Status.RECONNECTING -> R.string.st_reconnecting; Status.OFFLINE -> R.string.st_offline; Status.WAITING -> R.string.st_waiting
+            Status.UNREACHABLE -> R.string.st_unreachable; Status.SERVICE -> R.string.st_service
         })
 
         /** Start (from the visible activity, after the capture dialog was accepted for the phone-audio source). */

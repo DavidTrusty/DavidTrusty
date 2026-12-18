@@ -6,7 +6,7 @@
  */
 require __DIR__ . '/_lib.php';
 require __DIR__ . '/_live.php';
-[$cfg] = kl_begin('GET');
+[$cfg, $who] = kl_begin('GET');
 kl_guard_minutes($cfg);
 $ctx = kl_ctx($cfg, $_GET);
 $mode = $ctx['mode']; $conf = $ctx['confidential'];
@@ -32,7 +32,10 @@ if (kl_has_stt($cfg)) {
         $anyApproved = !$conf || $azStt['confidential_ok'] && $azStt['enabled'] || array_filter(kl_providers($cfg, 'whisper'), fn($p) => $p['confidential_ok']);
         if (!$anyApproved) kl_refuse(['reason' => 'not_approved']);
         $reset = array_filter([$whyW['resetAt'] ?? 0, $azStt['enabled'] && $azStt['left'] <= 0 ? $azStt['resetAt'] : 0]);
-        kl_refuse(['reason' => ($whyW['reason'] ?? '') === 'budget' ? 'budget' : 'exhausted', 'resetAt' => $reset ? min($reset) : 0]);
+        // 4.1.1: pass the real reason on. A service that is only busy (429) or failing for a moment (503) must not be
+        // answered with "free allowance used up" (402): that stopped Live media during a short provider hiccup.
+        if (in_array($whyW['reason'] ?? '', ['budget', 'busy', 'unavailable'], true)) kl_refuse($whyW);
+        kl_refuse(['reason' => 'exhausted', 'resetAt' => $reset ? min($reset) : 0]);
     }
 }
 
@@ -50,7 +53,15 @@ if ($azureOk($azTts)) $tts[] = 'azure';
 if (!empty($cfg['device_voice'])) $tts[] = 'device';
 if ($sim && !$tts) $tts[] = 'demo';
 
-kl_json([
+// 4.1.1: renew a device token that expires within 30 days (only a token kl_begin() verified gets here, so a
+// removed code or a revoked device still fails). Same payload, fresh expiry. Never logged.
+$renew = [];
+$life = (int) $cfg['token_days'] * 86400;
+if ($life > 0 && (int) ($who['exp'] ?? 0) - time() < 30 * 86400) {
+    $renew['renewToken'] = kl_sign($cfg, array_merge($who, ['exp' => time() + $life]));
+}
+
+kl_json($renew + [
     'v' => KL_VERSION, 'simulated' => $sim, 'mode' => $mode, 'modeCeiling' => $cfg['spending_mode'], 'confidential' => $conf,
     'stt' => $stt, 'translate' => $translate, 'tts' => $sim && $stt === 'demo' ? ['demo'] : $tts,
     'azure' => ['region' => $cfg['azure']['region'], 'voiceFemale' => $cfg['azure']['voice_female'], 'voiceMale' => $cfg['azure']['voice_male']],

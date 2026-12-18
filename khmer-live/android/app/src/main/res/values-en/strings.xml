@@ -198,8 +198,6 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="eg_reconnecting">Gemini Live is reconnecting…</string>
     <string name="m_service_retrying">The translation service had a problem — trying again…</string>
     <string name="m_service_stopped">The translation service had a problem and the translation stopped. Please press Start again in a moment.</string>
-    <string name="m_offline_gave_up">No internet connection for 5 minutes, so the translation stopped. Press Start again when you are back online.</string>
-    <string name="m_idle_stopped">Nothing was heard for 2 hours, so the translation stopped to save battery. Press Start when you want to watch again.</string>
     <string name="unplug_paused">Headphones disconnected — paused</string>
     <string name="focus_paused">Another app is playing sound — paused. Press Resume to continue.</string>
     <string name="new_clip_cleared">⏭ New video — previous translation cleared</string>
@@ -248,4 +246,12 @@ Khmer Live only listens to this device’s internal sound, not the microphone. I
     <string name="conn_offline">No internet</string>
     <string name="conn_waiting">Waiting for the free service</string>
     <string name="duration_description">Translation time %1$s</string>
+    <!-- 4.1.1 connectivity -->
+    <string name="st_unreachable">Cannot reach the server — will continue by itself</string>
+    <string name="st_service">Translation service is having trouble — will continue by itself</string>
+    <string name="conn_unreachable">Cannot reach the Khmer Live server</string>
+    <string name="conn_service">Translation service not answering yet</string>
+    <string name="m_unreachable">Cannot reach the Khmer Live server. The translation will continue by itself.</string>
+    <string name="m_service_wait">The free translation service is not answering right now. The translation will continue by itself.</string>
+    <string name="m_offline_wait">No internet. The translation stays on and continues by itself when the internet is back.</string>
 </resources>

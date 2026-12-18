@@ -1,6 +1,6 @@
 # Khmer Live — project handover
 
-Version 4.1.0 (Prism Liquid Glass and motion overhaul on top of 4.0.0; awaiting the owner's visual review and the device checklists, not deployed) · 11 December 2026
+Version 4.1.1 (connection and Live Media reliability on top of 4.1.0; awaiting the owner's phone checklist, not deployed) · 18 December 2026
 
 ## What it is
 
@@ -66,6 +66,29 @@ A personal AI interpreter for the owner's father: two-way conversation, a meetin
 ## Current state (3.3)
 
 3.3 adds the guided setup, queue control (Skip/Catch up, delay indicator), unplug/interruption/outage handling, live Diagnostics timings, bounded context and prompt refinements, and the Android media reliability work (168 JVM tests). Targeted tests: app 257, server 122, `tools/e2e-33.mjs` 36/36, `tools/e2e-lang.mjs` 20/20, existing e2e suite 114/114, Android 168 with APK 3.3.0 / 30300 (debug-signed). Screenshots: `docs/screenshots/3.3/`. Performance: `docs/PERFORMANCE.md` §3.3. **Not deployed; nothing run on the real server, with real keys, on a phone or emulator.**
+
+**4.1.1 (18 Dec 2026): connection classification, the false "No internet", continuous Live Media. Built and tested with scripted servers, fake networks and a fake clock only; NOT deployed; NOT tested on a phone, an emulator or a real provider.** Root causes and fixes are in `docs/RELEASE_4.1.1.md`:
+- the Pipeline mapped every recognition failure to offline;
+- a 5-minute start give-up and a 2-hour silence stop ended sessions;
+- the server answered 402 for brief provider cool-downs and refused keys;
+- `provider_unavailable` was always fatal;
+- the natural voice was retired after outages;
+- Gemini token errors were "offline";
+- the website said "server not found" and Live media paused after long outages.
+
+What changed:
+- One classifier: `android/.../core/NetCause.kt` = `app/src/core/netCause.ts`, with `Reachability` (validated + `ping.php`, ≤ 1 ping per 10 s).
+- Server reasons `busy` / `unavailable` / `exhausted` (`kl_block_class`, `coolWhy`).
+- `renewToken` in `session.php`.
+- No start or silence timers on Android (low-power waiting after 15 min). The network callback retries at once.
+- `OutageLog` / `kl_netlog` feed Diagnostics → Connection and continuity (copy/share, no secrets or text).
+- APK 41001, same certificate, same 14 permissions; protocol 8, bridge 8.
+
+**Owed by the owner:**
+- `docs/ACCEPTANCE_CHECKLIST_4.1.1.md` on the tablet and phone. If a problem remains, send the copied Connection report.
+- Deploy the ZIP before or with the APK, after approval, via the deployment chat.
+
+Rollback: `release/rollback-4.1.0/`, commit `b7040b3`.
 
 **4.1.0 (11 Dec 2026): Prism Liquid Glass and motion overhaul — built and tested with simulated engines, fake devices and Chromium only; waiting for the owner's visual review, then `docs/ACCEPTANCE_CHECKLIST_4.1.md` (on top of the 4.0 checklist).** Design system `PRISM` / `prismTheme` / `prismDarkTheme` in `theme.ts` (Monochrome kept optional, one-time migration `prismSeen`), `effects` setting (Reduced effects, automatic on weak devices), motion system `ui/motion.tsx`, liquid orb `ui/Orb.tsx` on real states and levels (`ui/liveState.ts` maps engine/voice state; voice level from the passive meter `AudioIO.outputLevel`), `ui/Waveform.tsx`, floating nav with rail (`ui/Nav.tsx`, `useRailInset`), new home `screens/Hub.tsx` with the approved quick text box, all screens restyled, Android native restyle (`Prism.kt`, `core/LiveLook.kt`, `SubtitleLook`; `docs/ANDROID_PRISM_4.1.md`), mini window CSS. No feature, permission, server or protocol change (APK 41000, protocol 8, bridge 8). Docs: `docs/RELEASE_4.1.md`, `docs/DESIGN_SYSTEM_4.1.md`, `docs/PERFORMANCE_4.1.md`. **Owed by the owner:** visual review of `docs/screenshots/4.1/` and the interactive preview; approval before deployment; the device checklist (battery and smoothness are unmeasured). Rollback: `release/rollback-4.0.0/`, commit `3cfd3da`. **Stopped after 4.1** for the owner's visual review.
 

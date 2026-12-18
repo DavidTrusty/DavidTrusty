@@ -8,6 +8,8 @@ import {
 } from '../core/protocol';
 import type { LinkFactory, Link } from './link';
 import { DelayMeter, liveStats } from './liveStats';
+import { BRIEF_WAIT_MS, isNetCause, type NetCause } from '../core/netCause';
+import { browserOffline, netDiag, recordNet } from './netLog';
 
 export type Phase = 'off' | 'connecting' | 'listening' | 'translating' | 'paused' | 'reconnecting';
 
@@ -41,7 +43,12 @@ export interface Snapshot {
   liveSrc: string;
   problem: Problem;
   /** a short-lived, non-fatal notice (one sentence failed, voice skipped ahead…) */
-  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | 'engine_quota' | 'engine_unavailable' | 'rate_limited' | 'offline' | 'reconnecting_live' | 'resumed' | null;
+  notice: 'translate_failed' | 'tts_failed' | 'catch_up' | 'reconnecting_stt' | 'voice_device' | 'voice_none' | 'weak_khmer' | 'skipped_user' | 'unplugged' | 'interrupted' | 'engine_quota' | 'engine_unavailable' | 'rate_limited' | 'offline' | 'reconnecting_live' | 'resumed'
+    // 4.1.1: why translation is interrupted, honestly: the Khmer Live server cannot be reached / had a problem /
+    // the free translation service is not answering. 'offline' only when the browser itself says there is no network.
+    | 'unreachable' | 'server_trouble' | 'provider_trouble' | null;
+  /** 4.1.1: with a waiting notice (rate_limited, provider_trouble): when it continues (ms since 1970), if the server said */
+  waitUntil: number | null;
   /** estimated delay of the Khmer voice behind the original speech, ms (0 = live) */
   lagMs: number;
   /** unix seconds at which a used-up allowance comes back (with problem 'free_exhausted' / 'limit') */
@@ -67,20 +74,44 @@ export interface ClientDeps {
   texts?: { title: string; text: string };
   /** inside the Android app: the REAL Android microphone permission, read at the moment of the call */
   nativeMic?: () => PermState | null;
+  /** 4.1.1: does the platform say there is no network at all? (default: navigator.onLine === false) */
+  offline?: () => boolean;
+  /** 4.1.1: where window 'online' and document 'visibilitychange' are listened to (default: the global ones; none in Node) */
+  events?: { win?: EventTarget | null; doc?: (EventTarget & { visibilityState?: string }) | null };
+}
+
+/** 4.1.1: why translation is interrupted: a NetCause, 'not_server' (the address is not a Khmer Live server) or 'gemini' (Gemini Live replacing its connection) */
+export type DownCause = NetCause | 'not_server' | 'gemini';
+
+/** 4.1.1: the notice that says why translation is interrupted */
+export function noticeForCause(c: DownCause | null): Snapshot['notice'] {
+  switch (c) {
+    case 'offline': return 'offline';
+    case 'rate_limit': return 'rate_limited';
+    case 'provider': return 'provider_trouble';
+    case 'server': return 'server_trouble';
+    case 'unreachable': case 'not_server': return 'unreachable';
+    default: return 'reconnecting_live';
+  }
 }
 
 const MAX_LINES = 200;
 const BUFFER_FRAMES = 100; // 10 s of speech kept while the connection is down
 const PING_MS = 5000;
-/** After this many failed reconnects in a row (about 2½ minutes) stop trying and wait for the user. */
+/** After this many failed reconnects in a row (about 2½ minutes) stop trying and wait for the user (microphone sessions). */
 const MAX_RECONNECTS = 20;
+/** 4.1.1: Live media (tv) never gives up; its back-off grows to this and stays there */
+const TV_MAX_BACKOFF_MS = 30_000;
+/** 4.1.1: an interruption notice stays until the recovery notice replaces it (or the session ends) */
+const DOWN_NOTICE_MS = 15 * 60_000;
+const DOWN_NOTICES: Snapshot['notice'][] = ['offline', 'unreachable', 'server_trouble', 'provider_trouble', 'rate_limited', 'reconnecting_stt', 'reconnecting_live'];
 /** Lag above which the app offers "catch up" (ms). */
 export const LAG_BEHIND_MS = 8000;
 
 export class TranslatorClient {
   private snap: Snapshot = {
     phase: 'off', simulated: false, lang: '', route: null, lines: [], liveSrc: '', problem: null, notice: null,
-    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null, lagMs: 0, providers: null,
+    online: true, pingMs: null, sessionUsd: 0, canReplay: false, resetAt: null, lagMs: 0, providers: null, waitUntil: null,
   };
   private listeners = new Set<(s: Snapshot) => void>();
   private levelListeners = new Set<(level: number) => void>();
@@ -109,6 +140,21 @@ export class TranslatorClient {
   /** paused by an interruption (phone call…), not by the user: resume when it ends */
   private autoPaused = false;
   private delay = new DelayMeter(() => liveStats.run);
+  // ---- 4.1.1 continuity
+  /** why the link is about to close / closed (said by the engine just before closing) */
+  private pendingCause: DownCause | null = null;
+  /** the running interruption: since when and why (0 = none) */
+  private downSince = 0;
+  private downCause: DownCause | null = null;
+  /** recognition interrupted inside a working connection (the engine said so); recovered with 'resumed' */
+  private sttDownSince = 0;
+  /** the server asked us not to try before this time (Retry-After) */
+  private retryNotBefore = 0;
+  /** a connect() is in progress (between its awaits): never two at once */
+  private connecting = false;
+  /** the link was closed on purpose (settings changed): reconnect without reporting an interruption */
+  private expectClose = false;
+  private unlisten: (() => void) | null = null;
 
   constructor(private deps: ClientDeps) {
     this.now = deps.now ?? Date.now;
@@ -149,6 +195,9 @@ export class TranslatorClient {
       return;
     }
     this.active = true; this.paused = false; this.autoPaused = false; this.sessionId = null; this.retry = 0; this.backlog = []; this.gate.reset(); this.skipThroughId = 0;
+    this.downSince = 0; this.downCause = null; this.sttDownSince = 0; this.pendingCause = null; this.retryNotBefore = 0; this.expectClose = false;
+    netDiag.sessionStartedAt = this.now();
+    this.listen();
     try {
       await this.deps.audio.start({
         onFrame: (f) => this.onFrame(f),
@@ -165,10 +214,16 @@ export class TranslatorClient {
     void this.connect();
   }
 
-  async stop(): Promise<void> {
+  async stop(reason = 'user'): Promise<void> {
     if (!this.active && this.snap.phase === 'off') return;
+    if (this.active && netDiag.sessionStartedAt) {
+      netDiag.lastSessionMs = this.now() - netDiag.sessionStartedAt;
+      recordNet({ at: this.now(), kind: 'end', cause: reason, durMs: netDiag.lastSessionMs });
+      netDiag.sessionStartedAt = 0;
+    }
     this.active = false;
-    clearTimeout(this.retryTimer); clearInterval(this.pingTimer);
+    this.unlisten?.(); this.unlisten = null;
+    clearTimeout(this.retryTimer); this.retryTimer = undefined; clearInterval(this.pingTimer);
     this.sendJson({ t: 'stop' });
     const link = this.link; this.link = null;
     try { link?.close(); } catch { /* already closed */ }
@@ -176,6 +231,8 @@ export class TranslatorClient {
     await this.deps.audio.stop().catch(() => undefined);
     this.emitLevel(0);
     this.set({ phase: 'off', liveSrc: '' });
+    // an interruption notice must not stay after the session ended (never show an active state after the end)
+    if (DOWN_NOTICES.includes(this.snap.notice)) { clearTimeout(this.noticeTimer); this.set({ notice: null, waitUntil: null }); }
   }
 
   pause(): void {
@@ -194,7 +251,7 @@ export class TranslatorClient {
     this.sendJson({ t: 'resume' });
     this.set({ phase: this.link?.isOpen ? 'listening' : 'reconnecting' });
     // gave up reconnecting earlier: try again now that the user asks
-    if (!this.link) { this.retry = 0; clearTimeout(this.retryTimer); void this.connect(); }
+    if (!this.link) { this.retry = 0; this.retryNotBefore = 0; clearTimeout(this.retryTimer); this.retryTimer = undefined; void this.connect(); }
   }
 
   /**
@@ -246,7 +303,7 @@ export class TranslatorClient {
     if (changed.includes('spend') || isConfidential(old) !== isConfidential(s)) {
       this.deps.audio.flush();
       const l = this.link;
-      if (l) { this.retry = 0; l.close(); }
+      if (l) { this.retry = 0; this.expectClose = true; l.close(); }
       return;
     }
     this.sendJson({ t: 'config', ...Object.fromEntries(changed.map((k) => [k, s[k]])) } as ClientMsg);
@@ -366,10 +423,13 @@ export class TranslatorClient {
   // ------------------------------------------------------------ connection
 
   private async connect(): Promise<void> {
-    if (!this.active) return;
-    const token = await this.deps.getToken();
-    if (!this.active) return;
+    if (!this.active || this.link || this.connecting) return;
+    this.connecting = true;
+    let token: string | null;
+    try { token = await this.deps.getToken(); } finally { this.connecting = false; }
+    if (!this.active || this.link) return;
     if (!token) { await this.fatal('need_code'); return; }
+    if (this.downSince) netDiag.probes++;
     const link: Link = this.deps.link({
       onOpen: () => {
         if (this.link !== link) return;
@@ -382,17 +442,92 @@ export class TranslatorClient {
         this.link = null;
         clearInterval(this.pingTimer);
         if (!this.active) return;
-        // Lost the server (weak internet, Wi-Fi change…): keep listening locally and try again.
+        const purposely = this.expectClose;
+        this.expectClose = false;
+        // 4.1.1: why: what the engine said just before closing, else no answer at all. "No internet" only when the
+        // browser itself says so; otherwise we merely could not reach the Khmer Live server.
+        const cause = this.pendingCause ?? (this.isOffline() ? 'offline' : 'unreachable');
+        this.pendingCause = null;
+        // Lost the server (weak internet, Wi-Fi change, a provider hiccup…): keep listening locally and try again.
         this.set({ phase: this.paused ? 'paused' : 'reconnecting', online: false, pingMs: null });
-        const delay = Math.min(8000, 500 * 2 ** Math.min(this.retry++, 4));
-        // Before the very first successful connection, a few failures mean the address is wrong.
-        if (!this.sessionId && this.retry > 4) { void this.fatal('no_server'); return; }
-        // A long outage: stop retrying (battery, requests) and wait. The transcript stays; Resume tries again.
-        if (this.retry > MAX_RECONNECTS) { this.paused = true; this.set({ phase: 'paused', problem: 'offline_paused' }); return; }
-        this.retryTimer = setTimeout(() => void this.connect(), delay);
+        if (!purposely) this.noteDown(cause);
+        // Before the very first successful connection, only an address that is not a Khmer Live server (404, a page that
+        // is not JSON) is "no server". A provider error, a 429 or a short outage is waited out like any other.
+        this.retry++;
+        if (!this.sessionId && cause === 'not_server' && this.retry > 4) { void this.fatal('no_server'); return; }
+        // A microphone session (interpreter, meeting, conversation): after a long outage stop retrying (battery,
+        // requests) and wait. The transcript stays; Resume tries again. Live media (tv) never gives up by itself.
+        if (this.settings.mode !== 'tv' && this.retry > MAX_RECONNECTS) {
+          this.paused = true;
+          recordNet({ at: this.now(), kind: 'pause', cause: this.downCause ?? cause });
+          this.set({ phase: 'paused', problem: 'offline_paused' });
+          return;
+        }
+        this.scheduleRetry(purposely ? 500 : undefined);
       },
     });
     this.link = link;
+  }
+
+  private isOffline(): boolean { return (this.deps.offline ?? browserOffline)(); }
+
+  /** One retry timer only: a new schedule replaces the old one. Honours the server's Retry-After. */
+  private scheduleRetry(fixed?: number): void {
+    const n = Math.max(0, this.retry - 1);
+    const backoff = fixed ?? (this.settings.mode === 'tv' ? Math.min(TV_MAX_BACKOFF_MS, 500 * 2 ** Math.min(n, 6)) : Math.min(8000, 500 * 2 ** Math.min(n, 4)));
+    const asked = Math.min(BRIEF_WAIT_MS, Math.max(0, this.retryNotBefore - this.now()));
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => { this.retryTimer = undefined; void this.connect(); }, Math.max(backoff, asked));
+  }
+
+  /** 4.1.1: the network is back or the page is visible again: try now instead of waiting out the back-off. */
+  private retryNow(): void {
+    if (!this.active || this.link || this.connecting || this.retryTimer === undefined) return;
+    if (this.now() < this.retryNotBefore) return; // the server asked us to wait (a limit, a provider outage)
+    clearTimeout(this.retryTimer); this.retryTimer = undefined;
+    void this.connect();
+  }
+
+  private listen(): void {
+    this.unlisten?.();
+    const g = globalThis as { window?: EventTarget; document?: EventTarget & { visibilityState?: string } };
+    const win = this.deps.events ? this.deps.events.win ?? null : g.window ?? null;
+    const doc = this.deps.events ? this.deps.events.doc ?? null : g.document ?? null;
+    if (!win?.addEventListener && !doc?.addEventListener) { this.unlisten = null; return; }
+    const online = () => this.retryNow();
+    const visible = () => { if (!doc || (doc as { visibilityState?: string }).visibilityState !== 'hidden') this.retryNow(); };
+    win?.addEventListener?.('online', online);
+    doc?.addEventListener?.('visibilitychange', visible);
+    this.unlisten = () => { win?.removeEventListener?.('online', online); doc?.removeEventListener?.('visibilitychange', visible); };
+  }
+
+  /** An interruption begins (or changes cause): log it once, show why. */
+  private noteDown(cause: DownCause): void {
+    if (!this.downSince) {
+      this.downSince = this.now();
+      netDiag.interruptions++;
+      recordNet({ at: this.now(), kind: 'down', cause });
+    } else if (this.downCause !== cause) recordNet({ at: this.now(), kind: 'down', cause });
+    this.downCause = cause;
+    // shown until the recovery ('resumed') replaces it; refreshed at every failed attempt
+    this.notify(noticeForCause(cause), DOWN_NOTICE_MS, this.retryNotBefore > this.now() ? this.retryNotBefore : null);
+  }
+
+  /** An interruption inside a working link (recognition, or Gemini Live's own connection): log it once. */
+  private markSttDown(cause: DownCause): void {
+    if (!this.sttDownSince && !this.downSince) { this.sttDownSince = this.now(); netDiag.interruptions++; recordNet({ at: this.now(), kind: 'down', cause }); }
+    this.downCause = cause;
+  }
+
+  /** The interruption is over: log it, count it, say so once. */
+  private noteUp(): void {
+    const since = this.downSince || this.sttDownSince;
+    if (!since) return;
+    const cause = this.downCause ?? 'provider';
+    this.downSince = 0; this.sttDownSince = 0; this.downCause = null; this.retryNotBefore = 0;
+    netDiag.recoveries++;
+    recordNet({ at: this.now(), kind: 'up', cause, durMs: this.now() - since });
+    this.notify('resumed', 4000);
   }
 
   private onServer(m: ServerMsg): void {
@@ -401,7 +536,9 @@ export class TranslatorClient {
         this.sessionId = m.sessionId;
         this.retry = 0;
         this.lastPong = this.now();
+        netDiag.providers = m.providers;
         this.set({ simulated: m.simulated, online: true, phase: this.paused ? 'paused' : 'listening', providers: m.providers });
+        if (this.downSince) this.noteUp();
         if (this.paused) this.sendJson({ t: 'pause' });
         for (const f of this.backlog.splice(0)) this.sendAudio(f);
         clearInterval(this.pingTimer);
@@ -437,6 +574,7 @@ export class TranslatorClient {
     if (i >= 0) lines[i] = line; else lines.push(line);
     if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
     this.set({ lines, liveSrc: m.done ? '' : this.snap.liveSrc });
+    if (m.done && m.text) netDiag.lastTranslatedAt = this.now();
     if (m.done) this.lineDone?.(line); // also untranslated lines: a meeting record must not lose them
   }
 
@@ -475,10 +613,31 @@ export class TranslatorClient {
       if (code === 'voice_fallback') { this.deps.audio.flush(); this.notify(message === 'device' ? 'voice_device' : 'voice_none', 9000); return; }
       if (code === 'translate_failed') this.notify('translate_failed');
       else if (code === 'tts_failed') this.notify('tts_failed');
-      else if (code === 'provider_unavailable') this.notify('reconnecting_stt');
+      // 4.1.1: recognition is interrupted inside a working connection; `message` says why (offline | unreachable |
+      // server | provider). Older engines sent a sentence there: then the plain "reconnecting" notice.
+      else if (code === 'provider_unavailable') {
+        const cause = isNetCause(message) ? message : null;
+        this.markSttDown(cause ?? 'provider');
+        this.notify(cause ? noticeForCause(cause) : 'reconnecting_stt', DOWN_NOTICE_MS, resetAt ? resetAt * 1000 : null);
+      }
       // 3.6.1: waiting is said plainly, and so is the recovery; the session carries on by itself
-      else if (code === 'rate_limited') this.notify('rate_limited', 12000);
-      else if (code === 'reconnecting') this.notify(message === 'offline' ? 'offline' : message === 'resumed' ? 'resumed' : 'reconnecting_live', message === 'resumed' ? 4000 : 30000);
+      else if (code === 'rate_limited') {
+        this.markSttDown('rate_limit');
+        this.notify('rate_limited', 12000, resetAt ? resetAt * 1000 : null);
+      }
+      else if (code === 'reconnecting') {
+        if (message === 'resumed') { if (this.sttDownSince || this.downSince) this.noteUp(); else this.notify('resumed', 4000); return; }
+        // the engine is about to close the link and says why (localLink: a NetCause or 'not_server'; Gemini: offline / reconnecting)
+        if (isNetCause(message) || message === 'not_server') {
+          this.pendingCause = message;
+          if (resetAt) this.retryNotBefore = Math.min(this.now() + BRIEF_WAIT_MS, resetAt * 1000);
+          return; // shown when the link closes (noteDown), once
+        }
+        // Gemini Live: its own connection is being restored; the link stays open
+        this.markSttDown(message === 'offline' ? 'offline' : 'gemini');
+        if (message === 'offline') { this.notify('offline', DOWN_NOTICE_MS); return; }
+        this.notify('reconnecting_live', DOWN_NOTICE_MS);
+      }
       return;
     }
     const problem: Problem =
@@ -493,7 +652,7 @@ export class TranslatorClient {
   }
 
   private async fatal(problem: Problem, resetAt?: number): Promise<void> {
-    await this.stop();
+    await this.stop(problem ?? 'error');
     this.set({ problem, resetAt: resetAt ?? null });
   }
 
@@ -510,10 +669,10 @@ export class TranslatorClient {
 
   // ------------------------------------------------------------ plumbing
 
-  private notify(n: Snapshot['notice'], ms = 4000): void {
-    this.set({ notice: n });
+  private notify(n: Snapshot['notice'], ms = 4000, waitUntil: number | null = null): void {
+    this.set({ notice: n, waitUntil });
     clearTimeout(this.noticeTimer);
-    this.noticeTimer = setTimeout(() => this.set({ notice: null }), ms);
+    this.noticeTimer = setTimeout(() => this.set({ notice: null, waitUntil: null }), ms);
   }
 
   private emitLevel(l: number): void { for (const fn of this.levelListeners) fn(l); }

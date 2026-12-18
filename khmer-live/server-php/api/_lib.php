@@ -58,8 +58,8 @@ function kl_json(mixed $body, int $status = 200): never {
     exit;
 }
 
-function kl_fail(int $status, string $code, string $message = ''): never {
-    kl_json(['error' => $code, 'message' => $message], $status);
+function kl_fail(int $status, string $code, string $message = '', array $extra = []): never {
+    kl_json(['error' => $code, 'message' => $message] + $extra, $status);
 }
 
 function kl_method(string $method): void {

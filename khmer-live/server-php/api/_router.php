@@ -52,7 +52,7 @@ function kl_next_month(): int { return (new DateTime('first day of next month 00
 function &kl_pstate(array &$d, array $p): array {
     $day = kl_day($p['reset_tz']);
     $s = $d['prov'][$p['id']] ?? [];
-    if (($s['day'] ?? '') !== $day) $s = ['day' => $day, 'req' => 0, 'tok' => 0, 'audio' => 0, 'strikes' => 0, 'cooldown' => ($s['cooldown'] ?? 0), 'win' => [], 'reported' => $s['reported'] ?? null, 'lastMs' => $s['lastMs'] ?? null, 'badKey' => $s['badKey'] ?? false, 'lastOkAt' => $s['lastOkAt'] ?? 0];
+    if (($s['day'] ?? '') !== $day) $s = ['day' => $day, 'req' => 0, 'tok' => 0, 'audio' => 0, 'strikes' => 0, 'cooldown' => ($s['cooldown'] ?? 0), 'win' => [], 'reported' => $s['reported'] ?? null, 'lastMs' => $s['lastMs'] ?? null, 'badKey' => $s['badKey'] ?? false, 'coolWhy' => $s['coolWhy'] ?? '', 'lastOkAt' => $s['lastOkAt'] ?? 0];
     $d['prov'][$p['id']] = $s;
     return $d['prov'][$p['id']];
 }
@@ -127,6 +127,19 @@ function kl_retry_hint(string $body): array {
     return [$sec, $daily];
 }
 
+/**
+ * 4.1.1: why one service is blocked: 'quota' (allowance gone), 'brief' (a short limit) or 'fault'
+ * (it failed or refused our key). $why is the cause kl_record() remembered ('limit' | 'error' | 'key').
+ */
+function kl_block_class(string $state, string $why, int $inSeconds): string {
+    if ($state === 'exhausted') return 'quota';
+    if ($state === 'bad_key') return 'fault';
+    if ($state === 'busy') return 'brief';
+    if ($why === 'error' || $why === 'key') return 'fault';
+    // 'limit' (and a cool-down recorded before 4.1.1): short = wait a moment, long = the provider's allowance
+    return $inSeconds > 0 && $inSeconds <= KL_BRIEF_WAIT ? 'brief' : 'quota';
+}
+
 function kl_candidates(array $cfg, string $kind, string $mode, bool $confidential, ?array &$why = null): array {
     $all = kl_providers($cfg, $kind);
     return kl_store('router', function (array &$d) use ($cfg, $all, $mode, $confidential, &$why) {
@@ -137,22 +150,34 @@ function kl_candidates(array $cfg, string $kind, string $mode, bool $confidentia
         if (!$approved) { $why['reason'] = 'not_approved'; return []; }
         $budget = kl_budget_block($cfg, $d);
         $free = []; $paid = []; $soonest = 0; $sawPaidBlocked = false;
-        // 3.6.1: are ALL the blocked services only briefly unavailable (their per-minute limit, a short cool-down)?
-        // Then the answer is "wait a moment" (429), never "the free allowance is used up" (402), which ended Live media.
-        $allBrief = true; $sawBlocked = false;
+        // 3.6.1 / 4.1.1: say honestly WHY nothing can serve. Each blocked service is one of:
+        //  quota — its allowance is really gone (this server's daily count, or a long refusal by the provider);
+        //  brief — its per-minute window or a short refusal (≤ KL_BRIEF_WAIT): "wait a moment" (429);
+        //  fault — it failed (5xx, timeout) or refused our key (401/403): "not answering right now" (503).
+        // Only when EVERY blocked service is out of quota is the answer "the free allowance is used up" (402),
+        // which ends Live media. Before 4.1.1 a 5xx or a refused key could be answered with 402.
+        $soonBrief = 0; $soonFault = 0; $sawBrief = false; $sawFault = false;
+        $earlier = fn(int $cur, int $at): int => $at > 0 && ($cur === 0 || $at < $cur) ? $at : $cur;
         foreach ($approved as $p) {
             if ($p['tier'] === 'paid' && ($mode === 'free' || $budget !== null)) { $sawPaidBlocked = $sawPaidBlocked || $mode !== 'free'; continue; }
-            [$ok, $state, $at] = kl_pavail($p, kl_pstate($d, $p), $now);
+            $st = kl_pstate($d, $p);
+            [$ok, $state, $at] = kl_pavail($p, $st, $now);
             if (!$ok) {
-                $sawBlocked = true;
-                if (!in_array($state, ['busy', 'cooldown'], true) || $at <= 0 || $at - $now > KL_BRIEF_WAIT) $allBrief = false;
-                if ($at > 0 && ($soonest === 0 || $at < $soonest)) $soonest = $at;
+                $soonest = $earlier($soonest, $at);
+                $class = kl_block_class($state, (string) ($st['coolWhy'] ?? ''), $at - $now);
+                if ($class === 'brief') { $sawBrief = true; $soonBrief = $earlier($soonBrief, $at); }
+                elseif ($class === 'fault') { $sawFault = true; $soonFault = $earlier($soonFault, $at); }
                 continue;
             }
             if ($p['tier'] === 'paid') $paid[] = $p; else $free[] = $p;
         }
         $list = $mode === 'premium' ? array_merge($paid, $free) : array_merge($free, $paid);
-        if (!$list) $why = ['reason' => $sawPaidBlocked && $budget !== null ? 'budget' : ($sawBlocked && $allBrief ? 'busy' : 'exhausted'), 'resetAt' => $soonest];
+        if (!$list) {
+            if ($sawPaidBlocked && $budget !== null) $why = ['reason' => 'budget', 'resetAt' => $soonest];
+            elseif ($sawFault) $why = ['reason' => 'unavailable', 'resetAt' => $sawBrief && $soonBrief < $soonFault ? $soonBrief : $soonFault];
+            elseif ($sawBrief) $why = ['reason' => 'busy', 'resetAt' => $soonBrief];
+            else $why = ['reason' => 'exhausted', 'resetAt' => $soonest];
+        }
         return $list;
     });
 }
@@ -207,7 +232,7 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
         $noneLeft = isset($headers['x-ratelimit-remaining-requests']) && (int) $headers['x-ratelimit-remaining-requests'] === 0
             && isset($headers['x-ratelimit-limit-requests']) && (int) $headers['x-ratelimit-limit-requests'] >= 500;
         if ($status === 200) {
-            $s['strikes'] = 0; $s['badKey'] = false; $s['cooldown'] = 0; $s['lastMs'] = (int) round($ms);
+            $s['strikes'] = 0; $s['badKey'] = false; $s['cooldown'] = 0; $s['coolWhy'] = ''; $s['lastMs'] = (int) round($ms);
             $s['tok'] += (int) ($use['tokens'] ?? 0);
             $s['audio'] += (float) ($use['audio'] ?? 0);
             $usd = $p['tier'] === 'paid' ? (float) ($use['usd'] ?? 0) : 0.0;
@@ -217,9 +242,10 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
                 $d['months'][gmdate('Y-m')]['paidUsd'] += $usd;
             }
         } elseif ($status === 401 || $status === 403) {
-            $s['badKey'] = true; $s['cooldown'] = $now + 3600;
+            $s['badKey'] = true; $s['cooldown'] = $now + 3600; $s['coolWhy'] = 'key';
         } elseif ($status === 429 || $status === 402) {
             $s['strikes'] = ($s['strikes'] ?? 0) + 1;
+            $s['coolWhy'] = 'limit';
             // The provider's own answer wins. The daily allowance counts as gone only when the provider SAYS so
             // (a per-day quota in its answer, or its own counter at 0). 3.6.1: before, four refusals of a
             // per-minute limit in a row were taken for "used up until tomorrow", which stopped Live media.
@@ -230,6 +256,7 @@ function kl_record(array $cfg, array $p, int $status, array $headers, float $ms,
             }
         } else {
             $s['cooldown'] = $now + 30; // server error or timeout: try the others for half a minute
+            $s['coolWhy'] = 'error';
         }
     });
 }
@@ -291,7 +318,14 @@ function kl_refuse(array $why): never {
         'busy' => (function () use ($at) {
             $after = max(1, min(KL_BRIEF_WAIT, $at - time()));
             header('Retry-After: ' . $after);
-            kl_json(['error' => 'rate_limited', 'message' => 'The free services are busy for a moment', 'resetAt' => $at, 'retryAfter' => $after], 429);
+            kl_json(['error' => 'rate_limited', 'cause' => 'rate_limit', 'message' => 'The free services are busy for a moment', 'resetAt' => $at, 'retryAfter' => $after], 429);
+        })(),
+        // 4.1.1: the services failed (5xx, timeout) or refused the key: an outage, not a used-up allowance and
+        // not a rate limit. The app waits and tries again; resetAt/retryAfter tell it this passes by itself.
+        'unavailable' => (function () use ($at) {
+            $after = max(1, min(KL_BRIEF_WAIT, $at - time()));
+            header('Retry-After: ' . $after);
+            kl_json(['error' => 'provider_unavailable', 'cause' => 'provider_error', 'message' => 'The free translation services are not answering right now', 'resetAt' => time() + $after, 'retryAfter' => $after], 503);
         })(),
         default => kl_json(['error' => 'provider_unavailable', 'message' => 'No provider is configured'], 503),
     };

@@ -60,7 +60,7 @@ if (isset($b['segments'])) {
         $last = $p['name'] . ': HTTP ' . $r['status'];
         error_log('[khmer-live] segments provider failed: ' . $last);
     }
-    kl_fail(502, 'translate_failed', $last);
+    kl_fail(502, 'translate_failed', $last, ['cause' => 'provider_error']);
 }
 
 $text = trim(is_string($b['text'] ?? null) ? $b['text'] : '');
@@ -94,4 +94,4 @@ foreach (array_slice($providers, 0, 4) as $p) {
     $last = $p['name'] . ': HTTP ' . $r['status'];
     error_log('[khmer-live] text provider failed: ' . $last);
 }
-kl_fail(502, 'translate_failed', $last);
+kl_fail(502, 'translate_failed', $last, ['cause' => 'provider_error']);

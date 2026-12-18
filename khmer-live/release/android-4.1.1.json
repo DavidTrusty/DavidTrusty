@@ -1,0 +1,13 @@
+{
+  "platform": "android",
+  "versionCode": 41001,
+  "versionName": "4.1.1",
+  "apkUrl": "khmer-live-4.1.1.apk",
+  "sha256": "842ebb8b89f22765c3dab8822a2a5583969d1418c8c4e931bd8cacb22cefd437",
+  "size": 34494068,
+  "certSha256": "05d3eef29baceb6b70254db2384e1378c71d341e982eef8b38a20fc1b0b2c30c",
+  "minSdk": 29,
+  "notesKm": "ការបកប្រែប្រព័ន្ធផ្សព្វផ្សាយផ្ទាល់ដំណើរការរហូតដល់អ្នកបញ្ឈប់។ លែងបង្ហាញ «គ្មានអ៊ីនធឺណិត» ខុសទៀតហើយ៖ កម្មវិធីប្រាប់មូលហេតុពិត (គ្មានអ៊ីនធឺណិត ម៉ាស៊ីនមេ ឬសេវាបកប្រែ) ហើយបន្តដោយខ្លួនឯង។ របាយការណ៍ការតភ្ជាប់ថ្មីនៅក្នុងការវិនិច្ឆ័យ។",
+  "notesEn": "Live Media keeps translating until you stop it. No more false \"No internet\": the app names the real cause (no internet, the server, or the translation service) and continues by itself. New connection report in Diagnostics.",
+  "published": "2026-12-18"
+}

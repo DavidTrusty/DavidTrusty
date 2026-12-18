@@ -54,6 +54,33 @@ object LiveMetrics {
     @Volatile var endReason = ""
     @Volatile var endedAt = 0L
 
+    // ---- 4.1.1: connectivity. Causes, statuses, provider names and times only ----------------------------------
+    /** why the translation is interrupted right now ("" | offline | unreachable | server | provider | rate_limit | gemini) */
+    @Volatile var downCause = ""
+    /** when the last sentence was translated (ms, 0 = none in this session) */
+    @Volatile var lastTranslatedAt = 0L
+    class Failure(val at: Long, val cause: String, val status: Int, val code: String, val provider: String)
+    @Volatile var lastError: Failure? = null
+    /** recordings sent to test the service during interruptions (Standard), and Android's network facts */
+    @Volatile var probes = 0
+    @Volatile var netType = ""
+    @Volatile var netValidated: Boolean? = null
+    @Volatile var netMetered = false
+    @Volatile var backendReachable: Boolean? = null
+    @Volatile var backendPingMs: Long? = null
+    @Volatile var backendCheckedAt = 0L
+    /** the foreground service is running; the capture consent ("granted" | "ended" = Android ended the capture) */
+    @Volatile var fgs = false
+    /** 4.1.1: the wake lock is released during a long silence (low-power waiting) */
+    @Volatile var lowPower = false
+    /** persisted interruption events (set by the service from the settings; survives a restart of the app) */
+    @Volatile var outages: OutageLog? = null
+
+    fun failure(e: Throwable, cause: NetCause, now: Long = System.currentTimeMillis()) {
+        val api = e as? ApiException
+        lastError = Failure(now, cause.wire, api?.status ?: 0, OutageLog.clean(api?.code ?: e.javaClass.simpleName), sttProvider.ifEmpty { translateProvider })
+    }
+
     // ---- 3.6: voice matching (Smart Dubbing). Memory only; speaker numbers are temporary -----------------
     @Volatile var dubDecisions = 0
     @Volatile var dubAuto = false
@@ -98,6 +125,7 @@ object LiveMetrics {
         deviceDirect = false; normDb = 0.0; limiterDb = 0.0
         engineActive = ""; engineFallback = ""; live = null; liveDelay.start(now)
         continuity.reset(); endReason = ""; endedAt = 0L
+        downCause = ""; lastTranslatedAt = 0L; lastError = null; probes = 0; lowPower = false
     }
 }
 

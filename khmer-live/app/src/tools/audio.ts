@@ -3,6 +3,7 @@
  * mono 16 kHz conversion, chunk planning at quiet moments, WAV encoding, and sequential
  * transcription with context. The audio stays in memory on the phone; nothing is stored.
  */
+import { classifyFailure } from '../core/netCause';
 
 export const RATE = 16000;
 /** transcribe.php accepts ≤ 30 s; we stay well under it */
@@ -146,7 +147,8 @@ export async function transcribeSequential(
       } catch (e) {
         if (opts.signal?.aborted) break;
         const code = (e as { code?: string }).code ?? '';
-        if (STOP_CODES.includes(code)) throw e;
+        // 4.1.1: a translation service that is only failing for a moment (503 with a retry time) is not a stop
+        if (STOP_CODES.includes(code) && !(code === 'provider_unavailable' && classifyFailure(e) === 'provider')) throw e;
         r = { ...base, error: code || (e as Error).message || 'failed' };
       }
     }

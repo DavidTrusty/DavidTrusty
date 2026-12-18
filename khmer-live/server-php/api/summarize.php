@@ -47,4 +47,4 @@ foreach (array_slice($providers, 0, 4) as $p) {
     $last = $p['name'] . ': HTTP ' . $r['status'] . ' ' . $r['error'];
     error_log('[khmer-live] summarize provider failed: ' . $last);
 }
-kl_fail(502, 'summarize_failed', $last);
+kl_fail(502, 'summarize_failed', $last, ['cause' => 'provider_error']);

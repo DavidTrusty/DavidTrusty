@@ -341,8 +341,9 @@ describe('TranslatorClient 3.3', () => {
     expect(s.client.snapshot.phase).toBe('paused');
   });
 
-  it('stops reconnecting after a long outage, keeps the text, and tries again on Resume', async () => {
-    const s = await live();
+  it('a microphone session stops reconnecting after a long outage, keeps the text, and tries again on Resume', async () => {
+    // 4.1.1: only microphone sessions (interpreter, meeting, conversation) pause; Live media (tv) never gives up by itself
+    const s = setup(); await s.client.start({ ...DEFAULT_SETTINGS, mode: 'meeting' }); await s.tick(); s.ws().open(); s.ws().server(ready);
     s.ws().server({ t: 'tr', id: 1, srcLang: 'en', tgtLang: 'km', src: 'a', text: 'ក', done: true });
     const real = globalThis.setTimeout;
     // run reconnect timers immediately

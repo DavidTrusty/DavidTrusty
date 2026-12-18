@@ -7,6 +7,8 @@ import { isConfidential, type ClientMsg, type ErrorCode, type SessionSettings } 
 import { Session, type Counters, type Memory, type Meter } from '../core/session';
 import { DeviceTts, FallbackTts, deviceHasVoice } from './deviceVoice';
 import type { Link, LinkFactory } from './link';
+import { causeStops, classifyFailure, retryAfterMs } from '../core/netCause';
+import { browserOffline, netDiag, noteNetError } from './netLog';
 import { Api, ApiError, PhpMeter, PhpTranslator, WhisperHttpStt, tokenSource, type Pace, type SessionInfo } from './phpProviders';
 
 export interface LocalLinkOptions {
@@ -17,6 +19,10 @@ export interface LocalLinkOptions {
   loadSdk: () => Promise<SpeechSdk>;
   /** Recording length preference for recording-based recognition. */
   pace?: () => Pace;
+  /** 4.1.1: session.php renewed the device token (it expired within 30 days): store it. Never logged. */
+  onRenewToken?: (token: string) => void | Promise<void>;
+  /** 4.1.1: does the platform say there is no network? (default: navigator.onLine === false) */
+  offline?: () => boolean;
 }
 
 /** What the interpreter remembers across a reconnect (context, numbering). In memory only. */
@@ -62,12 +68,29 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
       catch (e) {
         if (!open) return;
         const err = e as ApiError;
-        const code = REFUSALS[err.code ?? ''] ?? (err.status === 401 ? 'unauthorized' : undefined);
-        if (code) h.onMessage({ t: 'error', code, message: err.message, fatal: true, resetAt: err.resetAt });
-        else close(); // no connection: the app retries
+        const offline = (opts.offline ?? browserOffline)();
+        const cause = classifyFailure(err, { browserOffline: offline });
+        if (causeStops(cause)) {
+          // a real stop: the allowance is used up, not approved, signed out, or nothing is configured on the server
+          const code = REFUSALS[err.code ?? ''] ?? (cause === 'auth' ? 'unauthorized' : 'provider_unavailable');
+          h.onMessage({ t: 'error', code, message: err.message, fatal: true, resetAt: err.resetAt });
+          return;
+        }
+        // 4.1.1: anything else passes by itself. Say why (never "no internet" unless the browser says so), say when
+        // the server asked us to try again (resetAt), and close: TranslatorClient retries. A 404 or a page that is
+        // not JSON means this address is not a Khmer Live server ('not_server'); only that may end a first start.
+        const wrongAddress = !offline && (err.status === 404 || (err.notJson === true && err.status >= 200 && err.status < 300));
+        netDiag.sessionReachable = !!err.status && !wrongAddress;
+        noteNetError(wrongAddress ? 'not_server' : cause, err);
+        const wait = retryAfterMs(err);
+        h.onMessage({ t: 'error', code: 'reconnecting', message: wrongAddress ? 'not_server' : cause, fatal: false, ...(wait ? { resetAt: Math.ceil((Date.now() + wait) / 1000) } : {}) });
+        close();
         return;
       }
+      netDiag.sessionReachable = true;
       if (!open) return;
+      // 4.1.1: a token close to its expiry came back renewed: keep it (never logged, never shown)
+      if (typeof info.renewToken === 'string' && info.renewToken) void Promise.resolve(opts.onRenewToken?.(info.renewToken)).catch(() => undefined);
       const m = new PhpMeter(api);
       let providers: Providers;
       let voiceNote: 'device' | 'none' | null = null;
@@ -106,7 +129,7 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
       const mem = resume ? parked.get(resume) : undefined;
       if (resume) parked.delete(resume);
       session = new Session(
-        { spellNumbers: info.spellNumbers, maxSessionHours: 12, wholeFinals: info.stt === 'whisper' },
+        { spellNumbers: info.spellNumbers, maxSessionHours: 12, wholeFinals: info.stt === 'whisper', offline: opts.offline ?? browserOffline },
         providers,
         m,
         { sendJson: (x) => { if (open) h.onMessage(x); }, sendAudio: (hd, p) => { if (open) h.onAudio(hd, p); }, close: () => { providers.tts.close?.(); close(); } },
@@ -128,7 +151,11 @@ export function localLink(opts: LocalLinkOptions): LinkFactory {
         if (msg.t === 'ping') {
           // measure the real connection to the server; no answer = the app reconnects
           const ts = msg.ts;
-          api.json('ping.php', 'GET').then(() => { if (open) h.onMessage({ t: 'pong', ts }); }).catch(() => undefined);
+          const t0 = Date.now();
+          api.json('ping.php', 'GET').then(() => {
+            netDiag.lastPing = { at: Date.now(), ms: Date.now() - t0 };
+            if (open) h.onMessage({ t: 'pong', ts });
+          }).catch(() => { netDiag.lastPing = { at: Date.now(), ms: null }; });
           return;
         }
         if (msg.t === 'stop') stopped = true;

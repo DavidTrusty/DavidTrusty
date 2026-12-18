@@ -201,8 +201,6 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="eg_reconnecting">Gemini Live កំពុងតភ្ជាប់ឡើងវិញ…</string>
     <string name="m_service_retrying">សេវាបកប្រែមានបញ្ហាបន្តិច — កំពុងព្យាយាមម្តងទៀត…</string>
     <string name="m_service_stopped">សេវាបកប្រែមានបញ្ហា ហើយការបកប្រែបានឈប់។ សូមចុច «ចាប់ផ្តើម» ម្តងទៀតបន្តិចក្រោយ។</string>
-    <string name="m_offline_gave_up">គ្មានអ៊ីនធឺណិតអស់ ៥ នាទីហើយ ដូច្នេះការបកប្រែបានឈប់។ ពេលមានអ៊ីនធឺណិតវិញ សូមចុច «ចាប់ផ្តើម» ម្តងទៀត។</string>
-    <string name="m_idle_stopped">មិនឮសំឡេងអ្វីអស់ ២ ម៉ោងហើយ ដូច្នេះការបកប្រែបានឈប់ ដើម្បីសន្សំថ្ម។ សូមចុច «ចាប់ផ្តើម» ពេលអ្នកចង់មើលម្តងទៀត។</string>
     <string name="unplug_paused">កាសត្រូវបានផ្តាច់ — បានផ្អាក</string>
     <string name="focus_paused">កម្មវិធីផ្សេងកំពុងចាក់សំឡេង — បានផ្អាក។ ចុច «បន្ត» ដើម្បីបន្ត។</string>
     <string name="new_clip_cleared">⏭ វីដេអូថ្មី — បានសម្អាតការបកប្រែមុន</string>
@@ -249,4 +247,12 @@ Khmer Live ស្តាប់តែសំឡេងខាងក្នុងឧប
     <string name="conn_offline">គ្មានអ៊ីនធឺណិត</string>
     <string name="conn_waiting">កំពុងរង់ចាំសេវាឥតគិតថ្លៃ</string>
     <string name="duration_description">រយៈពេលបកប្រែ %1$s</string>
+    <!-- 4.1.1 connectivity -->
+    <string name="st_unreachable">មិនអាចភ្ជាប់ម៉ាស៊ីនមេ — នឹងបន្តដោយខ្លួនឯង</string>
+    <string name="st_service">សេវាបកប្រែមានបញ្ហាបន្តិច — នឹងបន្តដោយខ្លួនឯង</string>
+    <string name="conn_unreachable">មិនអាចភ្ជាប់ម៉ាស៊ីនមេ Khmer Live</string>
+    <string name="conn_service">សេវាបកប្រែមិនទាន់ឆ្លើយតប</string>
+    <string name="m_unreachable">មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេ Khmer Live បានទេ។ ការបកប្រែនឹងបន្តដោយខ្លួនឯង។</string>
+    <string name="m_service_wait">សេវាបកប្រែឥតគិតថ្លៃមិនឆ្លើយតបនៅពេលនេះទេ។ ការបកប្រែនឹងបន្តដោយខ្លួនឯង។</string>
+    <string name="m_offline_wait">គ្មានអ៊ីនធឺណិត។ ការបកប្រែនៅបើក ហើយនឹងបន្តដោយខ្លួនឯង ពេលមានអ៊ីនធឺណិតវិញ។</string>
 </resources>

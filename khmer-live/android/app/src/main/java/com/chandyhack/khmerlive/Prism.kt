@@ -34,7 +34,7 @@ object Prism {
         Conn.NONE -> Look.STOPPED
         Conn.CONNECTING -> Look.STARTING
         Conn.ONLINE -> Look.LISTENING
-        Conn.RECONNECTING -> Look.RECONNECTING
+        Conn.RECONNECTING, Conn.UNREACHABLE, Conn.SERVICE -> Look.RECONNECTING
         Conn.OFFLINE -> Look.OFFLINE
         Conn.WAITING -> Look.WAITING
     }
