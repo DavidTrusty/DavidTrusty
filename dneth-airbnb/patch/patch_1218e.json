@@ -1,0 +1,7 @@
+[
+ {
+  "a": "function xBtn(id){const n=crossList(id).length;return n?`<button type=\"button\" class=\"btn s xd-btn\" data-act=\"xDebt\" data-id=\"${id}\">📋 ភ្ញៀវជំពាក់ឆ្លងខែ <b>${n}</b></button>`:''}",
+  "b": "function xBtn(id){if(id==='all'&&curLoc!=='all')return '';const n=crossList(id).length;return n?`<button type=\"button\" class=\"btn s xd-btn\" data-act=\"xDebt\" data-id=\"${id}\">📋 ភ្ញៀវជំពាក់ឆ្លងខែ${id==='all'?' · គ្រប់ទីតាំង':''} <b>${n}</b></button>`:''}",
+  "n": 1
+ }
+]
