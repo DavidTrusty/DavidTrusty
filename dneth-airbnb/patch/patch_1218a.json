@@ -1,0 +1,18 @@
+[
+ {
+  "a": "function locStats(id){",
+  "b": "/* 12-18a: money strip — paid today, owed on this month's bills (this month's own charges only), owed across all months */\nfunction payDebt(id){\n const ids=new Set(Object.values(S.rooms).filter(r=>id==='all'||(r.locId||'')===id).map(r=>r.id)),td=today(),m=curMonth();\n const tp=Object.values(S.payments).filter(p=>ids.has(p.roomId)&&p.date===td&&!NONCASH.includes(p.method));\n let mon=0,all=0,nm=0,na=0;\n for(const s of Object.values(S.stays)){if(!ids.has(s.roomId))continue;const o=Math.max(0,owed(s.id));if(o>0.004){all+=o;na++}\n  for(const b of billsOf(s.id))if(!b.carriedTo&&b.month===m){const v=Math.max(0,Math.min(bal(b),r2((+b.total||0)-(+b.prev||0))));if(v>0.004){mon+=v;nm++}}}\n return {paid:r2(sum(tp,p=>p.amount)),np:tp.length,mon:r2(mon),nm,all:r2(all),na,m}}\nfunction pdStrip(id){const P=payDebt(id);\n return `<div class=\"pds\"><span class=\"pd pdp\" title=\"ប្រាក់ភ្ញៀវបានបង់ថ្ងៃនេះ ${fdate(today())}\"><i>💵</i><small>បានបង់ថ្ងៃនេះ</small><b>${usd(P.paid)}</b><em>${P.np} ការបង់</em></span><span class=\"pd pdm\"><i>📅</i><small>ជំពាក់ខែនេះ · ${mName(P.m)}</small><b>${usd(P.mon)}</b><em>${P.nm} នាក់</em></span><span class=\"pd pda\"><i>⚠</i><small>ជំពាក់សរុបគ្រប់ខែ</small><b>${usd(P.all)}</b><em>${P.na} នាក់</em></span></div>`}\nfunction locStats(id){"
+ },
+ {
+  "a": "<h1>កំពុងជួល ${RC.rented} ក្នុងចំណោម ${rs.length} បន្ទប់</h1><p>${fdate(today())} · ប្រាក់ជំពាក់សរុប ${usd(debt)}</p></div>",
+  "b": "<h1>កំពុងជួល ${RC.rented} ក្នុងចំណោម ${rs.length} បន្ទប់</h1><p>${fdate(today())}</p>${pdStrip(curLoc)}</div>"
+ },
+ {
+  "a": "<small>ផ្ទាំងរួម — សរុបទិន្នន័យពី ${ls.length} ទីតាំង</small></div></div>",
+  "b": "<small>ផ្ទាំងរួម — សរុបទិន្នន័យពី ${ls.length} ទីតាំង</small>${pdStrip('all')}</div></div>"
+ },
+ {
+  "a": ".dl-ht small{display:block;color:var(--mut);font-size:12.5px}",
+  "b": ".dl-ht small{display:block;color:var(--mut);font-size:12.5px}\n.pds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pd{display:inline-flex;align-items:baseline;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);line-height:1.35;white-space:nowrap}\n.pd i{font-style:normal;font-size:13px}.pd small{display:inline!important;color:var(--mut);font-size:12.5px}.pd b{font-size:15px}.pd em{font-style:normal;color:var(--mut);font-size:11.5px}\n.pdp{border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}.pdp b{color:var(--ok)}.pdm b,.pda b{color:var(--debt)}.pda{border-color:color-mix(in srgb,var(--debt) 40%,var(--line));background:color-mix(in srgb,var(--debt) 6%,var(--card))}\n@media(max-width:600px){.pd{white-space:normal}}"
+ }
+]
