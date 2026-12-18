@@ -1,0 +1,47 @@
+[
+ {
+  "a": "L('stays').map(s=>[s,owed(s.id)])",
+  "b": "L('stays').filter(s=>S.rooms[s.roomId]).map(s=>[s,owed(s.id)])",
+  "n": 4
+ },
+ {
+  "a": "</div></div>\n <div class=\"kpis\"><div class=\"kpi\"><span>បន្ទប់ទំនេរ</span>",
+  "b": "</div></div>\n ${orphDebt()}<div class=\"kpis\"><div class=\"kpi\"><span>បន្ទប់ទំនេរ</span>",
+  "n": 1
+ },
+ {
+  "a": "function pdStrip(id){",
+  "b": "function orphDebt(){if(curLoc!=='all')return '';const O=Object.values(S.stays).filter(s=>!S.rooms[s.roomId]).map(s=>[s,owed(s.id)]).filter(x=>x[1]>0.004).sort((a,b)=>b[1]-a[1]);if(!O.length)return '';\n return `<div class=\"card orph\"><h2>⚠ ភ្ញៀវជំពាក់ ដែលបន្ទប់ត្រូវបានលុប <span class=\"mut\">(${O.length} នាក់ · ${usd(sum(O,x=>x[1]))} · មិនរាប់ក្នុងប្រាក់ជំពាក់សរុប)</span></h2>${O.map(([s,o])=>`<button type=\"button\" class=\"tdi\" data-act=\"stay\" data-id=\"${s.id}\"><i class=\"dot\"></i><span class=\"tx\"><b>${esc(s.name||'—')}</b><small>${s.roomNo||s.room?'បន្ទប់ '+esc(s.roomNo||s.room)+' · ':''}${s.kind==='daily'?'ប្រចាំថ្ងៃ':'ប្រចាំខែ'}${s.checkIn?' · ចូល '+fdate(s.checkIn):''}${s.status==='active'?' · កំពុងស្នាក់':' · បានចេញ'}</small></span><span class=\"go red\">${usd(o)} ›</span></button>`).join('')}</div>`}\nfunction pdStrip(id){",
+  "n": 1
+ },
+ {
+  "a": "@media(max-width:600px){.pd{white-space:normal}}",
+  "b": "@media(max-width:600px){.pd{white-space:normal}}\n.orph{border-color:color-mix(in srgb,var(--debt) 35%,var(--line));margin-bottom:16px}.orph h2{font-size:16px}.orph h2 .mut{font-size:13px;font-weight:500}.orph .go{color:var(--debt)}",
+  "n": 1
+ },
+ {
+  "a": "${orphDebt()}<div class=\"kpis\">",
+  "b": "${orphDebt()}${crossDebt()}<div class=\"kpis\">",
+  "n": 1
+ },
+ {
+  "a": "function pdStrip(id){",
+  "b": "function monPart(sid,m){let v=0;for(const b of billsOf(sid))if(!b.carriedTo&&b.month===m)v+=Math.max(0,Math.min(bal(b),r2((+b.total||0)-(+b.prev||0))));return r2(v)}\nfunction crossDebt(){const m=curMonth(),X=L('stays').filter(s=>S.rooms[s.roomId]).map(s=>{const o=owed(s.id),c=monPart(s.id,m);return [s,o,c,r2(o-c)]}).filter(x=>x[3]>0.004).sort((a,b)=>b[3]-a[3]);if(!X.length)return '';\n const R=([s,o,c,old])=>{const n=debtN(s.id),om=oldest(s.id);return `<button type=\"button\" class=\"tdi\" data-act=\"stay\" data-id=\"${s.id}\"><i class=\"dot\"></i><span class=\"tx\"><b>${esc(s.name||'—')} <span class=\"mut\" style=\"font-weight:500\">· បន្ទប់ ${esc(roomNo(s.roomId))}</span>${n>=2?` <span class=\"dbadge\">⚠ ជំពាក់ ${n} ខែ</span>`:''}</b><small>${om&&om<m?'ជំពាក់តាំងពីខែ '+mName(om)+' · ':''}ខែមុនៗ ${usd(old)}${c>0.004?' · ខែនេះ '+usd(c):''}${s.status!=='active'?' · បានចេញ':''}${curLoc==='all'?' · '+esc(locName(locOf(s.roomId))):''}</small></span><span class=\"go red\">${usd(o)} ›</span></button>`};\n return `<div class=\"card xdebt\"><h2>📋 ភ្ញៀវជំពាក់ឆ្លងខែ <span class=\"mut\">(${X.length} នាក់ · ខែមុនៗ ${usd(sum(X,x=>x[3]))} · សរុប ${usd(sum(X,x=>x[1]))})</span></h2><p class=\"mut\" style=\"margin:0 0 6px;font-size:13px\">ចុចលើឈ្មោះ ដើម្បីមើលព័ត៌មាន ហើយកែ ✏️ ឬលុប 🗑 វិក្កយបត្រដែលជំពាក់</p>${X.map(R).join('')}</div>`}\nfunction pdStrip(id){",
+  "n": 1
+ },
+ {
+  "a": "<th>ហួស</th></tr></thead>",
+  "b": "<th>ហួស</th>${readOnly?'':'<th></th>'}</tr></thead>",
+  "n": 1
+ },
+ {
+  "a": "<td class=\"red\">${ago(b)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan=\"3\"><b>ជំពាក់សរុប</b></td><td class=\"num red\"><b>${usd(owed(s.id))}</b></td><td></td></tr>",
+  "b": "<td class=\"red\">${ago(b)}</td>${readOnly?'':`<td><div class=\"eact\"><button type=\"button\" class=\"ib\" data-act=\"billEdit\" data-id=\"${b.id}\" title=\"កែវិក្កយបត្រ\" aria-label=\"កែវិក្កយបត្រ\">✏️</button><button type=\"button\" class=\"ib x\" data-act=\"billDel\" data-id=\"${b.id}\" title=\"លុបវិក្កយបត្រ\" aria-label=\"លុបវិក្កយបត្រ\">🗑</button></div></td>`}</tr>`).join('')}</tbody><tfoot><tr><td colspan=\"3\"><b>ជំពាក់សរុប</b></td><td class=\"num red\"><b>${usd(owed(s.id))}</b></td><td></td>${readOnly?'':'<td></td>'}</tr>",
+  "n": 1
+ },
+ {
+  "a": ".orph .go{color:var(--debt)}",
+  "b": ".orph .go{color:var(--debt)}\n.xdebt{margin-bottom:16px}.xdebt h2{font-size:16px}.xdebt h2 .mut{font-size:13px;font-weight:500}.xdebt .go{color:var(--debt)}.xdebt .dbadge{font-size:11.5px}",
+  "n": 1
+ }
+]
