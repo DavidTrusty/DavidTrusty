@@ -1,0 +1,22 @@
+[
+ {
+  "a": "${orphDebt()}${crossDebt()}<div class=\"kpis\">",
+  "b": "${orphDebt()}<div class=\"kpis\">",
+  "n": 1
+ },
+ {
+  "a": "<em>${P.na} នាក់</em></span></div>`}",
+  "b": "<em>${P.na} នាក់</em></span>${(id!=='all'||curLoc==='all')&&crossList(id).length?`<button type=\"button\" class=\"pd pdx\" data-act=\"xDebt\" data-id=\"${id}\" title=\"មើលឈ្មោះភ្ញៀវជំពាក់ឆ្លងខែ\"><i>📋</i><small>ជំពាក់ឆ្លងខែ</small><b>${crossList(id).length}</b></button>`:''}</div>`}",
+  "n": 1
+ },
+ {
+  "a": ".xd-btn{border-color",
+  "b": ".pdx{font:inherit;cursor:pointer;border-color:color-mix(in srgb,var(--debt) 45%,var(--line))}.pdx b{background:var(--debt);color:#fff;border-radius:999px;padding:0 8px;font-size:12.5px}.pdx:hover{background:color-mix(in srgb,var(--debt) 8%,var(--card))}\n.xd-btn{border-color",
+  "n": 1
+ },
+ {
+  "a": "data-act=\"pickLoc\" data-id=\"all\">ជ្រើសយក</button>`}${xBtn('all')}",
+  "b": "data-act=\"pickLoc\" data-id=\"all\">ជ្រើសយក</button>`}",
+  "n": 1
+ }
+]
